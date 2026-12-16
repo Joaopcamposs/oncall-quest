@@ -1,13 +1,23 @@
-// Handlers MSW que simulam a API (docs/CONTRACT.md) com o cenário de exemplo; usados em `pnpm dev:mock` e nos testes.
+// Handlers MSW que simulam a API (docs/CONTRACT.md) com os cenários de exemplo; usados em `pnpm dev:mock` e nos testes.
 import { http, HttpResponse } from "msw";
-import { mockRounds, mockScenario, mockScenarioList } from "./data";
-import type { RoundResult } from "../types";
+import { buildGraphOutcome, getGraphArtifact, mockGraphNodes, mockRounds, mockScenarioList, mockScenarios } from "./data";
+import type { PublicAction, RoundResult, TranscriptEntry, TurnRequest, TurnState } from "../types";
+
+interface MockGraphState {
+  node_id: string;
+  clock: string;
+  visited: Set<string>;
+  revealed: string[];
+  transcript: TranscriptEntry[];
+  result: RoundResult | null;
+}
 
 interface MockSession {
   scenario_id: string;
   current_round_id: string | null;
   completed: RoundResult[];
   opened: Set<string>;
+  graph?: MockGraphState;
 }
 const sessions = new Map<string, MockSession>();
 let counter = 0;
@@ -16,6 +26,49 @@ let counter = 0;
 export function resetMockState() {
   sessions.clear();
   counter = 0;
+}
+
+function initGraphState(): MockGraphState {
+  const start = mockGraphNodes["n-alerta"]!;
+  const transcript: TranscriptEntry[] = start.messages.map((m, seq) => ({
+    seq,
+    kind: "message",
+    from: m.from,
+    text: m.text,
+  }));
+  return {
+    node_id: start.id,
+    clock: start.clock ?? "21h07",
+    visited: new Set([start.id]),
+    revealed: [...(start.reveal ?? [])],
+    transcript,
+    result: null,
+  };
+}
+
+function toTurnState(g: MockGraphState): TurnState {
+  const node = mockGraphNodes[g.node_id]!;
+  const actions: PublicAction[] = node.actions.map((a) => ({
+    id: a.id,
+    kind: a.kind,
+    label: a.label,
+    prompt: a.prompt,
+    max_chars: a.max_chars,
+    timer_seconds: a.timer_seconds,
+    timer_nudge: a.timer_nudge,
+  }));
+  const artifacts = g.revealed.flatMap((id) => {
+    const a = getGraphArtifact(id);
+    return a ? [a] : [];
+  });
+  return {
+    node_id: g.node_id,
+    clock: g.clock,
+    transcript: g.transcript,
+    artifacts,
+    actions,
+    result: g.result,
+  };
 }
 
 /** Corretor de mentira: acerta por palavras-chave simples, só para exercitar a UI. */
@@ -46,6 +99,7 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
   return {
     round_id, score, max: 3,
     grade: pct >= 0.9 ? "S" : pct >= 0.75 ? "A" : pct >= 0.55 ? "B" : "C",
+    ending: null,
     criteria,
     explanation: "## O que realmente estava acontecendo\n\n✅ O pool de **10+10 conexões por worker** multiplicado por pods e workers passa de `max_connections`.\n\n❌ CPU do banco baixa **engana**: falta conexão, não processamento.",
     next_narrative: nextId ? "O erro caiu para ~4%, **mas não zerou**. O backlog continua crescendo..." : null,
@@ -56,15 +110,25 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
 /** Rotas simuladas da API sob /api. */
 export const handlers = [
   http.get("/api/scenarios", () => HttpResponse.json(mockScenarioList)),
-  http.get("/api/scenarios/:id", ({ params }) =>
-    params.id === mockScenario.id ? HttpResponse.json(mockScenario) : HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 }),
-  ),
+  http.get("/api/scenarios/:id", ({ params }) => {
+    const scenario = mockScenarios[params.id as string];
+    return scenario ? HttpResponse.json(scenario) : HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
+  }),
   http.post("/api/sessions", async ({ request }) => {
     const { scenario_id } = (await request.json()) as { scenario_id: string };
-    if (scenario_id !== mockScenario.id) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
+    const scenario = mockScenarios[scenario_id];
+    if (!scenario) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
     const session_id = `mock-${++counter}`;
-    sessions.set(session_id, { scenario_id, current_round_id: "r01", completed: [], opened: new Set() });
-    return HttpResponse.json({ session_id, current_round_id: "r01" }, { status: 201 });
+    const firstRoundId = scenario.rounds[0]!.id;
+    const isGraph = mockRounds[firstRoundId]?.mode === "graph";
+    sessions.set(session_id, {
+      scenario_id,
+      current_round_id: firstRoundId,
+      completed: [],
+      opened: new Set(),
+      graph: isGraph ? initGraphState() : undefined,
+    });
+    return HttpResponse.json({ session_id, current_round_id: firstRoundId }, { status: 201 });
   }),
   http.get("/api/sessions/:sid", ({ params }) => {
     const s = sessions.get(params.sid as string);
@@ -82,18 +146,111 @@ export const handlers = [
     const round = mockRounds[params.rid as string];
     if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     if (!round) return HttpResponse.json({ error: "Rodada não encontrada" }, { status: 404 });
+    if (round.mode === "graph" && s.graph) {
+      return HttpResponse.json({
+        ...round,
+        artifacts: s.graph.revealed.flatMap((id) => {
+          const a = getGraphArtifact(id);
+          return a ? [a] : [];
+        }),
+      });
+    }
     return HttpResponse.json(round);
+  }),
+  http.get("/api/sessions/:sid/rounds/:rid/turn", ({ params }) => {
+    const s = sessions.get(params.sid as string);
+    const round = mockRounds[params.rid as string];
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    if (!round) return HttpResponse.json({ error: "Rodada não encontrada" }, { status: 404 });
+    if (round.mode !== "graph" || !s.graph) return HttpResponse.json({ error: "Rodada não usa turnos" }, { status: 409 });
+    return HttpResponse.json(toTurnState(s.graph));
+  }),
+  http.post("/api/sessions/:sid/rounds/:rid/turns", async ({ params, request }) => {
+    const s = sessions.get(params.sid as string);
+    const rid = params.rid as string;
+    const round = mockRounds[rid];
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    if (!round) return HttpResponse.json({ error: "Rodada não encontrada" }, { status: 404 });
+    if (round.mode !== "graph" || !s.graph) return HttpResponse.json({ error: "Rodada não usa turnos" }, { status: 409 });
+    if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ error: "Rodada já concluída" }, { status: 409 });
+
+    const body = (await request.json()) as TurnRequest;
+    const node = mockGraphNodes[s.graph.node_id]!;
+    const action = node.actions.find((a) => a.id === body.action_id);
+    if (!action) return HttpResponse.json({ error: "Ação indisponível no nó atual" }, { status: 422 });
+
+    let nextNodeId: string;
+    let playerText: string;
+    let playerKind: TranscriptEntry["kind"] = "action";
+
+    if (action.kind === "investigate") {
+      playerText = `Você: ${action.label}`;
+      nextNodeId = action.goto ?? s.graph.node_id;
+      for (const aid of action.reveal ?? []) {
+        if (!s.graph.revealed.includes(aid)) s.graph.revealed.push(aid);
+      }
+    } else if (action.kind === "choice") {
+      playerKind = "player";
+      playerText = action.say ?? action.label;
+      nextNodeId = action.goto ?? s.graph.node_id;
+    } else {
+      const text = (body.text ?? "").trim();
+      if (!text) return HttpResponse.json({ error: "Resposta vazia" }, { status: 422 });
+      if (action.max_chars && text.length > action.max_chars) {
+        return HttpResponse.json({ error: "Resposta acima do limite" }, { status: 422 });
+      }
+      playerKind = "player";
+      playerText = text;
+      const normalized = text.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+      const matched = (action.routes ?? []).find((r) => {
+        const textOk = !r.match || r.match.some((m) => normalized.includes(m));
+        const openedOk = !r.requires_opened || r.requires_opened.every((id) => s.opened.has(id));
+        return textOk && openedOk;
+      });
+      nextNodeId = matched?.goto ?? s.graph.node_id;
+    }
+
+    s.graph.transcript.push({ seq: s.graph.transcript.length, kind: playerKind, from: "player", text: playerText });
+
+    const dest = mockGraphNodes[nextNodeId]!;
+    if (nextNodeId !== s.graph.node_id || action.goto) {
+      const alreadyVisited = s.graph.visited.has(nextNodeId);
+      const msgs = alreadyVisited ? (dest.revisit_messages ?? []) : dest.messages;
+      for (const m of msgs) {
+        s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "message", from: m.from, text: m.text });
+      }
+      s.graph.visited.add(nextNodeId);
+      for (const aid of dest.reveal ?? []) {
+        if (!s.graph.revealed.includes(aid)) s.graph.revealed.push(aid);
+      }
+      if (dest.clock) s.graph.clock = dest.clock;
+      s.graph.node_id = nextNodeId;
+    }
+
+    if (dest.ending) {
+      const result = buildGraphOutcome(dest.ending, s.opened);
+      s.graph.result = result;
+      s.completed.push(result);
+      s.current_round_id = result.next_round_id;
+    }
+
+    return HttpResponse.json(toTurnState(s.graph));
   }),
   http.post("/api/sessions/:sid/artifacts/:aid/open", ({ params }) => {
     const s = sessions.get(params.sid as string);
     if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
-    s.opened.add(params.aid as string);
+    const aid = params.aid as string;
+    if (s.graph && !s.graph.revealed.includes(aid)) {
+      return HttpResponse.json({ error: "Artefato não encontrado" }, { status: 404 });
+    }
+    s.opened.add(aid);
     return new HttpResponse(null, { status: 204 });
   }),
   http.post("/api/sessions/:sid/rounds/:rid/answers", async ({ params, request }) => {
     const s = sessions.get(params.sid as string);
     if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     const rid = params.rid as string;
+    if (mockRounds[rid]?.mode === "graph") return HttpResponse.json({ error: "Rodada usa turnos" }, { status: 409 });
     if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ error: "Rodada já respondida" }, { status: 409 });
     const { answers } = (await request.json()) as { answers: Record<string, string> };
     const result = buildResult(rid, answers, s.opened);

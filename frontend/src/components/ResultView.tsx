@@ -1,11 +1,17 @@
 // Resultado de uma rodada: nota, critérios, explicação e gancho da próxima.
 import { useEffect } from "react";
-import type { CriterionResult, Grade, RoundResult } from "../types";
+import type { CriterionResult, Ending, Grade, RoundResult } from "../types";
 import { InlineMarkdown, Markdown } from "./Markdown";
 import { Button } from "./Feedback";
 
 /** Cor do token por nota. */
 export const GRADE_COLOR: Record<Grade, string> = { S: "text-accent", A: "text-ok", B: "text-warn", C: "text-danger" };
+
+const ENDING_BADGE: Record<Ending, { label: string; style: string }> = {
+  good: { label: "Desfecho bom", style: "border-ok bg-ok-soft text-ok" },
+  medium: { label: "Desfecho médio", style: "border-warn bg-warn-soft text-warn" },
+  bad: { label: "Desfecho ruim", style: "border-danger bg-danger-soft text-danger" },
+};
 
 /** Selo com a letra da nota. */
 export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" | "md" }) {
@@ -55,6 +61,13 @@ export function ResultView({ result, onNext, nextLabel }: { result: RoundResult;
       <header className="flex flex-col items-center gap-3 text-center">
         <GradeBadge grade={result.grade} />
         <p className="text-2xl font-bold">{result.score} / {result.max} pontos</p>
+        {result.ending && (
+          <span
+            className={`inline-flex items-center rounded-full border px-3 py-1 font-code text-xs font-bold ${ENDING_BADGE[result.ending].style}`}
+          >
+            {ENDING_BADGE[result.ending].label}
+          </span>
+        )}
       </header>
 
       <section aria-label="Critérios">

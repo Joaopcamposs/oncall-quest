@@ -1,5 +1,5 @@
 // Cliente tipado da API (prefixo /api). Erros viram ApiError com a mensagem do campo `error`.
-import type { Round, RoundResult, ScenarioDetail, ScenarioListItem, SessionCreated, SessionState, Summary } from "../types";
+import type { Round, RoundResult, ScenarioDetail, ScenarioListItem, SessionCreated, SessionState, Summary, TurnRequest, TurnState } from "../types";
 
 /** Erro HTTP da API; `status` 0 significa falha de rede. */
 export class ApiError extends Error {
@@ -53,6 +53,12 @@ export const api = {
     request<RoundResult>(`/sessions/${sid}/rounds/${rid}/answers`, {
       method: "POST",
       body: JSON.stringify({ answers }),
+    }),
+  getTurn: (sid: string, rid: string) => request<TurnState>(`/sessions/${sid}/rounds/${rid}/turn`),
+  takeTurn: (sid: string, rid: string, body: TurnRequest) =>
+    request<TurnState>(`/sessions/${sid}/rounds/${rid}/turns`, {
+      method: "POST",
+      body: JSON.stringify(body),
     }),
   getSummary: (sid: string) => request<Summary>(`/sessions/${sid}/summary`),
 };
