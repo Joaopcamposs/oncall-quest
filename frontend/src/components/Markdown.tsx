@@ -10,3 +10,14 @@ export function Markdown({ children, className = "" }: { children: string; class
     </div>
   );
 }
+
+/** Markdown em linha (código, ênfase) para títulos e rótulos; mesma regra: HTML cru vira texto. */
+export function InlineMarkdown({ children }: { children: string }) {
+  return (
+    <span className="md-inline">
+      <ReactMarkdown allowedElements={["p", "code", "em", "strong"]} unwrapDisallowed components={{ p: ({ children: c }) => <>{c}</> }}>
+        {children}
+      </ReactMarkdown>
+    </span>
+  );
+}

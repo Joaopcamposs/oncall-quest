@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, isSessionGone } from "../api/client";
 import { clearSession, loadSession } from "../lib/storage";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
+import { InlineMarkdown } from "../components/Markdown";
 import { GradeBadge } from "../components/ResultView";
 import { SessionLost } from "../components/SessionLost";
 
@@ -49,7 +50,7 @@ export function SummaryPage() {
                 <li key={r.round_id} className="flex items-center gap-4 rounded-token border border-line bg-surface p-3">
                   <GradeBadge grade={r.grade} size="md" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">Rodada {info?.order ?? i + 1}{info ? `: ${info.title}` : ""}</p>
+                    <p className="font-semibold">Rodada {info?.order ?? i + 1}{info && <>: <InlineMarkdown>{info.title}</InlineMarkdown></>}</p>
                     <p className="text-sm text-muted">{r.score} / {r.max} pontos</p>
                   </div>
                 </li>

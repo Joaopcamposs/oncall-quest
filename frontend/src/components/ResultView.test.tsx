@@ -32,6 +32,23 @@ describe("ResultView", () => {
     expect(onNext).toHaveBeenCalled();
   });
 
+  it("lista só as penalidades sofridas; as evitadas viram uma linha positiva", () => {
+    const avoided = { id: "4", label: "Chutou sem evidência", kind: "penalty" as const, points: -1, earned: 0, hit: false, feedback: "ok" };
+    render(<ResultView result={{ ...result, criteria: [...result.criteria, avoided] }} onNext={() => {}} />);
+    const suffered = screen.getByRole("region", { name: "Penalidades" });
+    expect(suffered).toHaveTextContent("Culpou alguém");
+    expect(suffered).not.toHaveTextContent("Chutou sem evidência");
+    expect(suffered).toHaveTextContent("-1");
+    expect(screen.getByText(/Sem penalidade: Chutou sem evidência/)).toBeInTheDocument();
+    expect(screen.queryByText("0/-1")).not.toBeInTheDocument();
+  });
+
+  it("sem penalidade sofrida não mostra a seção", () => {
+    const only = result.criteria.filter((c) => c.kind !== "penalty");
+    render(<ResultView result={{ ...result, criteria: only }} onNext={() => {}} />);
+    expect(screen.queryByRole("region", { name: "Penalidades" })).not.toBeInTheDocument();
+  });
+
   it("na última rodada o botão leva ao resumo", () => {
     render(<ResultView result={{ ...result, next_round_id: null, next_narrative: null }} onNext={() => {}} />);
     expect(screen.getByRole("button", { name: "Ver resumo final" })).toBeInTheDocument();
