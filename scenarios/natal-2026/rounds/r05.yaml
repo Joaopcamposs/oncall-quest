@@ -139,7 +139,7 @@ rubric:
     kind: concept
     points: 2
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bde pouco em pouco\b|\bbit a bit\b|\bem passos\b|\bpassos? pequenos?\b|\bpequenos passos\b|\bpor etapa\b|\bem fatias\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bescalonad\w*|\brampa\b|\bramp[- ]?up\b|\bdevagar\b|\bpasso a passo\b|\bem ondas\b|\bcom cuidado\b|\bsem estourar\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bthrottl\w*|\blimitar (?:a )?(?:taxa|vazao|velocidade|ritmo)\b|\britmo\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:de )?\d+ (?:pra|para|->|→|e depois|depois|ate) \d+\b)(?![^.!;]{0,40}\?)/'
