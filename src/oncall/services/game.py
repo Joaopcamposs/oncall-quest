@@ -114,7 +114,12 @@ class GameService:
             self._accessible_round(scenario, set(self._results(db, session_id)), owner.id)
             if db.get(OpenedArtifact, (session_id, artifact_id)) is None:
                 db.add(OpenedArtifact(session_id=session_id, artifact_id=artifact_id))
-                db.commit()
+                try:
+                    db.commit()
+                except IntegrityError:
+                    # Outra chamada gravou entre o `get` e o `insert`: já está aberto, e a rota
+                    # é idempotente. A chave composta é quem garante uma linha só.
+                    db.rollback()
 
     def submit_answers(
         self, session_id: str, round_id: str, answers: dict[str, str]
