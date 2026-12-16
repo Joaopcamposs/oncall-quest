@@ -32,3 +32,9 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **`check_dir` ficou em `"auto"`:** em desenvolvimento (`fastapi dev`, que define `FASTAPI_ENV=development`), a ausência de `frontend/dist` gera apenas um aviso porque o Vite roda em paralelo com proxy; em produção, a ausência impede a subida para evitar deploy sem build.
 - **Cache em middleware ASGI puro (`src/oncall/frontend.py`):** sem `BaseHTTPMiddleware`, aplica `public, max-age=31536000, immutable` em `/assets/*` (somente 200, 206 e 304, nunca em 404) e `no-cache` no resto do front (200 e 304), deixando `/api`, `/health` e `/docs` intocados.
 - **500 genérico e Docker multi-stage:** `errors.py` trata `Exception` com `{"error": "Erro interno. Tente de novo."}` preservando o traceback no log do servidor, e o `Dockerfile` builda o front em `node:22-slim` antes de copiar só `frontend/dist` para a imagem Python final.
+
+## Teste de ponta a ponta no celular
+
+- **Resposta não atravessa pergunta:** com `question_id: "*"`, o corretor unia as respostas com um espaço, e "CPU em 100%" + "fica tranquilo" pontuava como CPU tranquila. Agora une por ` . `.
+- **Teclado virtual:** o botão fixo e as abas escondiam o campo em foco quando a tela encolhia. O formulário escuta o `visualViewport` e traz o campo para a área livre.
+- **Rubrica testada com respostas escritas antes de ver os padrões:** as golden answers do próprio autor passam fácil; as de fora mostraram frases naturais que faltavam.

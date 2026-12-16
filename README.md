@@ -81,4 +81,6 @@ scenarios/    cenários em YAML
 docs/         contrato técnico, história, guia de deploy e identidade visual
 ```
 
+Capturas do jogo em celular e desktop: [docs/evidencias](docs/evidencias/README.md).
+
 Documentação de apoio: [docs/CONTRACT.md](docs/CONTRACT.md), [docs/DEPLOY.md](docs/DEPLOY.md), [AGENTS.md](AGENTS.md) e [DIARIO.md](DIARIO.md).
