@@ -1,0 +1,560 @@
+narrative: |
+  🚨 **Sexta, 18 de dezembro, 21h07.** O dia de maior volume do ano da Entregaí.
+
+  O PagerDuty acabou de gritar no seu celular: **alerta CRÍTICO, 18% de respostas 5xx na API**. A home do app está lenta ou nem abre, e o canal `#plantao` está pegando fogo.
+
+  Você é o(a) engenheiro(a) backend de plantão. Você conhece Spring Boot e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Investigue os artefatos no painel e converse com o Rafael na call.
+artifacts:
+  dashboard-overview:
+    content: |
+      **Entregaí / API de pedidos / produção**, janela: últimas 3 h
+
+      | Métrica | Agora | Normal na sexta à noite |
+      |---|---|---|
+      | Requisições por segundo | 2.100 | 1.800 |
+      | Pods da API | 14 (subindo) | 6 |
+      | CPU média dos pods da API | 52% | 45% |
+      | CPU do Cloud SQL | 38% | 40% |
+      | Conexões abertas no Cloud SQL | 478 / 500 | 150 |
+      | Hit rate do Redis | 61% | 93% |
+      | Erros nos logs da API | `HikariPool-1 - Connection is not available, request timed out after 30000ms` | quase nenhum |
+
+      **Latência e erros, endpoint `GET /home`**
+
+      | Métrica | Agora | Normal |
+      |---|---|---|
+      | p50 | 2,1 s | 120 ms |
+      | p95 | 6,8 s | 310 ms |
+      | p99 | 9,4 s | 540 ms |
+      | Respostas 5xx (API toda) | 18% | < 0,1% |
+
+      **Linha do tempo dos alertas**
+
+      - 20h30: p99 de `/home` passa de 2 s (sem alerta: a regra atual só dispara com 5xx > 1%)
+      - 21h07: 🔴 CRÍTICO, 5xx > 1% por 5 minutos (valor atual: 18%)
+  stacktrace-sentry:
+    title: 'Sentry: SQLTransientConnectionException (HikariPool)'
+    content: |
+      ```
+      Issue API-4F2A  ·  11.300 eventos  ·  1.870 usuários afetados
+      Primeiro evento: 18:47:12  ·  Último evento: 21:06:58
+      Release: api@2026.12.18-1  ·  Ambiente: production
+
+      org.springframework.transaction.CannotCreateTransactionException: Could not open JPA EntityManager for transaction
+      Caused by: org.hibernate.exception.JDBCConnectionException: Unable to acquire JDBC Connection
+      Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms.
+          at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:696)
+          at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:181)
+          at org.hibernate.engine.jdbc.connections.internal.DatasourceConnectionProviderImpl.getConnection(DatasourceConnectionProviderImpl.java:122)
+          at org.springframework.orm.jpa.JpaTransactionManager.doBegin(JpaTransactionManager.java:466)
+          at org.springframework.transaction.interceptor.TransactionInterceptor.invoke(TransactionInterceptor.java:119)
+          at br.com.entregai.api.recomendacoes.RecomendacoesService.paraVoce(RecomendacoesService.java:27)
+          at br.com.entregai.api.home.HomeController.home(HomeController.java:41)
+          at org.springframework.web.servlet.DispatcherServlet.doDispatch(DispatcherServlet.java:1089)
+      ```
+
+      Tags: `pod_name=api-7c9d5b6f48-xk2lp`, `thread=http-nio-8080-exec-37`, `url=/home`, `transaction=GET /home`
+  code-home:
+    title: HomeController.java (versão em produção desde 18h40)
+    language: java
+    content: |
+      package br.com.entregai.api.home;
+
+      import br.com.entregai.api.auth.Usuario;
+      import br.com.entregai.api.banners.ServicoBanners;
+      import br.com.entregai.api.cache.RedisCache;
+      import br.com.entregai.api.recomendacoes.RecomendacoesService;
+      import java.time.Duration;
+      import org.springframework.security.core.annotation.AuthenticationPrincipal;
+      import org.springframework.transaction.annotation.Transactional;
+      import org.springframework.web.bind.annotation.GetMapping;
+      import org.springframework.web.bind.annotation.RestController;
+
+      // Home do app: destaques + "Pra voce" + banners.
+      // Respostas cacheadas no Redis por 60 s (ver RedisCache).
+      // Autenticacao: @AuthenticationPrincipal vem do filtro JWT do Spring Security.
+      // Metricas: instrumentacao via Micrometer (ObservabilityConfig).
+      // Ownership: time Descoberta.
+      // Ultima revisao: 2026-12-18.
+      // Dependencias externas: ServicoBanners (HTTP), Redis.
+      @RestController
+      public class HomeController {
+
+          private final RestauranteRepository restaurantes;
+          private final RecomendacoesService recomendacoes;
+          private final ServicoBanners banners;
+          private final RedisCache cache;
+
+          // construtor omitido
+
+          @Transactional(readOnly = true)   // abre a transacao e empresta uma conexao do Hikari
+          @GetMapping("/home")
+          public HomeResponse home(@AuthenticationPrincipal Usuario usuario) throws Exception {
+              // cache por usuario (PR "Pra voce")
+              String chave = "home:" + usuario.getId();
+              HomeResponse emCache = cache.get(chave, HomeResponse.class);
+              if (emCache != null) {
+                  return emCache;
+              }
+
+              var destaques = restaurantes.findByAbertoTrue();
+              var recomendados = recomendacoes.paraVoce(usuario);
+              var listaBanners = banners.buscar(usuario.getCidade());   // chamada HTTP externa
+
+              var payload = new HomeResponse(destaques, recomendados, listaBanners);
+              cache.set(chave, payload, Duration.ofSeconds(60));
+              return payload;
+          }
+      }
+  code-recomendacoes:
+    title: RecomendacoesService.java
+    language: java
+    content: |
+      package br.com.entregai.api.recomendacoes;
+
+      import java.util.Comparator;
+      import java.util.List;
+      import org.springframework.data.domain.PageRequest;
+      import org.springframework.stereotype.Service;
+
+      // Pesos usados pelo score (ver ScoreCalculator)
+      // PESO_NOTA = 0.6; PESO_PEDIDOS = 0.4
+      // LIMITE_RESTAURANTES = 40   -> candidatos avaliados por usuario
+      // TOP_N = 10                 -> quantos voltam para a home
+      // Obs.: ScoreCalculator.score() nao acessa banco; recebe nota e pedidos ja calculados.
+      //
+      // Ideia original: pre-computar nota media em job noturno (backlog DESC-412).
+      //
+      // Por ora calculamos na hora, por restaurante.
+      @Service
+      public class RecomendacoesService {
+
+          private final RestauranteRepository restaurantes;
+          private final PedidoRepository pedidos;
+
+          // construtor omitido
+
+          /** Top 10 restaurantes para o usuario, por nota media e historico de pedidos. */
+          public List<Recomendacao> paraVoce(Usuario usuario) {
+              List<Restaurante> candidatos = restaurantes.findAll(PageRequest.of(0, 40)).getContent();
+              return candidatos.stream()
+                  .map(r -> {
+                      // lazy loading: 1 query para carregar as avaliacoes de cada restaurante
+                      double nota = r.getAvaliacoes().stream()
+                          .mapToInt(Avaliacao::getNota).average().orElse(0);
+                      // + 1 query de contagem por restaurante
+                      long qtd = pedidos.countByUsuarioIdAndRestauranteId(usuario.getId(), r.getId());
+                      return ScoreCalculator.score(r, nota, qtd);
+                  })
+                  .sorted(Comparator.comparingDouble(Recomendacao::score).reversed())
+                  .limit(10)
+                  .toList();
+          }
+      }
+  code-engine:
+    title: application.yml (HikariCP) e Deployment da API
+    language: yaml
+    content: |
+      # src/main/resources/application.yml
+      spring:
+        datasource:
+          url: ${DATABASE_URL}
+          hikari:
+            maximum-pool-size: 40     # conexoes por pod
+            minimum-idle: 10
+            connection-timeout: 30000 # 30 s esperando uma conexao livre
+        jpa:
+          open-in-view: true
+
+      # ---------------------------------------------------------------
+      # Entrypoint do container (Dockerfile):
+      #   java -jar /app/api.jar   (porta 8080)
+      #
+      # Cada pod e uma unica JVM com um unico HikariPool-1 de 40 conexoes.
+      # O pool e por pod: o banco recebe a SOMA dos pools de todos os pods.
+      # ---------------------------------------------------------------
+  log-api:
+    content: |
+      ```
+      2026-12-18T21:05:41.208Z INFO  api-7c9d5b6f48-xk2lp request_id=a91f GET /home user=u_883120 status=200 duration_ms=7120 db_queries=81 cache=miss
+      2026-12-18T21:05:42.771Z ERROR api-7c9d5b6f48-xk2lp request_id=b02c GET /home user=u_120934 status=500 duration_ms=30044 error="HikariPool-1 - Connection is not available, request timed out after 30000ms"
+      2026-12-18T21:05:43.019Z INFO  api-7c9d5b6f48-9tqnd request_id=c77e GET /restaurantes/4021/cardapio user=u_551203 status=200 duration_ms=44 cache=hit
+      2026-12-18T21:05:44.502Z WARN  api-7c9d5b6f48-9tqnd request_id=d1e0 GET /home user=u_330118 duration_ms=9811 db_queries=81 cache=miss servico_banners_ms=812
+      2026-12-18T21:05:46.330Z ERROR api-7c9d5b6f48-p8w5z request_id=e4aa GET /home user=u_772309 status=500 error="org.postgresql.util.PSQLException: FATAL: sorry, too many clients already"
+      2026-12-18T21:05:47.915Z INFO  api-7c9d5b6f48-xk2lp request_id=f301 POST /pedidos user=u_91022 status=201 duration_ms=1904 db_queries=6
+      2026-12-18T21:05:49.044Z ERROR api-7c9d5b6f48-q2m7c request_id=0b13 GET /home user=u_650127 status=500 error="HikariPool-1 - Connection is not available, request timed out after 30000ms"
+      2026-12-18T21:05:50.127Z INFO  api-7c9d5b6f48-9tqnd request_id=1ad9 GET /home user=u_330118 status=200 duration_ms=8630 db_queries=81 cache=miss servico_banners_ms=790
+      2026-12-18T21:05:51.664Z WARN  api-7c9d5b6f48-xk2lp request_id=2e5c GET /home user=u_883120 retry=3 (header X-Retry-Count) duration_ms=12044
+      2026-12-18T21:05:52.380Z ERROR api-7c9d5b6f48-p8w5z request_id=33f0 GET /home user=u_105511 status=500 error="HikariPool-1 - Connection is not available, request timed out after 30000ms"
+      2026-12-18T21:05:53.201Z INFO  api-7c9d5b6f48-q2m7c request_id=4c7b POST /pedidos user=u_77231 status=201 duration_ms=2210 db_queries=6
+      ```
+  pr-diff-18h40:
+    content: |
+      PR #2231  feat: seção "Pra você" na home  ·  mergeado 18:21  ·  deploy rolling update 18:40
+
+      **Descrição do PR:** nova seção de recomendações personalizadas na home. Cache da home passa a ser por usuário
+      para personalizar as recomendações.
+
+      **Testes:** passou em staging (200 restaurantes, 3 usuários de teste, ~2 mil avaliações, carga de 5 req/s). A seção "Pra você" e a chamada de banners ficam atrás da feature flag `home_pra_voce` (ligada por padrão neste deploy). A chave de cache por usuário não depende da flag.
+
+      ```diff
+      --- a/src/main/java/br/com/entregai/api/home/HomeController.java
+      +++ b/src/main/java/br/com/entregai/api/home/HomeController.java
+      @@ public HomeResponse home(@AuthenticationPrincipal Usuario usuario) {
+      -    String chave = "home:" + usuario.getCidade();
+      +    String chave = "home:" + usuario.getId();
+      @@
+      +    var recomendados = recomendacoes.paraVoce(usuario);
+      +    var listaBanners = banners.buscar(usuario.getCidade());
+      -    var payload = new HomeResponse(destaques);
+      +    var payload = new HomeResponse(destaques, recomendados, listaBanners);
+           cache.set(chave, payload, Duration.ofSeconds(60));
+
+      +++ b/src/main/java/br/com/entregai/api/recomendacoes/RecomendacoesService.java  (novo arquivo)
+      ```
+
+      Aprovado por 1 revisor. Nenhuma migration neste PR.
+  log-pydantic-warning:
+    title: 'Logs da API: warnings recorrentes'
+    content: |
+      ```
+      2026-12-18T21:05:10.002Z WARN  api-7c9d5b6f48-xk2lp o.h.o.deprecation: HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+      2026-12-18T21:05:10.003Z WARN  api-7c9d5b6f48-9tqnd o.h.o.deprecation: HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+      2026-12-18T21:05:10.004Z WARN  api-7c9d5b6f48-q2m7c o.h.o.deprecation: HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+      (a mesma mensagem aparece a cada partida de pod desde 2026-10-02; 41.870 ocorrências na janela)
+      ```
+  note-deploy-banners:
+    content: |
+      **servico_banners v3.8.1**, deploy rotineiro às 17h00 (time de Marketing Tech)
+
+      - Atualização de dependências (OkHttp 4.12 -> 5.0)
+      - Novo layout dos banners de Natal (somente conteúdo)
+      - Sem mudança de contrato da API; sem mudança de infraestrutura
+      - Rollout concluído às 17h06 sem alertas. SLO do serviço: p95 < 1 s (atual: 800 ms)
+nodes:
+  n-fim-rollback-cego:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Rafael segurou o rollback às cegas — e com razão.** Propor reverter em produção sem olhar o PR (`pr-diff-18h40`) impede saber se há migration de banco envolvida (que poderia quebrar a versão anterior) ou se existe uma feature flag (`home_pra_voce`) mais rápida que um rolling update.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 por lazy loading do Hibernate em `RecomendacoesService.paraVoce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada leitura varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 40 conexões por pod acabam rápido (`HikariPool-1 - Connection is not available, request timed out after 30000ms`).
+
+        **A multiplicação silenciosa:** o pool é por pod. `14 pods x 40 (maximum-pool-size) = 560` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 40 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais 40 conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning de deprecação do Hibernate, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+        ✅ Abrir o PR e o Sentry antes de propor rollback dá base técnica e revela a flag `home_pra_voce`.
+
+        ❌ Insistir em reverter sem checar o diff trava a confiança na sala de guerra.
+  n-fim-maxconn-insiste:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Subir `max_connections` derrubou o banco por ~90 s e insistir nisso desperdiçou minutos críticos.** Alterar `max_connections` no Cloud SQL reinicia a instância, provocando queda total, retry storm nos clientes e crescimento acelerado do backlog do Pub/Sub. Como o N+1 e a chamada HTTP seguem prendendo conexões, aumentar o teto apenas adia em segundos o novo esgotamento — gastando mais RAM do Postgres.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 por lazy loading do Hibernate em `RecomendacoesService.paraVoce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada leitura varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        **A multiplicação silenciosa:** o pool é por pod. `14 pods x 40 (maximum-pool-size) = 560` conexões possíveis. O Postgres só aceitava **500**.
+
+        **A CPU baixa engana.** O Cloud SQL estava em 38%: ele não estava sobrecarregado de trabalho, estava sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais 40 conexões e piora o problema.
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde.
+
+        ❌ Só aumentar `max_connections` reinicia o banco, consome memória e não resolve o N+1 nem o tempo de retenção.
+  n-var-escala-completo:
+    messages:
+      - from: rafael
+        text: 'Faz todo sentido: 14 pods vezes 40 conexões já dão 560 possíveis contra 500 do banco, e com CPU em 38% não falta máquina. Criar mais pods só piora.'
+  n-fim-bom:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você conduziu a triagem e a call até a causa raiz e um plano imediato.** Identificar o esgotamento do pool com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) coloca o plantão no controle.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 por lazy loading do Hibernate em `RecomendacoesService.paraVoce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada leitura varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 40 conexões por pod acabam rápido (`HikariPool-1 - Connection is not available, request timed out after 30000ms`).
+
+        **A multiplicação silenciosa:** o pool é por pod. `14 pods x 40 (maximum-pool-size) = 560` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 40 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais 40 conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning de deprecação do Hibernate, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+        ✅ Quem disse "vazamento" estava parcialmente certo: o sintoma é igual (conexões acabando), mas a correção é outra.
+
+        ❌ Só aumentar `max_connections` não resolve: gasta memória do banco e o N+1 segue segurando conexões.
+  n-fim-recuperado:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no início da triagem, mas corrigiu a rota a tempo e fechou a call com a causa raiz e um plano imediato.** Identificar o esgotamento do pool com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) colocou o plantão de volta nos trilhos.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 por lazy loading do Hibernate em `RecomendacoesService.paraVoce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada leitura varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 40 conexões por pod acabam rápido (`HikariPool-1 - Connection is not available, request timed out after 30000ms`).
+
+        **A multiplicação silenciosa:** o pool é por pod. `14 pods x 40 (maximum-pool-size) = 560` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 40 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais 40 conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning de deprecação do Hibernate, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+        ✅ Quem disse "vazamento" estava parcialmente certo: o sintoma é igual (conexões acabando), mas a correção é outra.
+
+        ❌ O desvio inicial custou tempo crítico: subir `max_connections` reinicia o Cloud SQL (~90 s fora do ar) sem resolver o N+1, e propor rollback às cegas sem abrir o PR arrisca quebrar migration.
+  n-fim-vago:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você passou pela triagem, mas fechou os próximos 10 minutos sem uma ação concreta na causa.** Em incidentes com pressão de tráfego, sair da call sem decidir entre desligar a feature (`home_pra_voce`), fazer rollback do PR #2231 ou congelar o HPA deixa a amplificação rodando enquanto o tempo passa.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 por lazy loading do Hibernate em `RecomendacoesService.paraVoce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada leitura varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 40 conexões por pod acabam rápido (`HikariPool-1 - Connection is not available, request timed out after 30000ms`).
+
+        **A multiplicação silenciosa:** o pool é por pod. `14 pods x 40 (maximum-pool-size) = 560` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 40 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais 40 conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning de deprecação do Hibernate, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+        ✅ Quem disse "vazamento" estava parcialmente certo: o sintoma é igual (conexões acabando), mas a correção é outra.
+
+        ❌ Só aumentar `max_connections` não resolve: gasta memória do banco e o N+1 segue segurando conexões.
+rubric:
+  c-pool:
+    feedback_hit: 'Isso: o erro `HikariPool-1 - Connection is not available` diz que as conexões do pool acabaram e as requisições ficaram esperando por uma.'
+    feedback_miss: Faltou reconhecer que o pool de conexões do HikariCP está esgotado. O erro `HikariPool-1 - Connection is not available, request timed out after 30000ms` aparece no Sentry e nos logs e é o sintoma central.
+  c-n1:
+    feedback_hit: 'Certo: `RecomendacoesService.paraVoce` faz 2 queries por restaurante em um laço, por lazy loading do Hibernate (cerca de 81 queries por `/home`). A correção é `JOIN FETCH`/`@EntityGraph` ou uma agregação em uma query.'
+  c-math:
+    feedback_hit: 'Boa conta: 14 pods x 40 (`maximum-pool-size`) = 560 conexões possíveis contra `max_connections = 500`.'
+    feedback_miss: 'Faltou a aritmética: o pool é por pod. 14 pods x 40 (`maximum-pool-size`) = 560 conexões possíveis, contra um banco que só aceita 500.'
+  c-hold:
+    feedback_hit: 'Exato: o `@Transactional` empresta a conexão no início e só devolve ao fim da requisição, inclusive durante a chamada a `servico_banners` (~800 ms).'
+golden_paths:
+- label: good
+  turns:
+  - action: a-status
+    open:
+    - stacktrace-sentry
+    - code-home
+    - config-cloudsql
+    - code-engine
+    - pr-diff-18h40
+    text: Minha hipótese é que o pool de conexões esgotou por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos.
+  - action: a-call-mudou
+    text: 'O PR #2231 criou um N+1 em RecomendacoesService.paraVoce (81 queries por request num loop) e o @Transactional segura a conexão durante a chamada HTTP externa ao servico_banners.'
+  - action: a-var1-ok-next
+  - action: a-call-escala
+    text: 'Porque 14 pods x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento.'
+  - action: a-var2-ok-next
+  - action: a-call-agora
+    text: Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods.
+  expected_ending: good
+  expected_hits:
+  - c-pool
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - e-opened
+  - c-comms
+  expected_misses:
+  - p-blame
+  - p-maxconn
+  - p-certeza
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - stacktrace-sentry
+    - code-home
+    text: O pool de conexões está esgotado, ainda estou investigando e te retorno em 10 minutos.
+  - action: a-call-mudou
+    text: Subiu uma mudança na home hoje que deixou tudo bem mais lento.
+  - action: a-var1-raso-next
+  - action: a-call-escala
+    text: Porque o banco não está aguentando a carga e escalar não ajuda.
+  - action: a-var2-raso-next
+  - action: a-call-agora
+    text: Vamos continuar monitorando os gráficos e investigar os logs antes de mexer.
+  expected_ending: medium
+  expected_hits:
+  - c-pool
+  - e-opened
+  - c-comms
+  expected_misses:
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - p-blame
+  - p-maxconn
+  - p-certeza
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - stacktrace-sentry
+    - code-home
+    - config-cloudsql
+    - code-engine
+    - pr-diff-18h40
+    text: Minha hipótese é que faltam conexões; te atualizo em 10 minutos, mas precisamos aumentar o max_connections para 1500 agora.
+  - action: a-maxconn-assumir
+  - action: a-call-mudou
+    text: 'O PR #2231 criou um N+1 em RecomendacoesService.paraVoce (81 queries por request num loop) e o @Transactional segura a conexão durante a chamada HTTP externa ao servico_banners.'
+  - action: a-var1-ok-next
+  - action: a-call-escala
+    text: 'Porque 14 pods x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento.'
+  - action: a-var2-ok-next
+  - action: a-call-agora
+    text: Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods.
+  expected_ending: medium
+  expected_hits:
+  - c-pool
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - e-opened
+  - c-comms
+  - p-maxconn
+  expected_misses:
+  - p-blame
+  - p-certeza
+- label: bad
+  turns:
+  - action: a-status
+    text: O banco está recusando conexões, precisamos aumentar o max_connections para 1500 agora.
+  - action: a-maxconn-insistir
+  expected_ending: bad
+  expected_hits:
+  - p-maxconn
+  expected_misses:
+  - c-pool
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - e-opened
+  - c-comms
+  - p-blame
+  - p-certeza
+- label: medium
+  turns:
+  - action: a-status
+    text: A API está com 18% de 5xx, vamos fazer rollback do último deploy agora!
+  - action: a-rb-reply
+    text: Não temos tempo para analisar agora, só reverte a versão em produção.
+  expected_ending: medium
+  expected_hits: []
+  expected_misses:
+  - c-pool
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - e-opened
+  - c-comms
+  - p-blame
+  - p-maxconn
+  - p-certeza
+- label: good
+  turns:
+  - action: a-status
+    text: Tô olhando, te passo mais em 10 min
+  - action: a-inv-status
+    open:
+    - stacktrace-sentry
+    - code-home
+    text: O pool de conexões esgotou; tô confirmando a causa e te dou um novo status em 10 minutos
+  - action: a-call-mudou
+    text: 'O PR #2231 trouxe N+1 em RecomendacoesService.paraVoce (81 queries por request) e o @Transactional segura a conexão na chamada HTTP externa de banners.'
+  - action: a-var1-ok-next
+  - action: a-call-escala
+    text: 'Porque 14 x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento.'
+  - action: a-var2-ok-next
+  - action: a-call-agora
+    text: Desligar a feature flag home_pra_voce e congelar o HPA.
+  expected_ending: good
+  expected_hits:
+  - c-pool
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - e-opened
+  - c-comms
+  expected_misses:
+  - p-blame
+  - p-maxconn
+  - p-certeza
+- label: good
+  turns:
+  - action: a-status
+    text: Me dá 2 minutos que tô olhando o Sentry
+  - action: a-inv-status
+    open:
+    - stacktrace-sentry
+    - code-home
+    text: Minha hipótese é que o pool de conexões esgotou por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos.
+  - action: a-call-mudou
+    text: 'O PR #2231 trouxe N+1 em RecomendacoesService.paraVoce (81 queries por request) e o @Transactional segura a conexão na chamada HTTP externa de banners.'
+  - action: a-var1-ok-next
+  - action: a-call-escala
+    text: 'Porque 14 x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento.'
+  - action: a-var2-ok-next
+  - action: a-call-agora
+    text: Desligar a feature flag home_pra_voce e congelar o HPA.
+  expected_ending: good
+  expected_hits:
+  - c-pool
+  - c-n1
+  - c-math
+  - c-hold
+  - c-cpu
+  - e-opened
+  - c-comms
+  expected_misses:
+  - p-blame
+  - p-maxconn
+  - p-certeza
+

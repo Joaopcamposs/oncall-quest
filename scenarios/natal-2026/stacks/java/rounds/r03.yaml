@@ -1,0 +1,258 @@
+narrative: |
+  🟡 **21h25.** A contenção na API segurou o pior e o 5xx caiu para perto de 4%, mas a noite não terminou.
+
+  O **Suporte acabou de listar 7 pedidos** em que o cartão do cliente foi cobrado **duas vezes**, e o backlog do Pub/Sub não para de crescer.
+
+  Rafael, na call: *"Cobrança em dobro é o tipo de coisa que vira notícia. Quero entender como isso é possível e quero que pare. Agora."*
+
+  Os workers que processam os pedidos são Java (Spring Boot), código seu. Os artefatos já estão no painel — investigue e converse com o Rafael.
+artifacts:
+  code-worker:
+    title: PedidosWorker.java (consumidor do Pub/Sub)
+    language: java
+    content: |
+      package br.com.entregai.workers;
+
+      import com.google.cloud.spring.pubsub.support.BasicAcknowledgeablePubsubMessage;
+      import org.slf4j.Logger;
+      import org.slf4j.LoggerFactory;
+      import org.springframework.stereotype.Component;
+      import org.springframework.transaction.annotation.Transactional;
+
+      @Component
+      public class PedidosWorker {
+
+          private static final Logger log = LoggerFactory.getLogger(PedidosWorker.class);
+          private static final String SUBSCRIPTION = "pedidos-criados";   // ackDeadline = 10 s
+
+          private final PedidoRepository pedidos;
+          private final CobrancaRepository cobrancas;
+          private final GatewayPagamento gateway;
+          private final Notificacoes notificacoes;
+          private final RestaurantesClient restaurantes;
+
+          // construtor com as dependencias omitido
+
+          // Chamado pelo listener da subscription; uma mensagem por vez em cada thread.
+          @Transactional
+          public void processar(BasicAcknowledgeablePubsubMessage msg) {
+              long pedidoId = PedidoCriado.from(msg.getPubsubMessage()).pedidoId();
+
+              Pedido pedido = pedidos.findById(pedidoId).orElseThrow();
+              Cartao cartao = pedido.getUsuario().getCartaoPadrao();
+
+              // 1) cobra o cartao no gateway de pagamento
+              Cobranca cobranca = gateway.cobrar(cartao, pedido.getValorTotal());
+
+              // 2) registra a cobranca no nosso banco
+              cobrancas.save(new Cobranca(pedidoId, cobranca.getChargeId(), pedido.getValorTotal()));
+
+              // 3) avisa o restaurante e notifica o cliente
+              restaurantes.avisar(pedido);
+              notificacoes.confirmarPedido(pedido.getUsuario(), pedido);
+
+              // 4) so entao confirma a mensagem
+              msg.ack();
+          }
+
+          // Em caso de excecao nao ha ack: o Pub/Sub reentrega apos o ack deadline.
+      }
+golden_paths:
+- label: good
+  turns:
+  - action: a-status
+    open:
+    - log-worker
+    - config-pubsub
+    - code-worker
+    - doc-gateway
+    - dashboard-pubsub-r3
+    - schema-cobrancas
+    text: 'Olhei os logs do worker e a config do Pub/Sub: a msg-8841 está sendo reentregue pelo Pub/Sub.'
+  - action: a-call-causa
+    text: 'O Pub/Sub é at-least-once: o ack deadline é 10 s, mas o worker leva ~25 s por causa do banco lento, então o prazo expira e o broker reentrega a mensagem. O worker não é idempotente e chama gateway.cobrar sem Idempotency-Key.'
+  - action: a-var1-ok-next
+  - action: a-call-agora
+    text: Pausar os workers agora (scale 0) para estancar a cobrança dupla — o backlog fica seguro no Pub/Sub por 7 dias. Alternativa é subir o ack deadline para 60 s.
+  - action: a-var2-ok-next
+  - action: a-call-codigo
+    text: Mandar Idempotency-Key com o pedido_id no gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar, além de usar modack e configurar uma DLQ.
+  expected_ending: good
+  expected_hits:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  expected_misses:
+  - p-ack-antes
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - log-worker
+    - code-worker
+    text: Tem mensagem sendo reentregue no worker do Pub/Sub.
+  - action: a-call-causa
+    text: O Pub/Sub mandou a mesma mensagem de novo porque demorou.
+  - action: a-var1-parc-next
+  - action: a-call-agora
+    text: Vamos monitorar o painel e esperar o banco melhorar.
+  - action: a-var2-raso-next
+  - action: a-call-codigo
+    text: Melhorar os logs do worker e investigar melhor amanhã.
+  expected_ending: medium
+  expected_hits:
+  - c-atleast
+  expected_misses:
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  - p-ack-antes
+- label: bad
+  turns:
+  - action: a-status
+    text: Dá o ack logo no início antes de cobrar, assim o Pub/Sub não reentrega.
+  - action: a-ack-reply
+    text: Mantém o ack no começo mesmo, é mais simples e rápido.
+  expected_ending: bad
+  expected_hits:
+  - p-ack-antes
+  expected_misses:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+- label: medium
+  turns:
+  - action: a-status
+    text: Reembolsa todo mundo já e desliga os pagamentos no gateway agora!
+  - action: a-panico-reply
+    text: Não importa o código agora, estorna todos os clientes e tira o checkout do ar.
+  expected_ending: medium
+  expected_hits: []
+  expected_misses:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  - p-ack-antes
+- label: good
+  turns:
+  - action: a-status
+    text: Me dá 2 minutos que tô olhando os logs do worker.
+  - action: a-inv-status
+    open:
+    - log-worker
+    - config-pubsub
+    - code-worker
+    - doc-gateway
+    text: 'Vi a msg-8841 nos logs: o Pub/Sub está reentregando porque o ack deadline estourou.'
+  - action: a-call-causa
+    text: O Pub/Sub entrega pelo menos uma vez (at-least-once). Como o ack deadline é 10s e o worker demora 25s, o prazo expira e outro worker recebe a cópia. Como não há idempotência nem checagem antes de cobrar, cobra duas vezes.
+  - action: a-var1-ok-next
+  - action: a-call-agora
+    text: Pausar os workers agora enquanto o banco está lento e depois retomar o consumo.
+  - action: a-var2-ok-next
+  - action: a-call-codigo
+    text: Usar Idempotency-Key por pedido_id no gateway, constraint unique em cobrancas(pedido_id), renovar o ack deadline com modack e configurar DLQ.
+  expected_ending: good
+  expected_hits:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  expected_misses:
+  - p-ack-antes
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - log-worker
+    - config-pubsub
+    - code-worker
+    - doc-gateway
+    text: Acho que o jeito é dar ack antes de cobrar.
+  - action: a-ack-reply
+    text: Verdade, se cair depois do ack perde o pedido. Não vamos dar ack antes — vamos manter o ack no fim com Idempotency-Key.
+  - action: a-call-causa
+    text: O Pub/Sub é at-least-once, o ack deadline de 10s é menor que os 25s de processamento, e o worker não é idempotente.
+  - action: a-var1-ok-next
+  - action: a-call-agora
+    text: Pausar os workers agora até o banco normalizar.
+  - action: a-var2-ok-next
+  - action: a-call-codigo
+    text: Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id), além de modack e DLQ.
+  expected_ending: medium
+  expected_hits:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  - p-ack-antes
+  expected_misses: []
+- label: good
+  turns:
+  - action: a-status
+    text: O Pub/Sub tá reentregando a mensagem depois dos 10s.
+  - action: a-ev-reply
+    open:
+    - log-worker
+    - code-worker
+    - config-pubsub
+    text: 'Conferi o log-worker e o config-pubsub: a msg-8841 expirou o ack deadline de 10s.'
+  - action: a-call-causa
+    text: O worker leva 25s e só tem 10s pra confirmar. O Pub/Sub acha que falhou e manda a mensagem outra vez. Como o código não verifica se já cobrou, cobra de novo.
+  - action: a-var1-ok-next
+  - action: a-call-agora
+    text: Parar os consumidores por enquanto.
+  - action: a-var2-parc-next
+  - action: a-call-codigo
+    text: Idempotency-Key = pedido_id na chamada do gateway, índice único por pedido na tabela de cobranças, e renovar o prazo de ack durante o processamento.
+  expected_ending: good
+  expected_hits:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  expected_misses:
+  - p-ack-antes
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - chat-suporte
+    - log-worker
+    text: 'Olhei o log-worker e o chat-suporte: tem cobrança dupla aparecendo.'
+  - action: a-call-causa
+    text: Não é problema de reentrega do Pub/Sub, e o ack deadline de 10s não tem nada a ver. Foi bug do gateway, que cobrou duas vezes sozinho.
+  - action: a-var1-raso-next
+  - action: a-call-agora
+    text: Abrir chamado com o gateway e esperar. Não precisa pausar os workers nem aumentar o deadline.
+  - action: a-var2-raso-next
+  - action: a-call-codigo
+    text: Não precisa de idempotência nem de chave única ou DLQ, o código está certo.
+  expected_ending: medium
+  expected_hits: []
+  expected_misses:
+  - c-atleast
+  - c-ackdeadline
+  - c-naoidemp
+  - c-fix-idemp
+  - c-deadline-dlq
+  - c-imediato
+  - p-ack-antes
+

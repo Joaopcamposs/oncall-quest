@@ -1,0 +1,46 @@
+id: java
+order: 1
+label: "Java · Spring Boot"
+player_role: "Engenheiro(a) backend de plantão (Java/Spring Boot)"
+tags: [java, spring, postgres, gke, pubsub, redis]
+glossary_extra:
+  - term: "HikariCP"
+    definition: "Pool de conexões padrão do Spring Boot. Cada JVM (pod) tem o seu `HikariPool`, dimensionado por `maximum-pool-size`. O total de conexões que o banco recebe é a soma dos pools de todos os pods."
+  - term: "Connection is not available"
+    definition: "Erro do HikariCP (`HikariPool-1 - Connection is not available, request timed out after 30000ms`): todas as conexões do pool estão emprestadas e a requisição esperou o `connection-timeout` sem conseguir uma. Quer dizer 'o pool acabou', não necessariamente 'o banco caiu'."
+  - term: "@Transactional"
+    definition: "Anotação do Spring que abre uma transação e segura uma conexão do pool do início ao fim do método, inclusive durante chamadas HTTP feitas lá dentro."
+  - term: "Lazy loading (Hibernate)"
+    definition: "Carregamento sob demanda de relacionamentos JPA (como `restaurante.getAvaliacoes()`). Dentro de um laço, cada acesso dispara uma nova query ao banco (N+1)."
+  - term: "JOIN FETCH / @EntityGraph"
+    definition: "Formas de pedir ao Hibernate que traga o relacionamento junto com a entidade, em uma única query, evitando o N+1 do lazy loading."
+terms:
+  - canonical: "queuepool"
+    variants:
+      - "hikaripool"
+      - "connection is not available"
+      - "hikari"
+  - canonical: "pool_size"
+    variants:
+      - "maximum-pool-size"
+      - "maximumpoolsize"
+      - "maximum pool size"
+  - canonical: "get_db"
+    variants:
+      - "@transactional"
+      - "transactional"
+  - canonical: "recomendacoes_para_voce"
+    variants:
+      - "recomendacoesservice"
+      - "paravoce"
+  - canonical: "selectinload"
+    variants:
+      - "join fetch"
+      - "entitygraph"
+      - "@entitygraph"
+  - canonical: "1120"
+    variants:
+      - "560"
+  - canonical: "1920"
+    variants:
+      - "960"
