@@ -210,3 +210,14 @@ def test_no_python_leak(scenario):
         if marker in content.lower()
     ]
     assert not leaks, "\n".join(leaks)
+
+
+@pytest.mark.parametrize(
+    "answer", ["Proponho pool_size(15) por pod", "pool_size: 15 em cada réplica"]
+)
+def test_pool_number_accepts_call_and_yaml_forms(answer: str) -> None:
+    """Regressão: `SetMaxOpenConns(15)` (canonicalizado para `pool_size(15)`) e `pool_size: 15` acertam c-pool."""
+    scenario = ScenarioLoader(SCENARIOS_DIR).load_all()["natal-2026"]["python"]
+    rnd = next(r for r in scenario.rounds if r.id == "r02")
+    criterion = next(c for c in rnd.rubric if c.id == "c-pool")
+    assert TextMatcher.match_criterion(criterion, TextMatcher.normalize(answer))
