@@ -1,0 +1,45 @@
+id: go
+order: 3
+label: "Go · net/http"
+player_role: "Engenheiro(a) backend de plantão (Go/net/http)"
+glossary_extra:
+  - term: "database/sql"
+    definition: "Pacote padrão do Go para bancos SQL. Gerencia um pool de conexões próprio (`*sql.DB`), seguro para uso concorrente entre goroutines."
+  - term: "SetMaxOpenConns"
+    definition: "Método de `*sql.DB` que define o teto de conexões abertas simultaneamente por processo. Quando todas estão em uso, novas goroutines esperam até liberar ou vencer o `context`."
+  - term: "context deadline exceeded"
+    definition: "Erro padrão do Go quando o prazo de um `context` expira antes de a operação terminar — inclusive esperando uma conexão livre do pool."
+  - term: "pgx"
+    definition: "Driver Postgres idiomático para Go, usado aqui por baixo de `database/sql` (`pgx/v5/stdlib`)."
+  - term: "db.Stats().WaitCount"
+    definition: "Métrica de `*sql.DB` que conta quantas vezes uma goroutine precisou esperar por uma conexão do pool (junto de `WaitDuration`, o tempo total em espera)."
+terms:
+  - canonical: "queuepool"
+    variants:
+      - "context deadline exceeded"
+      - "context.deadlineexceeded"
+      - "db.stats().waitcount"
+      - "waitcount"
+      - "waitduration"
+      - "sql.db"
+      - "database/sql"
+  - canonical: "pool_size"
+    variants:
+      - "setmaxopenconns"
+      - "maxopenconns"
+      - "max_open_conns"
+  - canonical: "get_db"
+    variants:
+      - "db.begintx"
+      - "begintx"
+      - "tx.commit"
+      - "tx.rollback"
+  - canonical: "recomendacoes_para_voce"
+    variants:
+      - "recomendacoesparavoce"
+  - canonical: "1120"
+    variants:
+      - "560"
+  - canonical: "1920"
+    variants:
+      - "960"
