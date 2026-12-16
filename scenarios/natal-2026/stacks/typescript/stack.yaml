@@ -1,0 +1,28 @@
+id: typescript
+order: 2
+label: "TypeScript · NestJS"
+player_role: "Engenheiro(a) backend de plantão (TypeScript/NestJS)"
+glossary_extra:
+  - term: "Prisma P2024"
+    definition: "Erro do Prisma (`P2024: Timed out fetching a new connection from the connection pool`): todas as conexões do pool (`connection_limit`) estão emprestadas e a requisição esperou o `pool_timeout` sem conseguir uma. Quer dizer 'o pool acabou', não necessariamente 'o banco caiu'."
+  - term: "Prisma $transaction"
+    definition: "Método que abre uma transação interativa: a conexão fica presa ao callback `async (tx) => ...` do começo ao fim, inclusive se houver chamada HTTP externa no meio. Enquanto não termina, ninguém mais usa aquela conexão do pool."
+  - term: "Node.js Cluster"
+    definition: "Módulo que sobe vários processos Node.js no mesmo pod para aproveitar mais de um núcleo de CPU. Cada processo cria o seu próprio `PrismaClient`, então cada um tem o seu próprio pool de conexões."
+  - term: "ioredis"
+    definition: "Cliente Redis para Node.js/TypeScript que a API usa para ler e gravar as chaves de cache no Memorystore."
+  - term: "@google-cloud/pubsub"
+    definition: "Biblioteca oficial do Pub/Sub para Node.js. O worker recebe a mensagem num `subscription.on('message')` e só deve chamar `message.ack()` depois de terminar o processamento; sem o ack, o Pub/Sub reentrega."
+terms:
+  - canonical: "queuepool"
+    variants: ["p2024", "timed out fetching a new connection", "prisma pool", "pool do prisma"]
+  - canonical: "pool_size"
+    variants: ["connection_limit", "connection limit"]
+  - canonical: "get_db"
+    variants: ["prisma.$transaction", "$transaction", "transacao interativa"]
+  - canonical: "recomendacoes_para_voce"
+    variants: ["recomendarparavoce", "recomendacoesservice"]
+  - canonical: "query"
+    variants: ["findmany", "prisma.findmany", "aggregate"]
+  - canonical: "worker"
+    variants: ["processo do cluster", "processos do cluster", "processos node", "processo node"]
