@@ -1,0 +1,177 @@
+"""Leitura e validação dos cenários: conteúdo inválido impede a aplicação de subir."""
+
+import re
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, ValidationError
+
+from oncall.domain.scenario import CriterionKind, Round, Scenario, ScenarioMeta
+from oncall.services.scorer import is_regex
+
+
+class ScenarioError(Exception):
+    """Conteúdo de cenário inválido; a mensagem diz o arquivo e o que corrigir."""
+
+
+def validate_round(round: Round, where: str) -> list[str]:
+    """Confere as referências internas de uma rodada e devolve os problemas encontrados."""
+    errors: list[str] = []
+
+    def dupes(ids: list[str], what: str) -> None:
+        seen: set[str] = set()
+        for item in ids:
+            if item in seen:
+                errors.append(f"{where}: {what} duplicado '{item}'")
+            seen.add(item)
+
+    dupes([a.id for a in round.artifacts], "artefato")
+    dupes([q.id for q in round.questions], "pergunta")
+    dupes([c.id for c in round.rubric], "critério")
+
+    artifact_ids = {a.id for a in round.artifacts}
+    question_ids = {q.id for q in round.questions}
+    criterion_ids = {c.id for c in round.rubric}
+
+    for criterion in round.rubric:
+        if criterion.question_id not in (None, "*") and criterion.question_id not in question_ids:
+            errors.append(
+                f"{where}: critério '{criterion.id}' usa question_id inexistente "
+                f"'{criterion.question_id}'"
+            )
+        if criterion.kind == CriterionKind.EVIDENCE:
+            if not criterion.requires_artifacts_opened:
+                errors.append(
+                    f"{where}: critério evidence '{criterion.id}' sem requires_artifacts_opened"
+                )
+            for artifact in criterion.requires_artifacts_opened:
+                if artifact not in artifact_ids:
+                    errors.append(
+                        f"{where}: critério '{criterion.id}' exige artefato inexistente "
+                        f"'{artifact}'"
+                    )
+        else:
+            if not criterion.match:
+                errors.append(f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match")
+            for group in criterion.match:
+                if not group:
+                    errors.append(f"{where}: critério '{criterion.id}' tem grupo de match vazio")
+                for alternative in group:
+                    if is_regex(alternative):
+                        try:
+                            re.compile(alternative[1:-1])
+                        except re.error as exc:
+                            errors.append(
+                                f"{where}: critério '{criterion.id}' regex inválida "
+                                f"{alternative!r}: {exc}"
+                            )
+        if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
+            errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
+        if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
+            errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
+
+    for golden in round.golden_answers:
+        for question_id in golden.answers:
+            if question_id not in question_ids:
+                errors.append(
+                    f"{where}: golden '{golden.label}' responde pergunta inexistente "
+                    f"'{question_id}'"
+                )
+        for criterion_id in golden.expected_hits + golden.expected_misses:
+            if criterion_id not in criterion_ids:
+                errors.append(
+                    f"{where}: golden '{golden.label}' cita critério inexistente '{criterion_id}'"
+                )
+        for artifact in golden.opened_artifacts:
+            if artifact not in artifact_ids:
+                errors.append(
+                    f"{where}: golden '{golden.label}' cita artefato inexistente '{artifact}'"
+                )
+    return errors
+
+
+def validate_scenario_ids(scenario_id: str, rounds: list[Round]) -> list[str]:
+    """Confere o que vale para o cenário inteiro: ids de artefato, de rodada e `order` únicos."""
+    errors: list[str] = []
+    seen_artifacts: set[str] = set()
+    seen_ids: set[str] = set()
+    seen_orders: set[int] = set()
+    for round in rounds:
+        for artifact in round.artifacts:
+            if artifact.id in seen_artifacts:
+                errors.append(
+                    f"{scenario_id}: artefato '{artifact.id}' repetido entre rodadas "
+                    "(ids são globais)"
+                )
+            seen_artifacts.add(artifact.id)
+        if round.id in seen_ids:
+            errors.append(f"{scenario_id}: id de rodada duplicado '{round.id}'")
+        if round.order in seen_orders:
+            errors.append(f"{scenario_id}: order de rodada duplicado {round.order}")
+        seen_ids.add(round.id)
+        seen_orders.add(round.order)
+    return errors
+
+
+class ScenarioLoader:
+    """Lê `<root>/<id>/scenario.yaml` e `rounds/*.yaml` e entrega cenários validados."""
+
+    def __init__(self, root: Path) -> None:
+        """Guarda a pasta dos cenários, relativa ao diretório de execução."""
+        self.root = root
+
+    def load_all(self) -> dict[str, Scenario]:
+        """Carrega todos os cenários da pasta; pasta inexistente significa nenhum cenário."""
+        if not self.root.is_dir():
+            return {}
+        directories = sorted(
+            p for p in self.root.iterdir() if p.is_dir() and (p / "scenario.yaml").exists()
+        )
+        scenarios = [self.load(d.name) for d in directories]
+        return {s.id: s for s in scenarios}
+
+    def load(self, name: str) -> Scenario:
+        """Carrega e valida um cenário; qualquer problema vira `ScenarioError`."""
+        directory = self.root / name
+        meta_path = directory / "scenario.yaml"
+        if not meta_path.is_file():
+            raise ScenarioError(f"{directory}: scenario.yaml não encontrado")
+        meta = self._parse(ScenarioMeta, self._read_yaml(meta_path), meta_path)
+        if meta.id != directory.name:
+            raise ScenarioError(
+                f"{meta_path}: id '{meta.id}' difere do diretório '{directory.name}'"
+            )
+
+        round_files = sorted((directory / "rounds").glob("*.y*ml"))
+        if not round_files:
+            raise ScenarioError(f"{directory}: nenhuma rodada em rounds/")
+        rounds: list[Round] = []
+        errors: list[str] = []
+        for path in round_files:
+            round = self._parse(Round, self._read_yaml(path), path)
+            errors += validate_round(round, f"{meta.id}/{path.name}")
+            rounds.append(round)
+        rounds.sort(key=lambda r: r.order)
+        errors += validate_scenario_ids(meta.id, rounds)
+        if errors:
+            raise ScenarioError("Cenário inválido:\n  - " + "\n  - ".join(errors))
+        return Scenario(meta=meta, rounds=rounds)
+
+    @staticmethod
+    def _read_yaml(path: Path) -> dict[str, object]:
+        """Lê um YAML cuja raiz precisa ser um mapeamento."""
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as exc:
+            raise ScenarioError(f"{path}: YAML inválido: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ScenarioError(f"{path}: esperado um mapeamento YAML na raiz")
+        return data
+
+    @staticmethod
+    def _parse[T: BaseModel](model: type[T], data: dict[str, object], path: Path) -> T:
+        """Valida o conteúdo contra o modelo, apontando o arquivo no erro."""
+        try:
+            return model.model_validate(data)
+        except ValidationError as exc:
+            raise ScenarioError(f"{path}: {exc}") from exc

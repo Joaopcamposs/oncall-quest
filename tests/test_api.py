@@ -1,20 +1,42 @@
-def start(client):
+"""Fluxo da API do jogo pelo HTTP, sobre o cenário `mini` e um banco em memória."""
+
+from fastapi.testclient import TestClient
+
+from oncall.domain.scenario import Round
+from oncall.main import create_app
+from oncall.schemas import CriterionResult, Grade, RoundResult
+from oncall.services.scorer import RubricScorer
+from oncall.settings import Settings
+
+
+def start(client: TestClient) -> str:
+    """Abre uma partida no cenário `mini` e devolve o id."""
     r = client.post("/api/sessions", json={"scenario_id": "mini"})
     assert r.status_code == 201
     return r.json()["session_id"]
 
 
 def test_health_and_docs(client):
-    assert client.get("/healthz").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok"}
     assert client.get("/docs").status_code == 200
 
 
-def test_cors(client):
-    r = client.options(
-        "/api/scenarios",
-        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"},
+def test_cors_only_for_configured_origins(settings):
+    preflight = {"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"}
+    with TestClient(create_app(settings)) as client:
+        r = client.options("/api/scenarios", headers=preflight)
+        assert "access-control-allow-origin" not in r.headers
+    allowed = Settings(
+        database_url=settings.database_url,
+        scenarios_dir=settings.scenarios_dir,
+        cors_origins=("http://localhost:5173",),
     )
-    assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+    with TestClient(create_app(allowed)) as client:
+        r = client.options("/api/scenarios", headers=preflight)
+        assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
+        other = {"Origin": "http://evil.example", "Access-Control-Request-Method": "GET"}
+        r = client.options("/api/scenarios", headers=other)
+        assert "access-control-allow-origin" not in r.headers
 
 
 def test_scenarios(client):
@@ -117,3 +139,33 @@ def test_sessions_are_isolated(client):
     a, b = start(client), start(client)
     client.post(f"/api/sessions/{a}/rounds/r01/answers", json={"answers": {}})
     assert client.get(f"/api/sessions/{b}").json()["completed_round_ids"] == []
+
+
+def test_injected_scorer_is_used(settings):
+    class FixedScorer(RubricScorer):
+        def score(
+            self, round: Round, answers: dict[str, str], opened_artifacts: set[str]
+        ) -> RoundResult:
+            return RoundResult(
+                round_id=round.id,
+                score=1,
+                max=2,
+                grade=Grade.C,
+                criteria=[
+                    CriterionResult(
+                        id="x",
+                        label="x",
+                        kind=round.rubric[0].kind,
+                        points=2,
+                        earned=1,
+                        hit=False,
+                        feedback="fixo",
+                    )
+                ],
+                explanation="juiz de teste",
+            )
+
+    with TestClient(create_app(settings, scorer=FixedScorer())) as client:
+        sid = start(client)
+        res = client.post(f"/api/sessions/{sid}/rounds/r01/answers", json={"answers": {}}).json()
+        assert res["explanation"] == "juiz de teste" and res["next_round_id"] == "r02"

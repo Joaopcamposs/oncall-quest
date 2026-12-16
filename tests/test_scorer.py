@@ -1,10 +1,13 @@
+"""Corretor por rubrica: casamento de texto, pontuação, penalidades e notas."""
+
 from pathlib import Path
 
-from app.loader import load_scenario
-from app.scorer import RubricScorer, grade_for, match_groups, normalize
+from oncall.schemas import Grade
+from oncall.services.scenario_loader import ScenarioLoader
+from oncall.services.scorer import RubricScorer, grade_for, match_groups, normalize
 
-FIX = Path(__file__).parent / "fixtures"
-R1 = load_scenario(FIX / "mini").rounds[0]
+FIXTURES = Path(__file__).parent / "fixtures"
+R1 = ScenarioLoader(FIXTURES).load("mini").rounds[0]
 scorer = RubricScorer()
 
 
@@ -52,7 +55,7 @@ def test_evidence_requires_all_artifacts():
 def test_penalty_subtracts_and_floors_at_zero():
     r = scorer.score(R1, {"q2": "foi o cpu"}, set())
     assert r.score == 0  # -3 floored
-    assert r.grade == "C"
+    assert r.grade == Grade.C
     pen = next(c for c in r.criteria if c.id == "c-blame")
     assert pen.hit and pen.earned == -3 and pen.feedback == "CPU era pista falsa."
 
@@ -65,7 +68,7 @@ def test_penalty_offsets_points():
 
 def test_miss_feedback_and_full_score():
     r = scorer.score(R1, {"q1": "logs", "q2": "pool esgotado"}, {"stack", "code"})
-    assert r.score == r.max == 8 and r.grade == "S"
+    assert r.score == r.max == 8 and r.grade == Grade.S
     r = scorer.score(R1, {}, set())
     assert next(c for c in r.criteria if c.id == "c-pool").feedback == "Olhe o pool."
 
@@ -75,10 +78,10 @@ def test_missing_answer_is_ok():
 
 
 def test_grade_thresholds():
-    assert grade_for(9, 10) == "S"
-    assert grade_for(8.9, 10) == "A"
-    assert grade_for(7.5, 10) == "A"
-    assert grade_for(7.4, 10) == "B"
-    assert grade_for(5.5, 10) == "B"
-    assert grade_for(5.4, 10) == "C"
-    assert grade_for(-2, 10) == "C"
+    assert grade_for(9, 10) == Grade.S
+    assert grade_for(8.9, 10) == Grade.A
+    assert grade_for(7.5, 10) == Grade.A
+    assert grade_for(7.4, 10) == Grade.B
+    assert grade_for(5.5, 10) == Grade.B
+    assert grade_for(5.4, 10) == Grade.C
+    assert grade_for(-2, 10) == Grade.C
