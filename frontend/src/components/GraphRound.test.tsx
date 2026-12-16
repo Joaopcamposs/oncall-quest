@@ -47,6 +47,28 @@ describe("GraphRound", () => {
     expect(await screen.findByText(/Isso ainda está vago/)).toBeInTheDocument();
   });
 
+  it("shows final messages before result", async () => {
+    await startGraphRound();
+    await screen.findByRole("button", { name: "Abrir o Sentry" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Abrir o Sentry" }));
+    const artifactList = await screen.findByRole("list", { name: "Artefatos" });
+    await userEvent.click(await within(artifactList).findByRole("button", { name: /Sentry/ }));
+    expect(await screen.findByText("1 de 4 artefatos abertos")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "O pool de conexões esgotou");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText(/Faz total sentido\. Vamos segurar o HPA e atacar o pool\./)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "O que você faz?" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Nota [SABC]/)).not.toBeInTheDocument();
+
+    const seeResult = screen.getByRole("button", { name: "Ver resultado" });
+    await userEvent.click(seeResult);
+    expect(await screen.findByLabelText("Nota S")).toBeInTheDocument();
+  });
+
   it("shows result with ending badge", async () => {
     await startGraphRound();
     await screen.findByRole("button", { name: "Abrir o Sentry" });
@@ -59,6 +81,7 @@ describe("GraphRound", () => {
     await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
     await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "O pool de conexões esgotou");
     await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Ver resultado" }));
 
     expect(await screen.findByLabelText("Nota S")).toBeInTheDocument();
     expect(screen.getByText("Desfecho bom")).toBeInTheDocument();
@@ -118,7 +141,7 @@ describe("GraphRound optional timer", () => {
     expect(screen.getByText("local")).toBeInTheDocument();
   });
 
-  it("another action cancels the timer", async () => {
+  it("investigate keeps the timer running", async () => {
     saveTimerEnabled(true);
     await startPiloto();
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -126,8 +149,37 @@ describe("GraphRound optional timer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
     expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
 
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByText("⏱ 1:55")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Abrir o Sentry" }));
     expect(await screen.findByText("Você: Abrir o Sentry")).toBeInTheDocument();
+    expect(screen.getByText(/⏱ 1:5[0-5]/)).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(115_000);
+    });
+    expect(screen.queryByText(/⏱ \d+:\d{2}/)).not.toBeInTheDocument();
+    expect(screen.getByText(/E aí, alguma novidade\? O comercial está cobrando\./)).toBeInTheDocument();
+  });
+
+  it("reply or choice cancels the timer", async () => {
+    saveTimerEnabled(true);
+    await startPiloto();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
+    expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), {
+      target: { value: "Ainda estou investigando" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText(/Isso ainda está vago/)).toBeInTheDocument();
     expect(screen.queryByText(/⏱ \d+:\d{2}/)).not.toBeInTheDocument();
 
     await act(async () => {

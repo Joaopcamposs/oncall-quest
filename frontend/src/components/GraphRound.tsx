@@ -40,6 +40,7 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
   const timerEnabled = useTimerEnabled();
   const [activeTimer, setActiveTimer] = useState<{ seconds: number; nudge: string } | null>(null);
   const [localNudges, setLocalNudges] = useState<LocalNudge[]>([]);
+  const [awaitingResultAck, setAwaitingResultAck] = useState(false);
 
   const turnQuery = useQuery({
     queryKey: ["turn", sessionId, round.id],
@@ -64,7 +65,13 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
     },
     onSuccess: (nextState: TurnState, vars) => {
       qc.setQueryData(["turn", sessionId, round.id], nextState);
-      if (timerEnabled && vars.action?.timer_seconds && !nextState.result) {
+      if (nextState.result) {
+        cancelTimer();
+        setActiveTimer(null);
+        setAwaitingResultAck(true);
+        return;
+      }
+      if (timerEnabled && vars.action?.timer_seconds) {
         setActiveTimer({
           seconds: vars.action.timer_seconds,
           nudge: vars.action.timer_nudge ?? "E aí, alguma novidade?",
@@ -101,7 +108,7 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
   if (turnQuery.isError) return <ErrorBox error={turnQuery.error} onRetry={() => turnQuery.refetch()} />;
 
   const turn = turnQuery.data;
-  if (turn.result) {
+  if (turn.result && !awaitingResultAck) {
     const roundResult = turn.result;
     return <ResultView result={roundResult} onNext={() => onFinished(roundResult.next_round_id)} />;
   }
@@ -111,8 +118,11 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
 
   function handleAction(actionId: string, text?: string) {
     const action = turn.actions.find((a) => a.id === actionId);
-    cancelTimer();
-    setActiveTimer(null);
+    // Apenas falas do jogador (reply ou choice) cancelam o cronômetro; investigate mantém a contagem.
+    if (action && (action.kind === "reply" || action.kind === "choice")) {
+      cancelTimer();
+      setActiveTimer(null);
+    }
     takeTurn.mutate({ action_id: actionId, text, action });
   }
 
@@ -187,12 +197,20 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
             <Transcript entries={entries} characters={characters} />
           </div>
 
-          <ActionBar
-            key={`${turn.node_id}:${turn.transcript.length}`}
-            actions={turn.actions}
-            disabled={takeTurn.isPending}
-            onAction={handleAction}
-          />
+          {turn.result ? (
+            <div className="flex justify-end rounded-token border border-accent bg-surface p-3.5">
+              <Button type="button" onClick={() => setAwaitingResultAck(false)}>
+                Ver resultado
+              </Button>
+            </div>
+          ) : (
+            <ActionBar
+              key={`${turn.node_id}:${turn.transcript.length}`}
+              actions={turn.actions}
+              disabled={takeTurn.isPending}
+              onAction={handleAction}
+            />
+          )}
           {takeTurn.isError && !conflict && <ErrorBox error={takeTurn.error} onRetry={() => takeTurn.reset()} />}
         </div>
       </div>
