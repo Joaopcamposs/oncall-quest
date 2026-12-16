@@ -1,0 +1,63 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { api } from "../api/client";
+import { clearSession, loadSession, saveSession } from "../lib/storage";
+import { DIFFICULTY_LABEL } from "../lib/format";
+import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
+
+export function HomePage() {
+  const navigate = useNavigate();
+  const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: api.listScenarios });
+  const stored = loadSession();
+
+  const start = useMutation({
+    mutationFn: (scenarioId: string) => api.createSession(scenarioId),
+    onSuccess: (data, scenarioId) => {
+      saveSession({ sessionId: data.session_id, scenarioId });
+      navigate("/play");
+    },
+  });
+
+  const resumeTitle = stored && scenarios.data?.find((s) => s.id === stored.scenarioId)?.title;
+
+  return (
+    <div className="mx-auto max-w-4xl p-4 md:p-8">
+      <h1 className="text-3xl font-black">Plantão on-call</h1>
+      <p className="mt-2 text-muted">Investigue incidentes reais de produção, responda como engenheiro de plantão e receba a avaliação por critério.</p>
+
+      {stored && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-token border border-accent bg-accent-soft p-4">
+          <p>Você tem um plantão em andamento{resumeTitle ? `: ${resumeTitle}` : ""}.</p>
+          <div className="flex gap-2">
+            <Button onClick={() => navigate("/play")}>Retomar plantão</Button>
+            <Button variant="ghost" onClick={() => { clearSession(); navigate(0); }}>Descartar</Button>
+          </div>
+        </div>
+      )}
+
+      <h2 className="mt-8 mb-3 text-xl font-bold">Cenários</h2>
+      {scenarios.isPending && <Loading label="Carregando cenários…" />}
+      {scenarios.isError && <ErrorBox error={scenarios.error} onRetry={() => scenarios.refetch()} />}
+      {scenarios.isSuccess && scenarios.data.length === 0 && <Empty>Nenhum cenário disponível ainda.</Empty>}
+      {start.isError && <ErrorBox error={start.error} />}
+
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {scenarios.data?.map((s) => (
+          <li key={s.id} className="flex flex-col rounded-token border border-line bg-surface p-5 shadow-token">
+            <h3 className="text-lg font-bold">{s.title}</h3>
+            <p className="mt-1 flex-1 text-sm text-muted">{s.summary}</p>
+            <p className="mt-3 text-xs text-muted">
+              {DIFFICULTY_LABEL[s.difficulty]} · ~{s.estimated_minutes} min · {s.rounds_count} rodadas
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Tecnologias">
+              {s.tags.map((t) => <li key={t} className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">{t}</li>)}
+            </ul>
+            <Button className="mt-4" disabled={start.isPending} onClick={() => start.mutate(s.id)}>
+              {start.isPending && start.variables === s.id ? "Iniciando…" : "Iniciar plantão"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

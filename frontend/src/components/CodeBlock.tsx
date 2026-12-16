@@ -1,0 +1,62 @@
+import { useEffect, useState } from "react";
+
+const LANGS = ["python", "yaml", "sql", "json", "bash", "typescript", "javascript", "toml", "text"];
+
+// Bundle enxuto: só as linguagens que os cenários usam (evita centenas de chunks do shiki completo).
+let highlighterPromise: Promise<import("shiki/core").HighlighterCore> | null = null;
+function getHighlighter() {
+  highlighterPromise ??= Promise.all([
+    import("shiki/core"),
+    import("shiki/engine/javascript"),
+    import("shiki/themes/github-dark-default.mjs"),
+  ]).then(([core, engine, theme]) =>
+    core.createHighlighterCore({
+      themes: [theme.default],
+      langs: [
+        import("shiki/langs/python.mjs"),
+        import("shiki/langs/yaml.mjs"),
+        import("shiki/langs/sql.mjs"),
+        import("shiki/langs/json.mjs"),
+        import("shiki/langs/bash.mjs"),
+        import("shiki/langs/typescript.mjs"),
+        import("shiki/langs/javascript.mjs"),
+        import("shiki/langs/toml.mjs"),
+      ],
+      engine: engine.createJavaScriptRegexEngine(),
+    }),
+  );
+  return highlighterPromise;
+}
+
+/** Realce com Shiki (carregado sob demanda); enquanto isso mostra o texto puro com números de linha. */
+export function CodeBlock({ code, language }: { code: string; language: string | null }) {
+  const [html, setHtml] = useState<string | null>(null);
+  const lang = language && LANGS.includes(language) ? language : "text";
+
+  useEffect(() => {
+    let cancelled = false;
+    getHighlighter()
+      .then((h) => h.codeToHtml(code, { lang, theme: "github-dark-default" }))
+      .then((out) => !cancelled && setHtml(out))
+      .catch(() => !cancelled && setHtml(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [code, lang]);
+
+  return (
+    <div className="code-block rounded-token border border-line bg-surface-2 overflow-hidden" data-testid="code-block">
+      {html ? (
+        <div dangerouslySetInnerHTML={{ __html: html }} />
+      ) : (
+        <pre tabIndex={0}>
+          <code>
+            {code.split("\n").map((line, i) => (
+              <span className="line" key={i}>{line || " "}{"\n"}</span>
+            ))}
+          </code>
+        </pre>
+      )}
+    </div>
+  );
+}
