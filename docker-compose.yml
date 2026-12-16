@@ -1,6 +1,6 @@
-# Sobe a API em http://localhost:${API_PORT:-8000}. Banco e origens vêm do ambiente ou do padrão.
+# Sobe a aplicação (front + API) em http://localhost:${API_PORT:-8000}. Banco e origens vêm do ambiente ou do padrão.
 services:
-  api:
+  app:
     build: .
     ports:
       - "${API_PORT:-8000}:8000"

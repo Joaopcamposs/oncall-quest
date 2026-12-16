@@ -10,7 +10,7 @@ OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produç�
 
 - **Simplicidade primeiro:** sem `Protocol`, interfaces abstratas ou camadas extras até a complexidade pedir. Sem repositório: com três tabelas, o serviço usa a sessão do banco direto. Mudança mínima e focada; não refatore o que não foi pedido.
 - **Nomes em inglês; docstrings e comentários em português.** Vale para identificadores, rotas e campos da API. Conteúdo do jogo (cenários, mensagens de erro) fica em português. Todo arquivo tem docstring de módulo; toda função/classe tem docstring que explica o propósito ou os limites, sem repetir o nome (`ruff` `D1` barra ausência). Dockerfile, compose e Makefile têm comentários equivalentes.
-- **Estrutura:** `src/oncall/routers/` (só HTTP), `services/` (`game`, `scorer`, `scenario_loader`), `domain/` (modelos do conteúdo do cenário), `db/` (`database`, `tables`), `schemas.py` (payloads da API), `settings.py`, `errors.py`, `deps.py`. Router só traduz HTTP; regra fica nos serviços.
+- **Estrutura:** `src/oncall/routers/` (só HTTP), `services/` (`game`, `scorer`, `scenario_loader`), `domain/` (modelos do conteúdo do cenário), `db/` (`database`, `tables`), `schemas.py` (payloads da API), `settings.py`, `errors.py`, `deps.py`, `frontend.py` (cache ASGI do front servido por `app.frontend("/", ...)` depois dos routers). Router só traduz HTTP; regra fica nos serviços.
 - **Tipagem:** tudo tipado, sintaxe moderna do Python 3.14 (`list[X]`, `X | None`). Sem `Any` implícito nem `dict` solto onde um modelo cabe.
 - **Parâmetros:** sem `*` nas assinaturas (nada de `*,`, `*args` nem `**kwargs`) e sem `**` para espalhar dict: parâmetros explícitos e tipados. Quem chama pode usar nome por clareza.
 - **Classes com dependências injetadas:** comportamento com estado ou dependências vive em classe (`GameService(scenarios, database, scorer)`). Sem estado global mutável em módulo; função livre só para lógica pura. Nada é criado no import: `create_app()` é uma fábrica e os serviços ficam em `app.state`, entregues aos routers por `Annotated[..., Depends()]`. `oncall/asgi.py` é o único módulo que instancia a app no import (a CLI do FastAPI não aceita fábrica).
@@ -38,11 +38,13 @@ OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produç�
 - **Python 3.14:** aceito pelo FastAPI Cloud e por todas as dependências.
 - **Layout na raiz** (`pyproject.toml`, `src/`, `tests/`): o FastAPI Cloud espera o projeto na raiz.
 - **Conteúdo é dado:** cenários em YAML, validados na subida; conteúdo inválido impede a aplicação de subir.
-- **Workers podem dar push na própria branch e abrir PR;** merge e deploy só com aprovação do dono.
+- **Workers podem dar push na própria branch e abrir PR;** o coordenador revisa cada PR por inteiro, mergeia com CI verde e faz o deploy (aprovação permanente do dono); workers não mergeiam nem deployam.
 
 ## Fluxo de trabalho
 
-- Antes de dar uma tarefa como pronta: `make check` (ruff + ty) limpo, testes relacionados passando e o fluxo exercitado de verdade (`make run`, ou `make up`: a imagem Docker tem uma cópia de `src/`).
+- Antes de dar uma tarefa como pronta: `make check` (ruff + ty) limpo, testes relacionados passando e o fluxo exercitado de verdade (`make run`, ou `make up`: a imagem Docker tem uma cópia de `src/` e do build do front).
+- Comandos do front: `make front-install`, `make front` (Vite dev), `make front-check` (lint, typecheck e testes), `make front-build` e `make deploy` (builda o front antes de rodar `uv run fastapi deploy`).
+- CI e proteção da `main`: checks obrigatórios `checks` e `frontend` (vale para admins, sem force push); o job `docker` roda em todo PR mas não é obrigatório.
 - **Conventional Commits** em português e no imperativo curto (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`). Commits com o e-mail noreply do GitHub.
 - Um PR por tarefa, com descrição clara e CI verde.
 - Git sem pager; não use `ls -R` (use `find . -maxdepth 2` ou `tree -L 2`).
