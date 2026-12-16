@@ -5,6 +5,7 @@ from fastapi import APIRouter, Response
 from oncall.deps import GameDep
 from oncall.schemas import (
     AnswersBody,
+    ApiDocs,
     CreateSession,
     PublicRound,
     RoundResult,
@@ -13,7 +14,6 @@ from oncall.schemas import (
     Summary,
     TurnRequest,
     TurnState,
-    error_responses,
 )
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
     status_code=201,
     summary="Abrir uma partida",
     description="Cria a sessão no cenário escolhido, já apontando para a primeira rodada.",
-    responses=error_responses([404, 422]),
+    responses=ApiDocs.error_responses([404, 422]),
 )
 def create_session(body: CreateSession, game: GameDep) -> SessionCreated:
     """Abre uma partida; 404 se o cenário não existir."""
@@ -35,7 +35,7 @@ def create_session(body: CreateSession, game: GameDep) -> SessionCreated:
     "/{session_id}",
     summary="Andamento da partida",
     description="Rodada atual, rodadas concluídas e pontos. 404 significa partida perdida.",
-    responses=error_responses([404]),
+    responses=ApiDocs.error_responses([404]),
 )
 def get_session(session_id: str, game: GameDep) -> SessionState:
     """Estado da partida."""
@@ -48,7 +48,7 @@ def get_session(session_id: str, game: GameDep) -> SessionState:
     description=(
         "Resultado das rodadas concluídas, na ordem do cenário. O máximo soma apenas essas rodadas."
     ),
-    responses=error_responses([404]),
+    responses=ApiDocs.error_responses([404]),
 )
 def get_summary(session_id: str, game: GameDep) -> Summary:
     """Resumo com a nota final das rodadas já respondidas."""
@@ -62,7 +62,7 @@ def get_summary(session_id: str, game: GameDep) -> Summary:
         "Narrativa, artefatos e perguntas, sem rubrica, sem pistas falsas e sem desfecho. "
         "Só a rodada atual ou as já concluídas."
     ),
-    responses=error_responses([403, 404]),
+    responses=ApiDocs.error_responses([403, 404]),
 )
 def get_round(session_id: str, round_id: str, game: GameDep) -> PublicRound:
     """Visão pública da rodada; 403 se ainda não foi liberada."""
@@ -76,7 +76,7 @@ def get_round(session_id: str, round_id: str, game: GameDep) -> PublicRound:
         "Reconstrói nó atual, transcrição, artefatos revelados e ações disponíveis "
         "de uma rodada em grafo."
     ),
-    responses=error_responses([403, 404, 409]),
+    responses=ApiDocs.error_responses([403, 404, 409]),
 )
 def get_turn(session_id: str, round_id: str, game: GameDep) -> TurnState:
     """Estado atual da rodada em grafo; 409 se a rodada for linear."""
@@ -90,7 +90,7 @@ def get_turn(session_id: str, round_id: str, game: GameDep) -> TurnState:
         "Executa a ação escolhida no nó atual e devolve o novo estado. "
         "Ao alcançar um nó com `ending`, conclui a rodada e inclui `result`."
     ),
-    responses=error_responses([403, 404, 409, 422]),
+    responses=ApiDocs.error_responses([403, 404, 409, 422]),
 )
 def take_turn(session_id: str, round_id: str, body: TurnRequest, game: GameDep) -> TurnState:
     """Executa um turno da rodada em grafo."""
@@ -102,7 +102,7 @@ def take_turn(session_id: str, round_id: str, body: TurnRequest, game: GameDep) 
     status_code=204,
     summary="Abrir um artefato",
     description="Registra que o jogador abriu o artefato; repetir a chamada não muda nada.",
-    responses=error_responses([403, 404]),
+    responses=ApiDocs.error_responses([403, 404]),
 )
 def open_artifact(session_id: str, artifact_id: str, game: GameDep) -> Response:
     """Marca o artefato como aberto, o que alimenta os critérios de evidência."""
@@ -117,7 +117,7 @@ def open_artifact(session_id: str, artifact_id: str, game: GameDep) -> Response:
         "Corrige as respostas pela rubrica e guarda o resultado. "
         "Só uma submissão por rodada; devolve nota, critérios e o que realmente aconteceu."
     ),
-    responses=error_responses([403, 404, 409, 422]),
+    responses=ApiDocs.error_responses([403, 404, 409, 422]),
 )
 def submit_answers(session_id: str, round_id: str, body: AnswersBody, game: GameDep) -> RoundResult:
     """Corrige e guarda a rodada."""

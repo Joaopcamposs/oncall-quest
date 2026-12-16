@@ -8,24 +8,24 @@ _IMMUTABLE = "public, max-age=31536000, immutable"
 _NOT_FRONTEND = frozenset({"api", "health", "docs", "redoc", "openapi.json"})
 
 
-def _cache_control_for(path: str, status: int) -> str | None:
-    """`Cache-Control` da resposta; `None` quando o padrão serve (API, docs, erro de página)."""
-    root = path.split("/")[1] if path.startswith("/") else ""
-    if root == "assets":
-        # Sem `no-store`, a CDN guarda o 404 por horas: quem carregasse a página durante a troca de
-        # versão continuaria sem o arquivo novo.
-        return _IMMUTABLE if status in (200, 206, 304) else "no-store"
-    if root in _NOT_FRONTEND or status not in (200, 304):
-        return None
-    return "no-cache"
-
-
 class FrontendCacheMiddleware:
     """Middleware ASGI que acrescenta `Cache-Control`, que o `app.frontend` não define."""
 
     def __init__(self, app: ASGIApp) -> None:
         """Guarda a aplicação ASGI interna."""
         self.app = app
+
+    @staticmethod
+    def _cache_control_for(path: str, status: int) -> str | None:
+        """`Cache-Control` da resposta; `None` quando o padrão serve (API, docs, erro de página)."""
+        root = path.split("/")[1] if path.startswith("/") else ""
+        if root == "assets":
+            # Sem `no-store`, a CDN guarda o 404 por horas: quem carregasse a página durante a
+            # troca de versão continuaria sem o arquivo novo.
+            return _IMMUTABLE if status in (200, 206, 304) else "no-store"
+        if root in _NOT_FRONTEND or status not in (200, 304):
+            return None
+        return "no-cache"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Ajusta o cabeçalho no início da resposta; o corpo passa sem mudança."""
@@ -36,7 +36,7 @@ class FrontendCacheMiddleware:
         async def send_with_cache(message: Message) -> None:
             """Repassa a mensagem, com o `Cache-Control` quando se aplica."""
             if message["type"] == "http.response.start":
-                value = _cache_control_for(scope["path"], message["status"])
+                value = FrontendCacheMiddleware._cache_control_for(scope["path"], message["status"])
                 if value is not None:
                     MutableHeaders(scope=message)["cache-control"] = value
             await send(message)

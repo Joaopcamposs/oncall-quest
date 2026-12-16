@@ -26,7 +26,7 @@ from oncall.schemas import (
     TurnState,
 )
 from oncall.services.graph import GraphNavigator
-from oncall.services.scorer import RubricScorer, grade_for
+from oncall.services.scorer import RubricScorer
 
 MAX_TURNS_PER_ROUND = 200
 logger = logging.getLogger(__name__)
@@ -326,7 +326,7 @@ class GameService:
             rounds=rounds,
             total_score=total,
             total_max=total_max,
-            grade=grade_for(total, total_max),
+            grade=RubricScorer.grade_for(total, total_max),
         )
 
     def _scenario_of(self, db: Session, session_id: str) -> Scenario:

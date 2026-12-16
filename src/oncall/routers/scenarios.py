@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from oncall.deps import GameDep
-from oncall.schemas import ScenarioDetail, ScenarioSummary, error_responses
+from oncall.schemas import ApiDocs, ScenarioDetail, ScenarioSummary
 
 router = APIRouter(prefix="/scenarios", tags=["scenarios"])
 
@@ -22,7 +22,7 @@ def list_scenarios(game: GameDep) -> list[ScenarioSummary]:
     "/{scenario_id}",
     summary="Detalhe de um cenário",
     description="Metadados, personagens, glossário e a lista de rodadas (sem o conteúdo delas).",
-    responses=error_responses([404]),
+    responses=ApiDocs.error_responses([404]),
 )
 def get_scenario(scenario_id: str, game: GameDep) -> ScenarioDetail:
     """Detalhe de um cenário; 404 se não existir."""

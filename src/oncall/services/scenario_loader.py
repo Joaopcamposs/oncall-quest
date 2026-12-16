@@ -14,33 +14,84 @@ from oncall.domain.scenario import (
     ScenarioMeta,
 )
 from oncall.services.graph import GraphValidator
-from oncall.services.scorer import RubricScorer
+from oncall.services.scorer import TextMatcher
 
 
 class ScenarioError(Exception):
     """Conteúdo de cenário inválido; a mensagem diz o arquivo e o que corrigir."""
 
 
-def validate_round(round: Round, where: str) -> list[str]:
-    """Confere as referências internas de uma rodada e devolve os problemas encontrados."""
-    errors: list[str] = []
+class ScenarioValidator:
+    """Regras puras de validação estrutural e de referências de cenários e rodadas."""
 
-    def dupes(ids: list[str], what: str) -> None:
+    @staticmethod
+    def validate_round(round: Round, where: str) -> list[str]:
+        """Confere as referências internas de uma rodada e devolve os problemas encontrados."""
+        errors: list[str] = []
+        errors.extend(
+            ScenarioValidator._duplicate_ids([a.id for a in round.artifacts], where, "artefato")
+        )
+        errors.extend(
+            ScenarioValidator._duplicate_ids([q.id for q in round.questions], where, "pergunta")
+        )
+        errors.extend(
+            ScenarioValidator._duplicate_ids([c.id for c in round.rubric], where, "critério")
+        )
+
+        artifact_ids = {a.id for a in round.artifacts}
+        question_ids = {q.id for q in round.questions}
+        criterion_ids = {c.id for c in round.rubric}
+
+        if round.mode == RoundMode.GRAPH:
+            errors.extend(ScenarioValidator._validate_graph_rubric(round, where, artifact_ids))
+            errors.extend(f"{where}: {msg}" for msg in GraphValidator.validate(round))
+            return errors
+
+        errors.extend(
+            ScenarioValidator._validate_linear_round(
+                round, where, artifact_ids, question_ids, criterion_ids
+            )
+        )
+        return errors
+
+    @staticmethod
+    def validate_scenario_ids(scenario_id: str, rounds: list[Round]) -> list[str]:
+        """Confere ids de artefato, de rodada e `order` únicos no cenário inteiro."""
+        errors: list[str] = []
+        seen_artifacts: set[str] = set()
+        seen_ids: set[str] = set()
+        seen_orders: set[int] = set()
+        for round in rounds:
+            for artifact in round.artifacts:
+                if artifact.id in seen_artifacts:
+                    errors.append(
+                        f"{scenario_id}: artefato '{artifact.id}' repetido entre rodadas "
+                        "(ids são globais)"
+                    )
+                seen_artifacts.add(artifact.id)
+            if round.id in seen_ids:
+                errors.append(f"{scenario_id}: id de rodada duplicado '{round.id}'")
+            if round.order in seen_orders:
+                errors.append(f"{scenario_id}: order de rodada duplicado {round.order}")
+            seen_ids.add(round.id)
+            seen_orders.add(round.order)
+        return errors
+
+    @staticmethod
+    def _duplicate_ids(ids: list[str], where: str, what: str) -> list[str]:
+        """Aponta ids repetidos dentro de uma lista da rodada."""
+        errors: list[str] = []
         seen: set[str] = set()
         for item in ids:
             if item in seen:
                 errors.append(f"{where}: {what} duplicado '{item}'")
             seen.add(item)
+        return errors
 
-    dupes([a.id for a in round.artifacts], "artefato")
-    dupes([q.id for q in round.questions], "pergunta")
-    dupes([c.id for c in round.rubric], "critério")
-
-    artifact_ids = {a.id for a in round.artifacts}
-    question_ids = {q.id for q in round.questions}
-    criterion_ids = {c.id for c in round.rubric}
-
-    if round.mode == RoundMode.GRAPH:
+    @staticmethod
+    def _validate_graph_rubric(round: Round, where: str, artifact_ids: set[str]) -> list[str]:
+        """Confere os critérios da rubrica em uma rodada no modo grafo."""
+        errors: list[str] = []
         node_ids = {n.id for n in round.nodes}
         action_ids = {a.id for n in round.nodes for a in n.actions}
         for criterion in round.rubric:
@@ -69,69 +120,87 @@ def validate_round(round: Round, where: str) -> list[str]:
                 errors.append(
                     f"{where}: penalty '{criterion.id}' precisa de match ou requires_nodes_visited"
                 )
-            errors.extend(ScenarioLoader._validate_criterion_common(criterion, where, artifact_ids))
-        errors.extend(f"{where}: {msg}" for msg in GraphValidator.validate(round))
+            errors.extend(
+                ScenarioValidator._validate_criterion_common(criterion, where, artifact_ids)
+            )
         return errors
 
-    if round.outcome is None:
-        errors.append(f"{where}: rodada linear precisa de outcome")
+    @staticmethod
+    def _validate_linear_round(
+        round: Round,
+        where: str,
+        artifact_ids: set[str],
+        question_ids: set[str],
+        criterion_ids: set[str],
+    ) -> list[str]:
+        """Confere `outcome`, rubrica e `golden_answers` de uma rodada linear."""
+        errors: list[str] = []
+        if round.outcome is None:
+            errors.append(f"{where}: rodada linear precisa de outcome")
 
-    for criterion in round.rubric:
-        if criterion.question_id not in (None, "*") and criterion.question_id not in question_ids:
-            errors.append(
-                f"{where}: critério '{criterion.id}' usa question_id inexistente "
-                f"'{criterion.question_id}'"
+        for criterion in round.rubric:
+            if (
+                criterion.question_id not in (None, "*")
+                and criterion.question_id not in question_ids
+            ):
+                errors.append(
+                    f"{where}: critério '{criterion.id}' usa question_id inexistente "
+                    f"'{criterion.question_id}'"
+                )
+            if criterion.kind == CriterionKind.EVIDENCE:
+                if not criterion.requires_artifacts_opened:
+                    errors.append(
+                        f"{where}: critério evidence '{criterion.id}' sem requires_artifacts_opened"
+                    )
+            elif not criterion.match:
+                errors.append(f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match")
+            errors.extend(
+                ScenarioValidator._validate_criterion_common(criterion, where, artifact_ids)
             )
-        if criterion.kind == CriterionKind.EVIDENCE:
-            if not criterion.requires_artifacts_opened:
-                errors.append(
-                    f"{where}: critério evidence '{criterion.id}' sem requires_artifacts_opened"
-                )
-        elif not criterion.match:
-            errors.append(f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match")
-        errors.extend(ScenarioLoader._validate_criterion_common(criterion, where, artifact_ids))
 
-    for golden in round.golden_answers:
-        for question_id in golden.answers:
-            if question_id not in question_ids:
-                errors.append(
-                    f"{where}: golden '{golden.label}' responde pergunta inexistente "
-                    f"'{question_id}'"
-                )
-        for criterion_id in golden.expected_hits + golden.expected_misses:
-            if criterion_id not in criterion_ids:
-                errors.append(
-                    f"{where}: golden '{golden.label}' cita critério inexistente '{criterion_id}'"
-                )
-        for artifact in golden.opened_artifacts:
+        for golden in round.golden_answers:
+            for question_id in golden.answers:
+                if question_id not in question_ids:
+                    errors.append(
+                        f"{where}: golden '{golden.label}' responde pergunta inexistente "
+                        f"'{question_id}'"
+                    )
+            for criterion_id in golden.expected_hits + golden.expected_misses:
+                if criterion_id not in criterion_ids:
+                    errors.append(
+                        f"{where}: golden '{golden.label}' cita critério inexistente "
+                        f"'{criterion_id}'"
+                    )
+            for artifact in golden.opened_artifacts:
+                if artifact not in artifact_ids:
+                    errors.append(
+                        f"{where}: golden '{golden.label}' cita artefato inexistente '{artifact}'"
+                    )
+        return errors
+
+    @staticmethod
+    def _validate_criterion_common(
+        criterion: Criterion, where: str, artifact_ids: set[str]
+    ) -> list[str]:
+        """Regras de rubrica compartilhadas entre os modos linear e grafo."""
+        errors: list[str] = []
+        for artifact in criterion.requires_artifacts_opened:
             if artifact not in artifact_ids:
                 errors.append(
-                    f"{where}: golden '{golden.label}' cita artefato inexistente '{artifact}'"
+                    f"{where}: critério '{criterion.id}' exige artefato inexistente '{artifact}'"
                 )
-    return errors
-
-
-def validate_scenario_ids(scenario_id: str, rounds: list[Round]) -> list[str]:
-    """Confere o que vale para o cenário inteiro: ids de artefato, de rodada e `order` únicos."""
-    errors: list[str] = []
-    seen_artifacts: set[str] = set()
-    seen_ids: set[str] = set()
-    seen_orders: set[int] = set()
-    for round in rounds:
-        for artifact in round.artifacts:
-            if artifact.id in seen_artifacts:
-                errors.append(
-                    f"{scenario_id}: artefato '{artifact.id}' repetido entre rodadas "
-                    "(ids são globais)"
+        if criterion.match:
+            errors.extend(
+                f"{where}: {msg}"
+                for msg in TextMatcher.validate_match_groups(
+                    criterion.match, f"critério '{criterion.id}'"
                 )
-            seen_artifacts.add(artifact.id)
-        if round.id in seen_ids:
-            errors.append(f"{scenario_id}: id de rodada duplicado '{round.id}'")
-        if round.order in seen_orders:
-            errors.append(f"{scenario_id}: order de rodada duplicado {round.order}")
-        seen_ids.add(round.id)
-        seen_orders.add(round.order)
-    return errors
+            )
+        if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
+            errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
+        if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
+            errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
+        return errors
 
 
 class ScenarioLoader:
@@ -170,10 +239,10 @@ class ScenarioLoader:
         errors: list[str] = []
         for path in round_files:
             round = self._parse(Round, self._read_yaml(path), path)
-            errors += validate_round(round, f"{meta.id}/{path.name}")
+            errors += ScenarioValidator.validate_round(round, f"{meta.id}/{path.name}")
             rounds.append(round)
         rounds.sort(key=lambda r: r.order)
-        errors += validate_scenario_ids(meta.id, rounds)
+        errors += ScenarioValidator.validate_scenario_ids(meta.id, rounds)
         if errors:
             raise ScenarioError("Cenário inválido:\n  - " + "\n  - ".join(errors))
         return Scenario(meta=meta, rounds=rounds)
@@ -188,30 +257,6 @@ class ScenarioLoader:
         if not isinstance(data, dict):
             raise ScenarioError(f"{path}: esperado um mapeamento YAML na raiz")
         return data
-
-    @staticmethod
-    def _validate_criterion_common(
-        criterion: Criterion, where: str, artifact_ids: set[str]
-    ) -> list[str]:
-        """Regras de rubrica compartilhadas entre os modos linear e grafo."""
-        errors: list[str] = []
-        for artifact in criterion.requires_artifacts_opened:
-            if artifact not in artifact_ids:
-                errors.append(
-                    f"{where}: critério '{criterion.id}' exige artefato inexistente '{artifact}'"
-                )
-        if criterion.match:
-            errors.extend(
-                f"{where}: {msg}"
-                for msg in RubricScorer.validate_match_groups(
-                    criterion.match, f"critério '{criterion.id}'"
-                )
-            )
-        if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
-            errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
-        if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
-            errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
-        return errors
 
     @staticmethod
     def _parse[T: BaseModel](model: type[T], data: dict[str, object], path: Path) -> T:

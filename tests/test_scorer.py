@@ -4,7 +4,7 @@ from pathlib import Path
 
 from oncall.schemas import Grade
 from oncall.services.scenario_loader import ScenarioLoader
-from oncall.services.scorer import RubricScorer, grade_for, match_groups, normalize
+from oncall.services.scorer import RubricScorer, TextMatcher
 
 FIXTURES = Path(__file__).parent / "fixtures"
 R1 = ScenarioLoader(FIXTURES).load("mini").rounds[0]
@@ -16,23 +16,27 @@ def hits(result):
 
 
 def test_normalize_accents_case_spaces():
-    assert normalize("  ÇONEXÕES   Esgotadas\n") == "conexoes esgotadas"
+    assert TextMatcher.normalize("  ÇONEXÕES   Esgotadas\n") == "conexoes esgotadas"
 
 
 def test_and_between_groups_or_within():
     groups = [["a", "b"], ["c"]]
-    assert match_groups(groups, "xx b yy c")
-    assert not match_groups(groups, "a b")
-    assert not match_groups([], "anything")
+    assert TextMatcher.match_groups(groups, "xx b yy c")
+    assert not TextMatcher.match_groups(groups, "a b")
+    assert not TextMatcher.match_groups([], "anything")
 
 
 def test_regex_alternative_and_accented_pattern_text():
-    assert match_groups([["/pool.{0,10}cheio/"]], normalize("o POOL estava cheio"))
-    assert not match_groups([["/pool.{0,10}cheio/"]], "pool com muito texto no meio cheio")
+    assert TextMatcher.match_groups(
+        [["/pool.{0,10}cheio/"]], TextMatcher.normalize("o POOL estava cheio")
+    )
+    assert not TextMatcher.match_groups(
+        [["/pool.{0,10}cheio/"]], "pool com muito texto no meio cheio"
+    )
 
 
 def test_accent_insensitive_substring():
-    assert match_groups([["conexões"]], normalize("As conexoes caíram"))
+    assert TextMatcher.match_groups([["conexões"]], TextMatcher.normalize("As conexoes caíram"))
 
 
 def test_concept_and_question_scoping():
@@ -88,13 +92,13 @@ def test_missing_answer_is_ok():
 
 
 def test_grade_thresholds():
-    assert grade_for(9, 10) == Grade.S
-    assert grade_for(8.9, 10) == Grade.A
-    assert grade_for(7.5, 10) == Grade.A
-    assert grade_for(7.4, 10) == Grade.B
-    assert grade_for(5.5, 10) == Grade.B
-    assert grade_for(5.4, 10) == Grade.C
-    assert grade_for(-2, 10) == Grade.C
+    assert RubricScorer.grade_for(9, 10) == Grade.S
+    assert RubricScorer.grade_for(8.9, 10) == Grade.A
+    assert RubricScorer.grade_for(7.5, 10) == Grade.A
+    assert RubricScorer.grade_for(7.4, 10) == Grade.B
+    assert RubricScorer.grade_for(5.5, 10) == Grade.B
+    assert RubricScorer.grade_for(5.4, 10) == Grade.C
+    assert RubricScorer.grade_for(-2, 10) == Grade.C
 
 
 def graph_round():

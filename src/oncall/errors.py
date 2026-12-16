@@ -20,21 +20,25 @@ from oncall.services.game import (
 )
 
 
-def error_response(status_code: int, message: str) -> JSONResponse:
-    """Resposta de erro no formato `{"error": ...}`."""
-    body = ErrorResponse(error=message)
-    return JSONResponse(status_code=status_code, content=body.model_dump(exclude_none=True))
+class ErrorResponses:
+    """Construção das respostas JSON padronizadas para os handlers de erro da API."""
 
+    @staticmethod
+    def error_response(status_code: int, message: str) -> JSONResponse:
+        """Resposta de erro no formato `{"error": ...}`."""
+        body = ErrorResponse(error=message)
+        return JSONResponse(status_code=status_code, content=body.model_dump(exclude_none=True))
 
-def http_message(status_code: int) -> str:
-    """Mensagem em português para os erros de HTTP que o próprio Starlette levanta."""
-    match status_code:
-        case 404:
-            return "Recurso não encontrado."
-        case 405:
-            return "Método não permitido."
-        case _:
-            return "Não foi possível atender a requisição."
+    @staticmethod
+    def http_message(status_code: int) -> str:
+        """Mensagem em português para os erros de HTTP que o próprio Starlette levanta."""
+        match status_code:
+            case 404:
+                return "Recurso não encontrado."
+            case 405:
+                return "Método não permitido."
+            case _:
+                return "Não foi possível atender a requisição."
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -43,37 +47,37 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ScenarioNotFoundError)
     async def scenario_not_found(_: Request, exc: ScenarioNotFoundError) -> JSONResponse:
         """Cenário inexistente."""
-        return error_response(404, "Cenário não encontrado.")
+        return ErrorResponses.error_response(404, "Cenário não encontrado.")
 
     @app.exception_handler(SessionNotFoundError)
     async def session_not_found(_: Request, exc: SessionNotFoundError) -> JSONResponse:
         """Partida inexistente: o cliente deve limpar a sessão salva e oferecer recomeçar."""
-        return error_response(404, "Sessão não encontrada.")
+        return ErrorResponses.error_response(404, "Sessão não encontrada.")
 
     @app.exception_handler(RoundNotFoundError)
     async def round_not_found(_: Request, exc: RoundNotFoundError) -> JSONResponse:
         """Rodada inexistente no cenário da partida."""
-        return error_response(404, "Rodada não encontrada.")
+        return ErrorResponses.error_response(404, "Rodada não encontrada.")
 
     @app.exception_handler(ArtifactNotFoundError)
     async def artifact_not_found(_: Request, exc: ArtifactNotFoundError) -> JSONResponse:
         """Artefato inexistente no cenário da partida."""
-        return error_response(404, "Artefato não encontrado.")
+        return ErrorResponses.error_response(404, "Artefato não encontrado.")
 
     @app.exception_handler(RoundLockedError)
     async def round_locked(_: Request, exc: RoundLockedError) -> JSONResponse:
         """Rodada futura: o jogador ainda não chegou nela."""
-        return error_response(403, "Rodada ainda não liberada.")
+        return ErrorResponses.error_response(403, "Rodada ainda não liberada.")
 
     @app.exception_handler(RoundAlreadyAnsweredError)
     async def round_already_answered(_: Request, exc: RoundAlreadyAnsweredError) -> JSONResponse:
         """Segunda submissão da mesma rodada."""
-        return error_response(409, "Rodada já respondida.")
+        return ErrorResponses.error_response(409, "Rodada já respondida.")
 
     @app.exception_handler(WrongRoundModeError)
     async def wrong_round_mode(_: Request, exc: WrongRoundModeError) -> JSONResponse:
         """Rota incompatível com o modo (`linear` ou `graph`) da rodada."""
-        return error_response(409, "Operação incompatível com o modo da rodada.")
+        return ErrorResponses.error_response(409, "Operação incompatível com o modo da rodada.")
 
     @app.exception_handler(InvalidAnswerError)
     async def invalid_answer(_: Request, exc: InvalidAnswerError) -> JSONResponse:
@@ -115,7 +119,7 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         """Rota inexistente, método errado etc.: mesmo formato `{"error": ...}` do resto da API."""
-        body = ErrorResponse(error=http_message(exc.status_code))
+        body = ErrorResponse(error=ErrorResponses.http_message(exc.status_code))
         return JSONResponse(
             status_code=exc.status_code,
             content=body.model_dump(exclude_none=True),
@@ -125,4 +129,4 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def internal_error(_: Request, exc: Exception) -> JSONResponse:
         """Erro inesperado: resposta segura em JSON; o traceback continua no log do servidor."""
-        return error_response(500, "Erro interno. Tente de novo.")
+        return ErrorResponses.error_response(500, "Erro interno. Tente de novo.")

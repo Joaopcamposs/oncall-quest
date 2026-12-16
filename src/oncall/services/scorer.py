@@ -7,44 +7,51 @@ from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round
 from oncall.schemas import CriterionResult, Grade, RoundResult
 
 
-def normalize(text: str) -> str:
-    """Tira acentos, passa para minúsculas e colapsa espaços, para casar sem depender da grafia."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    return re.sub(r"\s+", " ", stripped.lower()).strip()
+class TextMatcher:
+    """Normalização e casamento de padrões de texto para rubrica e rotas."""
 
+    @staticmethod
+    def normalize(text: str) -> str:
+        """Tira acentos, passa para minúsculas e colapsa espaços para casar sem grafia exata."""
+        decomposed = unicodedata.normalize("NFKD", text)
+        stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+        return re.sub(r"\s+", " ", stripped.lower()).strip()
 
-def is_regex(pattern: str) -> bool:
-    """Alternativa escrita entre barras (`/.../`) é expressão regular; o resto é substring."""
-    return len(pattern) >= 2 and pattern.startswith("/") and pattern.endswith("/")
+    @staticmethod
+    def is_regex(pattern: str) -> bool:
+        """Alternativa escrita entre barras (`/.../`) é expressão regular; o resto é substring."""
+        return len(pattern) >= 2 and pattern.startswith("/") and pattern.endswith("/")
 
+    @staticmethod
+    def alternative_matches(alternative: str, text: str) -> bool:
+        """Confere uma alternativa contra o texto já normalizado."""
+        if TextMatcher.is_regex(alternative):
+            return re.search(alternative[1:-1], text) is not None
+        return TextMatcher.normalize(alternative) in text
 
-def alternative_matches(alternative: str, text: str) -> bool:
-    """Confere uma alternativa contra o texto já normalizado."""
-    if is_regex(alternative):
-        return re.search(alternative[1:-1], text) is not None
-    return normalize(alternative) in text
+    @staticmethod
+    def match_groups(groups: list[list[str]], text: str) -> bool:
+        """E entre os grupos, OU dentro de cada grupo. Sem grupos, não casa."""
+        if not groups:
+            return False
+        return all(
+            any(TextMatcher.alternative_matches(alt, text) for alt in group) for group in groups
+        )
 
-
-def match_groups(groups: list[list[str]], text: str) -> bool:
-    """E entre os grupos, OU dentro de cada grupo. Sem grupos, não casa."""
-    if not groups:
-        return False
-    return all(any(alternative_matches(alt, text) for alt in group) for group in groups)
-
-
-def grade_for(score: float, max_points: float) -> Grade:
-    """Nota pelo percentual do máximo: S >= 90%, A >= 75%, B >= 55%, C no resto."""
-    if max_points <= 0:
-        return Grade.C
-    percent = max(score, 0) / max_points
-    if percent >= 0.90:
-        return Grade.S
-    if percent >= 0.75:
-        return Grade.A
-    if percent >= 0.55:
-        return Grade.B
-    return Grade.C
+    @staticmethod
+    def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
+        """Confere grupos de `match`: não podem ser vazios e toda regex precisa compilar."""
+        errors: list[str] = []
+        for group in groups:
+            if not group:
+                errors.append(f"{context} tem grupo de match vazio")
+            for alternative in group:
+                if TextMatcher.is_regex(alternative):
+                    try:
+                        re.compile(alternative[1:-1])
+                    except re.error as exc:
+                        errors.append(f"{context} regex inválida {alternative!r}: {exc}")
+        return errors
 
 
 class RubricScorer:
@@ -55,25 +62,24 @@ class RubricScorer:
     """
 
     @staticmethod
-    def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
-        """Confere grupos de `match`: não podem ser vazios e toda regex precisa compilar."""
-        errors: list[str] = []
-        for group in groups:
-            if not group:
-                errors.append(f"{context} tem grupo de match vazio")
-            for alternative in group:
-                if is_regex(alternative):
-                    try:
-                        re.compile(alternative[1:-1])
-                    except re.error as exc:
-                        errors.append(f"{context} regex inválida {alternative!r}: {exc}")
-        return errors
+    def grade_for(score: float, max_points: float) -> Grade:
+        """Nota pelo percentual do máximo: S >= 90%, A >= 75%, B >= 55%, C no resto."""
+        if max_points <= 0:
+            return Grade.C
+        percent = max(score, 0) / max_points
+        if percent >= 0.90:
+            return Grade.S
+        if percent >= 0.75:
+            return Grade.A
+        if percent >= 0.55:
+            return Grade.B
+        return Grade.C
 
     def score(
         self, round: Round, answers: dict[str, str], opened_artifacts: set[str]
     ) -> RoundResult:
         """Pontua uma rodada linear; `next_round_id` fica vazio, quem conhece a ordem preenche."""
-        normalized = {qid: normalize(text) for qid, text in answers.items()}
+        normalized = {qid: TextMatcher.normalize(text) for qid, text in answers.items()}
         # O ponto separa as respostas: sem ele, um padrão limitado à oração juntaria o fim de uma
         # com o começo da seguinte.
         everything = " . ".join(normalized.values())
@@ -96,7 +102,9 @@ class RubricScorer:
         end_node: Node,
     ) -> RoundResult:
         """Pontua uma rodada em grafo usando as falas do jogador, artefatos e nós visitados."""
-        normalized_replies = [(action_id, normalize(text)) for action_id, text in replies]
+        normalized_replies = [
+            (action_id, TextMatcher.normalize(text)) for action_id, text in replies
+        ]
         everything = " . ".join(text for _, text in normalized_replies)
         hits = [
             self._hit_graph(c, normalized_replies, everything, opened_artifacts, visited_nodes)
@@ -142,7 +150,7 @@ class RubricScorer:
             round_id=round.id,
             score=score,
             max=max_points,
-            grade=grade_for(score, max_points),
+            grade=RubricScorer.grade_for(score, max_points),
             ending=ending,
             criteria=results,
             explanation=explanation,
@@ -162,7 +170,7 @@ class RubricScorer:
             text = everything
         else:
             text = normalized.get(criterion.question_id or "", "")
-        return match_groups(criterion.match, text)
+        return TextMatcher.match_groups(criterion.match, text)
 
     @staticmethod
     def _hit_graph(
@@ -191,6 +199,6 @@ class RubricScorer:
             if not nodes_ok:
                 return False
             if criterion.match:
-                return match_groups(criterion.match, text)
+                return TextMatcher.match_groups(criterion.match, text)
             return True
-        return match_groups(criterion.match, text)
+        return TextMatcher.match_groups(criterion.match, text)

@@ -61,3 +61,7 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Grafo explícito no YAML no lugar de eventos ou texto quebrado:** cada nó declara mensagens, artefatos revelados e ações, e cada ação aponta para o próximo nó (ou rota padrão em `reply`). Isso permite provar na subida do servidor (via BFS) que todo nó é alcançável e nenhum vira beco sem saída, mantendo as rodadas lineares intactas.
 - **Estado reconstruído de `TurnLog`:** uma tabela append-only guarda os turnos (`seq`, `node_from`, `action_id`, `text`, `node_to`), permitindo retomar exatamente o mesmo ponto ao recarregar sem guardar estado em memória.
 - **Revelado não é aberto:** investigar revela o artefato, mas o critério de evidência continua exigindo que o jogador o abra (`POST .../open`, que responde 404 para artefatos ainda não revelados).
+
+## Funções agrupadas em classes
+
+- **Sem funções soltas fora dos pontos de entrada do framework:** funções puras e auxiliares do mesmo assunto passaram a viver em classes (`TextMatcher`, `ScenarioValidator`, `ErrorResponses`, `ApiDocs` e `@staticmethod` em `RubricScorer` e `FrontendCacheMiddleware`), mantendo soltos apenas rotas, `deps.py`, `create_app`, `register_error_handlers` e `default_factory` de tabela.
