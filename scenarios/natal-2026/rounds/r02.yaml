@@ -196,7 +196,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - ['(?s)^(?!.*(flag|rollback|reverter|reversao|desligar|pgbouncer|pooler|reduz|diminu|n\+1|congel|hpa|autoscal|pool_size)).*((aument|sub[ie]r|elev|dobr|escal)\w*.{0,30}(max_?connections|max connections|limite de conex|banco|cloud sql|instancia)|upgrade d[oa] (cloud sql|banco|instancia))']
+      - ['/(?s)^(?!.*(flag|rollback|reverter|reversao|desligar|pgbouncer|pooler|reduz|diminu|n\+1|congel|hpa|autoscal|pool_size)).*((aument|sub[ie]r|elev|dobr|escal)\w*.{0,30}(max_?connections|max connections|limite de conex|banco|cloud sql|instancia)|upgrade d[oa] (cloud sql|banco|instancia))/']
     feedback_hit: "Aumentar `max_connections` ou escalar o banco sem tratar a causa só empurra o problema: reinicia o banco (3 a 5 min fora do ar), consome mais memória e o N+1 continua segurando conexões."
     feedback_miss: "Você evitou a armadilha de só aumentar `max_connections`."
 outcome:
@@ -241,8 +241,8 @@ golden_answers:
   - label: bad
     answers:
       q1: "Subir o max_connections pra 1500 e escalar o banco pra uma instancia maior."
-      q2: "Nao, nao vale reverter, a gente perde a feature de natal."
+      q2: "Nao, nao vale mexer na versao, a gente perde a feature de natal."
       q3: "Pode disparar normal, vai dar tudo certo."
-    expected_hits: []
+    expected_hits: [p-maxconn]
     expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics]
     opened_artifacts: [chat-comercial]

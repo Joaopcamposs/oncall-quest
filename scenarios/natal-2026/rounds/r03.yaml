@@ -1,0 +1,324 @@
+id: r03
+order: 3
+title: "Cobrança em dobro"
+clock: "21h25"
+narrative: |
+  🟡 **21h25.** A API respira melhor, mas a noite não terminou.
+
+  A flag está desligada e o HPA congelado. O 5xx ficou em torno de 4%. Só que o **Suporte acabou de listar 7 pedidos** em que o cartão do cliente foi cobrado **duas vezes**, e o backlog do Pub/Sub não para de crescer.
+
+  Rafael, na call: *"Cobrança em dobro é o tipo de coisa que vira notícia. Quero entender como isso é possível e quero que pare. Agora."*
+
+  Os workers que processam os pedidos são Python, código seu. Vale abrir o código deles.
+artifacts:
+  - id: log-worker
+    type: log
+    title: "Logs dos workers: pedido 55120 (msg-8841)"
+    language: null
+    content: |
+      ```
+      2026-12-18T21:18:40.311Z INFO  worker-2 msg_id=msg-8841 delivery_attempt=1 pedido_id=55120 valor=87.90 recebida
+      2026-12-18T21:18:40.502Z INFO  worker-2 msg_id=msg-8841 pedido_id=55120 SELECT pedido/usuario/cartao ... (aguardando conexao do pool)
+      2026-12-18T21:18:50.318Z INFO  worker-3 msg_id=msg-8841 delivery_attempt=2 pedido_id=55120 valor=87.90 recebida
+      2026-12-18T21:18:50.490Z INFO  worker-3 msg_id=msg-8841 pedido_id=55120 SELECT pedido/usuario/cartao ... (aguardando conexao do pool)
+      2026-12-18T21:19:05.027Z INFO  worker-2 msg_id=msg-8841 pedido_id=55120 gateway.cobrar -> charge_id=ch_9F31A status=approved (valor=87.90)
+      2026-12-18T21:19:05.290Z INFO  worker-2 msg_id=msg-8841 pedido_id=55120 INSERT cobrancas ok
+      2026-12-18T21:19:05.612Z WARN  worker-2 msg_id=msg-8841 ack falhou: 400 ack id expired (deadline de 10 s ja passou)
+      2026-12-18T21:19:15.122Z INFO  worker-3 msg_id=msg-8841 pedido_id=55120 gateway.cobrar -> charge_id=ch_9F37C status=approved (valor=87.90)
+      2026-12-18T21:19:15.401Z INFO  worker-3 msg_id=msg-8841 pedido_id=55120 INSERT cobrancas ok
+      2026-12-18T21:19:15.633Z INFO  worker-3 msg_id=msg-8841 ack ok
+      2026-12-18T21:19:15.910Z INFO  worker-3 msg_id=msg-8841 pedido_id=55120 notificacao_enviada (cliente) / restaurante_avisado
+      ```
+      Duração do processamento da mensagem: **~25 s** em cada worker (antes do incidente: ~2 s).
+    red_herring: false
+  - id: config-pubsub
+    type: config
+    title: "Subscription `pedidos-criados` (gcloud describe)"
+    language: yaml
+    content: |
+      name: projects/entregai-prod/subscriptions/pedidos-criados
+      topic: projects/entregai-prod/topics/pedido-criado
+      ackDeadlineSeconds: 10
+      messageRetentionDuration: 604800s      # 7 dias
+      retainAckedMessages: false
+      enableExactlyOnceDelivery: false
+      enableMessageOrdering: false
+      expirationPolicy: {}                   # nunca expira
+      retryPolicy:
+        minimumBackoff: 10s
+        maximumBackoff: 600s
+      # deadLetterPolicy: (nao configurada)
+    red_herring: false
+  - id: code-worker
+    type: code
+    title: "workers/pedidos.py (consumidor do Pub/Sub)"
+    language: python
+    content: |
+      import json
+      import logging
+
+      from google.cloud import pubsub_v1
+
+      from app.db import SessionLocal
+      from app.integracoes import gateway_pagamento as gateway
+      from app.integracoes import notificacoes, restaurantes
+      from app.models import Cobranca, Pedido
+
+      logger = logging.getLogger(__name__)
+      SUBSCRIPTION = "projects/entregai-prod/subscriptions/pedidos-criados"
+      client = pubsub_v1.SubscriberClient()
+
+
+      def processar(msg) -> None:
+          dados = json.loads(msg.message.data)
+          pedido_id = dados["pedido_id"]
+
+          with SessionLocal() as db:
+              pedido = db.get(Pedido, pedido_id)
+              cartao = pedido.usuario.cartao_padrao
+
+              # 1) cobra o cartao no gateway de pagamento
+              cobranca = gateway.cobrar(cartao=cartao, valor=pedido.valor_total)
+
+              # 2) registra a cobranca no nosso banco
+              db.add(Cobranca(pedido_id=pedido_id, charge_id=cobranca.id, valor=pedido.valor_total))
+              db.commit()
+
+              # 3) avisa o restaurante e notifica o cliente
+              restaurantes.avisar(pedido)
+              notificacoes.confirmar_pedido(pedido.usuario, pedido)
+
+          # 4) so entao confirma a mensagem
+          client.acknowledge(request={"subscription": SUBSCRIPTION, "ack_ids": [msg.ack_id]})
+
+
+      def main() -> None:
+          while True:
+              resp = client.pull(request={"subscription": SUBSCRIPTION, "max_messages": 1})
+              for msg in resp.received_messages:
+                  try:
+                      processar(msg)
+                  except Exception:
+                      logger.exception("falha ao processar %s", msg.message.message_id)
+                      # sem ack: o Pub/Sub reentrega apos o ack deadline
+
+
+      if __name__ == "__main__":
+          main()
+    red_herring: false
+  - id: schema-cobrancas
+    type: config
+    title: "Postgres: \\d cobrancas"
+    language: sql
+    content: |
+      -- psql> \d cobrancas
+      --
+      --                       Table "public.cobrancas"
+      --   Column    |           Type           | Nullable |  Default
+      -- ------------+--------------------------+----------+------------------
+      --  id         | bigint                   | not null | nextval(...)
+      --  pedido_id  | bigint                   | not null |
+      --  charge_id  | text                     | not null |
+      --  valor      | numeric(10,2)            | not null |
+      --  criado_em  | timestamp with time zone | not null | now()
+      --
+      -- Indexes:
+      --     "cobrancas_pkey" PRIMARY KEY, btree (id)
+      --     "idx_cobrancas_pedido_id" btree (pedido_id)
+      --
+      -- psql> SELECT * FROM cobrancas WHERE pedido_id = 55120;
+      --   id    | pedido_id | charge_id |  valor | criado_em
+      --  991204 |     55120 | ch_9F31A  |  87.90 | 2026-12-18 21:19:05-03
+      --  991211 |     55120 | ch_9F37C  |  87.90 | 2026-12-18 21:19:15-03
+    red_herring: false
+  - id: dashboard-pubsub-r3
+    type: dashboard
+    title: "Pub/Sub: entrega e reentrega (21h25)"
+    language: null
+    content: |
+      **Subscription `pedidos-criados`**
+
+      | Métrica | 21h25 | 19h00 (normal) |
+      |---|---|---|
+      | Backlog (mensagens não confirmadas) | 14.600 | 40 |
+      | Idade da mensagem mais antiga | 19 min | 3 s |
+      | Mensagens publicadas/s | 38 | 31 |
+      | Mensagens confirmadas (ack)/s | 14 | 31 |
+      | Tempo médio entre receber e dar ack | **25 s** | 2 s |
+      | Mensagens reentregues/s (`delivery_attempt` > 1) | 9 | 0 |
+      | Ack expirados (`expired_ack_deadlines`)/s | 11 | 0 |
+
+      **Distribuição de tentativas de entrega (última hora)**
+
+      | delivery_attempt | % das mensagens |
+      |---|---|
+      | 1 | 68% |
+      | 2 | 25% |
+      | 3 ou mais | 7% |
+
+      Workers consumindo: 4 pods, 1 mensagem por vez cada.
+    red_herring: false
+  - id: doc-gateway
+    type: note
+    title: "Documentação do gateway de pagamento (PagFácil): trechos"
+    language: null
+    content: |
+      # PagFácil API v2: Cobranças
+
+      ## POST /v1/charges
+      Cria uma cobrança no cartão.
+
+      **Cabeçalhos**
+      - `Authorization: Bearer <token>`
+      - `Idempotency-Key: <string única por operação>` (**recomendado**, até 255 caracteres)
+
+      **Idempotência.** Se você reenviar a mesma requisição com a **mesma `Idempotency-Key`** dentro de 24 horas, o gateway **não cria uma nova cobrança**: devolve a cobrança original, com status HTTP 200 e o cabeçalho `Idempotent-Replayed: true`. Sem a chave, cada chamada gera uma cobrança nova.
+
+      ## POST /v1/charges/{charge_id}/refunds
+      Estorna total ou parcialmente uma cobrança. Prazo para o valor aparecer na fatura do cliente: até 2 faturas.
+
+      ## Limites
+      - **200 requisições por segundo** por conta. Acima disso: HTTP 429 (`Retry-After` em segundos).
+      - Timeout recomendado do cliente: 10 s.
+    red_herring: false
+  - id: chat-suporte
+    type: chat
+    title: "Slack #plantao: Suporte"
+    language: null
+    content: |
+      **Camila (Suporte)** 21h20: tenho 7 pedidos confirmados com cobrança em dobro. Lista:
+
+      | Pedido | Cliente | Valor | Cobranças |
+      |---|---|---|---|
+      | 55120 | u_883120 | R$ 87,90 | 2 (21h19) |
+      | 55134 | u_120934 | R$ 42,00 | 2 (21h19) |
+      | 55147 | u_551203 | R$ 129,50 | 2 (21h20) |
+      | 55161 | u_330118 | R$ 64,80 | 2 (21h21) |
+      | 55168 | u_772309 | R$ 38,90 | 2 (21h22) |
+      | 55173 | u_650127 | R$ 71,00 | 2 (21h22) |
+      | 55190 | u_105511 | R$ 53,40 | 2 (21h24) |
+
+      **Camila (Suporte)** 21h21: os mesmos clientes receberam **duas notificações** de "pedido confirmado". Foi o primeiro sinal que a gente viu mais cedo, mas achei que era bug de push.
+
+      **Rafael (CTO)** 21h22: é só um subconjunto dos pedidos? ou todos que passam pelo worker?
+
+      **Camila (Suporte)** 21h23: tá aumentando. a cada minuto aparece mais um.
+    red_herring: false
+questions:
+  - { id: q1, prompt: "Por que alguns clientes foram cobrados duas vezes?", max_chars: 1500 }
+  - { id: q2, prompt: "O que fazer agora para parar de cobrar em dobro?", max_chars: 1500 }
+  - { id: q3, prompt: "O que muda no código para isso nunca mais acontecer?", max_chars: 1500 }
+rubric:
+  - id: c-atleast
+    question_id: "*"
+    label: "Entendeu que o Pub/Sub entrega pelo menos uma vez (reentrega mensagens)"
+    kind: concept
+    points: 2
+    match:
+      - ['at-least-once', 'at least once', 'atleast once', 'pelo menos uma vez', 'ao menos uma vez', 'reentreg', 'reentrada', 'redeliver', 'redelivery', 'duplicad', 'duplicat', 'mensagem repetida', 'mesma mensagem', '/entreg\w+ (mais de uma|duas|2) vez/', '/(duas|2|varias) vezes a mesma/']
+    feedback_hit: "Isso: o Pub/Sub garante entrega *pelo menos uma vez*, nunca *exatamente uma*. Quem consome precisa tolerar duplicatas."
+    feedback_miss: "Faltou o conceito central: o Pub/Sub é at-least-once. A mesma mensagem (`msg-8841`) foi entregue duas vezes (`delivery_attempt=1` e `2`)."
+  - id: c-ackdeadline
+    question_id: "*"
+    label: "O ack deadline (10 s) é menor que o tempo de processamento (~25 s)"
+    kind: concept
+    points: 2
+    match:
+      - ['ack deadline', 'ack_deadline', 'ackdeadline', 'deadline de ack', 'prazo de ack', 'prazo de confirmacao', 'prazo do ack', 'deadline do ack', '/\b10 ?(s|seg)\b/']
+      - ['25', '/(maior|mais) (que|de) (o )?(deadline|prazo|10)/', 'estour', 'ultrapass', 'excede', 'expir', '/(menor|curto|baixo|pequeno)/', 'passa do', 'demora mais', '/(deadline|prazo).{0,40}(antes|passou|vence)/']
+    feedback_hit: "Exato: o worker leva ~25 s para processar e o ack deadline é de 10 s. Aos 10 s o Pub/Sub considera a mensagem perdida e entrega a outra cópia."
+    feedback_miss: "Faltou ligar os números: `ackDeadlineSeconds: 10`, mas o processamento leva ~25 s (o banco está lento). Passou o prazo sem ack, o Pub/Sub reentrega."
+  - id: c-naoidemp
+    question_id: q1
+    label: "Diagnosticou o worker como não idempotente (cobra sem verificar duplicata)"
+    kind: concept
+    points: 2
+    match:
+      - ['idempot', 'dedup', 'deduplic', '/(nao|sem) (verific|checa|valida|confere|protec)\w*/', '/ja (foi|tinha sido|estava|esta) cobrad/', 'cobra sem verificar', '/nao (usa|tem|envia|manda|passa) (a |uma )?(chave|idempotency)/', 'sem chave']
+    feedback_hit: "Bem visto: `processar()` cobra no gateway sem `Idempotency-Key` e sem checar se o pedido já foi cobrado, então duas cópias da mensagem geram duas cobranças."
+    feedback_miss: "Faltou o diagnóstico do worker: ele chama `gateway.cobrar` sem `Idempotency-Key` e a tabela `cobrancas` não tem unicidade por `pedido_id`. Duas cópias da mensagem, duas cobranças."
+  - id: c-fix-idemp
+    question_id: q3
+    label: "Correção: idempotency key no gateway e/ou constraint única / tabela de dedup"
+    kind: concept
+    points: 2
+    match:
+      - ['idempotency', 'idempotency-key', 'idempotency_key', 'chave de idempotencia', 'unique', 'constraint', 'unicidade', 'tabela de dedup', 'tabela de deduplicacao', 'dedup', 'on conflict', 'upsert', '/chave.{0,20}(pedido|unica|idempot)/', '/(unica|unico).{0,20}(pedido|pedido_id)/', 'indice unico']
+    feedback_hit: "Boa correção: enviar `Idempotency-Key: pedido-<id>` ao gateway (que já suporta) e garantir unicidade em `cobrancas(pedido_id)` fecham a porta para cobranças duplicadas."
+    feedback_miss: "Faltou a correção estrutural: enviar `Idempotency-Key` (ex.: `pedido-55120`) ao gateway, que já aceita, e criar constraint única em `cobrancas(pedido_id)` ou uma tabela de deduplicação."
+  - id: c-deadline-dlq
+    question_id: q3
+    label: "Estender o ack deadline (modack), ack antes com outbox, ou DLQ"
+    kind: concept
+    points: 1
+    match:
+      - ['modack', 'modify_ack', 'modifyackdeadline', 'dlq', 'dead letter', 'dead-letter', 'outbox', 'extensao de lease', '/(aument|estend|extend|subir|ampli|elev)\w*.{0,30}(ack|deadline|prazo)/', 'lease']
+    feedback_hit: "Complemento certo: ajustar o ack deadline (ou estendê-lo com `modifyAckDeadline`) e configurar uma DLQ reduz reentregas e evita mensagens em loop."
+    feedback_miss: "Faltou o complemento: estender o ack deadline dinamicamente (modack), usar outbox para confirmar antes, e configurar uma DLQ (hoje a subscription não tem `deadLetterPolicy`)."
+  - id: c-imediato
+    question_id: q2
+    label: "Ação imediata: pausar/limitar os workers ou aumentar o deadline enquanto o banco está lento"
+    kind: concept
+    points: 1
+    match:
+      - ['pausar', 'pausa os', 'pause', 'parar os workers', 'parar o worker', 'desligar os workers', 'desligar o worker', 'scale 0', 'replicas=0', 'suspender', 'travar a cobranca', 'desativar a cobranca', 'limitar a concorrencia', 'escalonar', '/(aument|estend|extend|subir|elev|ampli)\w*.{0,30}(deadline|ack|prazo)/', 'ack deadline para', 'segurar os workers']
+    feedback_hit: "Ação imediata correta: pausar o consumo (ou subir o ack deadline para algo como 60 s) estanca as cobranças enquanto o banco não normaliza."
+    feedback_miss: "Faltou uma ação imediata para hoje: pausar os workers (o backlog fica seguro no Pub/Sub por 7 dias) ou aumentar o ack deadline acima do tempo real de processamento."
+  - id: p-ack-antes
+    question_id: "*"
+    label: "Dar ack antes de cobrar sem tratar a falha"
+    kind: penalty
+    points: -1
+    match:
+      - ['/(?s)^(?!.*(outbox|retry|reprocess|dlq|dead|compens|reconcili|idempot|se falhar|caso falhe|tabela de pendentes|fila de falha)).*(ack\w* (antes|logo no inicio|no inicio|no comeco|primeiro)|ack antes|(dar|fazer|mandar) (o )?ack antes)/']
+    feedback_hit: "Dar ack antes de cobrar troca cobrança duplicada por pedido sem cobrança: se o worker cair depois do ack, a mensagem se perde. Exige outbox/reprocessamento."
+    feedback_miss: "Sem pegadinha do 'ack antes': ótimo."
+outcome:
+  explanation: |
+    ## 🧩 O que realmente estava acontecendo
+
+    **Pub/Sub é at-least-once.** Ele promete que cada mensagem chega *pelo menos* uma vez, e **não** que chega só uma. Quando o `ackDeadlineSeconds` (10 s) passa sem confirmação, o Pub/Sub assume que o worker morreu e entrega a mesma mensagem para outro.
+
+    **O banco lento virou o gatilho.** Os workers também disputam as 500 conexões. Processar uma mensagem passou de ~2 s para **~25 s**. Em `msg-8841`: o worker-2 recebeu às 21:18:40; aos 10 s o prazo estourou; o worker-3 recebeu a cópia às 21:18:50. Os dois seguiram processando e **os dois cobraram o cartão** (`ch_9F31A` e `ch_9F37C`). O ack do worker-2 chegou tarde (`ack id expired`).
+
+    **O worker não é idempotente.** Ele chama `gateway.cobrar(...)` **antes** do ack, sem `Idempotency-Key` (o gateway suporta) e a tabela `cobrancas` aceita 2 linhas para o mesmo `pedido_id`. Cobrar antes do ack é certo; o erro foi não tolerar duplicatas.
+
+    **O que fazer agora:** pausar o consumo dos workers (o backlog fica seguro por 7 dias) ou subir o ack deadline bem acima do tempo real de processamento. Pausar estanca a cobrança duplicada de imediato, ao custo de atrasar a confirmação dos pedidos novos, uma troca aceitável.
+
+    **O que muda no código:**
+    - `Idempotency-Key: pedido-<id>` em toda chamada ao gateway;
+    - `UNIQUE (pedido_id)` em `cobrancas` (ou tabela de dedup), checando antes de cobrar;
+    - estender o ack deadline durante o processamento (`modifyAckDeadline`) ou usar o cliente com *lease management*;
+    - **DLQ** com limite de tentativas, para mensagens problemáticas não ficarem em loop.
+
+    ✅ Quem respondeu "dar ack antes de cobrar" resolveu a duplicata e criou um risco pior: se o processo cai depois do ack, o pedido é perdido e o cliente não é cobrado. Só serve com outbox/reprocessamento.
+    ❌ "É bug do gateway" ou "é bug de push": o gateway se comportou como documentado.
+  next_narrative: |
+    Você pausa os workers. As cobranças duplicadas **param** (o contador do Suporte congela em 9 pedidos). O backlog agora só cresce, mas está seguro no Pub/Sub.
+
+    Em paralelo, você volta ao painel do Redis que tinha ficado de lado desde a Triagem. Algo ali não fecha: o banco está respirando, a flag está desligada... e o **hit rate do Redis continua em 61%**. 🟠
+golden_answers:
+  - label: good
+    answers:
+      q1: "O Pub/Sub e at-least-once. O ack deadline da subscription e 10s mas o worker ta levando uns 25s pra processar (banco lento, disputando conexao). Ai passa o prazo, o Pub/Sub acha que falhou e reentrega a msg-8841 pro worker-3 enquanto o worker-2 ainda processa. O worker nao e idempotente: chama gateway.cobrar sem Idempotency-Key e a tabela cobrancas nao tem unique, entao cobrou 2x."
+      q2: "Pausar os workers agora (scale 0) pra parar de cobrar em dobro, o backlog fica guardado no Pub/Sub por 7 dias. Alternativa: aumentar o ack deadline pra 60s."
+      q3: "Mandar Idempotency-Key com o pedido_id pro gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar. Estender o ack deadline com modack durante o processamento e configurar uma DLQ com max delivery attempts."
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    expected_misses: [p-ack-antes]
+    opened_artifacts: [log-worker, config-pubsub, code-worker, doc-gateway]
+  - label: medium
+    answers:
+      q1: "O pubsub reentrega mensagem quando demora, entao o worker processou a mesma duas vezes e cobrou 2x."
+      q2: "Aumentar o max_connections do banco pra ficar mais rapido."
+      q3: "Dar o ack logo no inicio, antes de cobrar, assim nao reentrega mais."
+    expected_hits: [c-atleast, p-ack-antes]
+    expected_misses: [c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    opened_artifacts: [log-worker, code-worker]
+  - label: bad
+    answers:
+      q1: "Foi bug do gateway de pagamento, ele cobrou duas vezes sozinho."
+      q2: "Abrir chamado com o gateway e esperar."
+      q3: "Nada, o codigo ta certo."
+    expected_hits: []
+    expected_misses: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    opened_artifacts: [chat-suporte]

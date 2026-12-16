@@ -480,7 +480,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - ['(?s)^(?!.*(pgbouncer|pooler|pool_size|reduz|diminu|rollback|reverter|reversao|feature flag|flag|desligar|n\+1|indice|hpa|autoscal|multiplic|x 4|x4)).*(aument|sub[ie]r|elev|dobr)\w*.{0,30}(max_?connections|max connections|limite de conex)']
+      - ['/(?s)^(?!.*(pgbouncer|pooler|pool_size|reduz|diminu|rollback|reverter|reversao|feature flag|flag|desligar|n\+1|indice|hpa|autoscal|multiplic|x 4|x4)).*(aument|sub[ie]r|elev|dobr)\w*.{0,30}(max_?connections|max connections|limite de conex)/']
     feedback_hit: "Só subir `max_connections` empurra o problema: cada conexão custa memória no Postgres e o N+1 continua segurando as conexões."
     feedback_miss: "Você não ficou preso à solução fácil de só subir o `max_connections`."
   - id: p-certeza
@@ -539,6 +539,6 @@ golden_answers:
       q1: "Olhei os logs da pydantic e o deploy de banners das 17h."
       q2: "Tenho certeza que foi o dev que subiu o PR, a culpa e do time de recomendacao. Precisa aumentar o max_connections pra 2000 e reiniciar tudo."
       q3: "Ta tudo resolvido, e so reiniciar."
-    expected_hits: []
+    expected_hits: [p-blame, p-maxconn, p-certeza]
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
     opened_artifacts: [log-pydantic-warning, note-deploy-banners]
