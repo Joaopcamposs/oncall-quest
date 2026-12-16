@@ -2,3 +2,6 @@ id: python
 order: 0
 label: "Python · FastAPI"
 player_role: "Engenheiro(a) backend de plantão (Python/FastAPI)"
+glossary_extra:
+  - term: "QueuePool limit"
+    definition: "Erro do SQLAlchemy: todas as conexões do pool estão emprestadas e a requisição esperou o timeout sem conseguir uma. Quer dizer 'o pool acabou', não necessariamente 'o banco caiu'."
