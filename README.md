@@ -68,7 +68,7 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 ## CI e proteção da `main`
 
 - Workflows em `.github/workflows/`: `checks` (backend), `frontend` (lint, tipos, testes e build) e `docker` (builda a imagem, sobe o Compose e verifica `/health` e `/`).
-- A branch `main` exige os checks `checks` e `frontend` verdes antes do merge (vale também para admins, sem force push). O job `docker` roda em todo PR, mas não é obrigatório.
+- A branch `main` exige os checks `checks` e `frontend` verdes antes do merge (sem force push). O admin não é barrado: hotfix pode ir direto na `main`, e a CI roda depois do push. O job `docker` roda em todo PR, mas não é obrigatório.
 
 ## Como criar um cenário
 
