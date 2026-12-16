@@ -34,7 +34,7 @@ def test_cors_only_for_configured_origins(settings):
     with TestClient(create_app(allowed)) as client:
         r = client.options("/api/scenarios", headers=preflight)
         assert r.headers["access-control-allow-origin"] == "http://localhost:5173"
-        other = {**preflight, "Origin": "http://evil.example"}
+        other = {"Origin": "http://evil.example", "Access-Control-Request-Method": "GET"}
         r = client.options("/api/scenarios", headers=other)
         assert "access-control-allow-origin" not in r.headers
 
