@@ -43,7 +43,10 @@ function CriterionRow({ c }: { c: CriterionResult }) {
 /** Tela de resultado; `onNext` avança para a próxima rodada ou o resumo. */
 export function ResultView({ result, onNext, nextLabel }: { result: RoundResult; onNext: () => void; nextLabel?: string }) {
   // O resultado entra no lugar do formulário, com a página já rolada: volta ao topo para mostrar a nota.
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Com chaves de propósito: o Chrome recente devolve uma Promise em scrollTo, e o React a tomaria por função de limpeza.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   const scored = result.criteria.filter((c) => c.kind !== "penalty");
   const suffered = result.criteria.filter((c) => c.kind === "penalty" && c.hit);
   const avoided = result.criteria.filter((c) => c.kind === "penalty" && !c.hit);

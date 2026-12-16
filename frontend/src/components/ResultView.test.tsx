@@ -53,4 +53,16 @@ describe("ResultView", () => {
     render(<ResultView result={{ ...result, next_round_id: null, next_narrative: null }} onNext={() => {}} />);
     expect(screen.getByRole("button", { name: "Ver resumo final" })).toBeInTheDocument();
   });
+
+  it("sai da tela sem quebrar mesmo quando window.scrollTo devolve uma Promise (Chrome recente)", () => {
+    // Regressão: o efeito retornava o valor de scrollTo, e o React o tomava por função de limpeza ("l is not a function").
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation((() => Promise.resolve()) as unknown as typeof window.scrollTo);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { unmount } = render(<ResultView result={result} onNext={() => {}} />);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(() => unmount()).not.toThrow();
+    expect(errors).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+    errors.mockRestore();
+  });
 });
