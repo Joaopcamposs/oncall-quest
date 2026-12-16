@@ -1,3 +1,4 @@
+// Cenário de exemplo (2 rodadas, 8 artefatos) para o modo mock e os testes.
 import type { Round, ScenarioDetail, ScenarioListItem } from "../types";
 
 export const mockScenarioList: ScenarioListItem[] = [

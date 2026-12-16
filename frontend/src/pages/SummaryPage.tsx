@@ -1,46 +1,60 @@
+// Rota /summary: nota final e nota por rodada (o título vem do cenário, pois o resultado não traz).
+import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api/client";
+import { api, isSessionGone } from "../api/client";
 import { clearSession, loadSession } from "../lib/storage";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 import { GradeBadge } from "../components/ResultView";
+import { SessionLost } from "../components/SessionLost";
 
+/** Resumo da partida; sessão perdida (404) mostra a tela de recomeço. */
 export function SummaryPage() {
-  const stored = loadSession();
+  const [stored] = useState(loadSession);
   const navigate = useNavigate();
   const summary = useQuery({
     queryKey: ["summary", stored?.sessionId],
     queryFn: () => api.getSummary(stored!.sessionId),
     enabled: !!stored,
   });
+  const scenario = useQuery({
+    queryKey: ["scenario", stored?.scenarioId],
+    queryFn: () => api.getScenario(stored!.scenarioId),
+    enabled: !!stored,
+  });
   if (!stored) return <Navigate to="/" replace />;
-  if (summary.isPending) return <Loading label="Calculando resultado final…" />;
+  if (summary.isPending || scenario.isPending) return <Loading label="Calculando resultado final…" />;
+  if (isSessionGone(summary.error)) return <SessionLost />;
   if (summary.isError) return <ErrorBox error={summary.error} onRetry={() => summary.refetch()} />;
   const s = summary.data;
+  const roundTitle = (id: string) => scenario.data?.rounds.find((r) => r.id === id);
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">
       <header className="flex flex-col items-center gap-3 text-center">
         <p className="text-sm uppercase tracking-wider text-muted">Plantão encerrado</p>
-        <GradeBadge grade={s.final_grade} />
+        <GradeBadge grade={s.grade} />
         <h1 className="text-2xl font-bold">{s.total_score} / {s.total_max} pontos</h1>
       </header>
 
       <section aria-label="Por rodada">
         <h2 className="mb-3 text-lg font-bold">Por rodada</h2>
-        {s.results.length === 0 ? (
+        {s.rounds.length === 0 ? (
           <Empty>Nenhuma rodada concluída.</Empty>
         ) : (
           <ol className="space-y-2">
-            {s.results.map((r, i) => (
-              <li key={r.round_id} className="flex items-center gap-4 rounded-token border border-line bg-surface p-3">
-                <GradeBadge grade={r.grade} size="md" />
-                <div className="flex-1">
-                  <p className="font-semibold">Rodada {i + 1}{r.title ? `: ${r.title}` : ""}</p>
-                  <p className="text-sm text-muted">{r.score} / {r.max} pontos</p>
-                </div>
-              </li>
-            ))}
+            {s.rounds.map((r, i) => {
+              const info = roundTitle(r.round_id);
+              return (
+                <li key={r.round_id} className="flex items-center gap-4 rounded-token border border-line bg-surface p-3">
+                  <GradeBadge grade={r.grade} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">Rodada {info?.order ?? i + 1}{info ? `: ${info.title}` : ""}</p>
+                    <p className="text-sm text-muted">{r.score} / {r.max} pontos</p>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>

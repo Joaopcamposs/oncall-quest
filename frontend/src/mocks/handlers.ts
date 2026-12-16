@@ -1,3 +1,4 @@
+// Handlers MSW que simulam a API (docs/CONTRACT.md) com o cenário de exemplo; usados em `pnpm dev:mock` e nos testes.
 import { http, HttpResponse } from "msw";
 import { mockRounds, mockScenario, mockScenarioList } from "./data";
 import type { RoundResult } from "../types";
@@ -11,11 +12,13 @@ interface MockSession {
 const sessions = new Map<string, MockSession>();
 let counter = 0;
 
+/** Zera as sessões em memória entre testes. */
 export function resetMockState() {
   sessions.clear();
   counter = 0;
 }
 
+/** Corretor de mentira: acerta por palavras-chave simples, só para exercitar a UI. */
 function buildResult(round_id: string, answers: Record<string, string>, opened: Set<string>): RoundResult {
   const text = Object.values(answers).join(" ").toLowerCase();
   const hitPool = /pool|conex/.test(text);
@@ -50,21 +53,22 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
   };
 }
 
+/** Rotas simuladas da API sob /api. */
 export const handlers = [
   http.get("/api/scenarios", () => HttpResponse.json(mockScenarioList)),
   http.get("/api/scenarios/:id", ({ params }) =>
-    params.id === mockScenario.id ? HttpResponse.json(mockScenario) : HttpResponse.json({ detail: "Cenário não encontrado" }, { status: 404 }),
+    params.id === mockScenario.id ? HttpResponse.json(mockScenario) : HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 }),
   ),
   http.post("/api/sessions", async ({ request }) => {
     const { scenario_id } = (await request.json()) as { scenario_id: string };
-    if (scenario_id !== mockScenario.id) return HttpResponse.json({ detail: "Cenário não encontrado" }, { status: 404 });
+    if (scenario_id !== mockScenario.id) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
     const session_id = `mock-${++counter}`;
     sessions.set(session_id, { scenario_id, current_round_id: "r01", completed: [], opened: new Set() });
     return HttpResponse.json({ session_id, current_round_id: "r01" }, { status: 201 });
   }),
   http.get("/api/sessions/:sid", ({ params }) => {
     const s = sessions.get(params.sid as string);
-    if (!s) return HttpResponse.json({ detail: "Sessão não encontrada" }, { status: 404 });
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     return HttpResponse.json({
       scenario_id: s.scenario_id,
       current_round_id: s.current_round_id,
@@ -76,21 +80,21 @@ export const handlers = [
   http.get("/api/sessions/:sid/rounds/:rid", ({ params }) => {
     const s = sessions.get(params.sid as string);
     const round = mockRounds[params.rid as string];
-    if (!s) return HttpResponse.json({ detail: "Sessão não encontrada" }, { status: 404 });
-    if (!round) return HttpResponse.json({ detail: "Rodada não encontrada" }, { status: 404 });
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    if (!round) return HttpResponse.json({ error: "Rodada não encontrada" }, { status: 404 });
     return HttpResponse.json(round);
   }),
   http.post("/api/sessions/:sid/artifacts/:aid/open", ({ params }) => {
     const s = sessions.get(params.sid as string);
-    if (!s) return HttpResponse.json({ detail: "Sessão não encontrada" }, { status: 404 });
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     s.opened.add(params.aid as string);
     return new HttpResponse(null, { status: 204 });
   }),
   http.post("/api/sessions/:sid/rounds/:rid/answers", async ({ params, request }) => {
     const s = sessions.get(params.sid as string);
-    if (!s) return HttpResponse.json({ detail: "Sessão não encontrada" }, { status: 404 });
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     const rid = params.rid as string;
-    if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ detail: "Rodada já respondida" }, { status: 409 });
+    if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ error: "Rodada já respondida" }, { status: 409 });
     const { answers } = (await request.json()) as { answers: Record<string, string> };
     const result = buildResult(rid, answers, s.opened);
     s.completed.push(result);
@@ -99,14 +103,15 @@ export const handlers = [
   }),
   http.get("/api/sessions/:sid/summary", ({ params }) => {
     const s = sessions.get(params.sid as string);
-    if (!s) return HttpResponse.json({ detail: "Sessão não encontrada" }, { status: 404 });
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     const total_score = s.completed.reduce((a, r) => a + r.score, 0);
     const total_max = s.completed.reduce((a, r) => a + r.max, 0);
     const pct = total_max ? total_score / total_max : 0;
     return HttpResponse.json({
-      results: s.completed.map((r) => ({ ...r, title: mockRounds[r.round_id]?.title })),
+      scenario_id: s.scenario_id,
+      rounds: s.completed,
       total_score, total_max,
-      final_grade: pct >= 0.9 ? "S" : pct >= 0.75 ? "A" : pct >= 0.55 ? "B" : "C",
+      grade: pct >= 0.9 ? "S" : pct >= 0.75 ? "A" : pct >= 0.55 ? "B" : "C",
     });
   }),
 ];
