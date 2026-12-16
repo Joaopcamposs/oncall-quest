@@ -9,7 +9,7 @@ Hoje a rodada é um formulário: todos os artefatos aparecem de uma vez, três p
 ## Objetivos
 
 - Rodada como grafo: nós (situações) ligados por ações do jogador.
-- Informação liberada aos poucos: cada nó ou ação revela artefatos; não há mais tudo visível no início.
+- Conversa liberada aos poucos (e suporte a revelação gradual de artefatos no motor): no piloto (R1), todos os artefatos ficam visíveis no painel desde o início e o turno a turno acontece na conversa com o Rafael; `reveal` e `investigate` continuam disponíveis no motor para cenários futuros.
 - Conversa com o Rafael em texto livre, com reação escrita no YAML e escolhida por padrões (sem LLM).
 - Ramos fora do trilho com consequência própria (ex.: "aumentar `max_connections`" derruba o banco).
 - Desfechos diferentes no fim da rodada (bom, médio, ruim) e nota por rubrica, como hoje.
@@ -256,6 +256,7 @@ Depois do piloto no ar e aprovado: converter as rodadas 2 a 6 na mesma receita.
 ## Decisão do dono (após a revisão)
 
 - **O Rafael puxa o diagnóstico em perguntas** (opção A). Em vez de um texto único com tudo, a call tem três perguntas curtas, cada uma ligada a uma parte da rubrica. Rejeitadas: canal de anotações separado (técnica longe da conversa) e nota como detalhe (premia respostas curtas).
+- **Artefatos todos visíveis desde o início** (pedido do dono após jogar o piloto): o turno a turno fica na conversa com o Rafael; `reveal` e `investigate` continuam no motor para cenários futuros.
 
 ## Fica para quem constrói
 

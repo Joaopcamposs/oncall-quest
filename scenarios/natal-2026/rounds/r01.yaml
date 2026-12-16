@@ -8,7 +8,7 @@ narrative: |
 
   O PagerDuty acabou de gritar no seu celular: **alerta CRÍTICO, 18% de respostas 5xx na API**. A home do app está lenta ou nem abre, e o canal `#plantao` está pegando fogo.
 
-  Você é o(a) engenheiro(a) backend de plantão. Você conhece FastAPI e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Investigue os painéis e converse com o Rafael na call.
+  Você é o(a) engenheiro(a) backend de plantão. Você conhece FastAPI e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Investigue os artefatos no painel e converse com o Rafael na call.
 artifacts:
   - id: dashboard-overview
     type: dashboard
@@ -402,39 +402,30 @@ start: n-alerta
 nodes:
   - id: n-alerta
     clock: "21h07"
-    reveal: [dashboard-overview, chat-slack]
+    reveal:
+      - dashboard-overview
+      - dashboard-redis
+      - dashboard-pubsub
+      - stacktrace-sentry
+      - code-home
+      - code-recomendacoes
+      - code-engine
+      - config-cloudsql
+      - config-hpa
+      - log-api
+      - chat-slack
+      - pr-diff-18h40
+      - schema-avaliacoes
+      - log-pydantic-warning
+      - note-deploy-banners
+      - log-gcs-404
+      - note-manutencao-nos
     messages:
       - { from: pagerduty, text: "🔴 **CRÍTICO**: 18% de respostas 5xx na API · p99 de `/home` em 9,4 s · backlog do Pub/Sub em 4.200." }
       - { from: rafael, text: "Entrei na call de incidente. O Comercial tá em cima de mim por causa da campanha de Natal das 22h — preciso de um status honesto em uns 10 minutos. O que tá acontecendo?" }
     revisit_messages:
       - { from: rafael, text: "E então, o que você encontrou nos dados?" }
     actions:
-      - id: a-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
-      - id: a-paineis-sec
-        kind: choice
-        label: "Olhar painéis de Redis e Pub/Sub"
-        say: "Deixa eu checar rapidamente os painéis de Redis e Pub/Sub também."
-        reveal: [dashboard-redis, dashboard-pubsub]
-        goto: n-paineis-secundarios
       - id: a-tempo
         kind: choice
         label: "Dizer ao Rafael que precisa de 2 minutos"
@@ -503,32 +494,6 @@ nodes:
     revisit_messages:
       - { from: rafael, text: "Certo, mais um instante — vai olhando os painéis." }
     actions:
-      - id: a-inv-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-inv-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-inv-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-inv-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-inv-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
-      - id: a-inv-paineis-sec
-        kind: choice
-        label: "Olhar painéis de Redis e Pub/Sub"
-        say: "Deixa eu checar também os painéis de Redis e Pub/Sub."
-        reveal: [dashboard-redis, dashboard-pubsub]
-        goto: n-paineis-secundarios
       - id: a-inv-status
         kind: reply
         to: rafael
@@ -583,51 +548,17 @@ nodes:
             goto: n-cobra-evidencia
           - goto: n-rafael-confuso
 
-  - id: n-paineis-secundarios
-    clock: "21h08"
-    reveal: [dashboard-redis, dashboard-pubsub]
-    messages:
-      - { from: rafael, text: "Vi que o hit rate do Redis caiu pra 61% e o Pub/Sub tem 4.200 mensagens acumuladas. Mas isso tem a ver com os 18% de 5xx na API agora, ou é consequência?" }
-    revisit_messages:
-      - { from: rafael, text: "Foca primeiro no que está derrubando a API agora — depois olhamos Redis e Pub/Sub." }
-    actions:
-      - id: a-sec-voltar
-        kind: choice
-        label: "Voltar para a triagem da API"
-        say: "Certo, vou focar no que está causando os 5xx na API."
-        goto: n-alerta
-
   - id: n-cobra-evidencia
     clock: "21h08"
     messages:
-      - { from: rafael, text: "Espera — você já abriu o Sentry, os logs ou o código de `/home` para embasar isso? Não quero chutar no escuro com 18% de erro. Confere as evidências primeiro e me passa uma hipótese concreta com prazo." }
+      - { from: rafael, text: "Espera — você já abriu os artefatos no painel (Sentry, logs ou o código de `/home`) para embasar isso? Não quero chutar no escuro com 18% de erro. Confere os dados primeiro e me passa uma hipótese concreta com prazo." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você cheque as evidências (Sentry, código ou logs) antes de fechar hipótese." }
+      - { from: rafael, text: "Ainda preciso que você cheque os artefatos no painel (Sentry, código ou logs) antes de fechar hipótese." }
     actions:
-      - id: a-ev-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-ev-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-ev-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-ev-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-ev-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
       - id: a-ev-voltar
         kind: choice
         label: "Voltar para responder ao Rafael"
-        say: "Vou revisar os dados e já te passo o status."
+        say: "Vou revisar os dados no painel e já te passo o status."
         goto: n-alerta
 
   - id: n-cobra-prazo
@@ -660,43 +591,23 @@ nodes:
   - id: n-rafael-confuso
     clock: "21h08"
     messages:
-      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso no meio do alerta. Olha o painel, o Sentry e o código e me dá um status claro sobre os 5xx." }
+      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso no meio do alerta. Olha os artefatos no painel (Sentry, logs e código) e me dá um status claro sobre os 5xx." }
     revisit_messages:
       - { from: rafael, text: "Ainda não ficou claro. O que você viu nos dados da API?" }
     actions:
       - id: a-conf-voltar
         kind: choice
-        label: "Voltar e investigar os dados"
-        say: "Desculpa, deixa eu olhar os dados e te responder direito."
+        label: "Voltar e olhar os dados"
+        say: "Desculpa, deixa eu olhar os dados no painel e te responder direito."
         goto: n-alerta
 
   - id: n-alt-rollback-cego
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Reverter o quê, e por quê? Você nem checou o que subiu hoje ainda. Se tiver migration no meio, rollback às cegas pode quebrar o banco de vez. Me diz qual PR ou mudança quer reverter e por que ele explica os 5xx." }
+      - { from: rafael, text: "Reverter o quê, e por quê? Você nem olhou no painel o que subiu hoje ainda. Se tiver migration no meio, rollback às cegas pode quebrar o banco de vez. Me diz qual PR ou mudança quer reverter e por que ele explica os 5xx." }
     revisit_messages:
-      - { from: rafael, text: "De novo: antes de falar em rollback, olha o que mudou hoje." }
+      - { from: rafael, text: "De novo: antes de falar em rollback, olha no painel o que mudou hoje." }
     actions:
-      - id: a-rb-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-rb-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-rb-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-rb-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-rb-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
       - id: a-rb-reply
         kind: reply
         to: rafael
@@ -845,26 +756,6 @@ nodes:
     messages:
       - { from: rafael, text: "Certo, essa linha com prazo me ajuda. Mas o banco aguentava tranquilo ontem e sexta passada. O que mudou hoje no código para o pool estourar desse jeito?" }
     actions:
-      - id: a-c1-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-c1-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-c1-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-c1-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-c1-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
       - id: a-call-mudou
         kind: reply
         to: rafael
@@ -919,26 +810,6 @@ nodes:
     messages:
       - { from: rafael, text: "Segunda pergunta antes de eu decidir qualquer coisa: por que a gente simplesmente não sobe o banco ou deixa o Kubernetes criar mais pods da API?" }
     actions:
-      - id: a-c2-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-c2-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-c2-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-c2-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-c2-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
       - id: a-call-escala
         kind: reply
         to: rafael
@@ -996,26 +867,6 @@ nodes:
     messages:
       - { from: rafael, text: "Última pergunta: então o que fazemos exatamente nos próximos 10 minutos?" }
     actions:
-      - id: a-c3-sentry
-        kind: investigate
-        label: "Abrir o Sentry e código de /home"
-        reveal: [stacktrace-sentry, code-home, code-recomendacoes]
-      - id: a-c3-banco
-        kind: investigate
-        label: "Olhar banco (Cloud SQL, engine, schema)"
-        reveal: [config-cloudsql, code-engine, schema-avaliacoes]
-      - id: a-c3-mudancas
-        kind: investigate
-        label: "Ver o que mudou hoje (PR e deploys)"
-        reveal: [pr-diff-18h40, note-deploy-banners]
-      - id: a-c3-infra
-        kind: investigate
-        label: "Checar escala (HPA) e avisos do GKE"
-        reveal: [config-hpa, note-manutencao-nos]
-      - id: a-c3-logs
-        kind: investigate
-        label: "Olhar logs da API e alertas"
-        reveal: [log-api, log-pydantic-warning, log-gcs-404]
       - id: a-call-agora
         kind: reply
         to: rafael
@@ -1300,13 +1151,8 @@ rubric:
 golden_paths:
   - label: good
     turns:
-      - action: a-sentry
-      - action: a-banco
-        open: [stacktrace-sentry, code-home]
-      - action: a-mudancas
-        open: [config-cloudsql, code-engine]
       - action: a-status
-        open: [pr-diff-18h40]
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
         text: "Minha hipótese é que o pool de conexões esgotou por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos."
       - action: a-call-mudou
         text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
@@ -1322,7 +1168,6 @@ golden_paths:
   - label: medium
     # call vaga
     turns:
-      - action: a-sentry
       - action: a-status
         open: [stacktrace-sentry, code-home]
         text: "O pool de conexões está esgotado, ainda estou investigando e te retorno em 10 minutos."
@@ -1361,7 +1206,6 @@ golden_paths:
     turns:
       - action: a-status
         text: "Tô olhando, te passo mais em 10 min"
-      - action: a-ev-sentry
       - action: a-ev-voltar
         open: [stacktrace-sentry, code-home]
       - action: a-status
