@@ -1,0 +1,81 @@
+export type ArtifactType = "dashboard" | "code" | "stacktrace" | "log" | "chat" | "config" | "diagram" | "note";
+export type Difficulty = "facil" | "medio" | "dificil";
+export type Grade = "S" | "A" | "B" | "C";
+
+export interface ScenarioListItem {
+  id: string;
+  title: string;
+  summary: string;
+  difficulty: Difficulty;
+  estimated_minutes: number;
+  tags: string[];
+  rounds_count: number;
+}
+
+export interface GlossaryEntry { term: string; definition: string }
+export interface Character { id: string; name: string; role: string }
+
+export interface ScenarioDetail extends Omit<ScenarioListItem, "rounds_count"> {
+  characters?: Character[];
+  glossary: GlossaryEntry[];
+  rounds: { id: string; order: number; title: string }[];
+}
+
+export interface SessionCreated { session_id: string; current_round_id: string }
+
+export interface SessionState {
+  scenario_id: string;
+  current_round_id: string | null;
+  completed_round_ids: string[];
+  total_score: number;
+  total_max: number;
+}
+
+export interface Artifact {
+  id: string;
+  type: ArtifactType;
+  title: string;
+  language: string | null;
+  content: string;
+}
+
+export interface Question { id: string; prompt: string; max_chars: number }
+
+export interface Round {
+  id: string;
+  order: number;
+  title: string;
+  clock: string;
+  narrative: string;
+  artifacts: Artifact[];
+  questions: Question[];
+}
+
+export interface CriterionResult {
+  id: string;
+  label: string;
+  kind: "concept" | "evidence" | "penalty";
+  points: number;
+  earned: number;
+  hit: boolean;
+  feedback: string;
+}
+
+export interface RoundResult {
+  round_id: string;
+  score: number;
+  max: number;
+  grade: Grade;
+  criteria: CriterionResult[];
+  explanation: string;
+  next_narrative: string | null;
+  next_round_id: string | null;
+}
+
+/** O contrato diz apenas "resultado de todas as rodadas concluídas + nota final"; formato tolerante. */
+export interface Summary {
+  results: (RoundResult & { title?: string })[];
+  total_score: number;
+  total_max: number;
+  final_grade: Grade;
+}

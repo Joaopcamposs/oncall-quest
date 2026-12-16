@@ -1,0 +1,33 @@
+/* Valores provisórios dos tokens do contrato. Serão substituídos por ../brand/tokens.css (worker D). */
+:root {
+  --color-bg: #0d1117;
+  --color-surface: #161b22;
+  --color-surface-2: #1f2630;
+  --color-border: #30363d;
+  --color-text: #e6edf3;
+  --color-text-muted: #9aa7b4;
+  --color-accent: #f5a524;
+  --color-accent-contrast: #14100a;
+  --color-ok: #3fb950;
+  --color-warn: #d29922;
+  --color-danger: #f85149;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius: 0.5rem;
+  --shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+
+[data-theme="light"] {
+  --color-bg: #f6f8fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #eef1f4;
+  --color-border: #d0d7de;
+  --color-text: #1f2328;
+  --color-text-muted: #59636e;
+  --color-accent: #b35900;
+  --color-accent-contrast: #ffffff;
+  --color-ok: #1a7f37;
+  --color-warn: #9a6700;
+  --color-danger: #cf222e;
+  --shadow: 0 4px 16px rgb(0 0 0 / 0.1);
+}
