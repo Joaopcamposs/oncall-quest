@@ -446,11 +446,7 @@ nodes:
         routes:
           - visited: [n-call-codigo]
             match:
-              - ['outbox', 'dlq', 'dead letter', 'dead-letter', 'retry', 'reprocess', 'tabela de pendentes', 'fila de falha', 'idempot', 'unique', 'unicidade', 'dedup', 'on conflict', 'upsert', 'nao dar ack', 'nao dou ack', 'nao fazer ack', 'nao vou dar ack', 'ack no fim', 'ack depois', 'depois de cobrar', 'apos cobrar']
-            goto: n-fim-bom
-          - visited: [n-call-codigo]
-            match:
-              - ['modack', 'modifyack', 'modify_ack', 'pausar', 'ack deadline', 'corrig', 'ajust', 'mudar', 'voltar']
+              - ['outbox', 'dlq', 'dead letter', 'dead-letter', 'retry', 'reprocess', 'tabela de pendentes', 'fila de falha', 'idempot', 'unique', 'unicidade', 'dedup', 'on conflict', 'upsert', 'nao dar ack', 'nao dou ack', 'nao fazer ack', 'nao vou dar ack', 'ack no fim', 'ack depois', 'depois de cobrar', 'apos cobrar', 'modack', 'modifyack', 'modify_ack', 'pausar', 'ack deadline', 'corrig', 'ajust', 'mudar', 'voltar']
             goto: n-call-codigo
           - visited: [n-call-agora]
             match:
@@ -621,6 +617,8 @@ nodes:
     clock: "21h27"
     messages:
       - { from: rafael, text: "Matou a charada. O Pub/Sub é at-least-once: com o banco lento, o worker leva ~25 s contra 10 s de ack deadline, o broker reentrega a `msg-8841` e o código cobra sem checagem nem `Idempotency-Key`." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre at-least-once e reentrega. Vamos para a ação imediata." }
     actions:
       - id: a-var1-ok-next
         kind: choice
@@ -632,6 +630,8 @@ nodes:
     clock: "21h27"
     messages:
       - { from: rafael, text: "Entendi parte do caminho — só não perde de vista os dois lados da moeda: a reentrega do Pub/Sub quando o prazo de 10 s vence e a falta de proteção no worker para não cobrar de novo." }
+    revisit_messages:
+      - { from: rafael, text: "Anotado. Vamos para a ação imediata." }
     actions:
       - id: a-var1-parc-next
         kind: choice
@@ -643,6 +643,8 @@ nodes:
     clock: "21h27"
     messages:
       - { from: rafael, text: "Ficou meio solto o porquê exato — lembrando que o gateway só fez o que foi chamado. Mas o relógio tá correndo e a Camila acabou de avisar que entrou mais pedido duplicado." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos direto para o que fazer agora." }
     actions:
       - id: a-var1-raso-next
         kind: choice
@@ -691,6 +693,8 @@ nodes:
     messages:
       - { from: bruno, text: "Se pausar os workers, os pedidos novos ainda entram no app? Não posso perder venda agora." }
       - { from: rafael, text: "Boa, Bruno: a API continua aceitando pedidos e publicando no tópico — o backlog fica retido no Pub/Sub por até 7 dias enquanto seguramos o consumo ou esticamos o deadline. Assim estanca a cobrança dupla sem perder pedido." }
+    revisit_messages:
+      - { from: rafael, text: "Consumo contido e backlog seguro no Pub/Sub. Vamos fechar o que muda no código." }
     actions:
       - id: a-var2-ok-next
         kind: choice
@@ -702,6 +706,8 @@ nodes:
     clock: "21h29"
     messages:
       - { from: rafael, text: "Ok, segurar o consumo ou ajustar o prazo já ajuda a conter o sangramento agora — só lembra que o Pub/Sub retém as mensagens no backlog por 7 dias enquanto o banco respira." }
+    revisit_messages:
+      - { from: rafael, text: "Certo. Vamos fechar o que precisa mudar no código." }
     actions:
       - id: a-var2-parc-next
         kind: choice
@@ -713,6 +719,8 @@ nodes:
     clock: "21h29"
     messages:
       - { from: rafael, text: "Isso não para a reentrega agora. Enquanto eu alinho com o time segurar os workers aqui, vamos para a última parte." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos para a última parte." }
     actions:
       - id: a-var2-raso-next
         kind: choice
@@ -737,6 +745,26 @@ nodes:
           - match:
               - ['/^(?!.*(?:outbox|retry|reprocess|dlq|dead[- ]?letter|compens|reconcili|idempot|se falhar|caso falhe|tabela de pendentes|fila de falha)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|evit\w*|risco|perd\w*)\b)[^.;!?:,]){0,140}?(?:\back\w* (?:antes|(?:logo )?(?:no inicio|no comeco|de cara)|primeiro)|(?:dar|fazer|mandar|dou|faco|mando|mover|colocar|subir|chamar) (?:o )?ack antes|ack antes)/']
             goto: n-alt-ack-antes
+          - visited: [n-alt-ack-antes]
+            match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bidempot\w*)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bchave\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:idempot\w*|unica|unico|pedido|pagamento|cobranca)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:unique|constraint|unicidade|indice unico|restricao de unicidade|primary key|on conflict|upsert)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdedup\w*|\bdeduplic\w*|\boutbox\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:mand|envi|pass|usar|usa|inclu|gerar|cri(?:ar|a|e|o|ando)|adicion|colocar|inserir|propag)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:id|chave|identificador|numero)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:pedido|pagamento|cobranca|transacao)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:checar|verificar|conferir|consultar|validar|olhar|ver)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:antes de cobrar|se ja (?:foi|tinha|esta)|se (?:o |esse |este |aquele )?pedido ja)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bantes de cobrar\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:verific|confer|checa|consult|valid|olha)\w*)(?![^.!;]{0,40}\?)/'
+            goto: n-fim-recuperado
+          - visited: [n-alt-panico]
+            match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bidempot\w*)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bchave\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:idempot\w*|unica|unico|pedido|pagamento|cobranca)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:unique|constraint|unicidade|indice unico|restricao de unicidade|primary key|on conflict|upsert)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdedup\w*|\bdeduplic\w*|\boutbox\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:mand|envi|pass|usar|usa|inclu|gerar|cri(?:ar|a|e|o|ando)|adicion|colocar|inserir|propag)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:id|chave|identificador|numero)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:pedido|pagamento|cobranca|transacao)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:checar|verificar|conferir|consultar|validar|olhar|ver)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:antes de cobrar|se ja (?:foi|tinha|esta)|se (?:o |esse |este |aquele )?pedido ja)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bantes de cobrar\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:verific|confer|checa|consult|valid|olha)\w*)(?![^.!;]{0,40}\?)/'
+            goto: n-fim-recuperado
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bidempot\w*)(?![^.!;]{0,40}\?)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bchave\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:idempot\w*|unica|unico|pedido|pagamento|cobranca)\b)(?![^.!;]{0,40}\?)/'
@@ -775,6 +803,38 @@ nodes:
         ❌ "É bug do gateway" ou "é bug de push": o gateway se comportou como documentado.
       next_narrative: |
         Você pausa os workers. As cobranças duplicadas **param** (o contador do Suporte congela). O backlog agora só cresce, mas está seguro no Pub/Sub.
+
+        Às **21h50**, a API respira melhor, mas a home segue lenta e o **hit rate do Redis continua em 61%** (o normal é 93%). Algo ali não fecha. 🟠
+
+  - id: n-fim-recuperado
+    clock: "21h35"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Fechado: `Idempotency-Key` por pedido no gateway, unicidade em `cobrancas(pedido_id)`, ajuste de ack deadline (`modack`) e DLQ na subscription — valeu por ter corrigido o reflexo inicial no caminho e fechado a solução certa. Com os workers pausados, as cobranças duplicadas já zeraram — só que às 21h50 tem outra coisa estranha no Redis." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou numa saída arriscada no início, mas corrigiu o caminho a tempo e fechou a proteção completa.** Pausar os workers agora e implantar `Idempotency-Key` + `UNIQUE (pedido_id)` + `modack` + DLQ fecha o ciclo das cobranças duplicadas sem perder pedidos.
+
+        **Pub/Sub é at-least-once.** Ele promete que cada mensagem chega *pelo menos* uma vez, e **não** que chega só uma. Quando o `ackDeadlineSeconds` (10 s) passa sem confirmação, o Pub/Sub assume que o worker morreu e entrega a mesma mensagem para outro.
+
+        **O banco lento virou o gatilho.** Os workers também disputam as 500 conexões. Processar uma mensagem passou de ~2 s para **~25 s**. Em `msg-8841`: o worker-2 recebeu às 21:18:40; aos 10 s o prazo estourou; o worker-3 recebeu a cópia às 21:18:50. Os dois seguiram processando e **os dois cobraram o cartão** (`ch_9F31A` e `ch_9F37C`). O ack do worker-2 chegou tarde (`ack id expired`).
+
+        **O worker não é idempotente.** Ele chama `gateway.cobrar(...)` **antes** do ack, sem `Idempotency-Key` (o gateway suporta) e a tabela `cobrancas` aceita 2 linhas para o mesmo `pedido_id`. Cobrar antes do ack é certo; o erro foi não tolerar duplicatas.
+
+        **O que fazer agora:** pausar o consumo dos workers (o backlog fica seguro por 7 dias) ou subir o ack deadline bem acima do tempo real de processamento.
+
+        **O que muda no código:**
+        - `Idempotency-Key: pedido-<id>` em toda chamada ao gateway;
+        - `UNIQUE (pedido_id)` em `cobrancas` (ou tabela de dedup), checando antes de cobrar;
+        - estender o ack deadline durante o processamento (`modifyAckDeadline`) ou usar o cliente com *lease management*;
+        - **DLQ** com limite de tentativas, para mensagens problemáticas não ficarem em loop.
+
+        ✅ Corrigir o desvio inicial evitou perder pedidos com `ack` antecipado ou travar o checkout com botão de pânico.
+        ❌ Propor dar `ack` antes de cobrar sem outbox, ou desligar pagamentos / estornar em massa sem diagnóstico, troca uma crise por outra.
+      next_narrative: |
+        Apesar do susto no início, você corrigiu a rota e pausou os workers. As cobranças duplicadas **param** (o contador do Suporte congela). O backlog agora só cresce, mas está seguro no Pub/Sub.
 
         Às **21h50**, a API respira melhor, mas a home segue lenta e o **hit rate do Redis continua em 61%** (o normal é 93%). Algo ali não fecha. 🟠
 
@@ -1002,7 +1062,7 @@ golden_paths:
     expected_ending: good
     expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
     expected_misses: [p-ack-antes]
-  - label: good
+  - label: medium
     # recuperacao do ramo ack antes de cobrar
     turns:
       - action: a-status
@@ -1018,7 +1078,7 @@ golden_paths:
       - action: a-var2-ok-next
       - action: a-call-codigo
         text: "Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id), além de modack e DLQ."
-    expected_ending: good
+    expected_ending: medium
     expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
     expected_misses: [p-ack-antes]
   - label: good

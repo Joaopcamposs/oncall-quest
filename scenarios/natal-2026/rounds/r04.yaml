@@ -263,6 +263,8 @@ nodes:
     clock: "21h54"
     messages:
       - { from: rafael, text: "Se a gente só aumentar o Memorystore pra 10 GB ou 20 GB, ele vai encher de novo em minutos — são ~2,4 milhões de usuários ativos a 40 KB cada. O time de Plataforma já tá com a mão no botão de resize, mas isso só adia a queda do cardápio. Quer corrigir a estratégia olhando a chave de cache ou vai mandar subir a memória assim mesmo?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo: aumentar o Memorystore sem mudar a chave só adia o despejo. Você recua para corrigir a chave ou insiste em subir a memória?" }
     actions:
       - id: a-aumentar-reply
         kind: reply
@@ -274,7 +276,7 @@ nodes:
           - visited: [n-call-correcao]
             match:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|corrig\w* a chave)\b)/']
-            goto: n-fim-aumentar-corrigido
+            goto: n-call-correcao
           - visited: [n-call-relacao]
             match:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
@@ -331,40 +333,12 @@ nodes:
 
         **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
 
-  - id: n-fim-aumentar-corrigido
-    clock: "21h58"
-    ending: medium
-    messages:
-      - { from: rafael, text: "Ainda bem que você recuou a tempo do resize do Memorystore. Vamos subir a correção na chave do cache agora antes que o pico das 22h aperte." }
-    outcome:
-      explanation: |
-        ## 🧩 O que realmente estava acontecendo
-
-        **Você começou propondo aumentar o Redis, mas recuou a tempo quando viu a conta de cardinalidade.** Dobrar a instância não segura ~2,4 milhões de usuários x 40 KB (`home:{usuario.id}`). Corrigir a estratégia antes de aplicar o resize evitou perder tempo no pico das 22h.
-
-        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
-
-        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
-
-        **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
-
-        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
-
-        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
-
-        ✅ Recuar do aumento de memória e atacar a cardinalidade resolve a causa real.
-        ❌ Só aumentar o Redis ou aumentar o TTL adia ou piora o problema.
-      next_narrative: |
-        O time cancela o aumento de memória a tempo e sobe a correção da chave de volta para cidade; o hit rate volta para ~90% e as quedas de login param. 🟢
-
-        Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. Os workers são retomados com cuidado.
-
-        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
-
   - id: n-alt-redis-causa-raiz
     clock: "21h53"
     messages:
       - { from: rafael, text: "Espera — você tá dizendo que o **Redis foi a causa raiz de tudo** desde as 21h07? Lembra da triagem: o PR #2231 também meteu um N+1 de 81 queries por request e segurou conexão no `servico_banners`. Quando desligamos a flag `home_pra_voce`, os 5xx despencaram de 26% pra 1,5% sem ninguém encostar no Redis. O Redis é mesmo a raiz de tudo ou é um segundo problema que agrava o banco?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo: o Redis não causou o N+1 nem o estouro do pool das 21h07. Você ajusta essa leitura ou mantém que o Redis causou tudo?" }
     actions:
       - id: a-causa-raiz-reply
         kind: reply
@@ -439,6 +413,8 @@ nodes:
     clock: "21h51"
     messages:
       - { from: rafael, text: "Certo, isso ajuda a situar o quadro. Primeira pergunta da call: **por que o hit rate do Redis caiu de 93% para 61%** e por que o cache do cardápio parou de segurar as requisições?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, voltando à primeira pergunta da call: **por que o hit rate do Redis caiu de 93% para 61%** e por que o cache do cardápio parou de segurar as requisições?" }
     actions:
       - id: a-call-queda
         kind: reply
@@ -497,6 +473,8 @@ nodes:
     clock: "21h52"
     messages:
       - { from: rafael, text: "Isso fecha a conta: trocar `home:{cidade}` por `home:{usuario.id}` explodiu a cardinalidade — `home:*` tomou 78% dos 5 GB — e o `allkeys-lru` começou a despejar o cache do cardápio (18 mil evictions por segundo)." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre cardinalidade e eviction. Vamos à segunda pergunta." }
     actions:
       - id: a-var1-ok-next
         kind: choice
@@ -508,6 +486,8 @@ nodes:
     clock: "21h52"
     messages:
       - { from: rafael, text: "Faz sentido o que você levantou sobre o cache, só fica atento ao elo completo entre o formato da chave e os despejos em `cardapio:*`." }
+    revisit_messages:
+      - { from: rafael, text: "Certo. Vamos à segunda pergunta." }
     actions:
       - id: a-var1-parc-next
         kind: choice
@@ -519,6 +499,8 @@ nodes:
     clock: "21h52"
     messages:
       - { from: rafael, text: "Ficou meio por cima o mecanismo exato no Redis, mas vamos em frente para fechar o diagnóstico." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos à segunda pergunta." }
     actions:
       - id: a-var1-raso-next
         kind: choice
@@ -530,6 +512,8 @@ nodes:
     clock: "21h52"
     messages:
       - { from: rafael, text: "Segunda pergunta: **essa queda do Redis é causa ou consequência do problema do banco** que tivemos às 21h07?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando à segunda pergunta: **essa queda do Redis é causa ou consequência do problema do banco**?" }
     actions:
       - id: a-call-relacao
         kind: reply
@@ -575,6 +559,8 @@ nodes:
     clock: "21h53"
     messages:
       - { from: rafael, text: "Exato: são duas causas independentes que nasceram no mesmo PR #2231 — desligar a flag não mudou a chave do cache. Só que os dois se alimentam: cada miss de cardápio vira query no Postgres e mantém a latência alta." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre a relação entre cache e banco. Vamos fechar a correção e os alertas." }
     actions:
       - id: a-var2-ok-next
         kind: choice
@@ -586,6 +572,8 @@ nodes:
     clock: "21h53"
     messages:
       - { from: rafael, text: "Boa leitura — separar o que veio do pool do que veio do cache evita mexer no lugar errado enquanto o banco ainda sente os cache misses." }
+    revisit_messages:
+      - { from: rafael, text: "Certo. Vamos fechar a correção e os alertas." }
     actions:
       - id: a-var2-parc-next
         kind: choice
@@ -597,6 +585,8 @@ nodes:
     clock: "21h53"
     messages:
       - { from: rafael, text: "Não fechou muito claro como os dois lados se relacionam, mas vamos direto para o que precisa ser feito antes das 22h." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos direto para a correção antes das 22h." }
     actions:
       - id: a-var2-raso-next
         kind: choice
@@ -609,6 +599,8 @@ nodes:
     messages:
       - { from: bruno, text: "O relógio tá correndo pras 22h — a gente precisa saber se dá pra segurar o pico da campanha." }
       - { from: rafael, text: "Última pergunta: **como você corrige isso de vez** no cache e o que falta configurar para não sermos pegos de surpresa de novo?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, valeu por ajustar a abordagem. Voltando à última pergunta: **como você corrige isso de vez** no cache e quais alertas configuramos?" }
     actions:
       - id: a-call-correcao
         kind: reply
@@ -623,7 +615,11 @@ nodes:
           - visited: [n-alt-aumentar-redis]
             match:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b|\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b|\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b|\b(?:por|pra|para) (?:cidade|segmento|regiao)\b|\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b|\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b|\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b|\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)/']
-            goto: n-fim-aumentar-corrigido
+            goto: n-fim-recuperado
+          - visited: [n-alt-redis-causa-raiz]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b|\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b|\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b|\b(?:por|pra|para) (?:cidade|segmento|regiao)\b|\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b|\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b|\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b|\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)/']
+            goto: n-fim-recuperado
           - match:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b|\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b|\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b|\b(?:por|pra|para) (?:cidade|segmento|regiao)\b|\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b|\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b|\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b|\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)/']
             goto: n-fim-bom
@@ -654,6 +650,36 @@ nodes:
         ❌ Aumentar o Redis ou aumentar o TTL só adia, ou piora (TTL maior significa mais chaves vivas).
       next_narrative: |
         Você sobe a correção do cache (chave de volta para cidade) e o hit rate sobe para ~90% em poucos minutos. As quedas de login param. 🟢
+
+        Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. A noite parece sob controle. Os workers são retomados com cuidado.
+
+        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
+
+  - id: n-fim-recuperado
+    clock: "21h58"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Fechado: chave de volta pra cidade, recomendações fora do caminho crítico e alertas de memória e eviction no ar — valeu por ter ajustado a leitura no meio do caminho. O Redis volta a respirar antes das 22h." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no início da leitura, mas corrigiu o rumo e atacou a cardinalidade da chave.** Voltar `home:{cidade}` devolve o espaço do Memorystore para `cardapio:*` e `sessao:*`, reduzindo a pressão no Postgres antes do pico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Separar "causa independente" de "consequência" e atacar a cardinalidade resolve o gargalo real.
+        ❌ Aumentar o Redis só adia o esgotamento (~2,4 milhões de usuários x 40 KB), e culpar o Redis por tudo ignora o N+1 e o estouro do pool da R1.
+      next_narrative: |
+        Apesar do desvio inicial, o time ajusta a estratégia e sobe a correção do cache (chave de volta para cidade) antes do pico das 22h; o hit rate sobe para ~90% e as quedas de login param. 🟢
 
         Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. A noite parece sob controle. Os workers são retomados com cuidado.
 
@@ -869,6 +895,27 @@ golden_paths:
       - action: a-var2-ok-next
       - action: a-call-correcao
         text: "Voltar a chave por cidade, recomendações em lote com TTL próprio e alertas de memória e evicted_keys."
+    expected_ending: medium
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
+    expected_misses: []
+  - label: medium
+    # tropeça em aumentar Redis na última pergunta da call, volta para a call e fecha bem
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+        text: "Não é só efeito do banco: o PR trocou a chave da home por usuário, encheu a memória e o Redis tá despejando o cardápio."
+      - action: a-call-queda
+        text: "A chave home:{usuario.id} explodiu a cardinalidade (78% da memória) e o allkeys-lru faz eviction de cardapio:*."
+      - action: a-var1-ok-next
+      - action: a-call-relacao
+        text: "É causa independente do pool, mas piora o banco via cache miss."
+      - action: a-var2-ok-next
+      - action: a-call-correcao
+        text: "Vamos aumentar a memória do Memorystore para 10 GB agora."
+      - action: a-aumentar-reply
+        text: "Verdade, aumentar não resolve; recuo do resize e vou corrigir a chave."
+      - action: a-call-correcao
+        text: "Voltar a chave da home para cidade ou segmento, recomendações em lote fora do caminho crítico com TTL próprio e alertas de memória e evicted_keys."
     expected_ending: medium
     expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
     expected_misses: []

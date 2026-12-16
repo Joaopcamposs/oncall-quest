@@ -292,6 +292,17 @@ nodes:
             match:
               - ['revis', 'rever', 'voltar', 'plano', 'flag', 'home_pra_voce', 'rollback', 'revert', 'hpa', 'pool', 'adiar', 'pausar', 'segurar', 'criterio', '5xx', 'estabiliz']
             goto: n-status-ok
+          - opened: [config-hpa-atual]
+            match:
+              - ['revis', 'rever', 'voltar', 'plano', 'flag', 'home_pra_voce', 'rollback', 'revert', 'hpa', 'pool', 'adiar', 'pausar', 'segurar', 'criterio', '5xx', 'estabiliz']
+            goto: n-status-ok
+          - opened: [config-campanha]
+            match:
+              - ['revis', 'rever', 'voltar', 'plano', 'flag', 'home_pra_voce', 'rollback', 'revert', 'hpa', 'pool', 'adiar', 'pausar', 'segurar', 'criterio', '5xx', 'estabiliz']
+            goto: n-status-ok
+          - match:
+              - ['revis', 'rever', 'voltar', 'plano', 'flag', 'home_pra_voce', 'rollback', 'revert', 'hpa', 'pool', 'adiar', 'pausar', 'segurar', 'criterio', '5xx', 'estabiliz']
+            goto: n-cobra-evidencia
           - match:
               - ['cancel', 'abort', 'esquece', 'desliga', 'encerra']
             goto: n-fim-campanha-cancelar
@@ -308,41 +319,19 @@ nodes:
       - { from: rafael, text: "Ok, vou pedir pro DBA subir o `max_connections` / escalar a instância do Cloud SQL agora." }
       - { from: pagerduty, text: "🔴 **QUEDA TOTAL**: Cloud SQL `entregai-prod-pg` reiniciando após mudança de parâmetro. Indisponibilidade total (~3 a 5 min de restart). 100% de 5xx na API; backlog do Pub/Sub disparando." }
       - { from: rafael, text: "O banco reiniciou e ficamos minutos fora do ar! Assim que voltou, as conexões já começaram a bater no teto de novo porque o N+1 e o HPA continuam lá. O que você faz agora?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo: subir `max_connections` ou escalar o banco reinicia a instância e não resolve o gargalo. Você assume o erro para voltar ao plano ou insiste nisso?" }
     actions:
       - id: a-maxconn-assumir
         kind: choice
         label: "Assumir o erro e recuar para investigar a solução certa"
         say: "Errei na recomendação: mexer no banco reiniciou a instância e não atacou a causa. Assumo a falha e vamos recuar para a contenção certa."
-        goto: n-fim-maxconn-assume
+        goto: n-status-ok
       - id: a-maxconn-insistir
         kind: choice
         label: "Insistir que foi só o restart e que o limite maior vai segurar"
         say: "Foi só o restart da mudança no Cloud SQL; com o banco maior as conexões vão estabilizar logo."
         goto: n-fim-maxconn-insiste
-
-  - id: n-fim-maxconn-assume
-    clock: "21h25"
-    ending: bad
-    messages:
-      - { from: rafael, text: "Valeu por assumir rápido. Tive que acionar a flag e congelar o HPA na sequência, e o 5xx caiu pra ~4% às 21h25 — mas o estrago no backlog e nas cobranças duplas já cresceu." }
-    outcome:
-      explanation: |
-        ## 🧩 O que realmente estava acontecendo
-
-        **Subir `max_connections` ou escalar o banco derrubou o sistema e não atacou a causa.** Alterar `max_connections` ou a instância no Cloud SQL exige reiniciar o banco (3 a 5 min de indisponibilidade total), gerando tempestade de retentativas dos apps e explosão no backlog do Pub/Sub. Além disso, cada conexão consome ~8 a 10 MB de RAM no Postgres. Assumir o erro cedo evitou perder ainda mais tempo antes de desligar a feature.
-
-        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o schema do banco não mudou, então voltar o código não quebra nada. Ao contrário da rodada de treino, aqui o ponto é velocidade: o rollback de 19 pods leva de 8 a 12 minutos, enquanto desligar `home_pra_voce` leva ~30 s, sem deploy.
-
-        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 4 x 20 = 80 conexões disputando as mesmas 500. Congelar o HPA (`min = max`) trava a amplificação; no médio prazo, vale reduzir `pool_size`/`max_overflow` e colocar um **PgBouncer** à frente do Postgres.
-
-        **A campanha.** A resposta certa combina uma **ação** (adiar ou reduzir lotes antes das 21h45) e um **critério mensurável** (ex.: 5xx < 1% e conexões < 300 por 10 min).
-
-        ✅ Assumir o erro cedo permite corrigir a rota rapidamente.
-        ❌ Só aumentar `max_connections` ou escalar o banco reinicia a instância e o N+1 segue segurando conexões.
-      next_narrative: |
-        O reinício do banco derrubou o app por alguns minutos e disparou o backlog. Depois que você assumiu o erro e partiu para a contenção real (desligando a flag `home_pra_voce` e congelando o HPA), os pods começaram a respirar e o **5xx caiu para ~4%**. 🟡
-
-        Mas **não zera**. O backlog do Pub/Sub segue crescendo e o Suporte avisa às **21h25**: **já são 7 clientes** reclamando de cobrança em dobro. Tem algo mais acontecendo no caminho dos pedidos.
 
   - id: n-fim-maxconn-insiste
     clock: "21h25"
@@ -371,6 +360,8 @@ nodes:
     clock: "21h12"
     messages:
       - { from: rafael, text: "Certo, vamos fechar o plano em quatro pontos rápidos. Primeiro, para estancar a API agora: eu mando fazer rollback do deploy ou desligamos a feature flag `home_pra_voce`? E reverter essa versão mexe em alguma coisa no banco?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando ao primeiro ponto do plano: desligamos a feature flag `home_pra_voce` ou fazemos rollback do deploy? E reverter mexe em alguma coisa no banco?" }
     actions:
       - id: a-call-estancar
         kind: reply
@@ -422,6 +413,8 @@ nodes:
     clock: "21h13"
     messages:
       - { from: rafael, text: "Perfeito: o PR #2231 não tem migration, então o rollback até é seguro, mas leva de 8 a 12 minutos com duas versões convivendo. Desligar a flag `home_pra_voce` propaga em ~30 s sem deploy. Vou acionar a flag agora." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado, flag `home_pra_voce` desligada e sem migration. Vamos ao próximo ponto." }
     actions:
       - id: a-var1-ok-next
         kind: choice
@@ -433,6 +426,8 @@ nodes:
     clock: "21h13"
     messages:
       - { from: rafael, text: "Ok, tirar a feature nova de cena ataca o deploy das 18h40 — só vale lembrar pelo runbook que a flag `home_pra_voce` desliga em ~30 s sem deploy, e o rollback (seguro porque não há migration) leva 8 a 12 minutos." }
+    revisit_messages:
+      - { from: rafael, text: "Certo, feature fora de cena. Vamos ao próximo ponto." }
     actions:
       - id: a-var1-parc-next
         kind: choice
@@ -444,6 +439,8 @@ nodes:
     clock: "21h13"
     messages:
       - { from: rafael, text: "Ficou vago demais — sem decidir entre a flag e o rollback, a causa continua rodando nos 19 pods. Vou manter o alerta em aberto e puxar o próximo ponto." }
+    revisit_messages:
+      - { from: rafael, text: "Seguimos para o segundo ponto do plano." }
     actions:
       - id: a-var1-raso-next
         kind: choice
@@ -455,6 +452,8 @@ nodes:
     clock: "21h13"
     messages:
       - { from: rafael, text: "Segundo ponto: o HPA já subiu pra 19 pods e tá pedindo 24. O que fazemos com os pods agora — e com o pool de conexões no curto e no médio prazo?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando ao segundo ponto: o que fazemos com o HPA/pods agora e com o pool de conexões no curto e no médio prazo?" }
     actions:
       - id: a-call-hpa
         kind: reply
@@ -499,6 +498,8 @@ nodes:
     clock: "21h14"
     messages:
       - { from: rafael, text: "Isso mesmo: congelar o HPA (`min = max`) trava a amplificação agora, porque mais pods só abrem mais conexões. E pra depois já entra na fila reduzir o pool por processo e botar um PgBouncer na frente do Postgres." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre HPA, pool e PgBouncer. Vamos ver a campanha do Bruno." }
     actions:
       - id: a-var2-ok-next
         kind: choice
@@ -510,6 +511,8 @@ nodes:
     clock: "21h14"
     messages:
       - { from: rafael, text: "Certo, ajuda a segurar parte do problema — só lembra que com 24 pods desejados seriam até 1.920 conexões possíveis para um banco de 500, então precisamos congelar o HPA agora e tratar pool/PgBouncer no médio prazo." }
+    revisit_messages:
+      - { from: rafael, text: "Anotado sobre HPA e pool. Vamos ver a campanha do Bruno." }
     actions:
       - id: a-var2-parc-next
         kind: choice
@@ -521,6 +524,8 @@ nodes:
     clock: "21h14"
     messages:
       - { from: rafael, text: "Cuidado: deixar o HPA subir para 24 pods sem travar o teto nem mexer no pool por processo joga quase 2 mil conexões possíveis contra 500 do banco. Vou anotar para revisarmos." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos ver a campanha do Bruno." }
     actions:
       - id: a-var2-raso-next
         kind: choice
@@ -533,6 +538,8 @@ nodes:
     messages:
       - { from: bruno, text: "Falta pouco pras 21h45 — se eu for adiar preciso avisar a agência agora. Posso contar que dispara às 22h?" }
       - { from: rafael, text: "Terceiro ponto: o que eu respondo pro Bruno sobre a campanha de Natal das 22h?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando ao terceiro ponto: o que respondemos pro Bruno sobre a campanha de Natal das 22h?" }
     actions:
       - id: a-call-campanha
         kind: reply
@@ -570,6 +577,8 @@ nodes:
     clock: "21h15"
     messages:
       - { from: bruno, text: "Obrigado pela honestidade e pelo critério claro. Ainda dá tempo antes das 21h45 — vou alinhar com a agência pra segurar o disparo até batermos essas métricas." }
+    revisit_messages:
+      - { from: bruno, text: "Combinado, sigo com o critério para a agência." }
     actions:
       - id: a-var3-ok-next
         kind: choice
@@ -581,6 +590,8 @@ nodes:
     clock: "21h15"
     messages:
       - { from: bruno, text: "Posso até segurar ou reduzir, mas a agência vai me cobrar uma condição objetiva pra retomar. Sem um número de saúde definido, fica difícil garantir a janela." }
+    revisit_messages:
+      - { from: bruno, text: "Sigo aguardando a definição das métricas de saúde." }
     actions:
       - id: a-var3-parc-next
         kind: choice
@@ -592,6 +603,8 @@ nodes:
     clock: "21h15"
     messages:
       - { from: bruno, text: "Isso não me dá posição clara pra agência antes das 21h45 — vou ter que pedir um hold no escuro por conta própria." }
+    revisit_messages:
+      - { from: bruno, text: "Seguimos para o último ponto." }
     actions:
       - id: a-var3-raso-next
         kind: choice
@@ -603,6 +616,8 @@ nodes:
     clock: "21h15"
     messages:
       - { from: rafael, text: "Último ponto antes de batermos o martelo: depois que aplicarmos tudo, quais métricas você acompanha nos próximos minutos para confirmar que o sangramento estancou?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando ao último ponto: quais métricas você acompanha nos próximos minutos para confirmar que o sangramento estancou?" }
     actions:
       - id: a-call-metricas
         kind: reply
@@ -623,6 +638,14 @@ nodes:
             goto: n-fim-vago
           - visited: [n-var-campanha-parcial]
             goto: n-fim-vago
+          - visited: [n-alt-maxconn]
+            match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
+            goto: n-fim-recuperado
+          - visited: [n-alt-campanha-cego]
+            match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
+            goto: n-fim-recuperado
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
             goto: n-fim-bom
@@ -651,6 +674,32 @@ nodes:
         ❌ Quem só subiu `max_connections` ou escalou o banco trocou o problema por outro.
       next_narrative: |
         Você desliga a flag `home_pra_voce`, congela o HPA em 19 pods e alinha o critério da campanha com o Bruno antes das 21h45. Em dois minutos os pods começam a respirar: o **5xx cai de 26% para ~4%**. 🟡
+
+        Mas **não zera**. O backlog do Pub/Sub segue crescendo e o Suporte avisa às **21h25**: **já são 7 clientes** reclamando de cobrança em dobro.
+
+        Tem algo mais acontecendo no caminho dos pedidos.
+
+  - id: n-fim-recuperado
+    clock: "21h25"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Fechado: feature nova fora de cena, HPA travado, critério passado pro Bruno e métricas no painel — valeu por ter assumido o tropeço no caminho e fechado o plano direito. Em dois minutos o 5xx caiu de 26% pra ~4% — mas não zerou, o backlog segue subindo e a Camila acabou de avisar que já são 7 clientes cobrados em dobro." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no encaminhamento inicial, mas corrigiu a rota a tempo e fechou o trio certo (flag, HPA e critério pro Comercial).** Isso conteve a amplificação e reduziu o 5xx de 26% para ~4% antes das 21h45.
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o schema do banco não mudou, então voltar o código não quebra nada. O rollback de 19 pods leva de 8 a 12 minutos, com versões convivendo; desligar `home_pra_voce` leva ~30 s, sem deploy.
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 4 x 20 = 80 conexões e disputa as mesmas 500. Congelar o número de pods (`min = max`) trava a amplificação; no médio prazo, vale reduzir `pool_size`/`max_overflow` e colocar um **PgBouncer** à frente do Postgres.
+
+        **A campanha.** A resposta boa dá uma **ação** (adiar ou reduzir lotes antes das 21h45) e um **critério mensurável** (ex.: 5xx < 1% e conexões < 300 por 10 minutos).
+
+        ✅ Desligar a flag, congelar o HPA e dar critério ao Comercial estanca o sangramento principal.
+        ❌ O desvio inicial custou tempo crítico: subir `max_connections`/escalar o banco reinicia o Cloud SQL (3 a 5 min fora do ar) sem resolver o N+1, e decidir a campanha no escuro arrisca o tráfego ou queima R$ 380 mil de mídia.
+      next_narrative: |
+        Apesar do tropeço no caminho, você recuou a tempo, desligou a flag `home_pra_voce`, congelou o HPA em 19 pods e alinhou o critério da campanha com o Bruno antes das 21h45. Em dois minutos os pods começaram a respirar: o **5xx caiu de 26% para ~4%**. 🟡
 
         Mas **não zera**. O backlog do Pub/Sub segue crescendo e o Suporte avisa às **21h25**: **já são 7 clientes** reclamando de cobrança em dobro.
 
@@ -980,13 +1029,34 @@ golden_paths:
     expected_ending: medium
     expected_hits: [c-reverter, c-flag, c-hpa]
     expected_misses: [c-campanha, p-maxconn]
+  - label: medium
+    # tropeça em max_connections / escalar o banco, assume e termina a call bem
+    turns:
+      - action: a-status
+        open: [dashboard-estado-atual, runbook, config-hpa-atual, config-campanha, chat-comercial]
+        text: "Subir o max_connections pra 1500 e escalar o banco pra uma instancia maior."
+      - action: a-maxconn-assumir
+      - action: a-call-estancar
+        text: "Melhor desligar a feature flag home_pra_voce: propaga em ~30 s sem deploy e com menos risco. O rollback é seguro porque o PR #2231 não tem migration, mas leva 8 a 12 min — fica como plano B."
+      - action: a-var1-ok-next
+      - action: a-call-hpa
+        text: "Congelar o HPA em 19 pods (min=max) porque mais pods = mais conexões num banco em 496/500. Depois reduzir pool_size/max_overflow por pod e, no médio prazo, colocar PgBouncer."
+      - action: a-var2-ok-next
+      - action: a-call-campanha
+        text: "Adiar o disparo ou reduzir lotes. Só libera quando 5xx ficar abaixo de 1% e conexões abaixo de 300 por 10 min; avisar o Bruno antes das 21h45."
+      - action: a-var3-ok-next
+      - action: a-call-metricas
+        text: "Vou acompanhar 5xx, conexões abertas no Cloud SQL, p99 de /home e backlog do Pub/Sub no painel pra confirmar que caem."
+    expected_ending: medium
+    expected_hits: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics, p-maxconn]
+    expected_misses: []
   - label: bad
-    # aumentar max_connections / escalar o banco
+    # aumentar max_connections / escalar o banco e insistir
     turns:
       - action: a-status
         open: [dashboard-estado-atual]
         text: "Subir o max_connections pra 1500 e escalar o banco pra uma instancia maior."
-      - action: a-maxconn-assumir
+      - action: a-maxconn-insistir
     expected_ending: bad
     expected_hits: [p-maxconn]
     expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics]

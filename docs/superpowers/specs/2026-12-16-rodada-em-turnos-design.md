@@ -257,6 +257,9 @@ Depois do piloto no ar e aprovado: converter as rodadas 2 a 6 na mesma receita.
 
 - **O Rafael puxa o diagnóstico em perguntas** (opção A). Em vez de um texto único com tudo, a call tem três perguntas curtas, cada uma ligada a uma parte da rubrica. Rejeitadas: canal de anotações separado (técnica longe da conversa) e nota como detalhe (premia respostas curtas).
 - **Artefatos todos visíveis desde o início** (pedido do dono após jogar o piloto): o turno a turno fica na conversa com o Rafael; `reveal` e `investigate` continuam no motor para cenários futuros.
+- **Recuperação volta para a call:** ao assumir o erro ou corrigir em um ramo fora do trilho (`n-alt-*`), a rodada não termina ali e retorna à call no ponto adequado (primeira pergunta ou seguinte), sem pular direto para `n-fim-bom` ou outro desfecho.
+- **Tropeço recuperado fecha em `medium`:** quem passou por qualquer `n-alt-*` e terminou a call bem vai para um desfecho `medium` de recuperação (ou para o `medium` vago se a call terminar vaga), nunca para `good`.
+- **Insistência encerra na hora:** insistir no erro em um ramo fora do trilho encerra a rodada imediatamente, mantendo o nível de desfecho de cada insistência (`bad` ou `medium`).
 
 ## Fica para quem constrói
 

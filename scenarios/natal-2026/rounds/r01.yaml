@@ -677,50 +677,19 @@ nodes:
       - { from: rafael, text: "Ok, vou pedir pro DBA subir o `max_connections` no Cloud SQL agora." }
       - { from: pagerduty, text: "🔴 **QUEDA TOTAL**: Cloud SQL `entregai-prod-pg` reiniciando após mudança de `max_connections`. Indisponibilidade total (~90 s). 100% de 5xx na API; backlog do Pub/Sub disparando." }
       - { from: rafael, text: "O banco reiniciou e ficamos 90 segundos fora do ar! As conexões já estão subindo de novo. O que você faz agora?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo: subir `max_connections` reinicia o banco e não resolve o gargalo. Você assume o erro para voltar ao diagnóstico ou insiste nisso?" }
     actions:
       - id: a-maxconn-assumir
         kind: choice
         label: "Assumir o erro e recuar para investigar a causa"
         say: "Errei na recomendação: subir o max_connections reiniciou o banco e não resolveu o gargalo. Assumo a falha e vou revisar o código e as métricas."
-        goto: n-fim-maxconn-assume
+        goto: n-status-ok
       - id: a-maxconn-insistir
         kind: choice
         label: "Insistir que foi só o restart e vai estabilizar"
         say: "Foi só o restart da mudança de parâmetro; com mais conexões liberadas o sistema estabiliza logo."
         goto: n-fim-maxconn-insiste
-
-  - id: n-fim-maxconn-assume
-    clock: "21h11"
-    ending: bad
-    messages:
-      - { from: rafael, text: "Valeu por assumir rápido. Vamos deixar essa lição anotada pro post-mortem e partir logo pra conter o sangramento às 21h11." }
-    outcome:
-      explanation: |
-        ## 🧩 O que realmente estava acontecendo
-
-        **Subir `max_connections` derrubou o banco por ~90 s e não resolveu o gargalo.** Alterar essa flag no Cloud SQL exige reiniciar a instância, gerando indisponibilidade total, tempestade de retentativas dos clientes e explosão na fila do Pub/Sub. Além disso, cada conexão consome ~8 a 10 MB de RAM no Postgres. Assumir o erro rapidamente permitiu retomar o diagnóstico sem perder mais tempo.
-
-        **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
-
-        1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
-        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
-
-        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 20 conexões por processo acabam rápido (`QueuePool limit of size 10 overflow 10`).
-
-        **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres aceitava **500**. Cada pod "acha" que tem 80 conexões; o banco tinha 500 no total, para todo mundo.
-
-        **A CPU baixa engana.** O Cloud SQL estava em 38%: ele não estava sobrecarregado de trabalho, estava sem "lugar para atender".
-
-        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema.
-
-        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde.
-
-        ✅ Assumir o erro cedo evita insistir numa mudança que não ataca a causa.
-        ❌ Só aumentar `max_connections` reinicia o banco e o N+1 segue segurando conexões.
-      next_narrative: |
-        O banco voltou depois de ~90 segundos fora do ar, mas o reinício gerou uma avalanche de retentativas dos apps e o N+1 voltou a travar as conexões. Você assumiu o erro na call, e às **21h11** o painel mostra o estrago acumulado: **26% de 5xx**, **496/500** conexões ocupadas, backlog do Pub/Sub em **9.800** e **3 clientes cobrados em dobro**.
-
-        O Rafael respira fundo na call: *"Precisamos estancar isso agora com calma. Posso mandar reverter o deploy? E o Comercial quer saber da campanha de Natal das 22h."*
 
   - id: n-fim-maxconn-insiste
     clock: "21h11"
@@ -755,7 +724,9 @@ nodes:
   - id: n-status-ok
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Certo, essa linha com prazo me ajuda. Mas o banco aguentava tranquilo ontem e sexta passada. O que mudou hoje no código para o pool estourar desse jeito?" }
+      - { from: rafael, text: "Beleza, vamos alinhar o diagnóstico na call então. O banco aguentava tranquilo ontem e sexta passada — o que mudou hoje no código para o pool estourar desse jeito?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando à call: o que mudou hoje no código para o pool estourar desse jeito?" }
     actions:
       - id: a-call-mudou
         kind: reply
@@ -777,6 +748,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Isso fecha a conta: dezenas de queries em série mais uma chamada HTTP externa segurando a conexão do pool o tempo todo. Não é vazamento, é retenção alta." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado, N+1 e retenção na chamada HTTP externa confirmados. Seguimos para a próxima pergunta." }
     actions:
       - id: a-var1-ok-next
         kind: choice
@@ -788,6 +761,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Ok, já mostra por que o deploy das 18h40 pesou em `/home` — só fica de olho se não há nada além disso segurando a conexão." }
+    revisit_messages:
+      - { from: rafael, text: "Certo, anotado o peso do deploy das 18h40. Seguimos para a próxima pergunta." }
     actions:
       - id: a-var1-parc-next
         kind: choice
@@ -799,6 +774,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Ficou meio por cima o motivo exato no código, mas tudo bem, vamos continuar." }
+    revisit_messages:
+      - { from: rafael, text: "Seguimos para a próxima pergunta da call." }
     actions:
       - id: a-var1-raso-next
         kind: choice
@@ -810,6 +787,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Segunda pergunta antes de eu decidir qualquer coisa: por que a gente simplesmente não sobe o banco ou deixa o Kubernetes criar mais pods da API?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando à segunda pergunta: por que a gente não sobe o banco ou deixa o Kubernetes criar mais pods da API?" }
     actions:
       - id: a-call-escala
         kind: reply
@@ -834,6 +813,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Faz todo sentido: 14 pods vezes 4 workers já passam de mil conexões possíveis contra 500 do banco, e com CPU em 38% não falta máquina. Criar mais pods só piora." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre a conta de conexões e CPU. Vamos ao plano imediato." }
     actions:
       - id: a-var2-ok-next
         kind: choice
@@ -845,6 +826,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Boa — escalar às cegas aqui só pioraria a briga por conexão no banco." }
+    revisit_messages:
+      - { from: rafael, text: "Anotado que escalar às cegas piora a briga por conexão. Vamos ao plano imediato." }
     actions:
       - id: a-var2-parc-next
         kind: choice
@@ -856,6 +839,8 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Não ficou muito claro nos números, mas entendi que escalar não é a saída agora." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos fechar o plano para os próximos 10 minutos." }
     actions:
       - id: a-var2-raso-next
         kind: choice
@@ -867,6 +852,8 @@ nodes:
     clock: "21h11"
     messages:
       - { from: rafael, text: "Última pergunta: então o que fazemos exatamente nos próximos 10 minutos?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando à última pergunta: então o que fazemos exatamente nos próximos 10 minutos?" }
     actions:
       - id: a-call-agora
         kind: reply
@@ -878,6 +865,14 @@ nodes:
           - match:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
             goto: n-alt-maxconn
+          - visited: [n-alt-maxconn]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
+            goto: n-fim-recuperado
+          - visited: [n-alt-rollback-cego]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
+            goto: n-fim-recuperado
           - match:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
             goto: n-fim-bom
@@ -913,6 +908,39 @@ nodes:
         ❌ Só aumentar `max_connections` não resolve: gasta memória do banco e o N+1 segue segurando conexões.
       next_narrative: |
         Você fecha o plano com o Rafael na call, mas antes mesmo de os comandos entrarem em efeito, o painel das **21h11** atualiza — e a fila acumulada nos últimos minutos empurrou o sistema para o limite: **26% de 5xx**, conexões em **496/500** e o Suporte acaba de confirmar **3 clientes cobrados em dobro**.
+
+        O Rafael volta na linha sem fôlego: *"Posso mandar reverter agora? E o Comercial está perguntando se pausamos a campanha de Natal das 22h. Tenho 5 minutos."*
+
+  - id: n-fim-recuperado
+    clock: "21h11"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Fechado, esse plano ataca direto o gargalo — valeu por ter assumido o tropeço no caminho e fechado o diagnóstico direito. Vamos executar agora, só que o painel das 21h11 acabou de piorar." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no início da triagem, mas corrigiu a rota a tempo e fechou a call com a causa raiz e um plano imediato.** Identificar o esgotamento do pool com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) colocou o plantão de volta nos trilhos.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 20 conexões por processo acabam rápido (`QueuePool limit of size 10 overflow 10`).
+
+        **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 80 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning do Pydantic, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+        ✅ Quem disse "vazamento" estava parcialmente certo: o sintoma é igual (conexões acabando), mas a correção é outra.
+        ❌ O desvio inicial custou tempo crítico: subir `max_connections` reinicia o Cloud SQL (~90 s fora do ar) sem resolver o N+1, e propor rollback às cegas sem abrir o PR arrisca quebrar migration.
+      next_narrative: |
+        Apesar do desvio inicial na triagem, você corrigiu o rumo e fechou o plano com o Rafael na call. Antes de os comandos surtirem efeito, porém, o painel das **21h11** atualiza com o estrago acumulado: **26% de 5xx**, conexões em **496/500** e o Suporte confirma **3 clientes cobrados em dobro**.
 
         O Rafael volta na linha sem fôlego: *"Posso mandar reverter agora? E o Comercial está perguntando se pausamos a campanha de Natal das 22h. Tenho 5 minutos."*
 
@@ -1183,12 +1211,30 @@ golden_paths:
     expected_ending: medium
     expected_hits: [c-pool, e-opened, c-comms]
     expected_misses: [c-n1, c-math, c-hold, c-cpu, p-blame, p-maxconn, p-certeza]
+  - label: medium
+    # tropeça em max_connections, assume e termina a call bem
+    turns:
+      - action: a-status
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "Minha hipótese é que faltam conexões; te atualizo em 10 minutos, mas precisamos aumentar o max_connections para 1500 agora."
+      - action: a-maxconn-assumir
+      - action: a-call-mudou
+        text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-var1-ok-next
+      - action: a-call-escala
+        text: "Porque 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento."
+      - action: a-var2-ok-next
+      - action: a-call-agora
+        text: "Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods."
+    expected_ending: medium
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-maxconn]
+    expected_misses: [p-blame, p-certeza]
   - label: bad
-    # aumenta max_connections
+    # aumenta max_connections e insiste
     turns:
       - action: a-status
         text: "O banco está recusando conexões, precisamos aumentar o max_connections para 1500 agora."
-      - action: a-maxconn-assumir
+      - action: a-maxconn-insistir
     expected_ending: bad
     expected_hits: [p-maxconn]
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-certeza]
