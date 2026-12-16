@@ -24,6 +24,7 @@ export function InvestigationPanel({ artifacts, opened, onOpen }: Props) {
   const types = useMemo(() => [...new Set(artifacts.map((a) => a.type))], [artifacts]);
   const visible = filter === "all" ? artifacts : artifacts.filter((a) => a.type === filter);
   const selected = artifacts.find((a) => a.id === selectedId) ?? null;
+  const openedCount = artifacts.filter((a) => opened.has(a.id)).length;
 
   function choose(id: string | null) {
     setSelectedId(id);
@@ -35,7 +36,7 @@ export function InvestigationPanel({ artifacts, opened, onOpen }: Props) {
     <section ref={root} aria-label="Painel de investigação" className="flex min-h-0 min-w-0 flex-1 scroll-mt-14 flex-col rounded-token border border-line bg-surface">
       <header className="border-b border-line p-3">
         <h2 className="font-bold">🔎 Painel de investigação</h2>
-        <p className="text-xs text-muted">{opened.size} de {artifacts.length} artefatos abertos</p>
+        <p className="text-xs text-muted">{openedCount} de {artifacts.length} artefatos abertos</p>
         <div role="group" aria-label="Filtrar por tipo" className="-mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1 lg:flex-wrap lg:overflow-visible">
           {(["all", ...types] as const).map((t) => (
             <button
