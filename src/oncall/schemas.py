@@ -61,12 +61,16 @@ ERROR_DESCRIPTIONS: dict[int, str] = {
 }
 
 
-def error_responses(statuses: list[int]) -> dict[int | str, dict[str, Any]]:
-    """Monta o `responses` do Swagger para os erros que a rota pode devolver."""
-    return {
-        status: {"model": ErrorResponse, "description": ERROR_DESCRIPTIONS[status]}
-        for status in statuses
-    }
+class ApiDocs:
+    """Helpers de documentação OpenAPI/Swagger para as rotas da API."""
+
+    @staticmethod
+    def error_responses(statuses: list[int]) -> dict[int | str, dict[str, Any]]:
+        """Monta o `responses` do Swagger para os erros que a rota pode devolver."""
+        return {
+            status: {"model": ErrorResponse, "description": ERROR_DESCRIPTIONS[status]}
+            for status in statuses
+        }
 
 
 class CriterionResult(BaseModel):

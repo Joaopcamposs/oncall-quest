@@ -3,7 +3,7 @@
 from collections import deque
 
 from oncall.domain.scenario import Action, ActionKind, Node, Round, Route
-from oncall.services.scorer import RubricScorer, match_groups, normalize
+from oncall.services.scorer import TextMatcher
 
 
 class GraphNavigator:
@@ -26,7 +26,7 @@ class GraphNavigator:
         if not (set(route.opened) <= opened and set(route.visited) <= visited):
             return False
         if route.match:
-            return match_groups(route.match, normalized_text)
+            return TextMatcher.match_groups(route.match, normalized_text)
         return True
 
     @staticmethod
@@ -40,7 +40,7 @@ class GraphNavigator:
             if action.goto is None:
                 raise ValueError(f"Ação choice '{action.id}' sem goto.")
             return action.goto
-        normalized = normalize(text or "")
+        normalized = TextMatcher.normalize(text or "")
         for route in action.routes:
             if GraphNavigator._route_matches(route, normalized, opened, visited):
                 return route.goto
@@ -177,7 +177,7 @@ class GraphValidator:
                                 f"rota da ação '{action.id}' exige nó inexistente '{nid}'"
                             )
                     errors.extend(
-                        RubricScorer.validate_match_groups(
+                        TextMatcher.validate_match_groups(
                             route.match, f"rota da ação '{action.id}'"
                         )
                     )
