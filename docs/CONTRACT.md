@@ -109,19 +109,19 @@ nodes:
     revisit_messages:        # opcional; chegam ao voltar a um nó já visitado (substitui messages)
       - { from: rafael, text: "E então, o que descobriu?" }
     reveal: [dash-overview, chat-slack]   # artefatos revelados ao visitar este nó (cumulativo)
-    timer_nudge: "E aí, alguma novidade?" # mensagem usada se o cronômetro da ação que leva a este nó zerar
+    timer_seconds: 120       # opcional (30 a 600); cronômetro padrão ao entrar no nó
+    timer_nudge: "E aí, alguma novidade?" # obrigatório quando há timer_seconds; usado se zerar
     actions:
       - id: a-sentry
         kind: investigate    # investigate | choice | reply
         label: "Abrir o Sentry"
         reveal: [stacktrace-sentry, code-home]   # artefatos revelados por esta ação
         goto: null           # opcional em investigate; se omitido, permanece no nó atual
-      - id: a-tempo
+      - id: a-voltar
         kind: choice
-        label: "Dizer ao Rafael que precisa de 2 minutos"
-        say: "Me dá 2 minutos que já te passo o status."   # vira fala do jogador na conversa
-        timer_seconds: 120   # opcional; cronômetro visual no front
-        goto: n-investigando
+        label: "Voltar ao painel"
+        say: "Vou revisar os dados."   # vira fala do jogador na conversa
+        goto: n-alerta
       - id: a-status
         kind: reply          # texto livre do jogador
         to: rafael
@@ -193,6 +193,7 @@ Adicionais para `mode: graph`:
 - De todo nó há caminho até algum nó com `ending` (sem beco sem saída).
 - Todo nó sem `ending` tem ao menos uma ação incondicional (sem `requires_opened` nem `requires_visited`).
 - Nó com `ending` não tem `actions` e precisa ter `outcome`.
+- Nó com `timer_seconds` precisa ter `timer_nudge`, e `timer_seconds` fica entre 30 e 600.
 - Todo `reply` termina com uma rota padrão (sem `match`, `opened` nem `visited`).
 - `reveal`, `opened` e `requires_opened` só citam artefatos da rodada; `visited` e `requires_visited` só citam nós da rodada.
 - Todo artefato da rodada é revelado em algum nó ou ação.
@@ -238,18 +239,17 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
       "kind": "reply",
       "label": "Responder ao Rafael",
       "prompt": "O que você diz ao Rafael?",
-      "max_chars": 800,
-      "timer_seconds": null,
-      "timer_nudge": null
+      "max_chars": 800
     }
   ],
+  "timer": null,
   "result": null
 }
 ```
 
 - `transcript[].kind`: `"message"` (mensagem de personagem/sistema do nó), `"player"` (fala em `reply` ou `say` de `choice`) ou `"action"` (nota de ação `investigate`, com texto `"Você: <label>"`, ex.: `"Você: Abrir o Sentry"`).
 - Ordem ao executar uma ação que muda de nó: a entrada do jogador (`player` ou `action`) entra antes das mensagens do nó de destino. Em revisitas a um nó já visitado, entram apenas as `revisit_messages` (ou nada), sem repetir `messages`.
-- `timer_nudge` na `PublicAction` vem do nó de destino quando a ação declara `timer_seconds`.
+- `timer` (`{"seconds": int, "nudge": str} | null`): só vem preenchido no `POST .../turns` quando o turno entra num nó que define `timer_seconds`; `seconds` vem da duração lida do texto do jogador (limitada entre 30 e 600 s) ou do `timer_seconds` do nó quando não há duração explícita, e `nudge` é o `timer_nudge` do nó. O `GET .../turn` sempre devolve `timer: null` (o cronômetro não é salvo).
 - Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
 
 ### Erros
@@ -303,8 +303,8 @@ Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto e
 
 - Opcional, controlado por um interruptor no frontend ("Jogar com cronômetro") salvo no `localStorage` (chave `oncall.timer`, desligado por padrão).
 - Existe **apenas no frontend**, em JavaScript: o servidor não sabe dele, não recebe marcações de tempo e o cronômetro não entra na pontuação nem na nota.
-- Quando ligado, tomar uma ação com `timer_seconds` inicia uma contagem regressiva (`⏱ m:ss`). Um cronômetro por vez; sem pausa e sem bloqueio de ações.
-- Uma nova fala do jogador (`reply` ou `choice`) cancela o cronômetro ativo; `investigate` não cancela, porque investigar é o que o jogador faz durante o tempo pedido. Se a contagem zerar antes de uma nova fala, a transcrição exibe `timer_nudge` como mensagem local (marcada como local, não salva no servidor e descartada ao recarregar).
+- Quando ligado, entrar num nó com `timer_seconds` via `POST .../turns` (que devolve `timer: {seconds, nudge}`) inicia uma contagem regressiva (`⏱ m:ss`) usando `timer.seconds`. Um cronômetro por vez; sem pausa e sem bloqueio de ações.
+- Uma nova fala do jogador (`reply` ou `choice`) cancela o cronômetro ativo; `investigate` não cancela, porque investigar é o que o jogador faz durante o tempo pedido. Se a contagem zerar antes de uma nova fala, a transcrição exibe `timer.nudge` como mensagem local (marcada como local, não salva no servidor e descartada ao recarregar).
 
 ## Front servido pela API
 
