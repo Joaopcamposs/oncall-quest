@@ -38,16 +38,16 @@ def test_assets_return_immutable_cache_on_200_206_and_304(client):
     assert not_modified.headers.get("cache-control") == IMMUTABLE
 
 
-def test_missing_asset_is_404_without_long_cache(client):
+def test_missing_asset_is_404_and_never_cached(client):
     res = client.get("/assets/missing-999.js")
     assert res.status_code == 404
     assert res.json() == {"error": "Recurso não encontrado."}
-    assert "immutable" not in res.headers.get("cache-control", "")
+    assert res.headers["cache-control"] == "no-store"
 
     # O navegador, que aceita HTML, também recebe 404: em /assets não há fallback.
     browser = client.get("/assets/missing-999.js", headers=HTML)
     assert browser.status_code == 404
-    assert "cache-control" not in browser.headers
+    assert browser.headers["cache-control"] == "no-store"
 
 
 def test_api_health_and_docs_keep_default_cache(client):

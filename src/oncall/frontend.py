@@ -9,10 +9,12 @@ _NOT_FRONTEND = frozenset({"api", "health", "docs", "redoc", "openapi.json"})
 
 
 def _cache_control_for(path: str, status: int) -> str | None:
-    """`Cache-Control` da resposta; `None` quando ela não é do front ou é um erro."""
+    """`Cache-Control` da resposta; `None` quando o padrão serve (API, docs, erro de página)."""
     root = path.split("/")[1] if path.startswith("/") else ""
     if root == "assets":
-        return _IMMUTABLE if status in (200, 206, 304) else None
+        # Sem `no-store`, a CDN guarda o 404 por horas: quem carregasse a página durante a troca de
+        # versão continuaria sem o arquivo novo.
+        return _IMMUTABLE if status in (200, 206, 304) else "no-store"
     if root in _NOT_FRONTEND or status not in (200, 304):
         return None
     return "no-cache"

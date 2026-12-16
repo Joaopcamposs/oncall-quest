@@ -46,3 +46,9 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Pooler na porta 6543:** `prepare_threshold=None` no psycopg, porque o pooler não aceita prepared statements. Testado contra um PgBouncer em modo transaction.
 - **Até 5 conexões por processo:** com 3 réplicas são 15. É a conta da rodada 1 do jogo, agora a nosso favor.
 - **Trava na subida:** `pg_advisory_xact_lock` impede duas réplicas de criarem schema e tabelas ao mesmo tempo.
+
+## Primeiro deploy no FastAPI Cloud
+
+- **No ar em <https://oncall-quest.fastapicloud.dev>**, com Postgres no Supabase.
+- **404 de asset com `no-store`:** a CDN da plataforma guardava o erro por 4 horas; durante a troca de versão, o jogador ficaria com a página quebrada.
+- **URL com `postgresql+asyncpg://`** (formato dos outros apps do dono) é aceita: o `Database` troca o driver pelo psycopg. Antes disso a app caía no import.

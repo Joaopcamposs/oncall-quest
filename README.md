@@ -2,6 +2,8 @@
 
 Jogo de plantão em que você investiga incidentes de produção, rodada a rodada, e é avaliado por rubrica determinística (sem IA).
 
+**Jogue agora:** <https://oncall-quest.fastapicloud.dev>
+
 ## Como se joga
 
 1. Escolha um cenário na tela inicial.

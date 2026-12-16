@@ -151,7 +151,7 @@ Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto e
 - `GET /` e as rotas do React Router (`/play`, `/summary`) devolvem o `index.html`; as rotas da API têm prioridade.
 - `/assets/*` (nomes com hash do Vite): `Cache-Control: public, max-age=31536000, immutable`.
 - `index.html`: `Cache-Control: no-cache`.
-- Arquivo estático inexistente responde 404, não o `index.html`.
+- Arquivo estático inexistente responde 404, não o `index.html`; em `/assets`, com `Cache-Control: no-store`, para a CDN não guardar o erro.
 
 ## Configuração (variáveis de ambiente)
 
