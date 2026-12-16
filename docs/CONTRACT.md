@@ -36,13 +36,16 @@ glossary:                    # termos de infra explicados para quem é backend
   - { term: "Pod", definition: "..." }
 ```
 
-`scenarios/<id>/rounds/r01.yaml` (r02, r03, ...):
+`scenarios/<id>/rounds/r01.yaml` (r02, r03, ...) tem dois modos via `mode`: `linear` (padrão, formato de formulário único) e `graph` (rodada em turnos, nó a nó).
+
+### Modo linear (`mode: linear`, padrão)
 
 ```yaml
 id: r01
 order: 1
 title: "Triagem"
 clock: "21h07"               # horário em jogo
+mode: linear                 # opcional; padrão é linear
 narrative: |                 # markdown
   ...
 artifacts:                   # tudo que o jogador pode abrir; TODOS visíveis desde o início da rodada
@@ -83,15 +86,119 @@ golden_answers:              # usados nos testes do motor de pontuação
     opened_artifacts: [stacktrace-sentry, code-home]
 ```
 
-Regras de validação (conteúdo inválido impede a aplicação de subir):
+### Modo grafo (`mode: graph`)
+
+Uma rodada em grafo não usa `questions`, `outcome` no topo nem `golden_answers`; passa a ter `start`, `nodes` e `golden_paths`. `artifacts` continua sendo o catálogo completo da rodada, mas o jogador só vê os artefatos revelados pelo nó inicial e pelas ações tomadas.
+
+```yaml
+id: r01
+order: 1
+title: "Triagem"
+clock: "21h07"               # horário inicial se o nó não definir clock próprio
+mode: graph
+narrative: |                 # abertura, mostrada antes do primeiro nó
+  ...
+artifacts: [...]             # mesmo formato do modo linear
+start: n-alerta
+nodes:
+  - id: n-alerta
+    clock: "21h07"           # opcional; quando ausente, mantém o último clock visitado ou o da rodada
+    messages:                # chegam na primeira visita ao nó, na ordem
+      - { from: pagerduty, text: "CRÍTICO: 18% de 5xx na API" }
+      - { from: rafael, text: "Preciso de um status em uns 10 minutos." }
+    revisit_messages:        # opcional; chegam ao voltar a um nó já visitado (substitui messages)
+      - { from: rafael, text: "E então, o que descobriu?" }
+    reveal: [dash-overview, chat-slack]   # artefatos revelados ao visitar este nó (cumulativo)
+    timer_nudge: "E aí, alguma novidade?" # mensagem usada se o cronômetro da ação que leva a este nó zerar
+    actions:
+      - id: a-sentry
+        kind: investigate    # investigate | choice | reply
+        label: "Abrir o Sentry"
+        reveal: [stacktrace-sentry, code-home]   # artefatos revelados por esta ação
+        goto: null           # opcional em investigate; se omitido, permanece no nó atual
+      - id: a-tempo
+        kind: choice
+        label: "Dizer ao Rafael que precisa de 2 minutos"
+        say: "Me dá 2 minutos que já te passo o status."   # vira fala do jogador na conversa
+        timer_seconds: 120   # opcional; cronômetro visual no front
+        goto: n-investigando
+      - id: a-status
+        kind: reply          # texto livre do jogador
+        to: rafael
+        prompt: "O que você diz ao Rafael?"
+        max_chars: 800       # padrão: 800
+        requires_opened: []  # opcional: ação só aparece se estes artefatos foram abertos
+        requires_visited: [] # opcional: ação só aparece se estes nós foram visitados
+        routes:              # avaliadas na ordem; a primeira que casar vence
+          - match: [["max_connections", "max connections"], ["aument", "sub", "dobr"]]
+            goto: n-alt-maxconn
+          - match: [["pool", "conex"]]
+            opened: [stacktrace-sentry]   # opcional: exige artefatos abertos
+            visited: []                   # opcional: exige nós visitados
+            goto: n-status-ok
+          - goto: n-cobra-evidencia       # rota padrão sem condição, obrigatória e por último
+  - id: n-status-ok
+    ending: good             # nó final: good | medium | bad
+    messages:
+      - { from: rafael, text: "Ok. Faz sentido." }
+    outcome:                 # obrigatório em todo nó com ending
+      explanation: |
+        ...
+      next_narrative: |      # opcional: gancho para a próxima rodada (varia por desfecho)
+        ...
+rubric:
+  - id: c-pool
+    action_id: "*"           # id de uma ação ou "*" para buscar em todas as falas (reply e say de choice)
+    label: "Identificou esgotamento do pool de conexões"
+    kind: concept            # concept | evidence | penalty
+    points: 2
+    match:
+      - ["pool", "queuepool"]
+    feedback_hit: "..."
+    feedback_miss: "..."
+  - id: p-maxconn
+    kind: penalty
+    label: "Mandou aumentar max_connections e derrubou o banco"
+    points: -2
+    requires_nodes_visited: [n-alt-maxconn]   # para evidence ou penalty: acerta se todos os nós foram visitados
+    feedback_hit: "..."
+    feedback_miss: "..."
+golden_paths:                # substitui golden_answers no modo graph
+  - label: good              # good | medium | bad
+    turns:
+      - action: a-sentry
+        open: [stacktrace-sentry]   # artefatos abertos ANTES de enviar o turno (opcional)
+      - action: a-status
+        text: "O pool de conexões esgotou..."
+    expected_ending: good
+    expected_hits: [c-pool]
+    expected_misses: [p-maxconn]
+```
+
+### Regras de validação (conteúdo inválido impede a aplicação de subir)
+
+Gerais:
 
 - Ids de artefato são únicos no **cenário inteiro**, não só na rodada. Se um painel reaparece atualizado, use outro id (`dash-redis-r4`).
 - Ids de pergunta e de critério são únicos dentro da rodada; `id` e `order` de rodada são únicos no cenário.
 - `penalty` tem pontos negativos; `concept` e `evidence`, positivos.
-- `concept` e `penalty` exigem `match`; `evidence` exige `requires_artifacts_opened` com artefatos da própria rodada.
+- `concept` e `penalty` exigem `match` (exceto `penalty` que use `requires_nodes_visited`); `evidence` exige `requires_artifacts_opened` ou `requires_nodes_visited`.
+- Artefatos citados em `requires_artifacts_opened` existem na própria rodada.
 - `golden_answers` só cita perguntas, critérios e artefatos que existem na rodada.
 
-Regras de casamento (`match`): normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** tiverem ao menos uma alternativa presente. Com `question_id: "*"`, as respostas são unidas por ` . `, para que um padrão limitado à oração não atravesse de uma resposta para outra. Escreva os padrões sem acento.
+Adicionais para `mode: graph`:
+
+- `start` existe nos `nodes`; ids de nó e de ação são únicos na rodada; todo `goto` aponta para nó existente.
+- Todo nó é alcançável a partir de `start`.
+- De todo nó há caminho até algum nó com `ending` (sem beco sem saída).
+- Nó com `ending` não tem `actions` e precisa ter `outcome`.
+- Todo `reply` termina com uma rota padrão (sem `match`, `opened` nem `visited`).
+- `reveal`, `opened` e `requires_opened` só citam artefatos da rodada; `visited` e `requires_visited` só citam nós da rodada.
+- Todo artefato da rodada é revelado em algum nó ou ação.
+- Na rubrica do grafo, `action_id` (quando diferente de `"*"`) cita uma ação existente na rodada e `requires_nodes_visited` cita nós existentes na rodada.
+- `golden_paths` só usa ações disponíveis no momento e chega ao `expected_ending` declarado, citando apenas artefatos e critérios da rodada.
+
+Regras de casamento (`match`): normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** tiverem ao menos uma alternativa presente. Com `question_id: "*"` (ou `action_id: "*"` / omitido no grafo), as falas são unidas por ` . `, para que um padrão limitado à oração não atravesse de uma fala para outra (no grafo entram falas de `reply` e `say` de `choice`). Escreva os padrões sem acento.
 
 Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75%, B >= 55%, C caso contrário (percentual sobre o máximo; penalidades subtraem; mínimo 0).
 
@@ -103,12 +210,46 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `GET /scenarios/{id}` | | meta + glossário + lista de rodadas `{id,order,title}` |
 | `POST /sessions` | `{scenario_id}` | `201` `{session_id, current_round_id}` |
 | `GET /sessions/{sid}` | | `{scenario_id, current_round_id, completed_round_ids, total_score, total_max}` |
-| `GET /sessions/{sid}/rounds/{rid}` | | rodada pública: `id,order,title,clock,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. |
-| `POST /sessions/{sid}/artifacts/{aid}/open` | | `204`. Registra que o jogador abriu o artefato. |
-| `POST /sessions/{sid}/rounds/{rid}/answers` | `{answers:{q_id:text}}` | `RoundResult` (abaixo). Só uma submissão por rodada. |
+| `GET /sessions/{sid}/rounds/{rid}` | | rodada pública: `id,order,title,clock,mode,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. Em `mode: graph`, `questions` vem vazio e `artifacts` traz só os revelados até o momento. |
+| `GET /sessions/{sid}/rounds/{rid}/turn` | | `TurnState` (abaixo). Apenas para rodadas `mode: graph` (atual ou concluída). |
+| `POST /sessions/{sid}/rounds/{rid}/turns` | `{action_id, text?}` | `TurnState` atualizado após executar a ação. Quando o nó alcançado tem `ending`, conclui a rodada e devolve `result`. Apenas para rodadas `mode: graph`. |
+| `POST /sessions/{sid}/artifacts/{aid}/open` | | `204`. Registra que o jogador abriu o artefato. Em `mode: graph`, artefato ainda não revelado responde 404. |
+| `POST /sessions/{sid}/rounds/{rid}/answers` | `{answers:{q_id:text}}` | `RoundResult` (abaixo). Só uma submissão por rodada. Responde 409 em rodadas `mode: graph`. |
 | `GET /sessions/{sid}/summary` | | `{scenario_id, rounds: RoundResult[], total_score, total_max, grade}`: só as rodadas concluídas, na ordem do cenário; `total_max` soma apenas essas rodadas |
 
 Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
+
+### Estado do turno (`TurnState`)
+
+```json
+{
+  "node_id": "n-alerta",
+  "clock": "21h07",
+  "transcript": [
+    {"seq": 0, "from": "rafael", "text": "Preciso de um status.", "kind": "message"},
+    {"seq": 1, "from": "player", "text": "Você: Abrir o Sentry", "kind": "action"},
+    {"seq": 2, "from": "player", "text": "O pool esgotou...", "kind": "player"}
+  ],
+  "artifacts": [{"id": "...", "type": "...", "title": "...", "language": null, "content": "..."}],
+  "actions": [
+    {
+      "id": "a-status",
+      "kind": "reply",
+      "label": "Responder ao Rafael",
+      "prompt": "O que você diz ao Rafael?",
+      "max_chars": 800,
+      "timer_seconds": null,
+      "timer_nudge": null
+    }
+  ],
+  "result": null
+}
+```
+
+- `transcript[].kind`: `"message"` (mensagem de personagem/sistema do nó), `"player"` (fala em `reply` ou `say` de `choice`) ou `"action"` (nota de ação `investigate`, com texto `"Você: <label>"`, ex.: `"Você: Abrir o Sentry"`).
+- Ordem ao executar uma ação que muda de nó: a entrada do jogador (`player` ou `action`) entra antes das mensagens do nó de destino. Em revisitas a um nó já visitado, entram apenas as `revisit_messages` (ou nada), sem repetir `messages`.
+- `timer_nudge` na `PublicAction` vem do nó de destino quando a ação declara `timer_seconds`.
+- Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
 
 ### Erros
 
@@ -117,9 +258,9 @@ Todo erro da API tem o formato `{"error": "mensagem segura em português"}`. Err
 | Status | Quando |
 |---|---|
 | 403 | rodada ainda não liberada |
-| 404 | cenário, sessão, rodada ou artefato inexistente |
-| 409 | rodada já respondida |
-| 422 | corpo inválido, pergunta desconhecida ou resposta acima de `max_chars` |
+| 404 | cenário, sessão, rodada ou artefato inexistente (inclui artefato não revelado em `mode: graph`) |
+| 409 | rodada já respondida/concluída (inclui `POST .../turns` após `ending`), ou rota incompatível com o `mode` da rodada (`.../answers` em `graph`, `.../turn(s)` em `linear`) |
+| 422 | corpo inválido, pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
 
 O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva e oferece recomeçar.
 
@@ -128,6 +269,7 @@ O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva
 ```json
 {
   "round_id": "r01", "score": 7, "max": 10, "grade": "A",
+  "ending": "good",
   "criteria": [{"id":"c-pool","label":"...","kind":"concept","points":2,"earned":2,"hit":true,"feedback":"..."}],
   "explanation": "markdown",
   "next_narrative": "markdown|null",
@@ -135,16 +277,33 @@ O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva
 }
 ```
 
+`ending` vale `"good" | "medium" | "bad"` em rodadas `mode: graph` e `null` nas rodadas `linear`.
+
 ### Corretor
 
-`RubricScorer` (determinístico, sem rede) é injetado na fábrica da aplicação e tem um único método público:
+`RubricScorer` (determinístico, sem rede) é injetado na fábrica da aplicação e expõe dois métodos públicos:
 
 ```python
 class RubricScorer:
     def score(self, round: Round, answers: dict[str, str], opened_artifacts: set[str]) -> RoundResult: ...
+    def score_graph(
+        self,
+        round: Round,
+        replies: list[tuple[str, str]],
+        opened_artifacts: set[str],
+        visited_nodes: set[str],
+        end_node: Node,
+    ) -> RoundResult: ...
 ```
 
 Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto existir uma só implementação: a interface comum nasce junto com a segunda, quando soubermos o que um corretor com rede exige (latência, falha, custo).
+
+## Cronômetro opcional no frontend
+
+- Opcional, controlado por um interruptor no frontend ("Jogar com cronômetro") salvo no `localStorage` (chave `oncall.timer`, desligado por padrão).
+- Existe **apenas no frontend**, em JavaScript: o servidor não sabe dele, não recebe marcações de tempo e o cronômetro não entra na pontuação nem na nota.
+- Quando ligado, tomar uma ação com `timer_seconds` inicia uma contagem regressiva (`⏱ m:ss`). Um cronômetro por vez; sem pausa e sem bloqueio de ações.
+- Qualquer nova ação cancela o cronômetro ativo. Se a contagem zerar antes de outra ação, a transcrição exibe `timer_nudge` como mensagem local (marcada como local, não salva no servidor e descartada ao recarregar).
 
 ## Front servido pela API
 
