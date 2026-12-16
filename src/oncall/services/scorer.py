@@ -1,0 +1,105 @@
+"""Corretor determinístico por rubrica: sem rede e sem LLM."""
+
+import re
+import unicodedata
+
+from oncall.domain.scenario import Criterion, CriterionKind, Round
+from oncall.schemas import CriterionResult, Grade, RoundResult
+
+
+def normalize(text: str) -> str:
+    """Tira acentos, passa para minúsculas e colapsa espaços, para casar sem depender da grafia."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", stripped.lower()).strip()
+
+
+def is_regex(pattern: str) -> bool:
+    """Alternativa escrita entre barras (`/.../`) é expressão regular; o resto é substring."""
+    return len(pattern) >= 2 and pattern.startswith("/") and pattern.endswith("/")
+
+
+def alternative_matches(alternative: str, text: str) -> bool:
+    """Confere uma alternativa contra o texto já normalizado."""
+    if is_regex(alternative):
+        return re.search(alternative[1:-1], text) is not None
+    return normalize(alternative) in text
+
+
+def match_groups(groups: list[list[str]], text: str) -> bool:
+    """E entre os grupos, OU dentro de cada grupo. Sem grupos, não casa."""
+    if not groups:
+        return False
+    return all(any(alternative_matches(alt, text) for alt in group) for group in groups)
+
+
+def grade_for(score: float, max_points: float) -> Grade:
+    """Nota pelo percentual do máximo: S >= 90%, A >= 75%, B >= 55%, C no resto."""
+    if max_points <= 0:
+        return Grade.C
+    percent = max(score, 0) / max_points
+    if percent >= 0.90:
+        return Grade.S
+    if percent >= 0.75:
+        return Grade.A
+    if percent >= 0.55:
+        return Grade.B
+    return Grade.C
+
+
+class RubricScorer:
+    """Corrige as respostas de uma rodada pela rubrica do cenário.
+
+    É injetado em `create_app`, que é o ponto de troca por um corretor diferente (por exemplo,
+    um juiz LLM). Não há interface comum enquanto existir uma só implementação.
+    """
+
+    def score(
+        self, round: Round, answers: dict[str, str], opened_artifacts: set[str]
+    ) -> RoundResult:
+        """Pontua a rodada; `next_round_id` fica vazio, quem conhece a ordem preenche."""
+        normalized = {qid: normalize(text) for qid, text in answers.items()}
+        everything = " ".join(normalized.values())
+        results: list[CriterionResult] = []
+        total = 0.0
+        for criterion in round.rubric:
+            hit = self._hit(criterion, normalized, everything, opened_artifacts)
+            earned = criterion.points if hit else 0.0
+            total += earned
+            results.append(
+                CriterionResult(
+                    id=criterion.id,
+                    label=criterion.label,
+                    kind=criterion.kind,
+                    points=criterion.points,
+                    earned=earned,
+                    hit=hit,
+                    feedback=criterion.feedback_hit if hit else criterion.feedback_miss,
+                )
+            )
+        score = max(total, 0.0)
+        max_points = round.max_points
+        return RoundResult(
+            round_id=round.id,
+            score=score,
+            max=max_points,
+            grade=grade_for(score, max_points),
+            criteria=results,
+            explanation=round.outcome.explanation,
+            next_narrative=round.outcome.next_narrative,
+        )
+
+    @staticmethod
+    def _hit(
+        criterion: Criterion, normalized: dict[str, str], everything: str, opened: set[str]
+    ) -> bool:
+        """Diz se o critério acertou: evidência olha os artefatos abertos, o resto olha o texto."""
+        if criterion.kind == CriterionKind.EVIDENCE:
+            return bool(criterion.requires_artifacts_opened) and all(
+                artifact in opened for artifact in criterion.requires_artifacts_opened
+            )
+        if criterion.question_id in (None, "*"):
+            text = everything
+        else:
+            text = normalized.get(criterion.question_id or "", "")
+        return match_groups(criterion.match, text)
