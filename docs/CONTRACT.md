@@ -303,7 +303,7 @@ Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto e
 - Opcional, controlado por um interruptor no frontend ("Jogar com cronômetro") salvo no `localStorage` (chave `oncall.timer`, desligado por padrão).
 - Existe **apenas no frontend**, em JavaScript: o servidor não sabe dele, não recebe marcações de tempo e o cronômetro não entra na pontuação nem na nota.
 - Quando ligado, tomar uma ação com `timer_seconds` inicia uma contagem regressiva (`⏱ m:ss`). Um cronômetro por vez; sem pausa e sem bloqueio de ações.
-- Qualquer nova ação cancela o cronômetro ativo. Se a contagem zerar antes de outra ação, a transcrição exibe `timer_nudge` como mensagem local (marcada como local, não salva no servidor e descartada ao recarregar).
+- Uma nova fala do jogador (`reply` ou `choice`) cancela o cronômetro ativo; `investigate` não cancela, porque investigar é o que o jogador faz durante o tempo pedido. Se a contagem zerar antes de uma nova fala, a transcrição exibe `timer_nudge` como mensagem local (marcada como local, não salva no servidor e descartada ao recarregar).
 
 ## Front servido pela API
 
