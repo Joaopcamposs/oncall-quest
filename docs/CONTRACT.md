@@ -91,7 +91,7 @@ Regras de validação (conteúdo inválido impede a aplicação de subir):
 - `concept` e `penalty` exigem `match`; `evidence` exige `requires_artifacts_opened` com artefatos da própria rodada.
 - `golden_answers` só cita perguntas, critérios e artefatos que existem na rodada.
 
-Regras de casamento (`match`): normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** tiverem ao menos uma alternativa presente. Escreva os padrões sem acento.
+Regras de casamento (`match`): normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** tiverem ao menos uma alternativa presente. Com `question_id: "*"`, as respostas são unidas por ` . `, para que um padrão limitado à oração não atravesse de uma resposta para outra. Escreva os padrões sem acento.
 
 Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75%, B >= 55%, C caso contrário (percentual sobre o máximo; penalidades subtraem; mínimo 0).
 

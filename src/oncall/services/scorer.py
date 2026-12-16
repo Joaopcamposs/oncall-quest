@@ -59,7 +59,9 @@ class RubricScorer:
     ) -> RoundResult:
         """Pontua a rodada; `next_round_id` fica vazio, quem conhece a ordem preenche."""
         normalized = {qid: normalize(text) for qid, text in answers.items()}
-        everything = " ".join(normalized.values())
+        # O ponto separa as respostas: sem ele, um padrão limitado à oração juntaria o fim de uma
+        # com o começo da seguinte.
+        everything = " . ".join(normalized.values())
         results: list[CriterionResult] = []
         total = 0.0
         for criterion in round.rubric:

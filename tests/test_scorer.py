@@ -47,6 +47,16 @@ def test_wildcard_searches_all_answers():
     assert "c-any" in hits(r)
 
 
+def test_wildcard_keeps_a_boundary_between_answers():
+    wildcard = next(c for c in R1.rubric if c.question_id in (None, "*") and c.match)
+    clause = wildcard.model_copy(update={"match": [["/cpu[^.;]{0,40}tranquil/"]]})
+    rnd = R1.model_copy(update={"rubric": [clause]})
+    split = scorer.score(rnd, {"q1": "a CPU está em 100%", "q2": "fica tranquilo"}, set())
+    assert hits(split) == set()
+    same = scorer.score(rnd, {"q1": "a CPU está tranquila", "q2": "x"}, set())
+    assert hits(same) == {clause.id}
+
+
 def test_evidence_requires_all_artifacts():
     assert "e-open" not in hits(scorer.score(R1, {}, {"stack"}))
     assert "e-open" in hits(scorer.score(R1, {}, {"stack", "code", "dash"}))
