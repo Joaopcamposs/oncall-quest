@@ -369,7 +369,7 @@ artifacts:
     content: |
       **servico_banners v3.8.1**, deploy rotineiro às 17h00 (time de Marketing Tech)
 
-      - Atualização de dependências (httpx 0.27 -> 0.28)
+      - Atualização de dependências (cliente HTTP, versão minor)
       - Novo layout dos banners de Natal (somente conteúdo)
       - Sem mudança de contrato da API; sem mudança de infraestrutura
       - Rollout concluído às 17h06 sem alertas. SLO do serviço: p95 < 1 s (atual: 800 ms)
