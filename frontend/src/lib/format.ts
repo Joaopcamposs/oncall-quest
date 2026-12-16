@@ -1,3 +1,4 @@
+// Rótulos e ícones em português para tipos de artefato e dificuldade.
 import type { ArtifactType, Difficulty } from "../types";
 
 export const ARTIFACT_LABEL: Record<ArtifactType, string> = {

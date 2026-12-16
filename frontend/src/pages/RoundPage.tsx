@@ -1,18 +1,23 @@
-import { useCallback, useState } from "react";
+// Rota /play: carrega a sessão, mostra a sala de guerra da rodada atual e depois o resultado.
+import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../api/client";
-import { clearSession, loadOpened, loadSession, saveOpened } from "../lib/storage";
+import { api, ApiError, isSessionGone } from "../api/client";
+import { useArtifactOpens } from "../lib/artifactOpens";
+import { clearDraft, loadDraft, loadSession, saveDraft } from "../lib/storage";
 import type { Round, RoundResult } from "../types";
-import { Markdown } from "../components/Markdown";
+import { InlineMarkdown, Markdown } from "../components/Markdown";
 import { InvestigationPanel } from "../components/InvestigationPanel";
 import { QuestionForm } from "../components/QuestionForm";
 import { GlossaryDrawer } from "../components/GlossaryDrawer";
 import { ResultView } from "../components/ResultView";
+import { RoundTabPanel, RoundTabs, type TabId } from "../components/RoundTabs";
 import { Button, ErrorBox, Loading } from "../components/Feedback";
+import { SessionLost } from "../components/SessionLost";
 
+/** Sem sessão salva volta ao início. A sessão é lida uma vez: se for limpa por 404, a tela de recomeço continua. */
 export function RoundPage() {
-  const stored = loadSession();
+  const [stored] = useState(loadSession);
   if (!stored) return <Navigate to="/" replace />;
   return <RoundLoader sessionId={stored.sessionId} scenarioId={stored.scenarioId} />;
 }
@@ -22,17 +27,13 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
   const session = useQuery({ queryKey: ["session", sessionId], queryFn: () => api.getSession(sessionId), retry: false });
   const scenario = useQuery({ queryKey: ["scenario", scenarioId], queryFn: () => api.getScenario(scenarioId) });
   const [result, setResult] = useState<RoundResult | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const qc = useQueryClient();
 
   if (session.isPending) return <Loading label="Carregando plantão…" />;
   if (session.isError) {
-    const gone = session.error instanceof ApiError && session.error.status === 404;
-    return (
-      <div className="mx-auto max-w-lg p-6">
-        <ErrorBox error={gone ? new Error("Sessão não encontrada. Ela pode ter expirado.") : session.error} onRetry={gone ? undefined : () => session.refetch()} />
-        <Button className="mx-4" variant="ghost" onClick={() => { clearSession(); navigate("/"); }}>Voltar ao início</Button>
-      </div>
-    );
+    if (isSessionGone(session.error)) return <SessionLost />;
+    return <ErrorBox error={session.error} onRetry={() => session.refetch()} />;
   }
 
   if (result) {
@@ -40,10 +41,11 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
       <ResultView
         result={result}
         onNext={async () => {
-          const done = !result.next_round_id;
-          setResult(null);
+          // Só sai do resultado com a sessão recarregada; antes disso a rodada já respondida reapareceria.
           await qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          if (done) navigate("/summary");
+          setNotice(null);
+          if (result.next_round_id) setResult(null);
+          else navigate("/summary");
         }}
       />
     );
@@ -58,8 +60,14 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
       sessionId={sessionId}
       roundId={roundId}
       glossary={scenario.data?.glossary ?? []}
-      glossaryLoading={scenario.isPending}
+      notice={notice}
       onResult={setResult}
+      onAlreadyAnswered={() => {
+        // 409: a rodada já foi respondida (ex.: a conexão caiu na resposta). Recarrega a sessão e segue.
+        clearDraft(sessionId, roundId);
+        setNotice("Essa rodada já tinha sido respondida (talvez a conexão tenha caído). Seguimos para a rodada atual.");
+        void qc.invalidateQueries({ queryKey: ["session", sessionId] });
+      }}
     />
   );
 }
@@ -68,58 +76,74 @@ interface ScreenProps {
   sessionId: string;
   roundId: string;
   glossary: { term: string; definition: string }[];
-  glossaryLoading: boolean;
+  notice: string | null;
   onResult: (r: RoundResult) => void;
+  onAlreadyAnswered: () => void;
 }
 
-function RoundScreen({ sessionId, roundId, glossary, onResult }: ScreenProps) {
+/** Sala de guerra: abas no celular (Caso, Investigar, Responder); no desktop, duas colunas. */
+function RoundScreen({ sessionId, roundId, glossary, notice, onResult, onAlreadyAnswered }: ScreenProps) {
   const round = useQuery({ queryKey: ["round", sessionId, roundId], queryFn: () => api.getRound(sessionId, roundId) });
-  const [opened, setOpened] = useState(() => loadOpened(sessionId));
+  const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [tab, setTab] = useState<TabId>("case");
+  const [initialDraft] = useState(() => loadDraft(sessionId, roundId));
 
   const submit = useMutation({
-    mutationFn: (answers: Record<string, string>) => api.submitAnswers(sessionId, roundId, answers),
-    onSuccess: onResult,
+    // Espera as aberturas de artefato pendentes: elas valem ponto de evidência no servidor.
+    mutationFn: async (answers: Record<string, string>) => {
+      await flush();
+      return api.submitAnswers(sessionId, roundId, answers);
+    },
+    onSuccess: (result) => {
+      clearDraft(sessionId, roundId);
+      onResult(result);
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 409) onAlreadyAnswered();
+    },
   });
 
-  const handleOpen = useCallback(
-    (artifactId: string) => {
-      setOpened((prev) => {
-        if (prev.has(artifactId)) return prev;
-        const next = new Set(prev).add(artifactId);
-        saveOpened(sessionId, next);
-        // fire-and-forget: não bloqueia a UI; falha de rede não impede a leitura
-        api.openArtifact(sessionId, artifactId).catch(() => {});
-        return next;
-      });
-    },
-    [sessionId],
-  );
-
+  if (isSessionGone(round.error) || isSessionGone(submit.error)) return <SessionLost />;
   if (round.isPending) return <Loading label="Carregando rodada…" />;
   if (round.isError) return <ErrorBox error={round.error} onRetry={() => round.refetch()} />;
   const r: Round = round.data;
+  const conflict = submit.error instanceof ApiError && submit.error.status === 409;
 
   return (
-    <div className="mx-auto grid max-w-[110rem] gap-4 p-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:h-[calc(100vh-3.25rem)]">
-      <div className="space-y-6 lg:overflow-y-auto lg:pr-2">
-        <header className="flex items-start justify-between gap-3">
-          <div>
+    <div className="mx-auto grid max-w-[110rem] grid-cols-[minmax(0,1fr)] gap-4 p-4 lg:h-[calc(100dvh-var(--header-h))] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <div className="space-y-4 max-lg:contents lg:space-y-6 lg:overflow-y-auto lg:pr-2">
+        {notice && <p role="status" className="rounded-token border border-warn bg-warn-soft p-3 text-sm">{notice}</p>}
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
             <p className="text-xs uppercase tracking-wider text-muted">Rodada {r.order}</p>
-            <h1 className="text-2xl font-black">{r.title}</h1>
+            <h1 className="text-2xl font-black"><InlineMarkdown>{r.title}</InlineMarkdown></h1>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-token border border-accent bg-accent-soft px-3 py-1 font-code text-accent" aria-label={`Horário em jogo ${r.clock}`}>🕘 {r.clock}</span>
-            <Button variant="ghost" onClick={() => setGlossaryOpen(true)}>📚 Glossário</Button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <span className="inline-flex items-center whitespace-nowrap rounded-token border border-accent bg-accent-soft px-3 py-1 font-code text-accent tap" aria-label={`Horário em jogo ${r.clock}`}>🕘 {r.clock}</span>
+            <Button variant="ghost" className="whitespace-nowrap" onClick={() => setGlossaryOpen(true)}>📚 Glossário</Button>
           </div>
         </header>
-        <section aria-label="Narrativa" className="rounded-token border border-line bg-surface p-4">
-          <Markdown>{r.narrative}</Markdown>
-        </section>
-        <QuestionForm questions={r.questions} submitting={submit.isPending} onSubmit={(a) => submit.mutate(a)} />
-        {submit.isError && <ErrorBox error={submit.error} onRetry={() => submit.reset()} />}
+        <RoundTabs active={tab} onChange={setTab} />
+        <RoundTabPanel id="case" active={tab === "case"}>
+          <section aria-label="Narrativa" className="rounded-token border border-line bg-surface p-4">
+            <Markdown>{r.narrative}</Markdown>
+          </section>
+        </RoundTabPanel>
+        <RoundTabPanel id="answer" active={tab === "answer"} className="space-y-4">
+          <QuestionForm
+            questions={r.questions}
+            submitting={submit.isPending}
+            initial={initialDraft}
+            onDraft={(answers) => saveDraft(sessionId, roundId, answers)}
+            onSubmit={(a) => submit.mutate(a)}
+          />
+          {submit.isError && !conflict && <ErrorBox error={submit.error} onRetry={() => submit.reset()} />}
+        </RoundTabPanel>
       </div>
-      <InvestigationPanel artifacts={r.artifacts} opened={opened} onOpen={handleOpen} />
+      <RoundTabPanel id="investigate" active={tab === "investigate"} className="lg:flex lg:min-h-0 lg:flex-col">
+        <InvestigationPanel artifacts={r.artifacts} opened={opened} onOpen={open} />
+      </RoundTabPanel>
       <GlossaryDrawer open={glossaryOpen} onClose={() => setGlossaryOpen(false)} entries={glossary} />
     </div>
   );

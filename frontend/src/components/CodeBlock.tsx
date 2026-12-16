@@ -1,3 +1,4 @@
+// Bloco de código com realce Shiki, carregado sob demanda.
 import { useEffect, useState } from "react";
 
 const LANGS = ["python", "yaml", "sql", "json", "bash", "typescript", "javascript", "toml", "text"];
@@ -9,9 +10,10 @@ function getHighlighter() {
     import("shiki/core"),
     import("shiki/engine/javascript"),
     import("shiki/themes/github-dark-default.mjs"),
-  ]).then(([core, engine, theme]) =>
+    import("shiki/themes/github-light-default.mjs"),
+  ]).then(([core, engine, dark, light]) =>
     core.createHighlighterCore({
-      themes: [theme.default],
+      themes: [dark.default, light.default],
       langs: [
         import("shiki/langs/python.mjs"),
         import("shiki/langs/yaml.mjs"),
@@ -36,7 +38,7 @@ export function CodeBlock({ code, language }: { code: string; language: string |
   useEffect(() => {
     let cancelled = false;
     getHighlighter()
-      .then((h) => h.codeToHtml(code, { lang, theme: "github-dark-default" }))
+      .then((h) => h.codeToHtml(code, { lang, themes: { dark: "github-dark-default", light: "github-light-default" }, defaultColor: false }))
       .then((out) => !cancelled && setHtml(out))
       .catch(() => !cancelled && setHtml(null));
     return () => {
@@ -45,7 +47,7 @@ export function CodeBlock({ code, language }: { code: string; language: string |
   }, [code, lang]);
 
   return (
-    <div className="code-block rounded-token border border-line bg-surface-2 overflow-hidden" data-testid="code-block">
+    <div className="code-block rounded-token border border-line bg-surface overflow-hidden" data-testid="code-block">
       {html ? (
         <div dangerouslySetInnerHTML={{ __html: html }} />
       ) : (

@@ -1,3 +1,4 @@
+// Cenário de exemplo (2 rodadas, 8 artefatos) para o modo mock e os testes.
 import type { Round, ScenarioDetail, ScenarioListItem } from "../types";
 
 export const mockScenarioList: ScenarioListItem[] = [
@@ -59,7 +60,7 @@ Investigue os artefatos ao lado antes de responder.`,
       {
         id: "stacktrace-sentry",
         type: "stacktrace",
-        title: "Sentry: QueuePool limit",
+        title: "Sentry: `QueuePool` limit",
         language: null,
         content: `sqlalchemy.exc.TimeoutError: QueuePool limit of size 10 overflow 10 reached, connection timed out, timeout 30.00
   File "app/routers/home.py", line 41, in home

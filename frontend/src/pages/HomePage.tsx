@@ -1,3 +1,4 @@
+// Tela inicial: lista de cenários, início de partida e retomada da sessão salva.
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
@@ -5,6 +6,7 @@ import { clearSession, loadSession, saveSession } from "../lib/storage";
 import { DIFFICULTY_LABEL } from "../lib/format";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 
+/** Rota `/`. */
 export function HomePage() {
   const navigate = useNavigate();
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: api.listScenarios });

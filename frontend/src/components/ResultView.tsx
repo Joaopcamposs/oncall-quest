@@ -1,9 +1,13 @@
+// Resultado de uma rodada: nota, critérios, explicação e gancho da próxima.
+import { useEffect } from "react";
 import type { CriterionResult, Grade, RoundResult } from "../types";
-import { Markdown } from "./Markdown";
+import { InlineMarkdown, Markdown } from "./Markdown";
 import { Button } from "./Feedback";
 
+/** Cor do token por nota. */
 export const GRADE_COLOR: Record<Grade, string> = { S: "text-accent", A: "text-ok", B: "text-warn", C: "text-danger" };
 
+/** Selo com a letra da nota. */
 export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" | "md" }) {
   return (
     <span
@@ -15,26 +19,34 @@ export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" |
   );
 }
 
+/** Uma linha de critério: acerto, perda ou penalidade sofrida, com texto além da cor. */
 function CriterionRow({ c }: { c: CriterionResult }) {
   const penalty = c.kind === "penalty";
-  const icon = penalty ? (c.hit ? "❌" : "⬜") : c.hit ? "✅" : "⬜";
-  const status = penalty ? (c.hit ? "penalidade aplicada" : "sem penalidade") : c.hit ? "acertou" : "perdeu";
-  const tone = penalty && c.hit ? "border-danger bg-danger-soft" : c.hit ? "border-ok bg-ok-soft" : "border-line bg-surface";
+  const icon = penalty ? "❌" : c.hit ? "✅" : "⬜";
+  const status = penalty ? "penalidade aplicada" : c.hit ? "acertou" : "perdeu";
+  const tone = penalty ? "border-danger bg-danger-soft" : c.hit ? "border-ok bg-ok-soft" : "border-line bg-surface";
+  const points = penalty ? `${c.earned}` : `${c.earned > 0 ? "+" : ""}${c.earned}/${c.points}`;
   return (
     <li className={`rounded-token border p-3 ${tone}`}>
       <div className="flex items-start gap-2">
         <span aria-hidden>{icon}</span>
-        <div className="flex-1">
-          <p className="font-semibold">{c.label} <span className="sr-only">({status})</span></p>
-          <p className="text-sm text-muted mt-0.5">{c.feedback}</p>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold"><InlineMarkdown>{c.label}</InlineMarkdown> <span className="sr-only">({status})</span></p>
+          <p className="mt-0.5 text-sm text-muted"><InlineMarkdown>{c.feedback}</InlineMarkdown></p>
         </div>
-        <span className="text-sm font-code whitespace-nowrap">{c.earned > 0 ? "+" : ""}{c.earned}/{penalty ? c.points : `${c.points}`}</span>
+        <span className="font-code text-sm whitespace-nowrap">{points}</span>
       </div>
     </li>
   );
 }
 
+/** Tela de resultado; `onNext` avança para a próxima rodada ou o resumo. */
 export function ResultView({ result, onNext, nextLabel }: { result: RoundResult; onNext: () => void; nextLabel?: string }) {
+  // O resultado entra no lugar do formulário, com a página já rolada: volta ao topo para mostrar a nota.
+  useEffect(() => window.scrollTo(0, 0), []);
+  const scored = result.criteria.filter((c) => c.kind !== "penalty");
+  const suffered = result.criteria.filter((c) => c.kind === "penalty" && c.hit);
+  const avoided = result.criteria.filter((c) => c.kind === "penalty" && !c.hit);
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">
       <header className="flex flex-col items-center gap-3 text-center">
@@ -44,8 +56,18 @@ export function ResultView({ result, onNext, nextLabel }: { result: RoundResult;
 
       <section aria-label="Critérios">
         <h2 className="mb-3 text-lg font-bold">Critérios</h2>
-        <ul className="space-y-2">{result.criteria.map((c) => <CriterionRow key={c.id} c={c} />)}</ul>
+        <ul className="space-y-2">{scored.map((c) => <CriterionRow key={c.id} c={c} />)}</ul>
       </section>
+
+      {suffered.length > 0 && (
+        <section aria-label="Penalidades">
+          <h2 className="mb-3 text-lg font-bold">Penalidades</h2>
+          <ul className="space-y-2">{suffered.map((c) => <CriterionRow key={c.id} c={c} />)}</ul>
+        </section>
+      )}
+      {avoided.length > 0 && (
+        <p className="text-sm text-ok">✓ Sem penalidade: {avoided.map((c) => c.label.replaceAll("`", "")).join("; ")}.</p>
+      )}
 
       <section aria-label="Explicação" className="rounded-token border border-line bg-surface p-4 md:p-6">
         <Markdown>{result.explanation}</Markdown>

@@ -1,7 +1,9 @@
+// Renderização de um artefato conforme o tipo (código, chat, log, markdown...).
 import type { Artifact } from "../types";
 import { Markdown } from "./Markdown";
 import { CodeBlock } from "./CodeBlock";
 
+/** Texto monoespaçado para log, stacktrace e diagrama. */
 function Mono({ children }: { children: string }) {
   return (
     <pre tabIndex={0} className="font-code text-[0.82rem] leading-relaxed whitespace-pre-wrap break-words bg-surface-2 border border-line rounded-token p-3 overflow-x-auto">
@@ -39,6 +41,7 @@ function Chat({ content }: { content: string }) {
   );
 }
 
+/** Escolhe o renderer pelo tipo do artefato. */
 export function ArtifactView({ artifact }: { artifact: Artifact }) {
   switch (artifact.type) {
     case "code":

@@ -1,9 +1,11 @@
+// Rotas do app: / (cenários), /play (rodada) e /summary (resumo).
 import { createBrowserRouter, RouterProvider, type RouteObject } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
 import { RoundPage } from "./pages/RoundPage";
 import { SummaryPage } from "./pages/SummaryPage";
 
+/** Rotas, exportadas também para os testes montarem um router em memória. */
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
@@ -16,6 +18,7 @@ export const routes: RouteObject[] = [
   },
 ];
 
+/** Raiz do app. */
 export function App() {
   return <RouterProvider router={createBrowserRouter(routes)} />;
 }

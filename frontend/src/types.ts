@@ -1,3 +1,4 @@
+// Tipos da API, espelhando docs/CONTRACT.md.
 export type ArtifactType = "dashboard" | "code" | "stacktrace" | "log" | "chat" | "config" | "diagram" | "note";
 export type Difficulty = "facil" | "medio" | "dificil";
 export type Grade = "S" | "A" | "B" | "C";
@@ -72,10 +73,11 @@ export interface RoundResult {
   next_round_id: string | null;
 }
 
-/** O contrato diz apenas "resultado de todas as rodadas concluídas + nota final"; formato tolerante. */
+/** Resumo da partida: só as rodadas concluídas, na ordem do cenário. */
 export interface Summary {
-  results: (RoundResult & { title?: string })[];
+  scenario_id: string;
+  rounds: RoundResult[];
   total_score: number;
   total_max: number;
-  final_grade: Grade;
+  grade: Grade;
 }
