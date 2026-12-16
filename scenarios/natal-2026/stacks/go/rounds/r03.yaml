@@ -1,0 +1,181 @@
+narrative: |
+  🟡 **21h25.** A contenção na API segurou o pior e o 5xx caiu para perto de 4%, mas a noite não terminou.
+
+  O **Suporte acabou de listar 7 pedidos** em que o cartão do cliente foi cobrado **duas vezes**, e o backlog do Pub/Sub não para de crescer.
+
+  Rafael, na call: *"Cobrança em dobro é o tipo de coisa que vira notícia. Quero entender como isso é possível e quero que pare. Agora."*
+
+  Os workers que processam os pedidos são Go, código seu. Os artefatos já estão no painel — investigue e converse com o Rafael.
+
+artifacts:
+  code-worker:
+    title: "cmd/worker/pedidos.go (consumidor do Pub/Sub)"
+    language: go
+    content: |
+      package main
+
+      import (
+      	"context"
+      	"database/sql"
+      	"encoding/json"
+      	"log/slog"
+      	"os"
+
+      	"cloud.google.com/go/pubsub"
+
+      	"entregai/internal/integracoes/gateway"
+      	"entregai/internal/integracoes/notificacoes"
+      	"entregai/internal/integracoes/restaurantes"
+      )
+
+      const subscriptionID = "pedidos-criados"
+
+      type PedidoEvent struct {
+      	PedidoID int64 `json:"pedido_id"`
+      }
+
+      func processar(ctx context.Context, db *sql.DB, msg *pubsub.Message) error {
+      	var ev PedidoEvent
+      	if err := json.Unmarshal(msg.Data, &ev); err != nil {
+      		return err
+      	}
+
+      	pedido, err := buscarPedido(ctx, db, ev.PedidoID)
+      	if err != nil {
+      		return err
+      	}
+
+      	// 1) cobra o cartao no gateway de pagamento
+      	cobranca, err := gateway.Cobrar(ctx, pedido.CartaoPadrao, pedido.ValorTotal)
+      	if err != nil {
+      		return err
+      	}
+
+      	// 2) registra a cobranca no nosso banco
+      	if err := inserirCobranca(ctx, db, ev.PedidoID, cobranca.ID, pedido.ValorTotal); err != nil {
+      		return err
+      	}
+
+      	// 3) avisa o restaurante e notifica o cliente
+      	_ = restaurantes.Avisar(ctx, pedido)
+      	_ = notificacoes.ConfirmarPedido(ctx, pedido.Usuario, pedido)
+
+      	// 4) so entao confirma a mensagem
+      	msg.Ack()
+      	return nil
+      }
+
+      func main() {
+      	ctx := context.Background()
+      	client, _ := pubsub.NewClient(ctx, os.Getenv("GCP_PROJECT"))
+      	sub := client.Subscription(subscriptionID)
+      	// Extensao automatica desligada; vale o ackDeadlineSeconds (10 s) da subscription
+      	sub.ReceiveSettings.MaxExtension = -1
+      	sub.ReceiveSettings.NumGoroutines = 16
+
+      	_ = sub.Receive(ctx, func(ctx context.Context, msg *pubsub.Message) {
+      		if err := processar(ctx, db, msg); err != nil {
+      			slog.Error("falha ao processar", "msg_id", msg.ID, "err", err)
+      			msg.Nack()
+      		}
+      	})
+      }
+
+  dashboard-pubsub-r3:
+    content: |
+      **Subscription `pedidos-criados`**
+
+      | Métrica | 21h25 | 19h00 (normal) |
+      |---|---|---|
+      | Backlog (mensagens não confirmadas) | 14.600 | 40 |
+      | Idade da mensagem mais antiga | 19 min | 3 s |
+      | Mensagens publicadas/s | 38 | 31 |
+      | Mensagens confirmadas (ack)/s | 14 | 31 |
+      | Tempo médio entre receber e dar ack | **25 s** | 2 s |
+      | Mensagens reentregues/s (`delivery_attempt` > 1) | 9 | 0 |
+      | Ack expirados (`expired_ack_deadlines`)/s | 11 | 0 |
+
+      **Distribuição de tentativas de entrega (última hora)**
+
+      | delivery_attempt | % das mensagens |
+      |---|---|
+      | 1 | 68% |
+      | 2 | 25% |
+      | 3 ou mais | 7% |
+
+      Workers consumindo: 4 pods x 16 goroutines (cada goroutine trata 1 mensagem por vez).
+
+golden_paths:
+  - label: good
+    turns:
+      - action: a-status
+        open: [log-worker, config-pubsub, code-worker, doc-gateway, dashboard-pubsub-r3, schema-cobrancas]
+        text: "Olhei os logs do worker e o pedidos.go: a msg-8841 está sendo reentregue pelo Pub/Sub."
+      - action: a-call-causa
+        text: "O Pub/Sub é at-least-once: o ack deadline é 10 s, mas o worker leva ~25 s por causa do banco lento, então o prazo expira antes do msg.Ack() e o broker reentrega a mensagem. O worker não é idempotente e chama gateway.Cobrar sem Idempotency-Key."
+      - action: a-var1-ok-next
+      - action: a-call-agora
+        text: "Pausar os workers agora (scale 0) para estancar a cobrança dupla — o backlog fica seguro no Pub/Sub por 7 dias. Alternativa é subir o ack deadline para 60 s."
+      - action: a-var2-ok-next
+      - action: a-call-codigo
+        text: "Mandar Idempotency-Key com o pedido_id no gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar, além de habilitar extensão de ack (modack) e configurar uma DLQ."
+    expected_ending: good
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    expected_misses: [p-ack-antes]
+
+  - label: medium
+    turns:
+      - action: a-status
+        open: [log-worker, code-worker]
+        text: "Tem mensagem sendo reentregue no worker do Pub/Sub."
+      - action: a-call-causa
+        text: "O Pub/Sub mandou a mesma mensagem de novo porque demorou."
+      - action: a-var1-parc-next
+      - action: a-call-agora
+        text: "Vamos monitorar o painel e esperar o banco melhorar."
+      - action: a-var2-raso-next
+      - action: a-call-codigo
+        text: "Melhorar os logs do worker e investigar melhor amanhã."
+    expected_ending: medium
+    expected_hits: [c-atleast]
+    expected_misses: [c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
+
+  - label: medium
+    # recuperação de n-alt-ack-antes
+    turns:
+      - action: a-status
+        open: [log-worker, config-pubsub, code-worker, doc-gateway]
+        text: "Acho que o jeito é dar o ack logo no início do handler, antes de cobrar."
+      - action: a-ack-reply
+        text: "Verdade, se cair depois do ack perde o pedido. Não vamos dar ack antes — vamos manter o ack no fim com Idempotency-Key."
+      - action: a-call-causa
+        text: "O Pub/Sub é at-least-once, o ack deadline de 10s é menor que os 25s de processamento, e o worker não é idempotente."
+      - action: a-var1-ok-next
+      - action: a-call-agora
+        text: "Pausar os workers agora até o banco normalizar."
+      - action: a-var2-ok-next
+      - action: a-call-codigo
+        text: "Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id), além de modack e DLQ."
+    expected_ending: medium
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
+    expected_misses: []
+
+  - label: good
+    # pedido de tempo em texto livre antes de responder
+    turns:
+      - action: a-status
+        text: "Me dá 2 minutos que tô olhando os logs do worker."
+      - action: a-inv-status
+        open: [log-worker, config-pubsub, code-worker, doc-gateway]
+        text: "Vi a msg-8841 nos logs: o Pub/Sub está reentregando porque o ack deadline estourou."
+      - action: a-call-causa
+        text: "O Pub/Sub entrega pelo menos uma vez (at-least-once). Como o ack deadline é 10s e o worker demora 25s, o prazo expira e outro worker recebe a cópia. Como não há idempotência nem checagem antes de cobrar, cobra duas vezes."
+      - action: a-var1-ok-next
+      - action: a-call-agora
+        text: "Pausar os workers agora enquanto o banco está lento e depois retomar o consumo."
+      - action: a-var2-ok-next
+      - action: a-call-codigo
+        text: "Usar Idempotency-Key por pedido_id no gateway, constraint unique em cobrancas(pedido_id), renovar o ack deadline com modack e configurar DLQ."
+    expected_ending: good
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    expected_misses: [p-ack-antes]
