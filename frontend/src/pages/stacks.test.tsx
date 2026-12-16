@@ -42,6 +42,37 @@ describe("stacks por linguagem", () => {
     expect(within(firstCardGroup).getByRole("radio", { name: "Python · FastAPI" })).toBeChecked();
   });
 
+  it("cenário com uma stack não renderiza o radiogroup 'Linguagem da quest' e envia a primeira stack ao iniciar", async () => {
+    let sentBody: unknown = null;
+    server.use(
+      http.get("/api/scenarios", () =>
+        HttpResponse.json([
+          {
+            id: "linear-unico",
+            title: "Cenário linear",
+            summary: "Apenas uma stack",
+            difficulty: "facil",
+            estimated_minutes: 10,
+            tags: ["postgres"],
+            rounds_count: 1,
+            stacks: [{ id: "python", label: "Python · FastAPI" }],
+          },
+        ]),
+      ),
+      http.post("/api/sessions", async ({ request }) => {
+        sentBody = await request.json();
+        return HttpResponse.json({ session_id: "s-one", current_round_id: "r01" }, { status: 201 });
+      }),
+    );
+
+    renderApp("/");
+    expect(await screen.findByRole("heading", { name: "Cenário linear" })).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Linguagem da quest" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Iniciar plantão" }));
+    await waitFor(() => expect(sentBody).toEqual({ scenario_id: "linear-unico", stack: "python" }));
+  });
+
   it("exibe o rótulo da stack no cabeçalho da partida, busca o glossário com ?stack= e exibe a stack no resumo", async () => {
     const requestedScenarioUrls: string[] = [];
     server.use(

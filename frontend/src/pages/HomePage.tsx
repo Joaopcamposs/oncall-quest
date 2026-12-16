@@ -65,7 +65,7 @@ export function HomePage() {
               <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Tecnologias">
                 {s.tags.map((t) => <li key={t} className="rounded-full border border-line px-2 py-0.5 text-xs text-muted">{t}</li>)}
               </ul>
-              {s.stacks.length > 0 && (
+              {s.stacks.length > 1 && (
                 <div className="mt-3">
                   <p className="mb-1.5 text-xs font-semibold text-muted">Linguagem da quest</p>
                   <div role="radiogroup" aria-label="Linguagem da quest" className="flex flex-wrap gap-1.5">
