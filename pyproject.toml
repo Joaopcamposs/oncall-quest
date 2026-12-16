@@ -1,33 +1,53 @@
 [project]
-name = "oncall-quest-backend"
+name = "oncall-quest"
 version = "0.1.0"
-description = "OnCall Quest backend (FastAPI + rubric scoring engine)"
-requires-python = ">=3.12"
+description = "OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produção e é avaliado por rubrica"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
 dependencies = [
-  "fastapi>=0.115",
-  "uvicorn[standard]>=0.30",
-  "pydantic>=2.8",
-  "pyyaml>=6.0",
-  "sqlmodel>=0.0.22",
+    "fastapi[standard]>=0.168.1",
+    "psycopg[binary]>=3.2",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0",
+    "sqlmodel>=0.0.22",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
-
-[tool.ruff]
-line-length = 100
-target-version = "py312"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-
-[tool.hatch.build.targets.wheel]
-packages = ["app"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.15",
+    "ty>=0.0.26",
+]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oncall"]
+
+# Entrypoint da CLI do FastAPI (`fastapi dev` / `fastapi run`). Ela não aceita fábrica,
+# por isso o módulo `asgi` instancia a aplicação.
+[tool.fastapi]
+entrypoint = "oncall.asgi:app"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+# Os docs são conteúdo (inclusive código de exemplo da história), não código do projeto.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "D1"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D101", "D102", "D103"]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-x --tb=short -q -m 'not integration'"
+markers = ["integration: usa um serviço externo (Postgres real); rode com `make test-int`"]
+pythonpath = ["."]
