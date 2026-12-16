@@ -5,13 +5,19 @@ Backend, frontend, conteúdo e identidade visual dependem deste documento. Mudou
 ## Layout do repositório
 
 ```
-backend/            FastAPI (pacote `app`), testes em backend/tests
-frontend/           React + Vite + TypeScript + Tailwind
+src/oncall/         API FastAPI (pacote `oncall`): routers/, services/, domain/, db/
+tests/              testes do backend
+frontend/           React + Vite + TypeScript + Tailwind (build em frontend/dist, fora do git)
 scenarios/<id>/     scenario.yaml (meta) + rounds/rNN.yaml (uma rodada por arquivo)
 docs/brand/         identidade visual (logo, paleta, guia)
-docs/                CONTRACT.md, STORY.md
-docker-compose.yml  sobe backend + frontend
+docs/               CONTRACT.md, STORY.md, DEPLOY.md
+pyproject.toml      dependências e entrypoint do FastAPI (na raiz, como o FastAPI Cloud espera)
+Makefile            atalhos de desenvolvimento
+Dockerfile          multi-stage: builda o front e roda a API
+docker-compose.yml  sobe a aplicação (API + front na mesma porta)
 ```
+
+Em produção há **um só processo**: o FastAPI serve a API em `/api` e o build do Vite em `/`. Em desenvolvimento, o Vite (porta 5173) faz proxy de `/api` para a API (porta 8000).
 
 ## Formato do cenário (YAML)
 
@@ -77,6 +83,14 @@ golden_answers:              # usados nos testes do motor de pontuação
     opened_artifacts: [stacktrace-sentry, code-home]
 ```
 
+Regras de validação (conteúdo inválido impede a aplicação de subir):
+
+- Ids de artefato são únicos no **cenário inteiro**, não só na rodada. Se um painel reaparece atualizado, use outro id (`dash-redis-r4`).
+- Ids de pergunta e de critério são únicos dentro da rodada; `id` e `order` de rodada são únicos no cenário.
+- `penalty` tem pontos negativos; `concept` e `evidence`, positivos.
+- `concept` e `penalty` exigem `match`; `evidence` exige `requires_artifacts_opened` com artefatos da própria rodada.
+- `golden_answers` só cita perguntas, critérios e artefatos que existem na rodada.
+
 Regras de casamento (`match`): normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** tiverem ao menos uma alternativa presente. Escreva os padrões sem acento.
 
 Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75%, B >= 55%, C caso contrário (percentual sobre o máximo; penalidades subtraem; mínimo 0).
@@ -87,12 +101,27 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 |---|---|---|
 | `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count}]` |
 | `GET /scenarios/{id}` | | meta + glossário + lista de rodadas `{id,order,title}` |
-| `POST /sessions` | `{scenario_id}` | `{session_id, current_round_id}` |
+| `POST /sessions` | `{scenario_id}` | `201` `{session_id, current_round_id}` |
 | `GET /sessions/{sid}` | | `{scenario_id, current_round_id, completed_round_ids, total_score, total_max}` |
 | `GET /sessions/{sid}/rounds/{rid}` | | rodada pública: `id,order,title,clock,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. |
 | `POST /sessions/{sid}/artifacts/{aid}/open` | | `204`. Registra que o jogador abriu o artefato. |
 | `POST /sessions/{sid}/rounds/{rid}/answers` | `{answers:{q_id:text}}` | `RoundResult` (abaixo). Só uma submissão por rodada. |
-| `GET /sessions/{sid}/summary` | | resultado de todas as rodadas concluídas + nota final |
+| `GET /sessions/{sid}/summary` | | `{scenario_id, rounds: RoundResult[], total_score, total_max, grade}`: só as rodadas concluídas, na ordem do cenário; `total_max` soma apenas essas rodadas |
+
+Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
+
+### Erros
+
+Todo erro da API tem o formato `{"error": "mensagem segura em português"}`. Erro de validação (422) acrescenta `details: [{field, message}]`, sem devolver o valor enviado. Rota inexistente em `/api/*` responde 404 em JSON, nunca o `index.html`.
+
+| Status | Quando |
+|---|---|
+| 403 | rodada ainda não liberada |
+| 404 | cenário, sessão, rodada ou artefato inexistente |
+| 409 | rodada já respondida |
+| 422 | corpo inválido, pergunta desconhecida ou resposta acima de `max_chars` |
+
+O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva e oferece recomeçar.
 
 `RoundResult`:
 
@@ -106,14 +135,34 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 }
 ```
 
-Interface do corretor (trocável no futuro por um juiz LLM):
+### Corretor
+
+`RubricScorer` (determinístico, sem rede) é injetado na fábrica da aplicação e tem um único método público:
 
 ```python
-class Scorer(Protocol):
+class RubricScorer:
     def score(self, round: Round, answers: dict[str, str], opened_artifacts: set[str]) -> RoundResult: ...
 ```
 
-Implementação v1: `RubricScorer` (determinística, sem rede).
+Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto existir uma só implementação: a interface comum nasce junto com a segunda, quando soubermos o que um corretor com rede exige (latência, falha, custo).
+
+## Front servido pela API
+
+- `GET /` e as rotas do React Router (`/play`, `/summary`) devolvem o `index.html`; as rotas da API têm prioridade.
+- `/assets/*` (nomes com hash do Vite): `Cache-Control: public, max-age=31536000, immutable`.
+- `index.html`: `Cache-Control: no-cache`.
+- Arquivo estático inexistente responde 404, não o `index.html`.
+
+## Configuração (variáveis de ambiente)
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///data/oncall.db` | banco das partidas; em produção, Postgres (`postgresql://...`) |
+| `SCENARIOS_DIR` | `scenarios` | pasta dos cenários |
+| `FRONTEND_DIR` | `frontend/dist` | build do front |
+| `CORS_ORIGINS` | vazio | origens extras, separadas por vírgula; vazio = mesma origem |
+
+Caminhos relativos partem da raiz do projeto, que é o diretório de execução.
 
 ## Tokens de identidade visual (nomes fixos)
 
@@ -125,7 +174,8 @@ Ativos entregues por `docs/brand/`: `logo.svg` (horizontal), `logo-mark.svg` (í
 
 ## Convenções
 
-- Python 3.12, `uv`, `ruff`, `pytest -x --tb=short -q`.
+- Padrões de código e fluxo de trabalho: `AGENTS.md`.
+- Python 3.14, `uv`, `ruff`, `ty`, `pytest -x --tb=short -q`.
 - Frontend: Node 22, pnpm, TypeScript estrito.
-- Conteúdo em português do Brasil. Código e identificadores em inglês.
+- Conteúdo em português do Brasil. Código e identificadores em inglês; docstrings e comentários em português.
 - Commits convencionais (`feat:`, `fix:`, `docs:`, `chore:`).

@@ -1,0 +1,20 @@
+id: r02
+order: 2
+title: "Correção"
+clock: "21h40"
+narrative: "Agora corrija."
+artifacts:
+  - { id: fix, type: note, title: "Nota", content: "dica" }
+questions:
+  - { id: q1, prompt: "O que fazer?" }
+rubric:
+  - id: c-fix
+    question_id: q1
+    label: "Aumentar pool"
+    kind: concept
+    points: 2
+    match:
+      - ["aument", "/pool.{0,10}maior/"]
+outcome:
+  explanation: "Aumentou o pool."
+golden_answers: []

@@ -1,0 +1,59 @@
+id: r01
+order: 1
+title: "Triagem"
+clock: "21h07"
+narrative: "Algo quebrou."
+artifacts:
+  - { id: stack, type: stacktrace, title: "Stack", language: null, content: "QueuePool limit reached", red_herring: false }
+  - { id: code, type: code, title: "Código", language: python, content: "pool_size=5", red_herring: false }
+  - { id: dash, type: dashboard, title: "Dash", content: "cpu ok", red_herring: true }
+questions:
+  - { id: q1, prompt: "O que você olha primeiro?", max_chars: 200 }
+  - { id: q2, prompt: "Qual a causa?", max_chars: 200 }
+rubric:
+  - id: c-pool
+    question_id: q2
+    label: "Pool esgotado"
+    kind: concept
+    points: 4
+    match:
+      - ["pool", "queuepool"]
+      - ["esgot", "/cheio|limite/"]
+    feedback_hit: "Isso mesmo."
+    feedback_miss: "Olhe o pool."
+  - id: c-any
+    question_id: "*"
+    label: "Mencionou logs"
+    kind: concept
+    points: 2
+    match:
+      - ["log"]
+  - id: e-open
+    kind: evidence
+    label: "Abriu stack e código"
+    points: 2
+    requires_artifacts_opened: [stack, code]
+    feedback_hit: "Boa investigação."
+    feedback_miss: "Abra os artefatos."
+  - id: c-blame
+    question_id: q2
+    label: "Culpou o CPU (pista falsa)"
+    kind: penalty
+    points: -3
+    match:
+      - ["cpu"]
+    feedback_hit: "CPU era pista falsa."
+outcome:
+  explanation: "Era o pool."
+  next_narrative: "Vem mais."
+golden_answers:
+  - label: good
+    answers: { q1: "Olho os logs", q2: "O QueuePool está esgotado" }
+    expected_hits: [c-pool, c-any, e-open]
+    expected_misses: [c-blame]
+    opened_artifacts: [stack, code]
+  - label: bad
+    answers: { q1: "nada", q2: "foi o CPU" }
+    expected_hits: [c-blame]
+    expected_misses: [c-pool, e-open]
+    opened_artifacts: []

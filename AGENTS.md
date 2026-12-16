@@ -1,0 +1,48 @@
+# AGENTS.md
+
+OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produção, rodada a rodada, e é avaliado por rubrica. Repo público, conteúdo fictício. Contrato técnico em `docs/CONTRACT.md` (fonte única de verdade), história do cenário 1 em `docs/STORY.md`, decisões e aprendizados em `DIARIO.md`. Código simples e direto; sem abstração antes da hora.
+
+## Documentação
+
+`README.md`, `docs/CONTRACT.md` e `DIARIO.md` fazem parte da entrega. Rota nova, variável de ambiente nova ou mudança de formato atualizam a doc no mesmo passo (o contrato, em PR próprio, avisando quem depende dele). Doc desatualizada é bug.
+
+## Regras de código (backend)
+
+- **Simplicidade primeiro:** sem `Protocol`, interfaces abstratas ou camadas extras até a complexidade pedir. Sem repositório: com três tabelas, o serviço usa a sessão do banco direto. Mudança mínima e focada; não refatore o que não foi pedido.
+- **Nomes em inglês; docstrings e comentários em português.** Vale para identificadores, rotas e campos da API. Conteúdo do jogo (cenários, mensagens de erro) fica em português. Todo arquivo tem docstring de módulo; toda função/classe tem docstring que explica o propósito ou os limites, sem repetir o nome (`ruff` `D1` barra ausência). Dockerfile, compose e Makefile têm comentários equivalentes.
+- **Estrutura:** `src/oncall/routers/` (só HTTP), `services/` (`game`, `scorer`, `scenario_loader`), `domain/` (modelos do conteúdo do cenário), `db/` (`database`, `tables`), `schemas.py` (payloads da API), `settings.py`, `errors.py`, `deps.py`. Router só traduz HTTP; regra fica nos serviços.
+- **Tipagem:** tudo tipado, sintaxe moderna do Python 3.14 (`list[X]`, `X | None`). Sem `Any` implícito nem `dict` solto onde um modelo cabe.
+- **Parâmetros:** sem `*` nas assinaturas (nada de `*,`, `*args` nem `**kwargs`) e sem `**` para espalhar dict: parâmetros explícitos e tipados. Quem chama pode usar nome por clareza.
+- **Classes com dependências injetadas:** comportamento com estado ou dependências vive em classe (`GameService(scenarios, database, scorer)`). Sem estado global mutável em módulo; função livre só para lógica pura. Nada é criado no import: `create_app()` é uma fábrica e os serviços ficam em `app.state`, entregues aos routers por `Annotated[..., Depends()]`. `oncall/asgi.py` é o único módulo que instancia a app no import (a CLI do FastAPI não aceita fábrica).
+- Valores fixos de domínio em `StrEnum` (dificuldade, tipo de artefato, tipo de critério, nota), não em string solta.
+- **Erros:** o serviço levanta exceção própria; `errors.py` a traduz em HTTP, sempre `{"error": ...}` (422 com `details`, sem ecoar o valor enviado). Nada de `HTTPException` nos serviços. `/api/*` inexistente é 404 em JSON, nunca o `index.html`.
+- **Caminhos** de cenários e do front são relativos ao diretório de execução, nunca a `__file__`: o pacote pode estar instalado fora da raiz.
+- Sem código morto, sem `print`; log com `logging`.
+- Swagger: toda rota tem `summary`, `description` e `responses` de erro; o router tem `tags`.
+- **Banco:** SQLite local e Postgres em produção pela mesma `DATABASE_URL`, `create_all` sem migrações.
+- **Front** (`frontend/`): TypeScript estrito, só os tokens da marca (`docs/CONTRACT.md`), comentários em português, identificadores em inglês.
+- **Segredos:** `.env` nunca é commitado nem impresso. Nada de material de empresa, dado pessoal nem caminho da máquina no repo (é público).
+
+## Testes
+
+- Todo código novo ou alterado leva teste. Unitários usam o cenário de `tests/fixtures` e SQLite em memória, sem rede. O que precisa de serviço externo (Postgres) é `@pytest.mark.integration` (`make test-int`, com `POSTGRES_TEST_URL`).
+- Rode só o teste relacionado: `make test T=tests/test_api.py` (`pytest -x --tb=short -q`). Nunca a suíte inteira por padrão.
+- Máximo 2 tentativas no mesmo teste que falha; se continuar, pare e explique.
+- Só testes que protegem comportamento real (contrato, erros 4xx, vazamento de gabarito, isolamento entre partidas). Sem testes que espelham a implementação.
+- Bug achado vira teste de regressão onde ocorreu.
+
+## Decisões
+
+- **Sem `Protocol` no corretor:** só há uma implementação (`RubricScorer`); o ponto de troca é a injeção em `create_app`. A interface nasce com o juiz LLM, que terá necessidades próprias (latência, falha, custo).
+- **Front em Vite + React + TS com build** (decisão do dono): a regra "front sem build" do ai-engineer-lab não vale aqui.
+- **Python 3.14:** aceito pelo FastAPI Cloud e por todas as dependências.
+- **Layout na raiz** (`pyproject.toml`, `src/`, `tests/`): o FastAPI Cloud espera o projeto na raiz.
+- **Conteúdo é dado:** cenários em YAML, validados na subida; conteúdo inválido impede a aplicação de subir.
+- **Workers podem dar push na própria branch e abrir PR;** merge e deploy só com aprovação do dono.
+
+## Fluxo de trabalho
+
+- Antes de dar uma tarefa como pronta: `make check` (ruff + ty) limpo, testes relacionados passando e o fluxo exercitado de verdade (`make run`, ou `make up`: a imagem Docker tem uma cópia de `src/`).
+- **Conventional Commits** em português e no imperativo curto (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`). Commits com o e-mail noreply do GitHub.
+- Um PR por tarefa, com descrição clara e CI verde.
+- Git sem pager; não use `ls -R` (use `find . -maxdepth 2` ou `tree -L 2`).
