@@ -19,6 +19,21 @@ def is_regex(pattern: str) -> bool:
     return len(pattern) >= 2 and pattern.startswith("/") and pattern.endswith("/")
 
 
+def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
+    """Confere grupos de `match`: não podem ser vazios e toda regex precisa compilar."""
+    errors: list[str] = []
+    for group in groups:
+        if not group:
+            errors.append(f"{context} tem grupo de match vazio")
+        for alternative in group:
+            if is_regex(alternative):
+                try:
+                    re.compile(alternative[1:-1])
+                except re.error as exc:
+                    errors.append(f"{context} regex inválida {alternative!r}: {exc}")
+    return errors
+
+
 def alternative_matches(alternative: str, text: str) -> bool:
     """Confere uma alternativa contra o texto já normalizado."""
     if is_regex(alternative):
@@ -81,6 +96,7 @@ class RubricScorer:
             )
         score = max(total, 0.0)
         max_points = round.max_points
+        assert round.outcome is not None
         return RoundResult(
             round_id=round.id,
             score=score,

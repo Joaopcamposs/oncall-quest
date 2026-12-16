@@ -42,6 +42,29 @@ class GoldenLabel(StrEnum):
     BAD = "bad"
 
 
+class RoundMode(StrEnum):
+    """Formato da rodada: formulário único (`linear`) ou turnos em grafo (`graph`)."""
+
+    LINEAR = "linear"
+    GRAPH = "graph"
+
+
+class ActionKind(StrEnum):
+    """Tipo de ação disponível num nó do grafo."""
+
+    INVESTIGATE = "investigate"
+    CHOICE = "choice"
+    REPLY = "reply"
+
+
+class Ending(StrEnum):
+    """Desfecho alcançado ao terminar uma rodada em grafo."""
+
+    GOOD = "good"
+    MEDIUM = "medium"
+    BAD = "bad"
+
+
 class StrictModel(BaseModel):
     """Base dos modelos de conteúdo: campo desconhecido no YAML é erro, não é ignorado."""
 
@@ -99,12 +122,14 @@ class Criterion(StrictModel):
     """Critério da rubrica: o que procurar nas respostas e quantos pontos vale."""
 
     id: str
-    question_id: str | None = None  # "*" ou None: procura em todas as respostas
+    question_id: str | None = None  # "*" ou None: procura em todas as respostas (linear)
+    action_id: str | None = None  # "*" ou None: procura em todas as falas (grafo)
     label: str
     kind: CriterionKind
     points: float
     match: list[list[str]] = Field(default_factory=list)
     requires_artifacts_opened: list[str] = Field(default_factory=list)
+    requires_nodes_visited: list[str] = Field(default_factory=list)
     feedback_hit: str = ""
     feedback_miss: str = ""
 
@@ -114,6 +139,56 @@ class Outcome(StrictModel):
 
     explanation: str
     next_narrative: str | None = None
+
+
+class NodeMessage(StrictModel):
+    """Mensagem exibida ao jogador ao entrar ou revisitar um nó do grafo."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    sender: str = Field(alias="from")
+    text: str
+
+
+class Route(StrictModel):
+    """Transição condicional de uma ação `reply`."""
+
+    match: list[list[str]] = Field(default_factory=list)
+    opened: list[str] = Field(default_factory=list)
+    visited: list[str] = Field(default_factory=list)
+    goto: str
+
+
+class Action(StrictModel):
+    """Ação que o jogador pode tomar num nó do grafo."""
+
+    id: str
+    kind: ActionKind
+    label: str
+    reveal: list[str] = Field(default_factory=list)
+    goto: str | None = None
+    say: str | None = None
+    timer_seconds: int | None = None
+    to: str | None = None
+    prompt: str | None = None
+    max_chars: int = 800
+    routes: list[Route] = Field(default_factory=list)
+    requires_opened: list[str] = Field(default_factory=list)
+    requires_visited: list[str] = Field(default_factory=list)
+
+
+class Node(StrictModel):
+    """Nó do grafo de situações de uma rodada em turnos."""
+
+    id: str
+    clock: str | None = None
+    messages: list[NodeMessage] = Field(default_factory=list)
+    revisit_messages: list[NodeMessage] = Field(default_factory=list)
+    reveal: list[str] = Field(default_factory=list)
+    timer_nudge: str | None = None
+    actions: list[Action] = Field(default_factory=list)
+    ending: Ending | None = None
+    outcome: Outcome | None = None
 
 
 class GoldenAnswer(StrictModel):
@@ -126,19 +201,41 @@ class GoldenAnswer(StrictModel):
     opened_artifacts: list[str] = Field(default_factory=list)
 
 
+class GoldenTurn(StrictModel):
+    """Um turno de um caminho dourado: artefatos abertos antes e ação executada."""
+
+    action: str
+    text: str | None = None
+    open: list[str] = Field(default_factory=list)
+
+
+class GoldenPath(StrictModel):
+    """Caminho de referência em rodada em grafo, testado de ponta a ponta pela API."""
+
+    label: GoldenLabel
+    turns: list[GoldenTurn]
+    expected_ending: Ending
+    expected_hits: list[str] = Field(default_factory=list)
+    expected_misses: list[str] = Field(default_factory=list)
+
+
 class Round(StrictModel):
-    """Uma rodada: narrativa, artefatos, perguntas, rubrica e desfecho."""
+    """Uma rodada: narrativa, artefatos, perguntas (linear) ou grafo, rubrica e desfecho."""
 
     id: str
     order: int
     title: str
     clock: str
+    mode: RoundMode = RoundMode.LINEAR
     narrative: str
     artifacts: list[Artifact] = Field(default_factory=list)
-    questions: list[Question]
+    questions: list[Question] = Field(default_factory=list)
     rubric: list[Criterion]
-    outcome: Outcome
+    outcome: Outcome | None = None
     golden_answers: list[GoldenAnswer] = Field(default_factory=list)
+    start: str | None = None
+    nodes: list[Node] = Field(default_factory=list)
+    golden_paths: list[GoldenPath] = Field(default_factory=list)
 
     @property
     def max_points(self) -> float:

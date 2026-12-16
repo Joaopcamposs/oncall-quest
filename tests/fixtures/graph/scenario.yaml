@@ -1,0 +1,10 @@
+id: graph
+title: "Cenário em Grafo"
+summary: "Fixture de testes para rodada em turnos"
+difficulty: facil
+estimated_minutes: 5
+tags: [python]
+characters:
+  - { id: rafael, name: "Rafael", role: "CTO" }
+glossary:
+  - { term: "Pool", definition: "Conjunto de conexões." }
