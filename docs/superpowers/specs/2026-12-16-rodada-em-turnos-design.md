@@ -43,7 +43,7 @@ A usa "flags leves" sem conceito novo: as condições olham **artefatos abertos*
 - Opcional, ligado num interruptor do front ("Jogar com cronômetro"), guardado no `localStorage`.
 - Só no front, em JavaScript. O servidor não sabe dele, e ele não entra na nota.
 - Uma ação pode declarar `timer_seconds` (ex.: "Dizer ao Rafael que precisa de 2 minutos" = 120). Com o modo ligado, o front mostra a contagem.
-- Se o jogador fizer qualquer ação antes de zerar, o cronômetro some. Se zerar sem ação, aparece na conversa a cobrança do Rafael (`timer_nudge` do nó de destino), marcada como mensagem local, sem salvar.
+- Se o jogador der uma nova resposta (`reply` ou `choice`) antes de zerar, o cronômetro some; investigar (`investigate`) não cancela, porque é o que ele faz durante o tempo pedido. Se zerar sem nova resposta, aparece na conversa a cobrança do Rafael (`timer_nudge` do nó de destino), marcada como mensagem local, sem salvar.
 - Um cronômetro por vez. Sem pausa, sem bloqueio.
 
 ## Formato do YAML
