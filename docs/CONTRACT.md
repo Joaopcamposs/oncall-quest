@@ -8,7 +8,7 @@ Backend, frontend, conteúdo e identidade visual dependem deste documento. Mudou
 src/oncall/         API FastAPI (pacote `oncall`): routers/, services/, domain/, db/
 tests/              testes do backend
 frontend/           React + Vite + TypeScript + Tailwind (build em frontend/dist, fora do git)
-scenarios/<id>/     scenario.yaml (meta) + rounds/rNN.yaml (uma rodada por arquivo)
+scenarios/<id>/     scenario.yaml (meta) + rounds/rNN.yaml + stacks/<stack>/ (overlays opcionais)
 docs/brand/         identidade visual (logo, paleta, guia)
 docs/               CONTRACT.md, STORY.md, DEPLOY.md
 pyproject.toml      dependências e entrypoint do FastAPI (na raiz, como o FastAPI Cloud espera)
@@ -52,7 +52,7 @@ artifacts:                   # tudo que o jogador pode abrir; TODOS visíveis de
   - id: dash-overview
     type: dashboard          # dashboard | code | stacktrace | log | chat | config | diagram | note
     title: "Visão geral (Cloud Monitoring)"
-    language: null           # para type=code: python, yaml, sql...
+    language: null           # para type=code: python, yaml, sql, json, bash, typescript, javascript, toml, text, java, go, csharp, php
     content: |               # markdown/texto. dashboard pode usar tabela markdown
       ...
     red_herring: false       # pista falsa de propósito (NÃO é exposto pela API ao jogador)
@@ -175,6 +175,76 @@ golden_paths:                # substitui golden_answers no modo graph
     expected_misses: [p-maxconn]
 ```
 
+### Stacks por linguagem (overlays)
+
+Um cenário pode oferecer variantes por linguagem/stack sem duplicar história, grafo ou rubrica. A rodada em `rounds/rNN.yaml` (Python) é a base; cada stack fica em `scenarios/<id>/stacks/<stack>/`.
+
+- **Descoberta e padrão:** as stacks são descobertas pelas pastas `stacks/*/stack.yaml` e ordenadas pelo campo `order` (inteiro único). A stack de menor `order` é a padrão do cenário.
+- **Sem pasta `stacks/`:** o cenário tem uma stack implícita padrão (`id: "python"`, `order: 0`, `label: "Python · FastAPI"`).
+- **Escopo:** overlays só são permitidos em cenários com rodadas `mode: graph`; cenário com rodada `mode: linear` só possui a stack padrão.
+
+`scenarios/<id>/stacks/<stack>/stack.yaml`:
+
+```yaml
+id: java
+order: 1                     # inteiro único; menor order é a stack padrão
+label: "Java · Spring Boot"
+player_role: "Engenheiro(a) backend de plantão (Java/Spring Boot)"   # substitui role de `voce`
+summary: "..."               # opcional; substitui o summary do cenário
+tags: [java, spring, postgres, gke, pubsub, redis]   # opcional; substitui tags do cenário
+glossary_override:           # opcional; sobrescreve definições do glossário base por termo
+  "Pool de conexões": "..."
+glossary_extra:              # opcional; adicionado depois do glossário do cenário
+  - { term: "HikariCP", definition: "..." }
+terms:                       # opcional; canonicalização: variantes da stack -> termo da base
+  - { canonical: "queuepool", variants: ["hikaripool", "hikari", "connection is not available"] }
+  - { canonical: "1120", variants: ["560"] }
+```
+
+`scenarios/<id>/stacks/<stack>/rounds/rNN.yaml` (tudo opcional, exceto `golden_paths` nas stacks diferentes da padrão):
+
+```yaml
+narrative: "..."             # substitui a narrativa da rodada
+artifacts:
+  code-home:                 # campos ausentes ou null herdam da rodada base
+    title: "..."
+    language: java
+    content: |
+      ...
+nodes:
+  n-var-escala-completo:
+    messages:                # substitui a lista inteira
+      - { from: rafael, text: "..." }
+    revisit_messages:        # substitui a lista inteira
+      - { from: rafael, text: "..." }
+    timer_nudge: "..."       # substitui timer_nudge do nó
+    outcome:                 # campos ausentes herdam do outcome do nó base
+      explanation: |
+        ...
+      next_narrative: |
+        ...
+    actions:                 # só texto; kind, routes, goto e condições não mudam
+      a-status:
+        label: "..."
+        say: "..."
+        prompt: "..."
+rubric:
+  c-math:
+    label: "..."
+    feedback_hit: "..."
+    feedback_miss: "..."
+    match_extra:             # lista de `match` alternativos completos (AND entre grupos, OR no grupo)
+      - [["/\\b14 ?[x*×] ?40\\b/", "/\\b560\\b/"]]
+golden_paths:                # obrigatório em toda stack != padrão; ao menos o good limpo primeiro e um medium
+  - label: good
+    turns:
+      - action: a-status
+        text: "O HikariPool esgotou com 14 x 40 = 560..."
+    expected_ending: good
+    expected_hits: [c-math]
+    expected_misses: []
+```
+
 ### Regras de validação (conteúdo inválido impede a aplicação de subir)
 
 Gerais:
@@ -200,7 +270,17 @@ Adicionais para `mode: graph`:
 - Na rubrica do grafo, `action_id` (quando diferente de `"*"`) cita uma ação existente na rodada e `requires_nodes_visited` cita nós existentes na rodada.
 - `golden_paths` só usa ações disponíveis no momento e chega ao `expected_ending` declarado, citando apenas artefatos e critérios da rodada.
 
-Regras de casamento (`match`): normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** tiverem ao menos uma alternativa presente. Com `question_id: "*"` (ou `action_id: "*"` / omitido no grafo), as falas são unidas por ` . `, para que um padrão limitado à oração não atravesse de uma fala para outra (no grafo entram falas de `reply` e `say` de `choice`). Escreva os padrões sem acento.
+Adicionais para stacks e overlays:
+
+- Cada `stacks/<id>/stack.yaml` tem `id` igual ao nome da pasta e `order` único no cenário.
+- Overlay só é permitido em rodada `mode: graph`; cenário com rodada `mode: linear` só tem a stack padrão.
+- Toda stack diferente da padrão tem overlay de todas as rodadas do cenário, cada uma com `golden_paths`.
+- Ids sobrescritos no overlay (`artifacts`, `nodes`, `actions`, `rubric`) existem na rodada base; não é possível criar nem remover artefato, nó, ação, critério ou rota por overlay.
+- `language` do artefato (base ou overlay) é `null` ou um dos valores suportados pelo realce de código: `python`, `yaml`, `sql`, `json`, `bash`, `typescript`, `javascript`, `toml`, `text`, `java`, `go`, `csharp`, `php`.
+- `match_extra` segue as mesmas regras de formato e validação de `match`.
+- A rodada mesclada passa por todas as validações do modo grafo (usando os `golden_paths` do overlay).
+
+Regras de casamento (`match`) e canonicalização: normalizar o texto da resposta (NFKD, remover acentos, minúsculas, colapsar espaços). Em seguida, se a stack da sessão declarar `terms`, o texto normalizado passa pela **canonicalização**: cada variante normalizada é substituída pelo seu `canonical` correspondente por **palavra inteira** (variantes mais longas têm prioridade). A canonicalização vale para as `routes` do grafo e para a rubrica, e atua **apenas na cópia usada para casar** — o texto original enviado pelo jogador é o que fica gravado e exibido na conversa. Cada string do grupo é substring; string entre barras `/.../` é regex (aplicada ao texto normalizado/canonicalizado, escreva os padrões já sem acento). Critério acerta se **todos os grupos** de `match` tiverem ao menos uma alternativa presente **ou** se qualquer um dos `match` alternativos em `match_extra` casar. Com `question_id: "*"` (ou `action_id: "*"` / omitido no grafo), as falas são unidas por ` . `, para que um padrão limitado à oração não atravesse de uma fala para outra (no grafo entram falas de `reply` e `say` de `choice`). Escreva os padrões sem acento.
 
 Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75%, B >= 55%, C caso contrário (percentual sobre o máximo; penalidades subtraem; mínimo 0).
 
@@ -208,11 +288,11 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 
 | Método e rota | Corpo | Resposta |
 |---|---|---|
-| `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count}]` |
-| `GET /scenarios/{id}` | | meta + glossário + lista de rodadas `{id,order,title}` |
-| `POST /sessions` | `{scenario_id}` | `201` `{session_id, current_round_id}` |
-| `GET /sessions/{sid}` | | `{scenario_id, current_round_id, completed_round_ids, total_score, total_max}` |
-| `GET /sessions/{sid}/rounds/{rid}` | | rodada pública: `id,order,title,clock,mode,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. Em `mode: graph`, `questions` vem vazio e `artifacts` traz só os revelados até o momento. |
+| `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count,stacks:[{id,label}]}]` (`stacks` na ordem de `order`) |
+| `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
+| `POST /sessions` | `{scenario_id, stack?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). Stack inválida/desconhecida responde 422 em `body.stack` |
+| `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max}` |
+| `GET /sessions/{sid}/rounds/{rid}` | | rodada pública mesclada para a `stack` da sessão: `id,order,title,clock,mode,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. Em `mode: graph`, `questions` vem vazio e `artifacts` traz só os revelados até o momento. |
 | `GET /sessions/{sid}/rounds/{rid}/turn` | | `TurnState` (abaixo). Apenas para rodadas `mode: graph` (atual ou concluída). |
 | `POST /sessions/{sid}/rounds/{rid}/turns` | `{action_id, text?}` | `TurnState` atualizado após executar a ação. Quando o nó alcançado tem `ending`, conclui a rodada e devolve `result`. Apenas para rodadas `mode: graph`. |
 | `POST /sessions/{sid}/artifacts/{aid}/open` | | `204`. Registra que o jogador abriu o artefato. Em `mode: graph`, artefato ainda não revelado responde 404. |
@@ -259,9 +339,9 @@ Todo erro da API tem o formato `{"error": "mensagem segura em português"}`. Err
 | Status | Quando |
 |---|---|
 | 403 | rodada ainda não liberada |
-| 404 | cenário, sessão, rodada ou artefato inexistente (inclui artefato não revelado em `mode: graph`) |
+| 404 | cenário, sessão, rodada ou artefato inexistente (inclui artefato não revelado em `mode: graph` e sessão cuja `stack` foi removida do cenário) |
 | 409 | rodada já respondida/concluída (inclui `POST .../turns` após `ending`), ou rota incompatível com o `mode` da rodada (`.../answers` em `graph`, `.../turn(s)` em `linear`) |
-| 422 | corpo inválido, pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
+| 422 | corpo inválido, `stack` desconhecida/inválida (`body.stack` ou query `stack`), pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
 
 O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva e oferece recomeçar.
 
@@ -294,6 +374,7 @@ class RubricScorer:
         opened_artifacts: set[str],
         visited_nodes: set[str],
         end_node: Node,
+        terms: list[TermAlias],
     ) -> RoundResult: ...
 ```
 
