@@ -115,6 +115,28 @@ describe("fluxo do jogo", () => {
   });
 });
 
+describe("teclado virtual", () => {
+  it("traz o campo em foco para a área visível quando a tela encolhe", async () => {
+    const viewport = new EventTarget();
+    vi.stubGlobal("visualViewport", viewport);
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await screen.findByRole("heading", { name: "Triagem" });
+
+    viewport.dispatchEvent(new Event("resize"));
+    expect(scroll).not.toHaveBeenCalled(); // sem campo em foco, não mexe na rolagem
+
+    const field = screen.getAllByRole("textbox")[1]!;
+    field.focus();
+    viewport.dispatchEvent(new Event("resize"));
+    expect(scroll.mock.contexts).toEqual([field]);
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+});
+
 describe("partida perdida (404 de sessão)", () => {
   function seedGhostSession() {
     localStorage.setItem("oncall-quest:session", JSON.stringify({ sessionId: "fantasma", scenarioId: "natal-2026" }));
