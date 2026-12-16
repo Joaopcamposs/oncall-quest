@@ -1,0 +1,544 @@
+id: r01
+order: 1
+title: "Triagem"
+clock: "21h07"
+narrative: |
+  🚨 **Sexta, 18 de dezembro, 21h07.** O dia de maior volume do ano da Entregaí.
+
+  O PagerDuty acabou de gritar no seu celular: **alerta CRÍTICO, 18% de respostas 5xx na API**. A home do app está lenta ou nem abre, e o canal `#plantao` está pegando fogo.
+
+  Rafael (CTO) entrou na call de incidente e pediu: *"Preciso de um status em uns 10 minutos. O Comercial está em cima de mim."*
+
+  Você é o(a) engenheiro(a) backend de plantão. Você conhece FastAPI e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Todos os artefatos abaixo já estão abertos para você: nem tudo é relevante.
+artifacts:
+  - id: dashboard-overview
+    type: dashboard
+    title: "Visão geral (Cloud Monitoring), 21h07"
+    language: null
+    content: |
+      **Entregaí / API de pedidos / produção**, janela: últimas 3 h
+
+      | Métrica | Agora | Normal na sexta à noite |
+      |---|---|---|
+      | Requisições por segundo | 2.100 | 1.800 |
+      | Pods da API | 14 (subindo) | 6 |
+      | CPU média dos pods da API | 52% | 45% |
+      | CPU do Cloud SQL | 38% | 40% |
+      | Conexões abertas no Cloud SQL | 478 / 500 | 150 |
+      | Hit rate do Redis | 61% | 93% |
+      | Erros nos logs da API | `QueuePool limit of size 10 overflow 10 reached` e `connection timeout` | quase nenhum |
+
+      **Latência e erros, endpoint `GET /home`**
+
+      | Métrica | Agora | Normal |
+      |---|---|---|
+      | p50 | 2,1 s | 120 ms |
+      | p95 | 6,8 s | 310 ms |
+      | p99 | 9,4 s | 540 ms |
+      | Respostas 5xx (API toda) | 18% | < 0,1% |
+
+      **Linha do tempo dos alertas**
+
+      - 20h30: p99 de `/home` passa de 2 s (sem alerta: a regra atual só dispara com 5xx > 1%)
+      - 21h07: 🔴 CRÍTICO, 5xx > 1% por 5 minutos (valor atual: 18%)
+    red_herring: false
+  - id: dashboard-redis
+    type: dashboard
+    title: "Redis / Memorystore (resumo)"
+    language: null
+    content: |
+      **Memorystore Redis (5 GB), `maxmemory-policy allkeys-lru`**
+
+      | Métrica | Agora | Normal |
+      |---|---|---|
+      | Hit rate | 61% | 93% |
+      | Memória usada | 4,9 GB (98%) | 2,1 GB (42%) |
+      | Comandos/s | 41.000 | 22.000 |
+      | Latência média de comando | 0,9 ms | 0,4 ms |
+      | Conexões de clientes | 212 | 90 |
+
+      O hit rate começou a cair por volta das 18h50.
+    red_herring: false
+  - id: dashboard-pubsub
+    type: dashboard
+    title: "Pub/Sub, subscription `pedidos-criados`"
+    language: null
+    content: |
+      | Métrica | Agora (21h07) | 20h00 | 19h00 |
+      |---|---|---|---|
+      | Mensagens não entregues (backlog) | 4.200 | 900 | 40 |
+      | Idade da mensagem mais antiga | 6 min 10 s | 1 min 20 s | 3 s |
+      | Mensagens publicadas/s | 38 | 36 | 31 |
+      | Mensagens confirmadas (ack)/s | 22 | 30 | 31 |
+      | Workers (pods) consumindo | 4 | 4 | 4 |
+
+      O consumo está abaixo da produção desde as ~19h30.
+    red_herring: false
+  - id: stacktrace-sentry
+    type: stacktrace
+    title: "Sentry: sqlalchemy.exc.TimeoutError (QueuePool)"
+    language: null
+    content: |
+      ```
+      Issue API-4F2A  ·  11.300 eventos  ·  1.870 usuários afetados
+      Primeiro evento: 18:47:12  ·  Último evento: 21:06:58
+      Release: api@2026.12.18-1  ·  Ambiente: production
+
+      sqlalchemy.exc.TimeoutError: QueuePool limit of size 10 overflow 10 reached, connection timed out, timeout 30.00
+      (Background on this error at: https://sqlalche.me/e/20/3o7r)
+
+      Traceback (most recent call last):
+        File "/app/.venv/lib/python3.12/site-packages/starlette/routing.py", line 73, in app
+          response = await f(request)
+        File "/app/.venv/lib/python3.12/site-packages/fastapi/routing.py", line 301, in app
+          raw_response = await run_endpoint_function(
+        File "/app/app/routers/home.py", line 41, in home
+          recomendados = await recomendacoes_para_voce(db, usuario)
+        File "/app/app/servicos/recomendacoes.py", line 27, in recomendacoes_para_voce
+          nota = await db.scalar(select(func.avg(Avaliacao.nota)).where(Avaliacao.restaurante_id == r.id))
+        File "/app/.venv/lib/python3.12/site-packages/sqlalchemy/ext/asyncio/session.py", line 1050, in scalar
+          result = await self.execute(
+        File "/app/.venv/lib/python3.12/site-packages/sqlalchemy/pool/impl.py", line 169, in _do_get
+          raise exc.TimeoutError(
+      sqlalchemy.exc.TimeoutError: QueuePool limit of size 10 overflow 10 reached, connection timed out, timeout 30.00
+      ```
+
+      Tags: `pod_name=api-7c9d5b6f48-xk2lp`, `server_name=uvicorn-worker-3`, `url=/home`, `transaction=GET /home`
+    red_herring: false
+  - id: code-home
+    type: code
+    title: "app/routers/home.py (versão em produção desde 18h40)"
+    language: python
+    content: |
+      from __future__ import annotations
+
+      import logging
+
+      from fastapi import APIRouter, Depends
+      from sqlalchemy import select
+      from sqlalchemy.ext.asyncio import AsyncSession
+
+      from app.auth import usuario_atual
+      from app.cache import cache_home
+      from app.db import SessionLocal
+      from app.models import Restaurante
+      from app.servicos import servico_banners
+      from app.servicos.recomendacoes import recomendacoes_para_voce
+
+      logger = logging.getLogger(__name__)
+      router = APIRouter()
+
+      # Home do app: destaques + "Pra voce" + banners.
+      # Respostas cacheadas no Redis por 60 s (ver app/cache.py).
+      # Autenticacao: usuario_atual valida o JWT e carrega o usuario.
+      # Metricas: instrumentacao feita no middleware (app/obs.py).
+      # Ownership: time Descoberta.
+      # Ultima revisao: 2026-12-18.
+      # Dependencias externas: servico_banners (HTTP), Redis.
+
+      async def get_db():
+          async with SessionLocal() as session:
+              yield session
+
+
+      @router.get("/home")
+      async def home(usuario=Depends(usuario_atual), db: AsyncSession = Depends(get_db)):
+          # cache por usuario (PR "Pra voce")
+          chave = f"home:{usuario.id}"
+          em_cache = await cache_home.get(chave)
+          if em_cache is not None:
+              return em_cache
+
+          destaques = await db.scalars(select(Restaurante).where(Restaurante.aberto))
+          recomendados = await recomendacoes_para_voce(db, usuario)
+          banners = await servico_banners.buscar(usuario.cidade)   # chamada HTTP externa
+          payload = {"destaques": ..., "recomendados": recomendados, "banners": banners}
+          await cache_home.set(chave, payload, ttl=60)
+          return payload
+    red_herring: false
+  - id: code-recomendacoes
+    type: code
+    title: "app/servicos/recomendacoes.py"
+    language: python
+    content: |
+      from sqlalchemy import func, select
+
+      from app.models import Avaliacao, Pedido, Restaurante
+      from app.servicos.score import score
+
+      # Pesos usados pelo score (ver app/servicos/score.py)
+      PESO_NOTA = 0.6
+      PESO_PEDIDOS = 0.4
+      LIMITE_RESTAURANTES = 40   # candidatos avaliados por usuario
+      TOP_N = 10                 # quantos voltam para a home
+      # Obs.: score() nao acessa banco; recebe nota e pedidos ja calculados.
+      #
+      # Ideia original: pre-computar nota media em job noturno (backlog DESC-412).
+      #
+      # Por ora calculamos na hora, por restaurante.
+      #
+      #
+      #
+      #
+      #
+
+      async def recomendacoes_para_voce(db, usuario):
+          """Top 10 restaurantes para o usuario, por nota media e historico de pedidos."""
+          restaurantes = await db.scalars(select(Restaurante).limit(40))
+          resultado = []
+          for r in restaurantes:
+              nota = await db.scalar(select(func.avg(Avaliacao.nota)).where(Avaliacao.restaurante_id == r.id))
+              pedidos = await db.scalar(select(func.count()).where(Pedido.usuario_id == usuario.id, Pedido.restaurante_id == r.id))
+              resultado.append(score(r, nota, pedidos))
+          return sorted(resultado, key=lambda x: x.score, reverse=True)[:10]
+    red_herring: false
+  - id: code-engine
+    type: code
+    title: "app/db.py (engine) e Deployment da API"
+    language: python
+    content: |
+      # app/db.py
+      from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+      from app.config import settings
+
+      engine = create_async_engine(
+          settings.DATABASE_URL,
+          pool_size=10,
+          max_overflow=10,
+          pool_timeout=30,
+          pool_pre_ping=True,
+      )
+      SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+
+      # ---------------------------------------------------------------
+      # Entrypoint do container (Dockerfile):
+      #   uvicorn app.main:app --host 0.0.0.0 --port 8080 --workers 4
+      #
+      # Cada worker do uvicorn é um processo separado e cria o PRÓPRIO engine
+      # (e, portanto, o PRÓPRIO pool de conexões).
+      # ---------------------------------------------------------------
+    red_herring: false
+  - id: config-cloudsql
+    type: config
+    title: "Cloud SQL (Postgres 15): flags e instância"
+    language: yaml
+    content: |
+      instance: entregai-prod-pg
+      tier: db-custom-8-32768        # 8 vCPU, 32 GB RAM
+      database_version: POSTGRES_15
+      availability_type: REGIONAL
+      database_flags:
+        max_connections: "500"
+        shared_buffers: "8GB"
+        log_min_duration_statement: "1000"
+      # 3 conexões reservadas para superuser e 2 para o monitoramento
+      # (já descontadas do que a aplicação pode usar na prática)
+    red_herring: false
+  - id: config-hpa
+    type: config
+    title: "HPA da API (Kubernetes)"
+    language: yaml
+    content: |
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: api
+        namespace: producao
+      spec:
+        scaleTargetRef:
+          apiVersion: apps/v1
+          kind: Deployment
+          name: api
+        minReplicas: 6
+        maxReplicas: 30
+        metrics:
+          - type: Resource
+            resource:
+              name: cpu
+              target:
+                type: Utilization
+                averageUtilization: 60
+    red_herring: false
+  - id: log-api
+    type: log
+    title: "Logs da API (amostra, 21h05 a 21h06)"
+    language: null
+    content: |
+      ```
+      2026-12-18T21:05:41.208Z INFO  api-7c9d5b6f48-xk2lp request_id=a91f GET /home user=u_883120 status=200 duration_ms=7120 db_queries=81 cache=miss
+      2026-12-18T21:05:42.771Z ERROR api-7c9d5b6f48-xk2lp request_id=b02c GET /home user=u_120934 status=500 duration_ms=30044 error="QueuePool limit of size 10 overflow 10 reached, connection timed out, timeout 30.00"
+      2026-12-18T21:05:43.019Z INFO  api-7c9d5b6f48-9tqnd request_id=c77e GET /restaurantes/4021/cardapio user=u_551203 status=200 duration_ms=44 cache=hit
+      2026-12-18T21:05:44.502Z WARN  api-7c9d5b6f48-9tqnd request_id=d1e0 GET /home user=u_330118 duration_ms=9811 db_queries=81 cache=miss servico_banners_ms=812
+      2026-12-18T21:05:46.330Z ERROR api-7c9d5b6f48-p8w5z request_id=e4aa GET /home user=u_772309 status=500 error="asyncpg.exceptions.TooManyConnectionsError: sorry, too many clients already"
+      2026-12-18T21:05:47.915Z INFO  api-7c9d5b6f48-xk2lp request_id=f301 POST /pedidos user=u_91022 status=201 duration_ms=1904 db_queries=6
+      2026-12-18T21:05:49.044Z ERROR api-7c9d5b6f48-q2m7c request_id=0b13 GET /home user=u_650127 status=500 error="QueuePool limit of size 10 overflow 10 reached, connection timed out, timeout 30.00"
+      2026-12-18T21:05:50.127Z INFO  api-7c9d5b6f48-9tqnd request_id=1ad9 GET /home user=u_330118 status=200 duration_ms=8630 db_queries=81 cache=miss servico_banners_ms=790
+      2026-12-18T21:05:51.664Z WARN  api-7c9d5b6f48-xk2lp request_id=2e5c GET /home user=u_883120 retry=3 (header X-Retry-Count) duration_ms=12044
+      2026-12-18T21:05:52.380Z ERROR api-7c9d5b6f48-p8w5z request_id=33f0 GET /home user=u_105511 status=500 error="QueuePool limit of size 10 overflow 10 reached, connection timed out, timeout 30.00"
+      2026-12-18T21:05:53.201Z INFO  api-7c9d5b6f48-q2m7c request_id=4c7b POST /pedidos user=u_77231 status=201 duration_ms=2210 db_queries=6
+      ```
+    red_herring: false
+  - id: chat-slack
+    type: chat
+    title: "Slack #plantao"
+    language: null
+    content: |
+      **#plantao**
+
+      **Camila (Suporte)** 20h41: gente, chegando bastante cliente reclamando que a home demora uma eternidade 😬
+
+      **Camila (Suporte)** 20h58: e agora 3 clientes falaram que receberam **duas notificações** de "pedido confirmado" pro mesmo pedido. não sei se é bug de push
+
+      **Camila (Suporte)** 21h06: o chat do suporte tá com fila de 140 pessoas. alguém olhando?? 🙏
+
+      **Rafael (CTO)** 21h08: Estou na call. Preciso de um status em 10 minutos. O Comercial quer saber se segura a campanha de Natal das 22h.
+
+      **Rafael (CTO)** 21h08: Prefiro que vc me diga "não sei ainda" a que me diga uma coisa que não sabe.
+    red_herring: false
+  - id: pr-diff-18h40
+    type: code
+    title: "PR #2231 'feat: Pra você' (resumo do diff, deploy das 18h40)"
+    language: diff
+    content: |
+      PR #2231  feat: seção "Pra você" na home  ·  mergeado 18:21  ·  deploy rolling update 18:40
+
+      **Descrição do PR:** nova seção de recomendações personalizadas na home. Cache da home passa a ser por usuário
+      para personalizar as recomendações.
+
+      **Testes:** passou em staging (200 restaurantes, 3 usuários de teste, ~2 mil avaliações, carga de 5 req/s). Sem feature flag.
+
+      ```diff
+      --- a/app/routers/home.py
+      +++ b/app/routers/home.py
+      @@ async def home(usuario=Depends(usuario_atual), db: AsyncSession = Depends(get_db)):
+      -    chave = f"home:{usuario.cidade}"
+      +    chave = f"home:{usuario.id}"
+      @@
+      +    recomendados = await recomendacoes_para_voce(db, usuario)
+      +    banners = await servico_banners.buscar(usuario.cidade)
+      -    payload = {"destaques": ...}
+      +    payload = {"destaques": ..., "recomendados": recomendados, "banners": banners}
+           await cache_home.set(chave, payload, ttl=60)
+
+      +++ b/app/servicos/recomendacoes.py  (novo arquivo)
+      ```
+
+      Aprovado por 1 revisor. Nenhuma migration neste PR.
+    red_herring: false
+  - id: schema-avaliacoes
+    type: config
+    title: "Postgres: \\d avaliacoes (produção)"
+    language: sql
+    content: |
+      -- psql> \d avaliacoes
+      --
+      --                     Table "public.avaliacoes"
+      --     Column      |           Type           | Nullable
+      -- ----------------+--------------------------+----------
+      --  id             | bigint                   | not null
+      --  restaurante_id | bigint                   | not null
+      --  usuario_id     | bigint                   | not null
+      --  nota           | smallint                 | not null
+      --  criado_em      | timestamp with time zone | not null
+      --
+      -- Indexes:
+      --     "avaliacoes_pkey" PRIMARY KEY, btree (id)
+      --
+      -- Foreign-key constraints:
+      --     "avaliacoes_restaurante_id_fkey" FOREIGN KEY (restaurante_id) REFERENCES restaurantes(id)
+      --
+      -- psql> SELECT count(*) FROM avaliacoes;
+      --  86412
+    red_herring: false
+  - id: log-pydantic-warning
+    type: log
+    title: "Logs da API: warnings recorrentes"
+    language: null
+    content: |
+      ```
+      2026-12-18T21:05:10.002Z WARN  api-7c9d5b6f48-xk2lp pydantic/_internal/_config.py:322: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead.
+      2026-12-18T21:05:10.003Z WARN  api-7c9d5b6f48-9tqnd pydantic/_internal/_config.py:322: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead.
+      2026-12-18T21:05:10.004Z WARN  api-7c9d5b6f48-q2m7c pydantic/_internal/_config.py:322: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead.
+      (a mesma mensagem aparece a cada partida de pod desde 2026-10-02; 41.870 ocorrências na janela)
+      ```
+    red_herring: true
+  - id: note-deploy-banners
+    type: note
+    title: "Changelog: servico_banners (17h00)"
+    language: null
+    content: |
+      **servico_banners v3.8.1**, deploy rotineiro às 17h00 (time de Marketing Tech)
+
+      - Atualização de dependências (httpx 0.27 -> 0.28)
+      - Novo layout dos banners de Natal (somente conteúdo)
+      - Sem mudança de contrato da API; sem mudança de infraestrutura
+      - Rollout concluído às 17h06 sem alertas. SLO do serviço: p95 < 1 s (atual: 800 ms)
+    red_herring: true
+  - id: log-gcs-404
+    type: log
+    title: "Cloud Storage: 404 de imagens"
+    language: null
+    content: |
+      ```
+      2026-12-18T21:02:11Z GET gs://entregai-fotos/restaurantes/3318/prato_192.jpg  404 NoSuchKey
+      2026-12-18T21:02:14Z GET gs://entregai-fotos/restaurantes/3318/prato_195.jpg  404 NoSuchKey
+      2026-12-18T21:03:40Z GET gs://entregai-fotos/restaurantes/3318/prato_192.jpg  404 NoSuchKey
+      2026-12-18T21:04:02Z GET gs://entregai-fotos/restaurantes/3318/prato_201.jpg  404 NoSuchKey
+      (somente o restaurante 3318 "Cantina da Nonna"; 31 ocorrências na última hora, ~0,01% das leituras do bucket;
+       ticket aberto em 16/12: fotos removidas pelo próprio restaurante)
+      ```
+    red_herring: true
+  - id: note-manutencao-nos
+    type: note
+    title: "Aviso do GKE: manutenção agendada"
+    language: null
+    content: |
+      **GKE, aviso de manutenção do cluster `entregai-prod`**
+
+      Atualização de segurança dos nodes agendada para **domingo, 20/12, entre 03h e 05h** (janela de baixo tráfego).
+      Os pods serão recriados em nodes novos de forma gradual (drain). Nenhuma ação necessária.
+    red_herring: true
+questions:
+  - { id: q1, prompt: "O que você olha primeiro, e por quê?", max_chars: 1500 }
+  - { id: q2, prompt: "Qual é a sua hipótese sobre o que está acontecendo?", max_chars: 1500 }
+  - { id: q3, prompt: "O que você responde ao Rafael agora, na call?", max_chars: 1500 }
+rubric:
+  - id: c-pool
+    question_id: "*"
+    label: "Identificou o esgotamento do pool de conexões"
+    kind: concept
+    points: 2
+    match:
+      - ['pool', 'queuepool', 'conexoes esgotad', 'sem conexao', '/conex\w* (esgot|acab|lotad|estourad|no limite|saturad)/', '/esgot\w* (d[oa]s? )?(pool|conex)/']
+    feedback_hit: "Isso: o erro `QueuePool limit ... reached` diz que as conexões do pool acabaram e as requisições ficaram esperando por uma."
+    feedback_miss: "Faltou reconhecer que o pool de conexões do SQLAlchemy está esgotado. O erro `QueuePool limit of size 10 overflow 10 reached` aparece no Sentry e nos logs e é o sintoma central."
+  - id: c-n1
+    question_id: "*"
+    label: "Identificou o N+1 (muitas queries por requisição em /home)"
+    kind: concept
+    points: 2
+    match:
+      - ['n+1', 'n + 1', 'n mais 1', '81 queries', '81 consultas', '/muitas (queries|consultas|selects)/', '/(query|consulta|select)s? (dentro|em|num|no) (de |do )?(um )?(loop|laco|for)/', '/(loop|laco|for).{0,40}(query|consulta|select|banco)/', '/(query|consulta)s? (por|a cada|em cada) (request|requisicao|restaurante)/']
+    feedback_hit: "Certo: `recomendacoes_para_voce` faz 2 queries por restaurante em um laço (cerca de 81 queries por `/home`)."
+    feedback_miss: "Faltou o N+1: o código de recomendações faz queries dentro de um `for` (log-api mostra `db_queries=81` por requisição)."
+  - id: c-math
+    question_id: "*"
+    label: "Fez a conta: pods x workers x (pool + overflow) acima do max_connections"
+    kind: concept
+    points: 2
+    match:
+      - ['/\d+ ?x ?\d+/', '1120', '1.120', '1,120', 'multiplic', 'soma dos pool', 'pods x workers', '/(pods?|replicas?).{0,25}(workers?)/', '80 conexoes por pod', '/por (worker|processo|pod).{0,30}(pool|conex)/']
+      - ['500', 'max_connections', 'max connections', 'limite do banco', 'maximo de conexoes']
+    feedback_hit: "Boa conta: 14 pods x 4 workers x (10 + 10) = 1.120 conexões possíveis contra `max_connections = 500`."
+    feedback_miss: "Faltou a aritmética: o pool é por processo. 14 pods x 4 workers x (10 + 10) = 1.120 conexões possíveis, contra um banco que só aceita 500."
+  - id: c-hold
+    question_id: "*"
+    label: "Percebeu a conexão presa durante a chamada HTTP externa"
+    kind: concept
+    points: 1
+    match:
+      - ['/(http|externa?).{0,40}banner/', '/banner.{0,50}(http|conexao|externa|pool|sessao)/', '/(chamada|request|requisicao|call) (http )?externa/', 'retenc', 'retem', '/segur\w+ a (conexao|sessao)/', '/conexao (presa|aberta|emprestada|ocupada|segurada)/', '/pre?nde\w* a (conexao|sessao)/', '/mantem a (conexao|sessao)/']
+    feedback_hit: "Exato: o `Depends(get_db)` empresta a conexão no início e só devolve ao fim da requisição, inclusive durante a chamada a `servico_banners` (~800 ms)."
+    feedback_miss: "Faltou o tempo de retenção: a sessão (e a conexão) fica emprestada durante toda a requisição, até durante a chamada HTTP a `servico_banners`."
+  - id: c-cpu
+    question_id: "*"
+    label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
+    kind: concept
+    points: 1
+    match:
+      - ['/cpu.{0,60}(baix|38|folga|ocios|tranquil|normal|nao (esta|ta|e))/', '/(baix|38|folga|ocios)\w*.{0,40}cpu/', '/banco (nao|n) (esta|ta|ta) (sobrecarregad|ocupad|lento)/', 'nao e processamento', 'nao e falta de cpu']
+    feedback_hit: "Isso mesmo: CPU do Cloud SQL em 38% mostra que o banco não está trabalhando demais; falta 'lugar para atender' (conexões)."
+    feedback_miss: "Faltou olhar a CPU do Cloud SQL (38%, normal): o banco não está sobrecarregado de trabalho, o gargalo é o número de conexões."
+  - id: e-opened
+    kind: evidence
+    label: "Abriu o stacktrace e o código de /home antes de concluir"
+    points: 1
+    requires_artifacts_opened: [stacktrace-sentry, code-home]
+  - id: c-comms
+    question_id: q3
+    label: "Comunicação ao Rafael honesta, com prazo para a próxima atualização"
+    kind: concept
+    points: 1
+    match:
+      - ['hipotese', 'suspeit', 'provavel', 'ainda nao confirm', 'ainda estou', 'ainda nao sei', 'investigando', 'em investigacao', 'nao tenho certeza', 'nao tenho 100']
+      - ['/\d+ ?(min|minutos)/', 'proxima atualizacao', 'te atualizo', 'volto em', 'atualizo em', '/ate as? \d+ ?h/', 'daqui a']
+    feedback_hit: "Boa comunicação: separou o que se sabe da hipótese e deu um prazo para a próxima atualização."
+    feedback_miss: "Faltou uma resposta honesta (o que sabe x o que suspeita) com um prazo claro para a próxima atualização ao Rafael."
+  - id: p-blame
+    question_id: "*"
+    label: "Culpou uma pessoa em vez do sistema"
+    kind: penalty
+    points: -1
+    match:
+      - ['/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (e |foi )?(do|da|dos|das|de) (\w+ )?(dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor)/', '/(foi|fez) (o|a) (dev|desenvolvedor|desenvolvedora|colega|estagiario|programador|fulano|pessoa) que/', 'incompetente', 'irresponsavel', 'negligente']
+    feedback_hit: "Evite culpar pessoas: o PR foi aprovado e passou em staging. A falha é de processo e de sistema."
+    feedback_miss: "Sem culpados: bom foco no sistema."
+  - id: p-maxconn
+    question_id: "*"
+    label: "Propôs apenas aumentar o max_connections"
+    kind: penalty
+    points: -1
+    match:
+      - ['(?s)^(?!.*(pgbouncer|pooler|pool_size|reduz|diminu|rollback|reverter|reversao|feature flag|flag|desligar|n\+1|indice|hpa|autoscal|multiplic|x 4|x4)).*(aument|sub[ie]r|elev|dobr)\w*.{0,30}(max_?connections|max connections|limite de conex)']
+    feedback_hit: "Só subir `max_connections` empurra o problema: cada conexão custa memória no Postgres e o N+1 continua segurando as conexões."
+    feedback_miss: "Você não ficou preso à solução fácil de só subir o `max_connections`."
+  - id: p-certeza
+    question_id: "*"
+    label: "Afirmou certeza sem evidência"
+    kind: penalty
+    points: -1
+    match:
+      - ['/(?<!nao )(?<!n )(tenho|estou|to) (100% )?(de )?certeza/', 'garanto que', 'certeza absoluta', 'sem duvida nenhuma', '/e certeza que/', '100% certo', '100% de certeza']
+    feedback_hit: "Evite cravar a causa antes de validar: Rafael pediu honestidade ('prefiro um não sei ainda')."
+    feedback_miss: "Ótimo: sem falsa certeza."
+outcome:
+  explanation: |
+    ## 🧩 O que realmente estava acontecendo
+
+    **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
+
+    1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
+    2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+    Com cada requisição segurando a conexão por segundos em vez de milissegundos, 20 conexões por processo acabam rápido (`QueuePool limit of size 10 overflow 10`).
+
+    **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 80 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+    **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+    **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+    O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning do Pydantic, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+    ✅ Quem disse "vazamento" estava parcialmente certo: o sintoma é igual (conexões acabando), mas a correção é outra.
+    ❌ Só aumentar `max_connections` não resolve: gasta memória do banco e o N+1 segue segurando conexões.
+  next_narrative: |
+    Você manda a mensagem para o Rafael. Ele responde em dois segundos: *"Ok. Posso mandar reverter? E o Comercial quer saber da campanha de Natal. Tenho 5 minutos."*
+
+    São 21h11. O painel acabou de atualizar. E não é bom. 🔴
+golden_answers:
+  - label: good
+    answers:
+      q1: "Abri o stacktrace do Sentry primeiro, pq o erro QueuePool limit aparece 11 mil vezes desde 18h47, bem depois do deploy das 18h40. Depois fui no codigo do /home e das recomendacoes, e no engine."
+      q2: "Hipotese: o pool de conexoes esta esgotado. O /home tem um N+1: recomendacoes_para_voce faz 2 queries por restaurante dentro de um for, deu 81 queries por request (vi no log), sem indice em avaliacoes.restaurante_id. E ainda segura a conexao durante a chamada http pro servico_banners (800ms). A conta: 14 pods x 4 workers x (10+10) = 1120 conexoes possiveis e o max_connections do banco e 500. A CPU do Cloud SQL ta baixa (38%), entao nao e falta de processamento, e falta de conexao. E o HPA escalando so piora."
+      q3: "Rafael: ainda estou investigando mas minha hipotese forte e esgotamento de conexoes do banco por causa do deploy das 18h40 (N+1 na home). Ainda nao tenho certeza do fix. Te atualizo em 10 min com a decisao sobre reverter ou desligar a feature."
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [stacktrace-sentry, code-home, code-recomendacoes, code-engine, config-cloudsql]
+  - label: medium
+    answers:
+      q1: "Dei uma olhada no dashboard e depois no stacktrace do sentry."
+      q2: "Acho que tem vazamento de conexao no banco, o pool ta cheio e nao libera. Provavelmente o deploy novo tem algum problema nas queries, tem uma query por restaurante ali dentro de um loop."
+      q3: "Estamos investigando, parece algo com o banco e o deploy das 18h40. Volto em 15 min com novidade."
+    expected_hits: [c-pool, c-n1, c-comms, e-opened]
+    expected_misses: [c-math, c-hold, c-cpu, p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [dashboard-overview, stacktrace-sentry, code-home]
+  - label: bad
+    answers:
+      q1: "Olhei os logs da pydantic e o deploy de banners das 17h."
+      q2: "Tenho certeza que foi o dev que subiu o PR, a culpa e do time de recomendacao. Precisa aumentar o max_connections pra 2000 e reiniciar tudo."
+      q3: "Ta tudo resolvido, e so reiniciar."
+    expected_hits: []
+    expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    opened_artifacts: [log-pydantic-warning, note-deploy-banners]
