@@ -1,11 +1,24 @@
+// Ponto de entrada: tema, React Query e (só no modo mock) o worker do MSW.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "./styles/index.css";
-import "./styles/fallback-tokens.css"; // TODO(brand): trocar por ./brand/tokens.css após merge do PR de identidade visual
+import "./brand/tokens.css";
 import { App } from "./App";
+import { ApiError } from "./api/client";
+import { applyTheme, initialTheme } from "./lib/theme";
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+// 404 não melhora com nova tentativa (sessão perdida); o resto tenta mais uma vez.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
+
+applyTheme(initialTheme(), false);
 
 async function bootstrap() {
   if (import.meta.env.VITE_USE_MOCKS === "true") {
