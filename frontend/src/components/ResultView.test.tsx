@@ -54,6 +54,17 @@ describe("ResultView", () => {
     expect(screen.getByRole("button", { name: "Ver resumo final" })).toBeInTheDocument();
   });
 
+  it("mostra o selo do desfecho conforme ending (good, medium, bad)", () => {
+    const { rerender } = render(<ResultView result={{ ...result, ending: "good" }} onNext={() => {}} />);
+    expect(screen.getByText("Desfecho bom")).toHaveClass("text-ok");
+
+    rerender(<ResultView result={{ ...result, ending: "medium" }} onNext={() => {}} />);
+    expect(screen.getByText("Desfecho médio")).toHaveClass("text-warn");
+
+    rerender(<ResultView result={{ ...result, ending: "bad" }} onNext={() => {}} />);
+    expect(screen.getByText("Desfecho ruim")).toHaveClass("text-danger");
+  });
+
   it("sai da tela sem quebrar mesmo quando window.scrollTo devolve uma Promise (Chrome recente)", () => {
     // Regressão: o efeito retornava o valor de scrollTo, e o React o tomava por função de limpeza ("l is not a function").
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation((() => Promise.resolve()) as unknown as typeof window.scrollTo);

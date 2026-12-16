@@ -2,6 +2,10 @@
 export type ArtifactType = "dashboard" | "code" | "stacktrace" | "log" | "chat" | "config" | "diagram" | "note";
 export type Difficulty = "facil" | "medio" | "dificil";
 export type Grade = "S" | "A" | "B" | "C";
+export type RoundMode = "linear" | "graph";
+export type ActionKind = "investigate" | "choice" | "reply";
+export type Ending = "good" | "medium" | "bad";
+export type TranscriptKind = "message" | "player" | "action";
 
 export interface ScenarioListItem {
   id: string;
@@ -47,9 +51,41 @@ export interface Round {
   order: number;
   title: string;
   clock: string;
+  mode: RoundMode;
   narrative: string;
   artifacts: Artifact[];
   questions: Question[];
+}
+
+export interface TranscriptEntry {
+  seq: number;
+  kind: TranscriptKind;
+  from: string;
+  text: string;
+}
+
+export interface PublicAction {
+  id: string;
+  kind: ActionKind;
+  label: string;
+  prompt: string | null;
+  max_chars: number | null;
+  timer_seconds: number | null;
+  timer_nudge: string | null;
+}
+
+export interface TurnState {
+  node_id: string;
+  clock: string;
+  transcript: TranscriptEntry[];
+  artifacts: Artifact[];
+  actions: PublicAction[];
+  result: RoundResult | null;
+}
+
+export interface TurnRequest {
+  action_id: string;
+  text?: string | null;
 }
 
 export interface CriterionResult {
@@ -67,6 +103,7 @@ export interface RoundResult {
   score: number;
   max: number;
   grade: Grade;
+  ending?: Ending | null;
   criteria: CriterionResult[];
   explanation: string;
   next_narrative: string | null;

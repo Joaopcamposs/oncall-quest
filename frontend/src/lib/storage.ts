@@ -63,3 +63,34 @@ export function loadOpened(sid: string): Set<string> {
 export function saveOpened(sid: string, ids: Set<string>) {
   localStorage.setItem(openedKey(sid), JSON.stringify([...ids]));
 }
+
+const TIMER_KEY = "oncall.timer";
+const TIMER_EVENT = "oncall:timer";
+
+/** Indica se o jogador ligou o cronômetro opcional (desligado por padrão). */
+export function loadTimerEnabled(): boolean {
+  try {
+    return localStorage.getItem(TIMER_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+/** Salva a preferência do cronômetro opcional no localStorage e notifica componentes inscritos. */
+export function saveTimerEnabled(on: boolean): void {
+  localStorage.setItem(TIMER_KEY, String(on));
+  window.dispatchEvent(new Event(TIMER_EVENT));
+}
+
+/** Assina mudanças locais da preferência do cronômetro (mesma aba ou outras abas). */
+export function subscribeTimerEnabled(listener: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === TIMER_KEY) listener();
+  };
+  window.addEventListener(TIMER_EVENT, listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(TIMER_EVENT, listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}

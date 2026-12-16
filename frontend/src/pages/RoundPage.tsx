@@ -1,15 +1,16 @@
-// Rota /play: carrega a sessão, mostra a sala de guerra da rodada atual e depois o resultado.
+// Rota /play: carrega a sessão, mostra a sala de guerra da rodada atual (linear ou em turnos) e depois o resultado.
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, isSessionGone } from "../api/client";
 import { useArtifactOpens } from "../lib/artifactOpens";
 import { clearDraft, loadDraft, loadSession, saveDraft } from "../lib/storage";
-import type { Round, RoundResult } from "../types";
+import type { Character, GlossaryEntry, Round, RoundResult } from "../types";
 import { InlineMarkdown, Markdown } from "../components/Markdown";
 import { InvestigationPanel } from "../components/InvestigationPanel";
 import { QuestionForm } from "../components/QuestionForm";
 import { GlossaryDrawer } from "../components/GlossaryDrawer";
+import { GraphRound } from "../components/GraphRound";
 import { ResultView } from "../components/ResultView";
 import { RoundTabPanel, RoundTabs, type TabId } from "../components/RoundTabs";
 import { Button, ErrorBox, Loading } from "../components/Feedback";
@@ -36,19 +37,16 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
     return <ErrorBox error={session.error} onRetry={() => session.refetch()} />;
   }
 
+  async function advanceAfterResult(nextRoundId: string | null) {
+    // Só sai do resultado com a sessão recarregada; antes disso a rodada já respondida reapareceria.
+    await qc.invalidateQueries({ queryKey: ["session", sessionId] });
+    setNotice(null);
+    if (nextRoundId) setResult(null);
+    else navigate("/summary");
+  }
+
   if (result) {
-    return (
-      <ResultView
-        result={result}
-        onNext={async () => {
-          // Só sai do resultado com a sessão recarregada; antes disso a rodada já respondida reapareceria.
-          await qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          setNotice(null);
-          if (result.next_round_id) setResult(null);
-          else navigate("/summary");
-        }}
-      />
-    );
+    return <ResultView result={result} onNext={() => advanceAfterResult(result.next_round_id)} />;
   }
 
   const roundId = session.data.current_round_id;
@@ -60,8 +58,10 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
       sessionId={sessionId}
       roundId={roundId}
       glossary={scenario.data?.glossary ?? []}
+      characters={scenario.data?.characters}
       notice={notice}
       onResult={setResult}
+      onFinished={advanceAfterResult}
       onAlreadyAnswered={() => {
         // 409: a rodada já foi respondida (ex.: a conexão caiu na resposta). Recarrega a sessão e segue.
         clearDraft(sessionId, roundId);
@@ -75,28 +75,72 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
 interface ScreenProps {
   sessionId: string;
   roundId: string;
-  glossary: { term: string; definition: string }[];
+  glossary: GlossaryEntry[];
+  characters?: Character[];
+  notice: string | null;
+  onResult: (r: RoundResult) => void;
+  onFinished: (nextRoundId: string | null) => Promise<void>;
+  onAlreadyAnswered: () => void;
+}
+
+/** Decide entre rodada em turnos (grafo) e rodada linear clássica. */
+function RoundScreen({ sessionId, roundId, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
+  const round = useQuery({ queryKey: ["round", sessionId, roundId], queryFn: () => api.getRound(sessionId, roundId) });
+
+  if (isSessionGone(round.error)) return <SessionLost />;
+  if (round.isPending) return <Loading label="Carregando rodada…" />;
+  if (round.isError) return <ErrorBox error={round.error} onRetry={() => round.refetch()} />;
+
+  if (round.data.mode === "graph") {
+    return (
+      <GraphRound
+        sessionId={sessionId}
+        round={round.data}
+        glossary={glossary}
+        characters={characters}
+        notice={notice}
+        onFinished={onFinished}
+        onAlreadyAnswered={onAlreadyAnswered}
+      />
+    );
+  }
+
+  return (
+    <LinearRound
+      sessionId={sessionId}
+      round={round.data}
+      glossary={glossary}
+      notice={notice}
+      onResult={onResult}
+      onAlreadyAnswered={onAlreadyAnswered}
+    />
+  );
+}
+
+interface LinearProps {
+  sessionId: string;
+  round: Round;
+  glossary: GlossaryEntry[];
   notice: string | null;
   onResult: (r: RoundResult) => void;
   onAlreadyAnswered: () => void;
 }
 
-/** Sala de guerra: abas no celular (Caso, Investigar, Responder); no desktop, duas colunas. */
-function RoundScreen({ sessionId, roundId, glossary, notice, onResult, onAlreadyAnswered }: ScreenProps) {
-  const round = useQuery({ queryKey: ["round", sessionId, roundId], queryFn: () => api.getRound(sessionId, roundId) });
+/** Sala de guerra linear: abas no celular (Caso, Investigar, Responder); no desktop, duas colunas. */
+function LinearRound({ sessionId, round, glossary, notice, onResult, onAlreadyAnswered }: LinearProps) {
   const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [tab, setTab] = useState<TabId>("case");
-  const [initialDraft] = useState(() => loadDraft(sessionId, roundId));
+  const [initialDraft] = useState(() => loadDraft(sessionId, round.id));
 
   const submit = useMutation({
     // Espera as aberturas de artefato pendentes: elas valem ponto de evidência no servidor.
     mutationFn: async (answers: Record<string, string>) => {
       await flush();
-      return api.submitAnswers(sessionId, roundId, answers);
+      return api.submitAnswers(sessionId, round.id, answers);
     },
     onSuccess: (result) => {
-      clearDraft(sessionId, roundId);
+      clearDraft(sessionId, round.id);
       onResult(result);
     },
     onError: (error) => {
@@ -104,10 +148,7 @@ function RoundScreen({ sessionId, roundId, glossary, notice, onResult, onAlready
     },
   });
 
-  if (isSessionGone(round.error) || isSessionGone(submit.error)) return <SessionLost />;
-  if (round.isPending) return <Loading label="Carregando rodada…" />;
-  if (round.isError) return <ErrorBox error={round.error} onRetry={() => round.refetch()} />;
-  const r: Round = round.data;
+  if (isSessionGone(submit.error)) return <SessionLost />;
   const conflict = submit.error instanceof ApiError && submit.error.status === 409;
 
   return (
@@ -116,33 +157,33 @@ function RoundScreen({ sessionId, roundId, glossary, notice, onResult, onAlready
         {notice && <p role="status" className="rounded-token border border-warn bg-warn-soft p-3 text-sm">{notice}</p>}
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wider text-muted">Rodada {r.order}</p>
-            <h1 className="text-2xl font-black"><InlineMarkdown>{r.title}</InlineMarkdown></h1>
+            <p className="text-xs uppercase tracking-wider text-muted">Rodada {round.order}</p>
+            <h1 className="text-2xl font-black"><InlineMarkdown>{round.title}</InlineMarkdown></h1>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <span className="inline-flex items-center whitespace-nowrap rounded-token border border-accent bg-accent-soft px-3 py-1 font-code text-accent tap" aria-label={`Horário em jogo ${r.clock}`}>🕘 {r.clock}</span>
+            <span className="inline-flex items-center whitespace-nowrap rounded-token border border-accent bg-accent-soft px-3 py-1 font-code text-accent tap" aria-label={`Horário em jogo ${round.clock}`}>🕘 {round.clock}</span>
             <Button variant="ghost" className="whitespace-nowrap" onClick={() => setGlossaryOpen(true)}>📚 Glossário</Button>
           </div>
         </header>
         <RoundTabs active={tab} onChange={setTab} />
         <RoundTabPanel id="case" active={tab === "case"}>
           <section aria-label="Narrativa" className="rounded-token border border-line bg-surface p-4">
-            <Markdown>{r.narrative}</Markdown>
+            <Markdown>{round.narrative}</Markdown>
           </section>
         </RoundTabPanel>
         <RoundTabPanel id="answer" active={tab === "answer"} className="space-y-4">
           <QuestionForm
-            questions={r.questions}
+            questions={round.questions}
             submitting={submit.isPending}
             initial={initialDraft}
-            onDraft={(answers) => saveDraft(sessionId, roundId, answers)}
+            onDraft={(answers) => saveDraft(sessionId, round.id, answers)}
             onSubmit={(a) => submit.mutate(a)}
           />
           {submit.isError && !conflict && <ErrorBox error={submit.error} onRetry={() => submit.reset()} />}
         </RoundTabPanel>
       </div>
       <RoundTabPanel id="investigate" active={tab === "investigate"} className="lg:flex lg:min-h-0 lg:flex-col">
-        <InvestigationPanel artifacts={r.artifacts} opened={opened} onOpen={open} />
+        <InvestigationPanel artifacts={round.artifacts} opened={opened} onOpen={open} />
       </RoundTabPanel>
       <GlossaryDrawer open={glossaryOpen} onClose={() => setGlossaryOpen(false)} entries={glossary} />
     </div>

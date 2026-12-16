@@ -7,10 +7,15 @@ import { renderApp } from "../test/render";
 import { api } from "../api/client";
 import { saveOpened } from "../lib/storage";
 
+async function clickStartFirstScenario() {
+  const buttons = await screen.findAllByRole("button", { name: "Iniciar plantão" });
+  await userEvent.click(buttons[0]!);
+}
+
 describe("fluxo do jogo", () => {
   it("lista cenários e inicia o plantão guardando a sessão", async () => {
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     expect(await screen.findByRole("heading", { name: "Triagem" })).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem("oncall-quest:session")!).sessionId).toMatch(/^mock-/);
   });
@@ -30,7 +35,7 @@ describe("fluxo do jogo", () => {
       }),
     );
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     await screen.findByRole("heading", { name: "Triagem" });
 
     const artifactList = screen.getByRole("list", { name: "Artefatos" });
@@ -58,7 +63,7 @@ describe("fluxo do jogo", () => {
 
   it("mostra o resultado do topo e só sai dele quando a próxima rodada está pronta", async () => {
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     await screen.findByRole("heading", { name: "Triagem" });
     for (const ta of screen.getAllByRole("textbox")) await userEvent.type(ta, "pool");
     expect(window.scrollTo).not.toHaveBeenCalled();
@@ -78,7 +83,7 @@ describe("fluxo do jogo", () => {
 
   it("abre o glossário e filtra por busca", async () => {
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     await screen.findByRole("heading", { name: "Triagem" });
     await userEvent.click(screen.getByRole("button", { name: /Glossário/ }));
     const dialog = await screen.findByRole("dialog", { name: "Glossário" });
@@ -90,7 +95,7 @@ describe("fluxo do jogo", () => {
 
   it("resumo final após terminar todas as rodadas e jogar de novo", async () => {
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     for (const title of ["Triagem", "Estancar o sangramento"]) {
       await screen.findByRole("heading", { name: title });
       for (const ta of screen.getAllByRole("textbox")) await userEvent.type(ta, "pool");
@@ -122,7 +127,7 @@ describe("teclado virtual", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     await screen.findByRole("heading", { name: "Triagem" });
 
     viewport.dispatchEvent(new Event("resize"));
@@ -163,7 +168,7 @@ describe("partida perdida (404 de sessão)", () => {
 
   it("ao enviar respostas: sessão que sumiu no meio da rodada cai na tela de recomeço", async () => {
     renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     await screen.findByRole("heading", { name: "Triagem" });
     server.use(
       http.post("/api/sessions/:sid/rounds/:rid/answers", () => HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 })),
@@ -178,7 +183,7 @@ describe("partida perdida (404 de sessão)", () => {
 /** Inicia o plantão pela tela inicial e espera a rodada 1. */
 async function startRound() {
   renderApp("/");
-  await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+  await clickStartFirstScenario();
   await screen.findByRole("heading", { name: "Triagem" });
 }
 
@@ -266,7 +271,7 @@ describe("registro de abertura de artefato", () => {
 describe("rascunho das respostas", () => {
   it("restaura ao recarregar e apaga ao concluir a rodada", async () => {
     const first = renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await clickStartFirstScenario();
     await screen.findByRole("heading", { name: "Triagem" });
     await userEvent.click(screen.getByRole("tab", { name: "Responder" }));
     await userEvent.type(screen.getAllByRole("textbox")[0]!, "rascunho do pool");
