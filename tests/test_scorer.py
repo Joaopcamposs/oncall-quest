@@ -95,3 +95,49 @@ def test_grade_thresholds():
     assert grade_for(5.5, 10) == Grade.B
     assert grade_for(5.4, 10) == Grade.C
     assert grade_for(-2, 10) == Grade.C
+
+
+def graph_round():
+    """Carrega a rodada em grafo da fixture `graph`."""
+    return ScenarioLoader(FIXTURES).load("graph").rounds[0]
+
+
+def test_graph_concept_reads_all_replies():
+    rnd = graph_round()
+    end_node = next(n for n in rnd.nodes if n.id == "n-end-good")
+    # c-pool usa action_id="*", então lê tanto falas de choice quanto de reply separadas por " . "
+    replies = [
+        ("a-wait", "O pool"),
+        ("a-status", "está esgotado"),
+    ]
+    res = scorer.score_graph(rnd, replies, set(), {"n-start", "n-end-good"}, end_node)
+    assert "c-pool" in hits(res)
+    # Sem juntar entre falas caso um padrão limite a frase (e c-action só olha a-plan)
+    assert "c-action" not in hits(res)
+
+
+def test_graph_penalty_by_visited_node():
+    rnd = graph_round()
+    end_bad = next(n for n in rnd.nodes if n.id == "n-maxconn")
+    res = scorer.score_graph(rnd, [], set(), {"n-start", "n-maxconn"}, end_bad)
+    assert "p-maxconn" in hits(res)
+    pen = next(c for c in res.criteria if c.id == "p-maxconn")
+    assert pen.earned == -3
+    assert res.score == 0  # piso em zero
+
+
+def test_graph_result_uses_end_node_outcome():
+    rnd = graph_round()
+    end_good = next(n for n in rnd.nodes if n.id == "n-end-good")
+    res = scorer.score_graph(
+        rnd,
+        [("a-status", "O pool está esgotado"), ("a-plan", "Vamos reverter a feature")],
+        {"g-stack"},
+        {"n-start", "n-call", "n-end-good"},
+        end_good,
+    )
+    assert res.ending == "good"
+    assert end_good.outcome is not None
+    assert res.explanation == end_good.outcome.explanation
+    assert res.next_narrative == end_good.outcome.next_narrative
+    assert res.score == 8 and res.grade == Grade.S
