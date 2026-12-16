@@ -1,0 +1,117 @@
+# Deploy no FastAPI Cloud
+
+Guia direto para colocar o OnCall Quest no ar no **FastAPI Cloud** com banco **Postgres no Neon**.
+
+- Plano Hobby: US$ 0, até 180 horas de réplica por mês e até 3 réplicas; a app desliga quando ociosa, então a primeira requisição após ociosidade é mais lenta. Preços e limites podem mudar: consulte [fastapicloud.com/pricing](https://fastapicloud.com/pricing/).
+- Referências oficiais: [Frontend no FastAPI Cloud](https://fastapicloud.com/docs/builds-and-deployments/frontend/) e [Integração com Neon](https://fastapicloud.com/docs/integrations/neon-integration).
+
+## 1. Pré-requisitos
+
+- Conta no [FastAPI Cloud](https://fastapicloud.com/) e conta no [Neon](https://neon.tech/).
+- Ferramentas locais instaladas: `uv`, Python `3.14` (`.python-version`), Node `22` e `pnpm`.
+- Dependências Python sincronizadas na raiz do repositório:
+
+```bash
+uv sync
+```
+
+O entrypoint (`oncall.asgi:app`) e a versão do Python já vêm do `pyproject.toml`. O `.fastapicloudignore` inclui `frontend/dist/` no pacote e deixa de fora testes, docs, fontes do front, `.github/`, `Dockerfile` e `docker-compose.yml`.
+
+## 2. Primeiro deploy
+
+1. Faça login no FastAPI Cloud (abre o navegador; só o dono faz):
+
+```bash
+uv run fastapi login
+```
+
+2. O FastAPI Cloud **não** roda o build do frontend. Gere `frontend/dist/` localmente e envie o pacote:
+
+```bash
+cd frontend && pnpm install --frozen-lockfile && pnpm build && cd .. && uv run fastapi deploy
+```
+
+Confira antes do upload que `frontend/dist/` existe (com `index.html` e `assets/`). O primeiro deploy cria a pasta `.fastapicloud/`, que fica fora do git.
+
+## 3. Conectar o banco (Neon)
+
+No plano Hobby a app desliga quando ociosa e pode escalar até 3 réplicas: usar SQLite local perde partidas. Sem `DATABASE_URL`, a app sobe com SQLite efêmero — serve apenas para teste rápido.
+
+Para conectar o Postgres no Neon pelo painel do FastAPI Cloud:
+
+1. No painel do time: **Integrations** > **Connect** no **Neon**.
+2. Na app recém-criada: aba **Integrations** > **Connect Integration** > **Neon** > escolha **projeto**, **branch** e **banco**.
+
+Isso cria automaticamente a variável secreta `DATABASE_URL` na aplicação e refaz o deploy. As tabelas são criadas na subida (`create_all`).
+
+### Variáveis de ambiente manuais
+
+As demais variáveis do contrato (`SCENARIOS_DIR`, `FRONTEND_DIR`, `CORS_ORIGINS`) não precisam ser definidas em produção (os padrões já atendem). Se precisar definir alguma variável manualmente:
+
+```bash
+uv run fastapi cloud env set NOME valor
+```
+
+Para segredos, use `--secret` sem passar o valor na linha de comando — a CLI pede o valor de forma interativa para não gravar no histórico do shell:
+
+```bash
+uv run fastapi cloud env set NOME --secret
+```
+
+> Nesta versão da CLI, `env set` refaz o deploy por padrão. Passe `--no-redeploy` se quiser apenas salvar a variável. Para conferir as variáveis: `uv run fastapi cloud env list`.
+
+## 4. Conferir
+
+Com a URL exibida ao final do `fastapi deploy` (ex.: `https://<sua-app>.fastapicloud.dev`):
+
+1. Saúde da API:
+   ```bash
+   curl -fsS https://<sua-app>.fastapicloud.dev/health
+   # esperado: {"status":"ok"}
+   ```
+2. Lista de cenários carregados:
+   ```bash
+   curl -fsS https://<sua-app>.fastapicloud.dev/api/scenarios
+   ```
+3. Abra `https://<sua-app>.fastapicloud.dev/` no navegador, inicie um cenário e jogue uma rodada completa para validar o front estático, a API e a persistência no Neon.
+
+Para acompanhar logs em tempo real ou recentes:
+
+```bash
+uv run fastapi cloud logs
+uv run fastapi cloud logs --no-follow --tail 50 --since 1h
+```
+
+## 5. Publicar atualização
+
+Sempre gere o build do frontend antes de enviar o novo deploy (o cache da CDN é limpo a cada deploy):
+
+```bash
+cd frontend && pnpm install --frozen-lockfile && pnpm build && cd .. && uv run fastapi deploy
+```
+
+Para listar deploys ou ver logs de build:
+
+```bash
+uv run fastapi cloud deployments list
+uv run fastapi cloud deployments build-logs <deployment_id>
+```
+
+## 6. Voltar atrás (deploy do commit anterior)
+
+Faça checkout do commit anterior (em uma branch/worktree limpa ou revertendo o commit na branch principal), reconstrua `frontend/dist/` daquele estado e envie um novo deploy:
+
+```bash
+git checkout <commit-anterior>
+cd frontend && pnpm install --frozen-lockfile && pnpm build && cd .. && uv run fastapi deploy
+```
+
+Depois lembre-se de voltar para a branch principal (`git switch main`). Se preferir manter histórico linear na `main`, use `git revert <commit>` e faça o build + `uv run fastapi deploy` normalmente.
+
+## 7. Problemas comuns
+
+- **Página abre em branco ou dá 404 na raiz `/`**: `frontend/dist/` não foi gerado antes do `uv run fastapi deploy`, ou foi ignorado. Rode `pnpm build` em `frontend/`, confirme que `frontend/dist/index.html` existe e confira o `.fastapicloudignore`.
+- **Partidas somem após alguns minutos**: `DATABASE_URL` não está configurada e a app caiu no SQLite efêmero. Conecte a integração do Neon no painel da app e confirme com `uv run fastapi cloud env list`.
+- **Erro na subida com `DATABASE_URL`**: verifique nos logs (`uv run fastapi cloud logs --no-follow`) se o banco/branch no Neon está ativo e se o cenário em `scenarios/` passou na validação.
+- **Primeira requisição demora vários segundos**: comportamento esperado no plano Hobby quando a réplica acordou da ociosidade (cold start).
+- **Sessão não autorizada na CLI**: rode `uv run fastapi login` novamente.
