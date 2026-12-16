@@ -23,7 +23,7 @@ class Settings:
     # `sqlite://` (sem arquivo) é um banco em memória, usado nos testes.
     database_url: str = DEFAULT_DATABASE_URL
     scenarios_dir: Path = Path(DEFAULT_SCENARIOS_DIR)
-    # Build do front; ainda não é servido por esta API.
+    # Pasta do build estático do front, servida pela API na raiz (`/`).
     frontend_dir: Path = Path(DEFAULT_FRONTEND_DIR)
     # Origens extras liberadas no CORS (vazio = mesma origem apenas).
     cors_origins: tuple[str, ...] = ()

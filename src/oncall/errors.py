@@ -95,3 +95,8 @@ def register_error_handlers(app: FastAPI) -> None:
             content=body.model_dump(exclude_none=True),
             headers=exc.headers,
         )
+
+    @app.exception_handler(Exception)
+    async def internal_error(_: Request, exc: Exception) -> JSONResponse:
+        """Erro inesperado: resposta segura em JSON; o traceback continua no log do servidor."""
+        return error_response(500, "Erro interno. Tente de novo.")

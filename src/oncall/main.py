@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from oncall import __version__
 from oncall.db.database import Database
 from oncall.errors import register_error_handlers
+from oncall.frontend import FrontendCacheMiddleware
 from oncall.routers import api, health
 from oncall.services.game import GameService
 from oncall.services.scenario_loader import ScenarioLoader
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None, scorer: RubricScorer | None = N
     app.state.game = GameService(scenarios, database, scorer or RubricScorer())
 
     register_error_handlers(app)
+    app.add_middleware(FrontendCacheMiddleware)
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -37,4 +39,6 @@ def create_app(settings: Settings | None = None, scorer: RubricScorer | None = N
         )
     app.include_router(health.router)
     app.include_router(api.router)
+    # Registrado depois dos routers: rotas da API têm prioridade sobre o fallback do front.
+    app.frontend("/", directory=settings.frontend_dir, fallback="index.html")
     return app
