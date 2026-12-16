@@ -215,7 +215,7 @@ rubric:
     kind: concept
     points: 2
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bat[- ]?least[- ]?once\b|\bpelo menos uma vez\b|\bao menos uma vez\b|\bexactly[- ]once\b|\bexatamente uma vez\b)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bat[- ]?least[- ]?once\b|\b(?:pelo|ao) menos (?:uma|1) ?(?:vez|x)\b|\bexactly[- ]once\b|\bexatamente (?:uma|1) ?(?:vez|x)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\breentreg\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bredeliver\w*|\bre-?delivery\b|\breenvi\w*|\breenvia\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:mand|envi|entreg|process|dispar|publi|receb)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:de novo|novamente|outra vez|denovo|duas vezes|2 vezes|2x|mais de uma vez|varias vezes|repetid\w*))(?![^.!;]{0,40}\?)/'
@@ -254,6 +254,7 @@ rubric:
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:e|eh|era|foi|esta|ta|tem|possui|garante|usa|tinha|faz|havia)\b(?! (?:so |apenas )?(?:falta|ausencia|problema|questao|culpa))(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\bidempot\w*)(?![^.!;]{0,40}\?)/'
+        - '/\bnao (?:confere|checa|verifica|valida|olha|consulta|sabe)\w* (?:antes )?se (?:\w+ ){0,3}?ja (?:\w+ )?(?:cobr|pag|process)\w*/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:ha|existe|tem|tinha|havia)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\bdedup\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:falta|ausencia|inexistencia|faltou)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\bidempot\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsem\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\bidempot\w*)(?![^.!;]{0,40}\?)/'
@@ -325,7 +326,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - - '/^(?!.*(?:outbox|retry|reprocess|dlq|dead|compens|reconcili|idempot|se falhar|caso falhe|tabela de pendentes|fila de falha)).*?(?:^|[.;!?:,]|\bmas\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,120}?(?:\back\w* (?:antes|logo no inicio|no inicio|no comeco|primeiro)|(?:dar|fazer|mandar|dou|faco|mando) (?:o )?ack antes|ack antes)/'
+      - - '/^(?!.*(?:outbox|retry|reprocess|dlq|dead|compens|reconcili|idempot|se falhar|caso falhe|tabela de pendentes|fila de falha)).*?(?:^|[.;!?:,]|\bmas\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,120}?(?:\back\w* (?:antes|(?:logo )?(?:no inicio|no comeco|de cara)|primeiro)|(?:dar|fazer|mandar|dou|faco|mando) (?:o )?ack antes|ack antes)/'
     feedback_hit: "Dar ack antes de cobrar troca cobrança duplicada por pedido sem cobrança: se o worker cair depois do ack, a mensagem se perde. Exige outbox/reprocessamento."
     feedback_miss: "Sem pegadinha do 'ack antes': ótimo."
 outcome:
@@ -387,7 +388,7 @@ golden_answers:
     expected_misses: [c-deadline-dlq, p-ack-antes]
     opened_artifacts: [log-worker, config-pubsub, code-worker]
   - label: good
-    # explicada (exemplo do coordenador)
+    # explicada
     answers:
       q1: "O Pub/Sub não recebeu a confirmação em 10 segundos, achou que o worker morreu e mandou o pedido de novo. Como o processamento leva 25 segundos e o código não confere se o pedido já foi pago, cobrou outra vez."
       q2: "Paro o consumo da fila até o banco normalizar."
@@ -414,7 +415,7 @@ golden_answers:
     expected_misses: [c-naoidemp, c-fix-idemp, p-ack-antes]
     opened_artifacts: [log-worker, config-pubsub]
   - label: bad
-    # repete a pergunta (exemplo do coordenador)
+    # repete a pergunta
     answers:
       q1: "Porque houve cobrança duplicada."
       q2: "Para parar de cobrar em dobro, é preciso parar de cobrar em dobro."
@@ -431,3 +432,21 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
     opened_artifacts: [chat-suporte]
+  - label: good
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "O worker leva 25s e só tem 10s pra confirmar. O Pub/Sub acha que falhou e manda a mensagem outra vez. Como o código não verifica se já cobrou, cobra de novo"
+      q2: "Parar os consumidores por enquanto"
+      q3: "Idempotency-Key = pedido_id na chamada do gateway, índice único por pedido na tabela de pagamentos, e renovar o prazo de ack durante o processamento"
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    expected_misses: [p-ack-antes]
+    opened_artifacts: []
+  - label: bad
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "Porque a mensagem é reentregue."
+      q2: "Nada."
+      q3: "Dar ack logo no começo, antes de cobrar, e pronto."
+    expected_hits: [p-ack-antes]
+    expected_misses: [c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    opened_artifacts: []

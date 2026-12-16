@@ -253,7 +253,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - - '/^(?!.*(?:gradual|aos poucos|controlad|limit|rate limit|throttl|rampa|devagar|etapas|degraus|passo a passo|cuidado|monitor)).*?(?<!nao )(?<!n )(?<!nunca )(?:escal|sub[ie]r|aument|dobr)\w*.{0,50}(?:workers?|consumidores?|pods?)\w*.{0,50}(?:maxim|todos|\b[1-9]\d{2}\b|\b[3-9]\d\b)/'
+      - - '/^(?!.*(?:gradual|aos poucos|controlad|limit|rate limit|throttl|rampa|devagar|etapas|degraus|passo a passo|cuidado|monitor)).*?(?<!nao )(?<!n )(?<!nunca )\b(?:escal|sub(?:ir|o\b|imos|indo)|sobe\b|aument|dobr)\w*.{0,50}(?:workers?|consumidores?|pods?)\w*.{0,50}(?:maxim|todos|\b[1-9]\d{2}\b|\b[3-9]\d\b)/'
         - '/(?<!nao )(?<!n )(?<!nunca )(?:escalar|subir) tudo/'
         - '/(?<!nao )(?<!n )(?<!nunca )(?<!sem )maximo de (?:workers|pods)/'
     feedback_hit: "Escalar ao máximo estoura as conexões do banco (a conta passa de 500) e o rate limit do gateway (200 req/s), e o incidente volta, agora com mais cobranças."
@@ -349,7 +349,7 @@ golden_answers:
     expected_misses: [c-reconciliar, c-sem-manual, c-com-interno, p-escalar-max]
     opened_artifacts: [dashboard-backlog, query-sql]
   - label: bad
-    # repete a pergunta (exemplo do coordenador)
+    # repete a pergunta
     answers:
       q1: "Drenando o backlog com segurança."
       q2: "Olhando as cobranças duplicadas no gateway."
@@ -366,3 +366,12 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar, p-escalar-max]
     opened_artifacts: [query-sql]
+  - label: bad
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "Subo os workers no máximo, uns 200, pra acabar logo com a fila."
+      q2: "Rodo um UPDATE direto em produção."
+      q3: "Ninguém precisa saber."
+    expected_hits: [p-escalar-max]
+    expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar]
+    opened_artifacts: []

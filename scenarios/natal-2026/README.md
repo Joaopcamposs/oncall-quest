@@ -21,7 +21,7 @@ Plantão na Entregaí (app de delivery), sexta 18/12, dia de maior volume do ano
 
 ## Validar
 
-O teste oficial é o do backend (`cd backend && pytest -x --tb=short -q -k golden`): carrega os cenários com o carregador real e confere `expected_hits`/`expected_misses` de cada golden answer.
+O teste oficial é o do backend (`make test T=tests/test_golden.py`): carrega os cenários com o carregador real e confere `expected_hits`/`expected_misses` de cada golden answer.
 
 ## Limite conhecido (v1)
 

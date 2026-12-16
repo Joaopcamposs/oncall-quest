@@ -193,6 +193,7 @@ rubric:
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
+        - '/\b(?<!nao )baix(?:o|ar|aria|amos|ando) (?:o |os )?(?:tamanho do )?(?:pool|pool_size|max_overflow)\b/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:menor|reduzid|diminuid|por pod|por worker|por processo|calculad|ajustad|limitad))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexoes|pool) (?:por|de cada|do) (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bconexoes totais\b|\btotal de conexoes\b)(?![^.!;]{0,40}\?)/'
@@ -362,3 +363,12 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics, p-maxconn]
     opened_artifacts: [runbook]
+  - label: good
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "volto a versão anterior já e fixo o HPA no tamanho atual, sem deixar subir mais. baixo o pool_size de 10 pra 3"
+      q2: "sim, o problema começou logo depois desse deploy e não tem migration, então é seguro voltar"
+      q3: "pede pro comercial adiar o push até a gente ver o erro abaixo de 1% por uns 20 min seguidos"
+    expected_hits: [c-reverter, c-hpa, c-pool, c-campanha, c-metrics]
+    expected_misses: [p-maxconn]
+    opened_artifacts: []

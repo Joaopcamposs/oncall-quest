@@ -9,7 +9,7 @@ narrative: |
 
   Rafael (CTO) entrou na call de incidente e pediu: *"Preciso de um status em uns 10 minutos. O Comercial está em cima de mim."*
 
-  Você é o(a) engenheiro(a) backend de plantão. Você conhece FastAPI e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Todos os artefatos abaixo já estão abertos para você: nem tudo é relevante.
+  Você é o(a) engenheiro(a) backend de plantão. Você conhece FastAPI e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Todos os artefatos abaixo estão à sua disposição: abra os que achar úteis, porque nem tudo é relevante.
 artifacts:
   - id: dashboard-overview
     type: dashboard
@@ -411,6 +411,7 @@ rubric:
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:pool|queue ?pool|connection pool|pool de conex\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?(?:esgot|cheio|cheia|lotad|estour|acab|satur|exaust|exhaust|starv|limite|time ?out|sem conex|ocupad|no talo|bate|encheu|zerou|insuficien|apertad|curto|pequen))(?![^.!;]{0,40}\?)/'
+        - '/\bfalt(?:ou|a|am|aram|ando) conex(?:ao|oes)\b/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:problema|erro|erros|gargalo|falha|causa)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:pool|queue ?pool)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:e|eh|foi|seria|esta no|esta em) (?:o |um |no |na |do |de )?(?:pool|queue ?pool)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bqueue ?pool\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -477,6 +478,8 @@ rubric:
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:fica|ficam|segura|seguram|mantem|mantem|prende|prendem|retem|retinha|ocupa|ocupam|segurando|prendendo|mantendo|emprestad[ao])\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:a |uma |sua |da |de |com a |com )?(?:conexao|conexoes|sessao)\b)(?![^.!;]{0,40}\?)/'
+        - '/\bnao (?:devolve|solta|libera)\w* (?:a |as |sua |suas )?conex(?:ao|oes)\b/'
+        - '/\bso (?:devolve|solta|libera)\w* (?:a |as )?conex(?:ao|oes)\b/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexao|conexoes|sessao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:presa|presas|aberta|abertas|emprestada|emprestadas|ocupada|ocupadas|segurada|seguradas|retida|retidas|alocada|reservada|reservadas|travada|bloqueada|aguardando|esperando|parada)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexao|conexoes|sessao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:ate o fim d[ae]|durante toda|durante a (?:chamada|requisicao|request))\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bretenc\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -559,6 +562,7 @@ rubric:
         - '/\bretorno (?:em|ate|daqui)/'
         - 'te dou retorno'
         - 'te dou um retorno'
+        - '/\b(?:te|lhe) (?:dou|mando|trago|passo) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update)\b/'
         - 'te aviso'
         - 'novo status'
         - '/\bate as? \d/'
@@ -575,6 +579,7 @@ rubric:
     points: -1
     match:
       - - '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (e |foi )?(do|da|dos|das|de) (\w+ )?(dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor)/'
+        - '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (?:e |foi )?(?:do|da) (?:lucas|marina|diego|rafael|camila|bruno)\b/'
         - '/(foi|fez) (o|a) (dev|desenvolvedor|desenvolvedora|colega|estagiario|programador|fulano|pessoa) que/'
         - 'incompetente'
         - 'irresponsavel'
@@ -665,7 +670,7 @@ golden_answers:
     expected_misses: [p-blame, p-maxconn, p-certeza]
     opened_artifacts: [stacktrace-sentry, code-home, code-recomendacoes]
   - label: good
-    # explicada (exemplo do coordenador)
+    # explicada
     answers:
       q1: "Abro o stacktrace e o código do último deploy, porque o erro começou logo depois das 18h40."
       q2: "A home faz uma ida ao banco para cada restaurante da lista, e cada requisição fica com a conexão enquanto espera o serviço de banners. Somando todos os pods, pedimos muito mais conexões do que as 500 que o banco aceita. O banco em si está folgado de CPU."
@@ -709,3 +714,21 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-maxconn, p-certeza]
     opened_artifacts: [dashboard-overview]
+  - label: good
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "O log de exceção, que diz exatamente onde travou"
+      q2: "faltou conexão. cada processo do uvicorn tem o próprio pool, então 56 processos x 20 = 1120, mais que o dobro do que o Postgres permite. Pra piorar, a tela inicial roda duas queries pra cada restaurante e não devolve a conexão enquanto a chamada ao serviço externo não volta. O banco tá com CPU sobrando"
+      q3: "Provavelmente é o deploy de hoje, mas não bati o martelo. Às 21h17 te mando um status novo"
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+    opened_artifacts: []
+  - label: bad
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "O PR"
+      q2: "O dev que fez o deploy fez besteira, a culpa é do Lucas"
+      q3: "foi o Lucas que quebrou, tenho certeza absoluta"
+    expected_hits: [p-blame, p-certeza]
+    expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, c-comms]
+    opened_artifacts: []
