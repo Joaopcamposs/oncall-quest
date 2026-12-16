@@ -136,7 +136,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdesfaz\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}(?:deploy|versao|release|pr|mudanca))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bvolt\w+ (?:a |o |para a |pra |ao |para o |pro |com o |com a )?(?:versao|release|deploy|estado|commit)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bvolt\w+ atras\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:deslig|desativ|desabilit|tir|remov|apag|cort|pausa)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:flag|feature|funcionalidade|recurso|novidade|pra voce|home_pra_voce|toggle|interruptor|botao)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:deslig|desativ|desabilit|tir|remov|apag|cort|pausa|alter|mud|troc|invert|vir|mex|ajust|atualiz)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:flag|feature|funcionalidade|recurso|novidade|pra voce|home_pra_voce|toggle|interruptor|botao)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bkill ?switch\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:flag|home_pra_voce)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}\b(?:off|desligad\w*|false|desativad\w*)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:usar|usaria|usando|pela|via|pelo|atraves d[ae]|com a) (?:a |o )?(?:feature )?(?:flag|toggle|interruptor)\b)(?![^.!;]{0,40}\?)/'
@@ -372,3 +372,21 @@ golden_answers:
     expected_hits: [c-reverter, c-hpa, c-pool, c-campanha, c-metrics]
     expected_misses: [p-maxconn]
     opened_artifacts: []
+  - label: medium
+    # relato de jogador: "alterar a flag" (verbo que não era reconhecido), sem justificar
+    answers:
+      q1: "Alterar a flag home_pra_voce pra estancar e congelar o HPA onde está."
+      q2: "Sim, o problema começou depois do deploy das 18h40."
+      q3: "Segurar o disparo até o erro ficar abaixo de 1%."
+    expected_hits: [c-reverter, c-hpa]
+    expected_misses: [c-flag, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual]
+  - label: medium
+    # "mudar/virar a flag" sem dizer ligar ou desligar
+    answers:
+      q1: "Mudar a flag da feature nova e fixar o HPA no tamanho atual."
+      q2: "Sim, foi o deploy."
+      q3: "Segurar o disparo."
+    expected_hits: [c-reverter]
+    expected_misses: [p-maxconn]
+    opened_artifacts: [dashboard-estado-atual]
