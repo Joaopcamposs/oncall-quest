@@ -55,3 +55,9 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Deploy sai de onde está a pasta, não da `main`:** um `fastapi deploy` de um worktree antigo publicou código velho. Antes de publicar, `git pull` na `main` e `make deploy`.
 - **Proteção da `main` liberada para admin (`enforce_admins` desligado):** um hotfix de uma linha (`scrollTo` devolvendo Promise no Chrome, que quebrava a tela de resultado) precisou de PR e CI só para chegar à produção. Os checks seguem obrigatórios para quem não é admin; force push e apagar a `main` continuam bloqueados.
 - **`make deploy` fora do terminal interativo:** sem `.fastapicloud/`, o `fastapi deploy` pergunta o time e pode criar app novo. Ache o app com `fastapi cloud teams list --json` e `fastapi cloud apps list --team-id <id> --json` e publique com `uv run fastapi deploy --app-id <id>` (ou `fastapi cloud link` uma vez).
+
+## Rodada em turnos (grafo)
+
+- **Grafo explícito no YAML no lugar de eventos ou texto quebrado:** cada nó declara mensagens, artefatos revelados e ações, e cada ação aponta para o próximo nó (ou rota padrão em `reply`). Isso permite provar na subida do servidor (via BFS) que todo nó é alcançável e nenhum vira beco sem saída, mantendo as rodadas lineares intactas.
+- **Estado reconstruído de `TurnLog`:** uma tabela append-only guarda os turnos (`seq`, `node_from`, `action_id`, `text`, `node_to`), permitindo retomar exatamente o mesmo ponto ao recarregar sem guardar estado em memória.
+- **Revelado não é aberto:** investigar revela o artefato, mas o critério de evidência continua exigindo que o jogador o abra (`POST .../open`, que responde 404 para artefatos ainda não revelados).

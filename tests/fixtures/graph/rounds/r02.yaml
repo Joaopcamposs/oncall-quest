@@ -1,0 +1,24 @@
+id: r02
+order: 2
+title: "Mitigação"
+clock: "21h11"
+narrative: "Hora de mitigar."
+artifacts:
+  - { id: g-fix, type: note, title: "Plano", content: "Desligar flag", red_herring: false }
+questions:
+  - { id: q1, prompt: "O que fazer?", max_chars: 200 }
+rubric:
+  - id: c-fix
+    question_id: q1
+    label: "Desligar flag"
+    kind: concept
+    points: 2
+    match:
+      - ["flag", "reverter"]
+outcome:
+  explanation: "Flag desligada."
+golden_answers:
+  - label: good
+    answers: { q1: "Desligar a flag" }
+    expected_hits: [c-fix]
+    expected_misses: []

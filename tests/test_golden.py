@@ -1,11 +1,15 @@
-"""Runs golden_answers of every scenario in scenarios/ (plus the test fixture)."""
+"""Runs golden_answers and golden_paths of every scenario in scenarios/ (plus fixtures)."""
 
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
+from oncall.domain.scenario import GoldenPath, Round, RoundMode, Scenario
+from oncall.main import create_app
 from oncall.services.scenario_loader import ScenarioLoader
 from oncall.services.scorer import RubricScorer
+from oncall.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [ROOT / "scenarios", Path(__file__).parent / "fixtures"]
@@ -18,6 +22,30 @@ CASES = [
     for g in rnd.golden_answers
 ]
 
+GRAPH_CASES = [
+    pytest.param(src, sc, rnd, gp, id=f"{sc.id}-{rnd.id}-{gp.label}")
+    for src in SOURCES
+    for sc in ScenarioLoader(src).load_all().values()
+    for rnd in sc.rounds
+    for gp in rnd.golden_paths
+]
+
+
+def _run_graph_path(client: TestClient, session_id: str, round_id: str, golden: GoldenPath) -> dict:
+    """Executa um `golden_path` pela API e devolve o último payload `TurnState`."""
+    last_body: dict = {}
+    for turn in golden.turns:
+        for artifact_id in turn.open:
+            open_resp = client.post(f"/api/sessions/{session_id}/artifacts/{artifact_id}/open")
+            assert open_resp.status_code == 204
+        payload: dict[str, str] = {"action_id": turn.action}
+        if turn.text is not None:
+            payload["text"] = turn.text
+        turn_resp = client.post(f"/api/sessions/{session_id}/rounds/{round_id}/turns", json=payload)
+        assert turn_resp.status_code == 200
+        last_body = turn_resp.json()
+    return last_body
+
 
 @pytest.mark.parametrize("scenario,rnd,golden", CASES)
 def test_golden_answers(scenario, rnd, golden):
@@ -27,3 +55,44 @@ def test_golden_answers(scenario, rnd, golden):
     assert not (set(golden.expected_misses) & hit), (
         f"não deveria acertar: {set(golden.expected_misses) & hit}"
     )
+
+
+@pytest.mark.parametrize("source_dir,scenario,rnd,golden", GRAPH_CASES)
+def test_golden_paths(
+    source_dir: Path,
+    scenario: Scenario,
+    rnd: Round,
+    golden: GoldenPath,
+    frontend_dir: Path,
+):
+    settings = Settings(
+        database_url="sqlite://", scenarios_dir=source_dir, frontend_dir=frontend_dir
+    )
+    with TestClient(create_app(settings)) as client:
+        session = client.post("/api/sessions", json={"scenario_id": scenario.id})
+        assert session.status_code == 201
+        sid = session.json()["session_id"]
+
+        for prev in scenario.rounds:
+            if prev.id == rnd.id:
+                break
+            if prev.mode == RoundMode.LINEAR:
+                answers = prev.golden_answers[0].answers if prev.golden_answers else {}
+                resp = client.post(
+                    f"/api/sessions/{sid}/rounds/{prev.id}/answers", json={"answers": answers}
+                )
+                assert resp.status_code == 200
+            else:
+                _run_graph_path(client, sid, prev.id, prev.golden_paths[0])
+
+        state = _run_graph_path(client, sid, rnd.id, golden)
+        result = state["result"]
+        assert result is not None
+        assert result["ending"] == golden.expected_ending
+        hit = {c["id"] for c in result["criteria"] if c["hit"]}
+        assert set(golden.expected_hits) <= hit, (
+            f"faltou acertar: {set(golden.expected_hits) - hit}"
+        )
+        assert not (set(golden.expected_misses) & hit), (
+            f"não deveria acertar: {set(golden.expected_misses) & hit}"
+        )

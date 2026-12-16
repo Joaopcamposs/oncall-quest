@@ -1,13 +1,20 @@
 """Leitura e validação dos cenários: conteúdo inválido impede a aplicação de subir."""
 
-import re
 from pathlib import Path
 
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from oncall.domain.scenario import CriterionKind, Round, Scenario, ScenarioMeta
-from oncall.services.scorer import is_regex
+from oncall.domain.scenario import (
+    Criterion,
+    CriterionKind,
+    Round,
+    RoundMode,
+    Scenario,
+    ScenarioMeta,
+)
+from oncall.services.graph import GraphValidator
+from oncall.services.scorer import RubricScorer
 
 
 class ScenarioError(Exception):
@@ -33,6 +40,42 @@ def validate_round(round: Round, where: str) -> list[str]:
     question_ids = {q.id for q in round.questions}
     criterion_ids = {c.id for c in round.rubric}
 
+    if round.mode == RoundMode.GRAPH:
+        node_ids = {n.id for n in round.nodes}
+        action_ids = {a.id for n in round.nodes for a in n.actions}
+        for criterion in round.rubric:
+            if criterion.action_id not in (None, "*") and criterion.action_id not in action_ids:
+                errors.append(
+                    f"{where}: critério '{criterion.id}' usa action_id inexistente "
+                    f"'{criterion.action_id}'"
+                )
+            for nid in criterion.requires_nodes_visited:
+                if nid not in node_ids:
+                    errors.append(
+                        f"{where}: critério '{criterion.id}' exige nó inexistente '{nid}'"
+                    )
+            if criterion.kind == CriterionKind.EVIDENCE:
+                if not criterion.requires_artifacts_opened and not criterion.requires_nodes_visited:
+                    errors.append(
+                        f"{where}: critério evidence '{criterion.id}' precisa de "
+                        "requires_artifacts_opened ou requires_nodes_visited"
+                    )
+            elif criterion.kind == CriterionKind.CONCEPT:
+                if not criterion.match:
+                    errors.append(
+                        f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match"
+                    )
+            elif not criterion.match and not criterion.requires_nodes_visited:
+                errors.append(
+                    f"{where}: penalty '{criterion.id}' precisa de match ou requires_nodes_visited"
+                )
+            errors.extend(ScenarioLoader._validate_criterion_common(criterion, where, artifact_ids))
+        errors.extend(f"{where}: {msg}" for msg in GraphValidator.validate(round))
+        return errors
+
+    if round.outcome is None:
+        errors.append(f"{where}: rodada linear precisa de outcome")
+
     for criterion in round.rubric:
         if criterion.question_id not in (None, "*") and criterion.question_id not in question_ids:
             errors.append(
@@ -44,31 +87,9 @@ def validate_round(round: Round, where: str) -> list[str]:
                 errors.append(
                     f"{where}: critério evidence '{criterion.id}' sem requires_artifacts_opened"
                 )
-            for artifact in criterion.requires_artifacts_opened:
-                if artifact not in artifact_ids:
-                    errors.append(
-                        f"{where}: critério '{criterion.id}' exige artefato inexistente "
-                        f"'{artifact}'"
-                    )
-        else:
-            if not criterion.match:
-                errors.append(f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match")
-            for group in criterion.match:
-                if not group:
-                    errors.append(f"{where}: critério '{criterion.id}' tem grupo de match vazio")
-                for alternative in group:
-                    if is_regex(alternative):
-                        try:
-                            re.compile(alternative[1:-1])
-                        except re.error as exc:
-                            errors.append(
-                                f"{where}: critério '{criterion.id}' regex inválida "
-                                f"{alternative!r}: {exc}"
-                            )
-        if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
-            errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
-        if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
-            errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
+        elif not criterion.match:
+            errors.append(f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match")
+        errors.extend(ScenarioLoader._validate_criterion_common(criterion, where, artifact_ids))
 
     for golden in round.golden_answers:
         for question_id in golden.answers:
@@ -167,6 +188,30 @@ class ScenarioLoader:
         if not isinstance(data, dict):
             raise ScenarioError(f"{path}: esperado um mapeamento YAML na raiz")
         return data
+
+    @staticmethod
+    def _validate_criterion_common(
+        criterion: Criterion, where: str, artifact_ids: set[str]
+    ) -> list[str]:
+        """Regras de rubrica compartilhadas entre os modos linear e grafo."""
+        errors: list[str] = []
+        for artifact in criterion.requires_artifacts_opened:
+            if artifact not in artifact_ids:
+                errors.append(
+                    f"{where}: critério '{criterion.id}' exige artefato inexistente '{artifact}'"
+                )
+        if criterion.match:
+            errors.extend(
+                f"{where}: {msg}"
+                for msg in RubricScorer.validate_match_groups(
+                    criterion.match, f"critério '{criterion.id}'"
+                )
+            )
+        if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
+            errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
+        if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
+            errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
+        return errors
 
     @staticmethod
     def _parse[T: BaseModel](model: type[T], data: dict[str, object], path: Path) -> T:

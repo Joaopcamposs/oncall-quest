@@ -13,10 +13,12 @@ from oncall.services.scenario_loader import ScenarioError, ScenarioLoader
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def broken(tmp_path: Path, mutate: Callable[[dict[str, Any]], object]) -> ScenarioLoader:
-    """Copia o cenário `mini`, aplica `mutate` na rodada r01 e devolve um loader da cópia."""
-    shutil.copytree(FIXTURES / "mini", tmp_path / "mini")
-    path = tmp_path / "mini" / "rounds" / "r01.yaml"
+def broken(
+    tmp_path: Path, mutate: Callable[[dict[str, Any]], object], name: str = "mini"
+) -> ScenarioLoader:
+    """Copia um cenário de fixture, aplica `mutate` na r01 e devolve um loader da cópia."""
+    shutil.copytree(FIXTURES / name, tmp_path / name)
+    path = tmp_path / name / "rounds" / "r01.yaml"
     data = yaml.safe_load(path.read_text())
     mutate(data)
     path.write_text(yaml.safe_dump(data, allow_unicode=True))
@@ -81,3 +83,131 @@ def test_duplicate_round_ids(tmp_path):
 
 def test_load_all_missing_dir(tmp_path):
     assert ScenarioLoader(tmp_path / "nope").load_all() == {}
+
+
+def test_valid_graph_fixture_loads():
+    s = ScenarioLoader(FIXTURES).load("graph")
+    assert s.rounds[0].mode == "graph"
+
+
+def test_graph_unreachable_node(tmp_path):
+    def add_orphan(r: dict[str, Any]) -> None:
+        r["nodes"].append(
+            {
+                "id": "n-orphan",
+                "ending": "bad",
+                "messages": [],
+                "outcome": {"explanation": "x"},
+            }
+        )
+
+    loader = broken(tmp_path, add_orphan, name="graph")
+    with pytest.raises(ScenarioError, match="inalcançável"):
+        loader.load("graph")
+
+
+def test_graph_dead_end_node(tmp_path):
+    def break_end(r: dict[str, Any]) -> None:
+        r["nodes"].append(
+            {
+                "id": "n-loop",
+                "messages": [],
+                "actions": [
+                    {
+                        "id": "a-loop",
+                        "kind": "choice",
+                        "label": "Rodar",
+                        "say": "oi",
+                        "goto": "n-loop",
+                    }
+                ],
+            }
+        )
+        r["nodes"][0]["actions"].append(
+            {
+                "id": "a-to-loop",
+                "kind": "choice",
+                "label": "Ir ao loop",
+                "say": "indo",
+                "goto": "n-loop",
+            }
+        )
+
+    loader = broken(tmp_path, break_end, name="graph")
+    with pytest.raises(ScenarioError, match="sem caminho até um fim"):
+        loader.load("graph")
+
+
+def test_graph_unknown_goto(tmp_path):
+    def bad_goto(r: dict[str, Any]) -> None:
+        r["nodes"][0]["actions"][2]["goto"] = "n-nao-existe"
+
+    loader = broken(tmp_path, bad_goto, name="graph")
+    with pytest.raises(ScenarioError, match="n-nao-existe"):
+        loader.load("graph")
+
+
+def test_graph_reply_without_default_route(tmp_path):
+    def drop_default(r: dict[str, Any]) -> None:
+        status = next(a for a in r["nodes"][0]["actions"] if a["id"] == "a-status")
+        status["routes"].pop()
+
+    loader = broken(tmp_path, drop_default, name="graph")
+    with pytest.raises(ScenarioError, match="rota padrão"):
+        loader.load("graph")
+
+
+def test_graph_ending_with_actions(tmp_path):
+    def add_action(r: dict[str, Any]) -> None:
+        end_node = next(n for n in r["nodes"] if n["id"] == "n-end-good")
+        end_node["actions"] = [
+            {
+                "id": "a-after-end",
+                "kind": "choice",
+                "label": "X",
+                "say": "x",
+                "goto": "n-start",
+            }
+        ]
+
+    loader = broken(tmp_path, add_action, name="graph")
+    with pytest.raises(ScenarioError, match="ending"):
+        loader.load("graph")
+
+
+def test_graph_ending_without_outcome(tmp_path):
+    def drop_outcome(r: dict[str, Any]) -> None:
+        end_node = next(n for n in r["nodes"] if n["id"] == "n-end-good")
+        end_node.pop("outcome")
+
+    loader = broken(tmp_path, drop_outcome, name="graph")
+    with pytest.raises(ScenarioError, match="outcome"):
+        loader.load("graph")
+
+
+def test_graph_unrevealed_artifact(tmp_path):
+    def unreveal(r: dict[str, Any]) -> None:
+        r["nodes"][0]["actions"] = [a for a in r["nodes"][0]["actions"] if a["id"] != "a-logs"]
+
+    loader = broken(tmp_path, unreveal, name="graph")
+    with pytest.raises(ScenarioError, match="g-noise"):
+        loader.load("graph")
+
+
+def test_graph_golden_path_unavailable_action(tmp_path):
+    def early_revert(r: dict[str, Any]) -> None:
+        r["golden_paths"][0]["turns"] = [{"action": "a-revert"}]
+
+    loader = broken(tmp_path, early_revert, name="graph")
+    with pytest.raises(ScenarioError, match="indisponível"):
+        loader.load("graph")
+
+
+def test_node_with_only_conditional_actions_fails(tmp_path):
+    def only_conditional(r: dict[str, Any]) -> None:
+        wait_node = next(n for n in r["nodes"] if n["id"] == "n-wait")
+        wait_node["actions"][0]["requires_opened"] = ["g-code"]
+
+    loader = broken(tmp_path, only_conditional, name="graph")
+    with pytest.raises(ScenarioError, match="incondicional"):
+        loader.load("graph")

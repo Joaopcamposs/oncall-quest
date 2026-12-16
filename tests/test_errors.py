@@ -76,7 +76,7 @@ def test_unknown_api_route_stays_json_when_front_is_served_at_root(client):
     assert r.headers["content-type"].startswith("application/json")
     assert r.json() == {"error": "Recurso não encontrado."}
     # As rotas reais da API continuam valendo.
-    assert client.get("/api/scenarios", headers=HTML).json()[0]["id"] == "mini"
+    assert any(s["id"] == "mini" for s in client.get("/api/scenarios", headers=HTML).json())
     assert client.get("/health", headers=HTML).json() == {"status": "ok"}
 
 

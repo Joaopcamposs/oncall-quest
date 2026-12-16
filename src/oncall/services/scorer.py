@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from oncall.domain.scenario import Criterion, CriterionKind, Round
+from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round
 from oncall.schemas import CriterionResult, Grade, RoundResult
 
 
@@ -54,18 +54,75 @@ class RubricScorer:
     um juiz LLM). Não há interface comum enquanto existir uma só implementação.
     """
 
+    @staticmethod
+    def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
+        """Confere grupos de `match`: não podem ser vazios e toda regex precisa compilar."""
+        errors: list[str] = []
+        for group in groups:
+            if not group:
+                errors.append(f"{context} tem grupo de match vazio")
+            for alternative in group:
+                if is_regex(alternative):
+                    try:
+                        re.compile(alternative[1:-1])
+                    except re.error as exc:
+                        errors.append(f"{context} regex inválida {alternative!r}: {exc}")
+        return errors
+
     def score(
         self, round: Round, answers: dict[str, str], opened_artifacts: set[str]
     ) -> RoundResult:
-        """Pontua a rodada; `next_round_id` fica vazio, quem conhece a ordem preenche."""
+        """Pontua uma rodada linear; `next_round_id` fica vazio, quem conhece a ordem preenche."""
         normalized = {qid: normalize(text) for qid, text in answers.items()}
         # O ponto separa as respostas: sem ele, um padrão limitado à oração juntaria o fim de uma
         # com o começo da seguinte.
         everything = " . ".join(normalized.values())
+        hits = [self._hit(c, normalized, everything, opened_artifacts) for c in round.rubric]
+        assert round.outcome is not None
+        return self._build_result(
+            round=round,
+            hits=hits,
+            explanation=round.outcome.explanation,
+            next_narrative=round.outcome.next_narrative,
+            ending=None,
+        )
+
+    def score_graph(
+        self,
+        round: Round,
+        replies: list[tuple[str, str]],
+        opened_artifacts: set[str],
+        visited_nodes: set[str],
+        end_node: Node,
+    ) -> RoundResult:
+        """Pontua uma rodada em grafo usando as falas do jogador, artefatos e nós visitados."""
+        normalized_replies = [(action_id, normalize(text)) for action_id, text in replies]
+        everything = " . ".join(text for _, text in normalized_replies)
+        hits = [
+            self._hit_graph(c, normalized_replies, everything, opened_artifacts, visited_nodes)
+            for c in round.rubric
+        ]
+        assert end_node.outcome is not None
+        return self._build_result(
+            round=round,
+            hits=hits,
+            explanation=end_node.outcome.explanation,
+            next_narrative=end_node.outcome.next_narrative,
+            ending=end_node.ending,
+        )
+
+    @staticmethod
+    def _build_result(
+        round: Round,
+        hits: list[bool],
+        explanation: str,
+        next_narrative: str | None,
+        ending: Ending | None,
+    ) -> RoundResult:
+        """Consolida os acertos da rubrica em nota, critérios e desfecho."""
         results: list[CriterionResult] = []
         total = 0.0
-        for criterion in round.rubric:
-            hit = self._hit(criterion, normalized, everything, opened_artifacts)
+        for criterion, hit in zip(round.rubric, hits, strict=True):
             earned = criterion.points if hit else 0.0
             total += earned
             results.append(
@@ -86,16 +143,17 @@ class RubricScorer:
             score=score,
             max=max_points,
             grade=grade_for(score, max_points),
+            ending=ending,
             criteria=results,
-            explanation=round.outcome.explanation,
-            next_narrative=round.outcome.next_narrative,
+            explanation=explanation,
+            next_narrative=next_narrative,
         )
 
     @staticmethod
     def _hit(
         criterion: Criterion, normalized: dict[str, str], everything: str, opened: set[str]
     ) -> bool:
-        """Diz se o critério acertou: evidência olha os artefatos abertos, o resto olha o texto."""
+        """Diz se o critério acertou numa rodada linear."""
         if criterion.kind == CriterionKind.EVIDENCE:
             return bool(criterion.requires_artifacts_opened) and all(
                 artifact in opened for artifact in criterion.requires_artifacts_opened
@@ -104,4 +162,35 @@ class RubricScorer:
             text = everything
         else:
             text = normalized.get(criterion.question_id or "", "")
+        return match_groups(criterion.match, text)
+
+    @staticmethod
+    def _hit_graph(
+        criterion: Criterion,
+        normalized_replies: list[tuple[str, str]],
+        everything: str,
+        opened: set[str],
+        visited_nodes: set[str],
+    ) -> bool:
+        """Diz se o critério acertou numa rodada em grafo."""
+        if criterion.kind == CriterionKind.EVIDENCE:
+            has_condition = bool(
+                criterion.requires_artifacts_opened or criterion.requires_nodes_visited
+            )
+            artifacts_ok = all(a in opened for a in criterion.requires_artifacts_opened)
+            nodes_ok = all(n in visited_nodes for n in criterion.requires_nodes_visited)
+            return has_condition and artifacts_ok and nodes_ok
+
+        text = (
+            everything
+            if criterion.action_id in (None, "*")
+            else " . ".join(t for aid, t in normalized_replies if aid == criterion.action_id)
+        )
+        if criterion.kind == CriterionKind.PENALTY and criterion.requires_nodes_visited:
+            nodes_ok = all(n in visited_nodes for n in criterion.requires_nodes_visited)
+            if not nodes_ok:
+                return False
+            if criterion.match:
+                return match_groups(criterion.match, text)
+            return True
         return match_groups(criterion.match, text)

@@ -1,0 +1,163 @@
+id: r01
+order: 1
+title: "Triagem"
+clock: "21h07"
+mode: graph
+narrative: "Erro 5xx na API."
+artifacts:
+  - { id: g-dash, type: dashboard, title: "Visão geral", content: "5xx em 18%", red_herring: false }
+  - { id: g-stack, type: stacktrace, title: "Sentry", content: "QueuePool limit reached", red_herring: false }
+  - { id: g-code, type: code, title: "home.py", language: python, content: "pool_size=5", red_herring: false }
+  - { id: g-noise, type: log, title: "Logs secundários", content: "404 no favicon", red_herring: true }
+start: n-start
+nodes:
+  - id: n-start
+    clock: "21h07"
+    messages:
+      - { from: pagerduty, text: "5xx na API" }
+      - { from: rafael, text: "O que está acontecendo?" }
+    revisit_messages:
+      - { from: rafael, text: "E aí, já descobriu?" }
+    reveal: [g-dash]
+    actions:
+      - id: a-sentry
+        kind: investigate
+        label: "Abrir o Sentry"
+        reveal: [g-stack, g-code]
+      - id: a-logs
+        kind: investigate
+        label: "Ver logs secundários"
+        reveal: [g-noise]
+      - id: a-wait
+        kind: choice
+        label: "Pedir 2 minutos"
+        say: "Me dá 2 minutos."
+        timer_seconds: 120
+        goto: n-wait
+      - id: a-status
+        kind: reply
+        label: "Responder ao Rafael"
+        to: rafael
+        prompt: "O que você diz ao Rafael?"
+        max_chars: 200
+        routes:
+          - match: [["max_connections", "max connections"], ["aument", "sub", "dobr"]]
+            goto: n-maxconn
+          - match: [["pool", "conex"]]
+            opened: [g-stack]
+            goto: n-call
+          - goto: n-cobra
+      - id: a-revert
+        kind: choice
+        label: "Propor reverter"
+        say: "Vamos reverter o código."
+        requires_opened: [g-code]
+        goto: n-end-good
+  - id: n-wait
+    clock: "21h08"
+    timer_nudge: "Passaram 2 minutos, alguma novidade?"
+    messages:
+      - { from: rafael, text: "Ok, estou aguardando." }
+    revisit_messages:
+      - { from: rafael, text: "Ainda esperando." }
+    actions:
+      - id: a-back-wait
+        kind: choice
+        label: "Voltar à análise"
+        say: "Vou checar os dados."
+        goto: n-start
+  - id: n-cobra
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "Preciso que você abra as evidências primeiro." }
+    revisit_messages:
+      - { from: rafael, text: "Ainda sem evidências." }
+    actions:
+      - id: a-back-cobra
+        kind: choice
+        label: "Vou investigar melhor"
+        say: "Certo, vou olhar."
+        goto: n-start
+  - id: n-call
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Entendi o pool. Qual o próximo passo?" }
+    actions:
+      - id: a-plan
+        kind: reply
+        label: "Propor próximo passo"
+        to: rafael
+        prompt: "Qual o próximo passo?"
+        max_chars: 200
+        routes:
+          - match: [["max_connections", "max connections"], ["aument", "sub", "dobr"]]
+            goto: n-maxconn
+          - goto: n-end-good
+  - id: n-maxconn
+    clock: "21h11"
+    ending: bad
+    messages:
+      - { from: rafael, text: "O banco reiniciou e tudo caiu!" }
+    outcome:
+      explanation: "Aumentar max_connections reiniciou o banco."
+      next_narrative: "Às 21h11 o banco voltou reiniciando."
+  - id: n-end-good
+    clock: "21h11"
+    ending: good
+    messages:
+      - { from: rafael, text: "Perfeito, seguimos com o plano." }
+    outcome:
+      explanation: "Era o pool esgotado."
+      next_narrative: "Às 21h11 a investigação segue."
+rubric:
+  - id: c-pool
+    action_id: "*"
+    label: "Identificou pool esgotado"
+    kind: concept
+    points: 4
+    match:
+      - ["pool", "queuepool"]
+      - ["esgot", "cheio"]
+    feedback_hit: "Acertou o pool."
+    feedback_miss: "Faltou o pool."
+  - id: c-action
+    action_id: a-plan
+    label: "Propôs ação na causa"
+    kind: concept
+    points: 2
+    match:
+      - ["reverter", "feature", "pool"]
+    feedback_hit: "Bom plano."
+    feedback_miss: "Faltou plano."
+  - id: e-open
+    kind: evidence
+    label: "Abriu o Sentry"
+    points: 2
+    requires_artifacts_opened: [g-stack]
+    feedback_hit: "Abriu o stack."
+    feedback_miss: "Abra o stack."
+  - id: p-maxconn
+    kind: penalty
+    label: "Aumentou max_connections"
+    points: -3
+    requires_nodes_visited: [n-maxconn]
+    feedback_hit: "Derrubou o banco."
+golden_paths:
+  - label: good
+    turns:
+      - action: a-sentry
+      - action: a-status
+        open: [g-stack]
+        text: "O pool está esgotado."
+      - action: a-plan
+        text: "Vamos reverter a feature."
+    expected_ending: good
+    expected_hits: [c-pool, c-action, e-open]
+    expected_misses: [p-maxconn]
+  - label: bad
+    turns:
+      - action: a-status
+        text: "Vou aumentar max_connections"
+    expected_ending: bad
+    expected_hits: [p-maxconn]
+    expected_misses: [c-pool, e-open]

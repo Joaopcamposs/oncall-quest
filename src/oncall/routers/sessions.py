@@ -11,6 +11,8 @@ from oncall.schemas import (
     SessionCreated,
     SessionState,
     Summary,
+    TurnRequest,
+    TurnState,
     error_responses,
 )
 
@@ -64,7 +66,35 @@ def get_summary(session_id: str, game: GameDep) -> Summary:
 )
 def get_round(session_id: str, round_id: str, game: GameDep) -> PublicRound:
     """Visão pública da rodada; 403 se ainda não foi liberada."""
-    return PublicRound.from_round(game.get_round(session_id, round_id))
+    return game.get_public_round(session_id, round_id)
+
+
+@router.get(
+    "/{session_id}/rounds/{round_id}/turn",
+    summary="Estado atual da rodada em turnos",
+    description=(
+        "Reconstrói nó atual, transcrição, artefatos revelados e ações disponíveis "
+        "de uma rodada em grafo."
+    ),
+    responses=error_responses([403, 404, 409]),
+)
+def get_turn(session_id: str, round_id: str, game: GameDep) -> TurnState:
+    """Estado atual da rodada em grafo; 409 se a rodada for linear."""
+    return game.get_turn(session_id, round_id)
+
+
+@router.post(
+    "/{session_id}/rounds/{round_id}/turns",
+    summary="Executar um turno na rodada em grafo",
+    description=(
+        "Executa a ação escolhida no nó atual e devolve o novo estado. "
+        "Ao alcançar um nó com `ending`, conclui a rodada e inclui `result`."
+    ),
+    responses=error_responses([403, 404, 409, 422]),
+)
+def take_turn(session_id: str, round_id: str, body: TurnRequest, game: GameDep) -> TurnState:
+    """Executa um turno da rodada em grafo."""
+    return game.take_turn(session_id, round_id, body.action_id, body.text)
 
 
 @router.post(
