@@ -1,0 +1,180 @@
+artifacts:
+  dashboard-backlog:
+    content: |
+      **Estado atual**
+
+      | Métrica | Valor |
+      |---|---|
+      | Backlog `pedidos-criados` | **40.212 mensagens** |
+      | Idade da mensagem mais antiga | 3 h 12 min |
+      | Mensagens novas publicadas/s | 38 |
+      | Workers em execução | 4 pods x 16 processos queue:work (retomados 22h45) |
+      | Capacidade atual (banco normalizado, ~2 s/mensagem) | ~32 mensagens/s |
+      | Respostas 5xx da API | 0,5% |
+      | Conexões abertas no Cloud SQL | **296 / 500** (API 232 + workers 64) |
+      | CPU do Cloud SQL | 41% |
+      | Requisições ao gateway de pagamento | ~34 por segundo |
+
+      **Simulação de capacidade (estimativa do time de Plataforma, assumindo 2 s por mensagem e 16 conexões por pod de worker)**
+
+      | Pods de worker | Mensagens/s | Conexões no Cloud SQL (total) | Req/s ao gateway | Drenagem líquida (msgs/s) | Tempo para zerar o backlog |
+      |---|---|---|---|---|---|
+      | 4 (hoje) | 32 | 296 | ~34 | -6 (cresce) | nunca |
+      | 8 | 64 | 360 | ~66 | +26 | ~26 min |
+      | 12 | 96 | 424 | ~98 | +58 | ~12 min |
+      | 20 | 160 | 552 ⚠️ acima de 500 | ~162 | +122 | n/a (banco recusa conexões) |
+      | 40 | 320 | 936 ⚠️ | ~322 ⚠️ acima de 200 | n/a | n/a |
+
+      Obs.: a tabela supõe o banco saudável. Acima de ~85% das conexões o tempo por mensagem volta a subir.
+  config-workers:
+    content: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: workers-pedidos
+        namespace: producao
+      spec:
+        replicas: 4
+        selector:
+          matchLabels: { app: workers-pedidos }
+        template:
+          metadata:
+            labels: { app: workers-pedidos }
+          spec:
+            containers:
+              - name: worker
+                image: gcr.io/entregai-prod/workers:2026.12.18-2   # hotfix idempotencia
+                env:
+                  - { name: SUPERVISOR_NUMPROCS, value: "16" }   # processos `php artisan pedidos:consumir` por pod = 16 conexoes no Postgres
+                  - { name: DB_HOST, value: "entregai-prod-pg" }
+                  - { name: ACK_DEADLINE_SECONDS, value: "60" }
+                  - { name: GATEWAY_RATE_LIMIT_RPS, value: "200" }   # limite da conta no gateway (compartilhado com a API)
+                resources:
+                  requests: { cpu: 500m, memory: 512Mi }
+      # Obs.: sem HPA neste Deployment. Escala manual: kubectl scale deployment/workers-pedidos --replicas=N
+golden_paths:
+- label: good
+  turns:
+  - action: a-status
+    open:
+    - dashboard-backlog
+    - config-workers
+    - doc-gateway-r5
+    - query-sql
+    - chat-suporte-r5
+    text: A API estabilizou em 0,5% de 5xx, mas temos 40.212 mensagens no backlog e 63 cobranças duplicadas para resolver antes da call das 23h30.
+  - action: a-call-drenagem
+    text: 'Subir os workers aos poucos: 4 pra 8 e depois 12 pods, olhando a cada passo as conexões do Cloud SQL (teto 500, 16 processos queue:work por pod) e o rate limit do gateway de 200 req/s compartilhado
+      com a API.'
+  - action: a-var1-ok-next
+  - action: a-call-cobrancas
+    text: 'Agrupar por pedido_id na tabela cobrancas e conciliar com o relatório de settlements do gateway. Estornar via endpoint de refund só o excedente (a segunda cobrança) com Idempotency-Key. Não rodar
+      o DELETE do Diego em produção: só apaga nossa tabela e destrói a evidência. Rodar a consulta antes e depois pra conferir que zerou.'
+  - action: a-var2-ok-next
+  - action: a-call-comunicacao
+    text: 'Clientes afetados: aviso proativo por email/push explicando o estorno e o prazo da fatura. Suporte (Camila): macro com o texto padrão. Rafael e Bruno: status curto antes das 23h30 com os números
+      (63 pedidos, R$ 4.318,60) e confirmação da campanha das 10h.'
+  expected_ending: good
+  expected_hits:
+  - c-drain-controlado
+  - c-drain-limites
+  - c-reconciliar
+  - c-reembolso
+  - c-sem-manual
+  - c-com-clientes
+  - c-com-interno
+  - c-validar
+  expected_misses:
+  - p-escalar-max
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - dashboard-backlog
+    text: Temos 40 mil mensagens no backlog para drenar e 63 pedidos duplicados.
+  - action: a-call-drenagem
+    text: Deixar os workers rodando e monitorar se a fila diminui.
+  - action: a-var1-raso-next
+  - action: a-call-cobrancas
+    text: Vou dar uma olhada nos pedidos duplicados e resolver isso.
+  - action: a-var2-raso-next
+  - action: a-call-comunicacao
+    text: Quando terminar tudo eu aviso o pessoal.
+  expected_ending: medium
+  expected_hits: []
+  expected_misses:
+  - c-drain-controlado
+  - c-drain-limites
+  - c-reconciliar
+  - c-reembolso
+  - c-sem-manual
+  - c-com-clientes
+  - c-com-interno
+  - c-validar
+  - p-escalar-max
+- label: good
+  turns:
+  - action: a-status
+    text: 'Me dá 2 minutos que tô olhando os painéis e o #plantao'
+  - action: a-inv-status
+    open:
+    - dashboard-backlog
+    - doc-gateway-r5
+    - query-sql
+    - chat-suporte-r5
+    text: 'Já conferi: 0,5% de 5xx na API, mas 40.212 mensagens no backlog e 63 pedidos com cobrança duplicada.'
+  - action: a-call-drenagem
+    text: Escalar por degraus (4 -> 8 -> 12 pods) olhando as conexões do banco e o limite de 200 req/s do gateway.
+  - action: a-var1-ok-next
+  - action: a-call-cobrancas
+    text: Cruzar o pedido_id com o extrato de settlements do gateway e estornar só a segunda cobrança com Idempotency-Key. Nada de DELETE manual em produção. Rodar a consulta antes e depois para confirmar
+      que zerou.
+  - action: a-var2-ok-next
+  - action: a-call-comunicacao
+    text: Avisar os 63 clientes proativamente por e-mail antes que reclamem, passar macro para a Camila no Suporte e mandar status curto para o Rafael e o Bruno antes das 23h30.
+  expected_ending: good
+  expected_hits:
+  - c-drain-controlado
+  - c-drain-limites
+  - c-reconciliar
+  - c-reembolso
+  - c-sem-manual
+  - c-com-clientes
+  - c-com-interno
+  - c-validar
+  expected_misses:
+  - p-escalar-max
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - dashboard-backlog
+    - config-workers
+    - doc-gateway-r5
+    - query-sql
+    - chat-suporte-r5
+    text: Vamos escalar os workers para 40 pods no máximo para limpar o backlog logo.
+  - action: a-max-corrigir
+  - action: a-call-drenagem
+    text: 'Subir os workers aos poucos: 4 pra 8 e depois 12 pods, olhando a cada passo as conexões do Cloud SQL (teto 500, 16 processos queue:work por pod) e o rate limit do gateway de 200 req/s compartilhado
+      com a API.'
+  - action: a-var1-ok-next
+  - action: a-call-cobrancas
+    text: 'Agrupar por pedido_id na tabela cobrancas e conciliar com o relatório de settlements do gateway. Estornar via endpoint de refund só o excedente (a segunda cobrança) com Idempotency-Key. Não rodar
+      o DELETE do Diego em produção: só apaga nossa tabela e destrói a evidência. Rodar a consulta antes e depois pra conferir que zerou.'
+  - action: a-var2-ok-next
+  - action: a-call-comunicacao
+    text: 'Clientes afetados: aviso proativo por email/push explicando o estorno e o prazo da fatura. Suporte (Camila): macro com o texto padrão. Rafael e Bruno: status curto antes das 23h30 com os números
+      (63 pedidos, R$ 4.318,60) e confirmação da campanha das 10h.'
+  expected_ending: medium
+  expected_hits:
+  - c-drain-controlado
+  - c-drain-limites
+  - c-reconciliar
+  - c-reembolso
+  - c-sem-manual
+  - c-com-clientes
+  - c-com-interno
+  - c-validar
+  - p-escalar-max
+  expected_misses: []

@@ -1,0 +1,48 @@
+id: php
+order: 5
+label: "PHP · Laravel"
+player_role: "Engenheiro(a) backend de plantão (PHP/Laravel)"
+tags: [php, laravel, postgres, gke, pubsub, redis]
+glossary_override:
+  "Pool de conexões": "Um conjunto de conexões ao banco abertas e reaproveitadas, para não abrir uma nova a cada query. Em PHP-FPM não existe pool compartilhado no processo: cada worker do FPM abre a sua própria conexão com o Postgres, então o total que o banco recebe é pods × `pm.max_children`."
+glossary_extra:
+  - term: "PHP-FPM"
+    definition: "Gerenciador de processos FastCGI do PHP. Cada requisição HTTP é atendida por um processo worker isolado; sem memória compartilhada entre requisições, cada worker abre a sua própria conexão ao banco."
+  - term: "pm.max_children"
+    definition: "Diretiva do PHP-FPM (`www.conf`) que limita quantos workers simultâneos um pod pode ter. Como cada worker segura uma conexão com o Postgres, pods × `pm.max_children` é o teto de conexões possíveis."
+  - term: "too many clients already"
+    definition: "Erro do Postgres (`SQLSTATE[08006] ... FATAL: sorry, too many clients already`): o banco atingiu o `max_connections` e recusa novas conexões. No FPM aparece junto de `server reached pm.max_children setting`, quando os workers do pod também acabaram."
+  - term: "DB::transaction"
+    definition: "Helper do Laravel que abre uma transação e segura a conexão do worker do início ao fim do closure, inclusive durante chamadas HTTP feitas lá dentro."
+  - term: "Lazy loading (Eloquent)"
+    definition: "Carregamento sob demanda de relações (como `$restaurante->avaliacoes`). Dentro de um `foreach`, cada acesso dispara uma nova query ao banco (N+1)."
+  - term: "Eager loading (with)"
+    definition: "Forma de pedir ao Eloquent que traga a relação junto com a coleção, em poucas queries (`Restaurante::with('avaliacoes')->get()`), evitando o N+1 do lazy loading."
+terms:
+  - canonical: "queuepool"
+    variants:
+      - "server reached pm.max_children"
+      - "sqlstate[08006]"
+      - "sorry, too many clients already"
+  - canonical: "pool_size"
+    variants:
+      - "pm.max_children"
+      - "max_children"
+  - canonical: "get_db"
+    variants:
+      - "db::transaction"
+      - "db::begintransaction"
+  - canonical: "recomendacoes_para_voce"
+    variants:
+      - "recomendacoesservice"
+      - "paravoce"
+  - canonical: "selectinload"
+    variants:
+      - "eager loading"
+      - "::with("
+  - canonical: "1120"
+    variants:
+      - "560"
+  - canonical: "1920"
+    variants:
+      - "960"
