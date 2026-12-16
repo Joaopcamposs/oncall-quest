@@ -31,3 +31,11 @@ Cada imagem mostra, em ordem: início, caso, artefato, respostas, resultado e re
 ## Desktop, 1440x900
 
 ![Desktop](desktop-1440x900.webp)
+
+## Rodada em turnos com cronômetro (mocks MSW)
+
+Capturas da tela em turnos (`mode: graph`) com o interruptor "Jogar com cronômetro" ativado e a contagem regressiva rodando, sem rolagem horizontal em desktop (`1440x900`) e celular (`390x844`).
+
+![Turnos no desktop, 1440x900](turnos-desktop-1440x900.png)
+
+![Turnos no celular, 390x844](turnos-celular-390x844.png)
