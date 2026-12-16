@@ -1218,32 +1218,27 @@ rubric:
         - 'indicio'
         - 'ainda nao'
         - 'ainda estou'
-        - 'estou confirmando'
-        - 'estou investigando'
-        - 'estou validando'
-        - 'investigando'
+        - '/(?:^|[.;!?])(?:(?!\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)[^.;!?]){0,250}?(?:(?<=^)|(?<=[.;!?:,])|\bmas\b|\bporem\b)\s*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,120}?\b(?:(?:to|estou|ainda) )?(?:confirmando|investigando|verificando|validando|checando|olhando|analisando)\b(?![^.;!?]{0,200}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)/'
         - 'em investigacao'
         - 'nao tenho certeza'
         - 'nao tenho 100'
         - 'sem certeza'
         - 'nao sei ainda'
         - 'nao confirm'
-        - 'a confirmar'
+        - '/(?:^|[.;!?])(?:(?!\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)[^.;!?]){0,250}?\ba confirmar\b(?![^.;!?]{0,200}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)/'
         - 'por enquanto'
         - 'a principio'
         - 'preliminar'
         - 'ainda to'
-        - 'ainda vou'
+        - '/(?:^|[.;!?])(?:(?!\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)[^.;!?]){0,250}?\bainda vou\b(?![^.;!?]{0,200}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)/'
         - 'ainda preciso'
-        - 'ainda validando'
-        - 'ainda investigando'
         - '/\bpista\b/'
         - 'pode ser'
         - 'talvez'
         - 'acho que'
         - 'creio'
         - 'tudo indica'
-        - '/\bpreciso (?:validar|confirmar|checar|verificar)/'
+        - '/(?:^|[.;!?])(?:(?!\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)[^.;!?]){0,250}?(?:(?<=^)|(?<=[.;!?:,])|\bmas\b|\bporem\b)\s*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\bpreciso (?:validar|confirmar|checar|verificar)\b(?![^.;!?]{0,200}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)/'
         - '/\bfalta (?:validar|confirmar)/'
         - '/\bnao (?:validei|confirmei|tenho como afirmar|posso afirmar)/'
       - - '/\b\d+ ?(?:min|minutos?|h|horas?)\b/'
@@ -1361,3 +1356,24 @@ golden_paths:
     expected_ending: medium
     expected_hits: []
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-maxconn, p-certeza]
+  - label: good
+    # fala coloquial no status
+    turns:
+      - action: a-status
+        text: "Tô olhando, te passo mais em 10 min"
+      - action: a-ev-sentry
+      - action: a-ev-voltar
+        open: [stacktrace-sentry, code-home]
+      - action: a-status
+        text: "O pool de conexões esgotou; tô confirmando a causa e te dou um novo status em 10 minutos"
+      - action: a-call-mudou
+        text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
+      - action: a-var1-ok-next
+      - action: a-call-escala
+        text: "Porque 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-var2-ok-next
+      - action: a-call-agora
+        text: "Desligar a feature flag home_pra_voce e congelar o HPA."
+    expected_ending: good
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
