@@ -56,6 +56,26 @@ describe("fluxo do jogo", () => {
     expect(await screen.findByRole("heading", { name: "Estancar o sangramento" })).toBeInTheDocument();
   });
 
+  it("mostra o resultado do topo e só sai dele quando a próxima rodada está pronta", async () => {
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await screen.findByRole("heading", { name: "Triagem" });
+    for (const ta of screen.getAllByRole("textbox")) await userEvent.type(ta, "pool");
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Enviar respostas" }));
+    const next = await screen.findByRole("button", { name: "Próxima rodada" });
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.get("/api/sessions/:sid", async () => { await gate; }, { once: true }));
+    await userEvent.click(next);
+    expect(screen.getByRole("heading", { name: "Critérios" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Triagem" })).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("heading", { name: "Estancar o sangramento" })).toBeInTheDocument();
+  });
+
   it("abre o glossário e filtra por busca", async () => {
     renderApp("/");
     await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));

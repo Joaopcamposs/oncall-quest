@@ -1,4 +1,5 @@
 // Resultado de uma rodada: nota, critérios, explicação e gancho da próxima.
+import { useEffect } from "react";
 import type { CriterionResult, Grade, RoundResult } from "../types";
 import { InlineMarkdown, Markdown } from "./Markdown";
 import { Button } from "./Feedback";
@@ -41,6 +42,8 @@ function CriterionRow({ c }: { c: CriterionResult }) {
 
 /** Tela de resultado; `onNext` avança para a próxima rodada ou o resumo. */
 export function ResultView({ result, onNext, nextLabel }: { result: RoundResult; onNext: () => void; nextLabel?: string }) {
+  // O resultado entra no lugar do formulário, com a página já rolada: volta ao topo para mostrar a nota.
+  useEffect(() => window.scrollTo(0, 0), []);
   const scored = result.criteria.filter((c) => c.kind !== "penalty");
   const suffered = result.criteria.filter((c) => c.kind === "penalty" && c.hit);
   const avoided = result.criteria.filter((c) => c.kind === "penalty" && !c.hit);

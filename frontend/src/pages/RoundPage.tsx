@@ -41,10 +41,11 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
       <ResultView
         result={result}
         onNext={async () => {
-          const done = !result.next_round_id;
-          setResult(null);
+          // Só sai do resultado com a sessão recarregada; antes disso a rodada já respondida reapareceria.
           await qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          if (done) navigate("/summary");
+          setNotice(null);
+          if (result.next_round_id) setResult(null);
+          else navigate("/summary");
         }}
       />
     );
