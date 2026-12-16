@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from oncall.schemas import ErrorResponse, FieldError
 from oncall.services.game import (
+    ActionNotAvailableError,
     ArtifactNotFoundError,
     InvalidAnswerError,
     RoundAlreadyAnsweredError,
@@ -14,6 +15,8 @@ from oncall.services.game import (
     RoundNotFoundError,
     ScenarioNotFoundError,
     SessionNotFoundError,
+    TurnLimitError,
+    WrongRoundModeError,
 )
 
 
@@ -67,12 +70,35 @@ def register_error_handlers(app: FastAPI) -> None:
         """Segunda submissão da mesma rodada."""
         return error_response(409, "Rodada já respondida.")
 
+    @app.exception_handler(WrongRoundModeError)
+    async def wrong_round_mode(_: Request, exc: WrongRoundModeError) -> JSONResponse:
+        """Rota incompatível com o modo (`linear` ou `graph`) da rodada."""
+        return error_response(409, "Operação incompatível com o modo da rodada.")
+
     @app.exception_handler(InvalidAnswerError)
     async def invalid_answer(_: Request, exc: InvalidAnswerError) -> JSONResponse:
         """Resposta que o cenário não aceita; aponta a pergunta, sem repetir o texto enviado."""
         body = ErrorResponse(
             error="Requisição inválida.",
             details=[FieldError(field=f"body.answers.{exc.question_id}", message=exc.message)],
+        )
+        return JSONResponse(status_code=422, content=body.model_dump())
+
+    @app.exception_handler(ActionNotAvailableError)
+    async def action_not_available(_: Request, exc: ActionNotAvailableError) -> JSONResponse:
+        """Ação ou texto inválido no turno; nunca devolve o texto enviado."""
+        body = ErrorResponse(
+            error="Requisição inválida.",
+            details=[FieldError(field=exc.field, message=exc.message)],
+        )
+        return JSONResponse(status_code=422, content=body.model_dump())
+
+    @app.exception_handler(TurnLimitError)
+    async def turn_limit(_: Request, exc: TurnLimitError) -> JSONResponse:
+        """Limite de turnos por rodada atingido."""
+        body = ErrorResponse(
+            error="Limite de turnos excedido.",
+            details=[FieldError(field="body", message="Limite de 200 turnos por rodada excedido.")],
         )
         return JSONResponse(status_code=422, content=body.model_dump())
 

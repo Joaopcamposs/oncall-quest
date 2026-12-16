@@ -1,19 +1,22 @@
 """Contratos da API (corpos de requisição e resposta); o formato vem de docs/CONTRACT.md."""
 
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from oncall.domain.scenario import (
+    ActionKind,
     Artifact,
     ArtifactType,
     Character,
     CriterionKind,
     Difficulty,
+    Ending,
     GlossaryItem,
     Question,
     Round,
+    RoundMode,
     Scenario,
 )
 
@@ -50,8 +53,11 @@ class ErrorResponse(BaseModel):
 ERROR_DESCRIPTIONS: dict[int, str] = {
     403: "Rodada ainda não liberada.",
     404: "Cenário, sessão, rodada, artefato ou rota inexistente.",
-    409: "Rodada já respondida.",
-    422: "Corpo inválido, pergunta desconhecida ou resposta acima de `max_chars`.",
+    409: "Rodada já respondida ou operação incompatível com o modo da rodada.",
+    422: (
+        "Corpo inválido, pergunta ou ação desconhecida, resposta acima de `max_chars` "
+        "ou limite de turnos excedido."
+    ),
 }
 
 
@@ -82,6 +88,7 @@ class RoundResult(BaseModel):
     score: float
     max: float
     grade: Grade
+    ending: Ending | None = None
     criteria: list[CriterionResult]
     explanation: str
     next_narrative: str | None = None
@@ -193,22 +200,71 @@ class PublicRound(BaseModel):
     order: int
     title: str
     clock: str
+    mode: RoundMode
     narrative: str
     artifacts: list[PublicArtifact]
     questions: list[PublicQuestion]
 
     @classmethod
-    def from_round(cls, round: Round) -> PublicRound:
+    def from_round(cls, round: Round, revealed_artifacts: set[str] | None = None) -> PublicRound:
         """Monta a visão pública; é aqui que o gabarito deixa de existir para a API."""
+        artifacts = (
+            [a for a in round.artifacts if a.id in revealed_artifacts]
+            if round.mode == RoundMode.GRAPH and revealed_artifacts is not None
+            else round.artifacts
+        )
+        questions = [] if round.mode == RoundMode.GRAPH else round.questions
         return cls(
             id=round.id,
             order=round.order,
             title=round.title,
             clock=round.clock,
+            mode=round.mode,
             narrative=round.narrative,
-            artifacts=[PublicArtifact.from_artifact(a) for a in round.artifacts],
-            questions=[PublicQuestion.from_question(q) for q in round.questions],
+            artifacts=[PublicArtifact.from_artifact(a) for a in artifacts],
+            questions=[PublicQuestion.from_question(q) for q in questions],
         )
+
+
+class TranscriptEntry(BaseModel):
+    """Uma entrada na conversa de uma rodada em turnos."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    seq: int
+    kind: Literal["message", "player", "action"]
+    sender: str = Field(alias="from")
+    text: str
+
+
+class PublicAction(BaseModel):
+    """Ação disponível para o jogador no nó atual, sem rotas nem condições internas."""
+
+    id: str
+    kind: ActionKind
+    label: str
+    prompt: str | None = None
+    max_chars: int | None = None
+    timer_seconds: int | None = None
+    timer_nudge: str | None = None
+
+
+class TurnState(BaseModel):
+    """Estado atual reconstruído de uma rodada em grafo."""
+
+    node_id: str
+    clock: str
+    transcript: list[TranscriptEntry]
+    artifacts: list[PublicArtifact]
+    actions: list[PublicAction]
+    result: RoundResult | None = None
+
+
+class TurnRequest(BaseModel):
+    """Corpo para executar um turno numa rodada em grafo."""
+
+    action_id: str
+    text: str | None = None
 
 
 class CreateSession(BaseModel):

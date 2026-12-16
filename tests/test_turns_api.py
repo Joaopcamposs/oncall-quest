@@ -1,0 +1,218 @@
+"""Fluxo HTTP da rodada em turnos (grafo): estado, ações, vazamento, limites e erros."""
+
+from fastapi.testclient import TestClient
+
+
+def start_graph(client: TestClient) -> str:
+    """Abre uma partida no cenário `graph` e devolve o id da sessão."""
+    r = client.post("/api/sessions", json={"scenario_id": "graph"})
+    assert r.status_code == 201
+    return r.json()["session_id"]
+
+
+def collect_keys(payload: object) -> set[str]:
+    """Extrai todas as chaves de objetos JSON aninhados."""
+    if isinstance(payload, dict):
+        keys = set(payload.keys())
+        for value in payload.values():
+            keys |= collect_keys(value)
+        return keys
+    if isinstance(payload, list):
+        keys: set[str] = set()
+        for item in payload:
+            keys |= collect_keys(item)
+        return keys
+    return set()
+
+
+def test_turn_initial_state(client: TestClient):
+    sid = start_graph(client)
+    rnd = client.get(f"/api/sessions/{sid}/rounds/r01")
+    assert rnd.status_code == 200
+    rnd_body = rnd.json()
+    assert rnd_body["mode"] == "graph"
+    assert rnd_body["questions"] == []
+    assert [a["id"] for a in rnd_body["artifacts"]] == ["g-dash"]
+
+    r = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["node_id"] == "n-start"
+    assert body["clock"] == "21h07"
+    assert body["result"] is None
+    assert [a["id"] for a in body["artifacts"]] == ["g-dash"]
+    assert [a["id"] for a in body["actions"]] == ["a-sentry", "a-logs", "a-wait", "a-status"]
+    assert [entry["kind"] for entry in body["transcript"]] == ["message", "message"]
+    assert body["transcript"][0]["from"] == "pagerduty"
+    wait_action = next(a for a in body["actions"] if a["id"] == "a-wait")
+    assert wait_action["timer_seconds"] == 120
+    assert wait_action["timer_nudge"] == "Passaram 2 minutos, alguma novidade?"
+
+
+def test_turn_state_never_leaks(client: TestClient):
+    sid = start_graph(client)
+    r = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    assert r.status_code == 200
+    keys = collect_keys(r.json())
+    assert keys.isdisjoint({"routes", "rubric", "red_herring", "ending", "goto"})
+    for hidden_node in ("n-wait", "n-cobra", "n-call", "n-maxconn", "n-end-good"):
+        assert hidden_node not in r.text
+    for hidden_artifact in ("g-stack", "g-code", "g-noise"):
+        assert hidden_artifact not in r.text
+
+
+def test_reply_too_long_422(client: TestClient):
+    sid = start_graph(client)
+    secret = "segredo" * 40
+    r = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": secret},
+    )
+    assert r.status_code == 422
+    assert r.json()["details"][0]["field"] == "body.text"
+    assert secret not in r.text
+
+
+def test_reply_without_text_422(client: TestClient):
+    sid = start_graph(client)
+    r = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status"},
+    )
+    assert r.status_code == 422
+    assert r.json()["details"][0]["field"] == "body.text"
+
+
+def test_unknown_action_422(client: TestClient):
+    sid = start_graph(client)
+    r = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-nao-existe"},
+    )
+    assert r.status_code == 422
+    assert r.json()["details"][0]["field"] == "body.action_id"
+
+
+def test_action_not_available_422(client: TestClient):
+    sid = start_graph(client)
+    # a-revert exige g-code aberto; sem abrir g-code, não está disponível.
+    r = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-revert"},
+    )
+    assert r.status_code == 422
+    assert r.json()["details"][0]["field"] == "body.action_id"
+
+
+def test_turn_state_survives_reload(client: TestClient):
+    sid = start_graph(client)
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-wait"})
+    first = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    second = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    assert first.status_code == 200 and second.status_code == 200
+    assert first.json() == second.json()
+    assert first.json()["node_id"] == "n-wait"
+    assert [a["id"] for a in first.json()["artifacts"]] == ["g-dash", "g-stack", "g-code"]
+
+
+def test_revisit_shows_revisit_messages_only(client: TestClient):
+    sid = start_graph(client)
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-wait"})
+    revisit = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-back-wait"}
+    ).json()
+    assert revisit["node_id"] == "n-start"
+    texts = [entry["text"] for entry in revisit["transcript"]]
+    assert texts.count("5xx na API") == 1
+    assert texts.count("O que está acontecendo?") == 1
+    assert texts[-1] == "E aí, já descobriu?"
+    assert revisit["transcript"][-2]["kind"] == "player"
+    assert revisit["transcript"][-2]["text"] == "Vou checar os dados."
+
+
+def test_turns_isolated_between_sessions(client: TestClient):
+    a = start_graph(client)
+    b = start_graph(client)
+    client.post(f"/api/sessions/{a}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    client.post(f"/api/sessions/{a}/rounds/r01/turns", json={"action_id": "a-wait"})
+    state_b = client.get(f"/api/sessions/{b}/rounds/r01/turn").json()
+    assert state_b["node_id"] == "n-start"
+    assert [a["id"] for a in state_b["artifacts"]] == ["g-dash"]
+
+
+def test_open_unrevealed_artifact_404(client: TestClient):
+    sid = start_graph(client)
+    # g-dash já foi revelado no nó inicial; g-stack ainda não foi revelado.
+    assert client.post(f"/api/sessions/{sid}/artifacts/g-dash/open").status_code == 204
+    r = client.post(f"/api/sessions/{sid}/artifacts/g-stack/open")
+    assert r.status_code == 404
+    assert r.json() == {"error": "Artefato não encontrado."}
+
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    assert client.post(f"/api/sessions/{sid}/artifacts/g-stack/open").status_code == 204
+
+
+def test_answers_on_graph_round_409(client: TestClient):
+    sid = start_graph(client)
+    r = client.post(f"/api/sessions/{sid}/rounds/r01/answers", json={"answers": {}})
+    assert r.status_code == 409
+
+
+def test_turn_on_linear_round_409(client: TestClient):
+    sid = client.post("/api/sessions", json={"scenario_id": "mini"}).json()["session_id"]
+    assert client.get(f"/api/sessions/{sid}/rounds/r01/turn").status_code == 409
+    assert (
+        client.post(
+            f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"}
+        ).status_code
+        == 409
+    )
+
+
+def test_turn_limit_422(client: TestClient):
+    sid = start_graph(client)
+    for _ in range(200):
+        ok = client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+        assert ok.status_code == 200
+    over = client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    assert over.status_code == 422
+
+
+def test_ending_returns_result_and_unlocks_next_round(client: TestClient):
+    sid = start_graph(client)
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    client.post(f"/api/sessions/{sid}/artifacts/g-stack/open")
+    client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "O pool está esgotado."},
+    )
+    end_res = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-plan", "text": "Vamos reverter a feature."},
+    )
+    assert end_res.status_code == 200
+    body = end_res.json()
+    assert body["node_id"] == "n-end-good"
+    assert body["actions"] == []
+    assert body["result"] is not None
+    assert body["result"]["ending"] == "good"
+    assert body["result"]["next_round_id"] == "r02"
+    assert body["result"]["score"] == 8
+
+    session_state = client.get(f"/api/sessions/{sid}").json()
+    assert session_state["completed_round_ids"] == ["r01"]
+    assert session_state["current_round_id"] == "r02"
+
+
+def test_turn_after_ending_409(client: TestClient):
+    sid = start_graph(client)
+    client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "Vou aumentar max_connections"},
+    )
+    again = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-sentry"},
+    )
+    assert again.status_code == 409

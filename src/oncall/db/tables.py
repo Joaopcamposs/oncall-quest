@@ -1,4 +1,4 @@
-"""Tabelas do SQLModel: três tabelas, usadas direto pelo serviço (sem camada de repositório)."""
+"""Tabelas do SQLModel: quatro tabelas, usadas direto pelo serviço (sem camada de repositório)."""
 
 from datetime import UTC, datetime
 
@@ -37,3 +37,16 @@ class StoredRoundResult(SQLModel, table=True):
     answers_json: str
     result_json: str
     submitted_at: datetime = Field(default_factory=utc_now)
+
+
+class TurnLog(SQLModel, table=True):
+    """Registro append-only de cada turno numa rodada em grafo; reconstrói o estado."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    round_id: str = Field(primary_key=True)
+    seq: int = Field(primary_key=True)
+    node_from: str
+    action_id: str
+    text: str | None = None
+    node_to: str
+    created_at: datetime = Field(default_factory=utc_now)

@@ -4,15 +4,30 @@ Os métodos levantam exceções próprias; quem as traduz em HTTP é `oncall.err
 """
 
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from oncall.db.database import Database
-from oncall.db.tables import GameSession, OpenedArtifact, StoredRoundResult
-from oncall.domain.scenario import Round, Scenario
-from oncall.schemas import AnswersBody, RoundResult, SessionCreated, SessionState, Summary
+from oncall.db.tables import GameSession, OpenedArtifact, StoredRoundResult, TurnLog
+from oncall.domain.scenario import Action, ActionKind, Node, Round, RoundMode, Scenario
+from oncall.schemas import (
+    AnswersBody,
+    PublicAction,
+    PublicArtifact,
+    PublicRound,
+    RoundResult,
+    SessionCreated,
+    SessionState,
+    Summary,
+    TranscriptEntry,
+    TurnState,
+)
+from oncall.services.graph import available_actions, next_node_id
 from oncall.services.scorer import RubricScorer, grade_for
+
+MAX_TURNS_PER_ROUND = 200
 
 
 class ScenarioNotFoundError(Exception):
@@ -47,6 +62,36 @@ class InvalidAnswerError(Exception):
         super().__init__(message)
         self.question_id = question_id
         self.message = message
+
+
+class ActionNotAvailableError(Exception):
+    """Ação ou texto inválido para o turno atual no grafo."""
+
+    def __init__(self, field: str, message: str) -> None:
+        """Guarda o campo e o motivo, sem repetir o texto enviado."""
+        super().__init__(message)
+        self.field = field
+        self.message = message
+
+
+class WrongRoundModeError(Exception):
+    """Operação incompatível com o modo (`linear` ou `graph`) da rodada."""
+
+
+class TurnLimitError(Exception):
+    """Número máximo de turnos na rodada excedido."""
+
+
+@dataclass
+class _GraphProgress:
+    """Estado interno reconstruído do `TurnLog` de uma rodada em grafo."""
+
+    current_node: Node
+    clock: str
+    visited: set[str]
+    revealed: set[str]
+    transcript: list[TranscriptEntry]
+    replies: list[tuple[str, str]]
 
 
 class GameService:
@@ -101,6 +146,18 @@ class GameService:
             results = self._results(db, session_id)
         return self._accessible_round(scenario, set(results), round_id)
 
+    def get_public_round(self, session_id: str, round_id: str) -> PublicRound:
+        """Visão pública da rodada; em grafo, filtra apenas os artefatos já revelados."""
+        with self._database.session() as db:
+            scenario = self._scenario_of(db, session_id)
+            results = self._results(db, session_id)
+            round = self._accessible_round(scenario, set(results), round_id)
+            if round.mode != RoundMode.GRAPH:
+                return PublicRound.from_round(round)
+            logs = self._turn_logs(db, session_id, round_id)
+        progress = self._reconstruct_graph(round, logs)
+        return PublicRound.from_round(round, progress.revealed)
+
     def open_artifact(self, session_id: str, artifact_id: str) -> None:
         """Registra que o jogador abriu o artefato; abrir de novo não muda nada."""
         with self._database.session() as db:
@@ -112,6 +169,11 @@ class GameService:
             if owner is None:
                 raise ArtifactNotFoundError(artifact_id)
             self._accessible_round(scenario, set(self._results(db, session_id)), owner.id)
+            if owner.mode == RoundMode.GRAPH:
+                logs = self._turn_logs(db, session_id, owner.id)
+                progress = self._reconstruct_graph(owner, logs)
+                if artifact_id not in progress.revealed:
+                    raise ArtifactNotFoundError(artifact_id)
             if db.get(OpenedArtifact, (session_id, artifact_id)) is None:
                 db.add(OpenedArtifact(session_id=session_id, artifact_id=artifact_id))
                 try:
@@ -124,26 +186,21 @@ class GameService:
     def submit_answers(
         self, session_id: str, round_id: str, answers: dict[str, str]
     ) -> RoundResult:
-        """Corrige e guarda as respostas da rodada. Uma submissão por rodada."""
+        """Corrige e guarda as respostas de uma rodada linear. Uma submissão por rodada."""
         with self._database.session() as db:
             scenario = self._scenario_of(db, session_id)
             done = set(self._results(db, session_id))
             round = self._find_round(scenario, round_id)
+            self._accessible_round(scenario, done, round_id)
+            if round.mode != RoundMode.LINEAR:
+                raise WrongRoundModeError(round_id)
             if round_id in done:
                 raise RoundAlreadyAnsweredError(round_id)
-            self._accessible_round(scenario, done, round_id)
             self._validate_answers(round, answers)
 
-            opened = {
-                row.artifact_id
-                for row in db.exec(
-                    select(OpenedArtifact).where(col(OpenedArtifact.session_id) == session_id)
-                ).all()
-            }
+            opened = self._opened_artifacts(db, session_id)
             result = self._scorer.score(round, answers, opened)
-            index = scenario.rounds.index(round)
-            following = scenario.rounds[index + 1] if index + 1 < len(scenario.rounds) else None
-            result.next_round_id = following.id if following else None
+            result.next_round_id = self._next_round_id(scenario, round)
             db.add(
                 StoredRoundResult(
                     session_id=session_id,
@@ -159,6 +216,95 @@ class GameService:
                 db.rollback()
                 raise RoundAlreadyAnsweredError(round_id) from None
             return result
+
+    def get_turn(self, session_id: str, round_id: str) -> TurnState:
+        """Reconstrói e devolve o estado atual de uma rodada em grafo."""
+        with self._database.session() as db:
+            scenario = self._scenario_of(db, session_id)
+            results = self._results(db, session_id)
+            round = self._accessible_round(scenario, set(results), round_id)
+            if round.mode != RoundMode.GRAPH:
+                raise WrongRoundModeError(round_id)
+            logs = self._turn_logs(db, session_id, round_id)
+            opened = self._opened_artifacts(db, session_id)
+        progress = self._reconstruct_graph(round, logs)
+        return self._build_turn_state(round, progress, opened, results.get(round_id))
+
+    def take_turn(
+        self, session_id: str, round_id: str, action_id: str, text: str | None
+    ) -> TurnState:
+        """Executa um turno no grafo, registra em `TurnLog` e devolve o novo estado."""
+        with self._database.session() as db:
+            scenario = self._scenario_of(db, session_id)
+            results = self._results(db, session_id)
+            round = self._accessible_round(scenario, set(results), round_id)
+            if round.mode != RoundMode.GRAPH:
+                raise WrongRoundModeError(round_id)
+            if round_id in results:
+                raise RoundAlreadyAnsweredError(round_id)
+
+            logs = self._turn_logs(db, session_id, round_id)
+            if len(logs) >= MAX_TURNS_PER_ROUND:
+                raise TurnLimitError(round_id)
+
+            opened = self._opened_artifacts(db, session_id)
+            progress = self._reconstruct_graph(round, logs)
+            avail = {
+                a.id: a for a in available_actions(progress.current_node, opened, progress.visited)
+            }
+            action = avail.get(action_id)
+            if action is None:
+                raise ActionNotAvailableError("body.action_id", "Ação indisponível neste momento.")
+
+            if action.kind == ActionKind.REPLY:
+                if text is None or not text.strip():
+                    raise ActionNotAvailableError(
+                        "body.text", "Resposta obrigatória para esta ação."
+                    )
+                if len(text) > action.max_chars:
+                    raise ActionNotAvailableError(
+                        "body.text", f"Resposta acima de {action.max_chars} caracteres."
+                    )
+
+            target_id = next_node_id(progress.current_node, action, text, opened, progress.visited)
+            log = TurnLog(
+                session_id=session_id,
+                round_id=round_id,
+                seq=len(logs),
+                node_from=progress.current_node.id,
+                action_id=action.id,
+                text=text if action.kind == ActionKind.REPLY else None,
+                node_to=target_id,
+            )
+            db.add(log)
+
+            updated_logs = [*logs, log]
+            updated_progress = self._reconstruct_graph(round, updated_logs)
+            result: RoundResult | None = None
+            if updated_progress.current_node.ending is not None:
+                result = self._scorer.score_graph(
+                    round,
+                    updated_progress.replies,
+                    opened,
+                    updated_progress.visited,
+                    updated_progress.current_node,
+                )
+                result.next_round_id = self._next_round_id(scenario, round)
+                db.add(
+                    StoredRoundResult(
+                        session_id=session_id,
+                        round_id=round_id,
+                        answers_json="{}",
+                        result_json=result.model_dump_json(),
+                    )
+                )
+
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                raise RoundAlreadyAnsweredError(round_id) from None
+            return self._build_turn_state(round, updated_progress, opened, result)
 
     def get_summary(self, session_id: str) -> Summary:
         """Resumo das rodadas concluídas, na ordem do cenário; o máximo soma só elas."""
@@ -224,3 +370,153 @@ class GameService:
                 raise InvalidAnswerError(
                     question_id, f"Resposta acima de {question.max_chars} caracteres."
                 )
+
+    @staticmethod
+    def _opened_artifacts(db: Session, session_id: str) -> set[str]:
+        """Ids dos artefatos já abertos pelo jogador na partida."""
+        return {
+            row.artifact_id
+            for row in db.exec(
+                select(OpenedArtifact).where(col(OpenedArtifact.session_id) == session_id)
+            ).all()
+        }
+
+    @staticmethod
+    def _turn_logs(db: Session, session_id: str, round_id: str) -> list[TurnLog]:
+        """Turnos registrados da rodada, em ordem crescente de `seq`."""
+        return list(
+            db.exec(
+                select(TurnLog)
+                .where(col(TurnLog.session_id) == session_id)
+                .where(col(TurnLog.round_id) == round_id)
+                .order_by(col(TurnLog.seq))
+            ).all()
+        )
+
+    @staticmethod
+    def _next_round_id(scenario: Scenario, round: Round) -> str | None:
+        """Id da rodada seguinte no cenário, ou `None` se for a última."""
+        index = scenario.rounds.index(round)
+        following = scenario.rounds[index + 1] if index + 1 < len(scenario.rounds) else None
+        return following.id if following else None
+
+    @staticmethod
+    def _reconstruct_graph(round: Round, logs: list[TurnLog]) -> _GraphProgress:
+        """Reconstrói nó atual, transcrição, artefatos revelados e falas a partir do `TurnLog`."""
+        node_map = {n.id: n for n in round.nodes}
+        assert round.start is not None
+        current_node = node_map[round.start]
+        clock = current_node.clock if current_node.clock is not None else round.clock
+        visited: set[str] = {current_node.id}
+        revealed: set[str] = set(current_node.reveal)
+        transcript: list[TranscriptEntry] = [
+            TranscriptEntry(seq=idx, kind="message", sender=msg.sender, text=msg.text)
+            for idx, msg in enumerate(current_node.messages)
+        ]
+        replies: list[tuple[str, str]] = []
+
+        for log in logs:
+            node_from = node_map[log.node_from]
+            action = next(a for a in node_from.actions if a.id == log.action_id)
+            revealed.update(action.reveal)
+
+            if action.kind == ActionKind.INVESTIGATE:
+                transcript.append(
+                    TranscriptEntry(
+                        seq=len(transcript),
+                        kind="action",
+                        sender="player",
+                        text=f"Você: {action.label}",
+                    )
+                )
+            elif action.kind == ActionKind.CHOICE:
+                say_text = action.say if action.say is not None else action.label
+                transcript.append(
+                    TranscriptEntry(
+                        seq=len(transcript),
+                        kind="player",
+                        sender="player",
+                        text=say_text,
+                    )
+                )
+                replies.append((action.id, say_text))
+            else:
+                reply_text = log.text or ""
+                transcript.append(
+                    TranscriptEntry(
+                        seq=len(transcript),
+                        kind="player",
+                        sender="player",
+                        text=reply_text,
+                    )
+                )
+                replies.append((action.id, reply_text))
+
+            stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
+            current_node = node_map[log.node_to]
+            if not stayed_in_place:
+                first_visit = current_node.id not in visited
+                visited.add(current_node.id)
+                revealed.update(current_node.reveal)
+                if current_node.clock is not None:
+                    clock = current_node.clock
+                node_msgs = current_node.messages if first_visit else current_node.revisit_messages
+                for msg in node_msgs:
+                    transcript.append(
+                        TranscriptEntry(
+                            seq=len(transcript),
+                            kind="message",
+                            sender=msg.sender,
+                            text=msg.text,
+                        )
+                    )
+
+        return _GraphProgress(
+            current_node=current_node,
+            clock=clock,
+            visited=visited,
+            revealed=revealed,
+            transcript=transcript,
+            replies=replies,
+        )
+
+    @staticmethod
+    def _build_turn_state(
+        round: Round, progress: _GraphProgress, opened: set[str], result: RoundResult | None
+    ) -> TurnState:
+        """Monta o `TurnState` público sem vazar rotas, nós não visitados nem `red_herring`."""
+        node_map = {n.id: n for n in round.nodes}
+        artifacts = [
+            PublicArtifact.from_artifact(a) for a in round.artifacts if a.id in progress.revealed
+        ]
+        if result is not None or progress.current_node.ending is not None:
+            actions: list[PublicAction] = []
+        else:
+            avail = available_actions(progress.current_node, opened, progress.visited)
+            actions = [GameService._to_public_action(a, node_map) for a in avail]
+        return TurnState(
+            node_id=progress.current_node.id,
+            clock=progress.clock,
+            transcript=progress.transcript,
+            artifacts=artifacts,
+            actions=actions,
+            result=result,
+        )
+
+    @staticmethod
+    def _to_public_action(action: Action, node_map: dict[str, Node]) -> PublicAction:
+        """Converte uma ação do cenário para a forma pública entregue ao cliente."""
+        nudge = (
+            node_map[action.goto].timer_nudge
+            if action.timer_seconds is not None and action.goto is not None
+            else None
+        )
+        return PublicAction(
+            id=action.id,
+            kind=action.kind,
+            label=action.label,
+            prompt=action.prompt,
+            max_chars=action.max_chars if action.kind == ActionKind.REPLY else None,
+            timer_seconds=action.timer_seconds,
+            timer_nudge=nudge,
+        )

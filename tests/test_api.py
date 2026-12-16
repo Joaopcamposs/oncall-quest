@@ -42,7 +42,8 @@ def test_cors_only_for_configured_origins(settings):
 
 def test_scenarios(client):
     lst = client.get("/api/scenarios").json()
-    assert lst[0]["id"] == "mini" and lst[0]["rounds_count"] == 2
+    mini = next(s for s in lst if s["id"] == "mini")
+    assert mini["rounds_count"] == 2
     d = client.get("/api/scenarios/mini").json()
     assert [r["id"] for r in d["rounds"]] == ["r01", "r02"]
     assert d["glossary"][0]["term"] == "Pod"
