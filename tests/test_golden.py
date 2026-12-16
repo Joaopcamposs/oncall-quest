@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from app.loader import load_all
-from app.scorer import RubricScorer
+from oncall.services.scenario_loader import ScenarioLoader
+from oncall.services.scorer import RubricScorer
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [ROOT / "scenarios", Path(__file__).parent / "fixtures"]
 
 CASES = [
     pytest.param(sc, rnd, g, id=f"{sc.id}-{rnd.id}-{g.label}")
     for src in SOURCES
-    for sc in load_all(src).values()
+    for sc in ScenarioLoader(src).load_all().values()
     for rnd in sc.rounds
     for g in rnd.golden_answers
 ]
