@@ -50,5 +50,6 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 ## Primeiro deploy no FastAPI Cloud
 
 - **No ar em <https://oncall-quest.fastapicloud.dev>**, com Postgres no Supabase.
-- **404 de asset com `no-store`:** a CDN da plataforma guardava o erro por 4 horas; durante a troca de versão, o jogador ficaria com a página quebrada.
+- **404 de asset com `no-store`:** a CDN da plataforma guardava o erro por 4 horas; durante a troca de versão, o jogador ficaria com a página quebrada. A CDN passou a não guardar, mas ainda reescreve o cabeçalho para o navegador (`max-age=14400`), o que a app não controla: se um asset faltar logo após um deploy, recarregar sem cache resolve.
 - **URL com `postgresql+asyncpg://`** (formato dos outros apps do dono) é aceita: o `Database` troca o driver pelo psycopg. Antes disso a app caía no import.
+- **Deploy sai de onde está a pasta, não da `main`:** um `fastapi deploy` de um worktree antigo publicou código velho. Antes de publicar, `git pull` na `main` e `make deploy`.
