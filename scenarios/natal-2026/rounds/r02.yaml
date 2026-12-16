@@ -246,3 +246,57 @@ golden_answers:
     expected_hits: [p-maxconn]
     expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics]
     opened_artifacts: [chat-comercial]
+  - label: good
+    # curta
+    answers:
+      q1: "Desligo a flag home_pra_voce e congelo o HPA onde está. Depois confiro se o 5xx e as conexões do banco estão caindo."
+      q2: "Sim, mas pela flag: leva uns 30 segundos e não precisa de deploy. O rollback demora uns 10 minutos."
+      q3: "Segurar o disparo. Só libera com 5xx abaixo de 1% por 10 min. Aviso o Bruno antes das 21h45."
+    expected_hits: [c-reverter, c-flag, c-hpa, c-campanha, c-metrics]
+    expected_misses: [c-pool, c-pgbouncer, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, runbook, config-hpa-atual, chat-comercial]
+  - label: good
+    # explicada em linguagem comum
+    answers:
+      q1: "Primeiro eu desligaria a funcionalidade nova pelo botão (a flag), que é o jeito mais rápido e não precisa publicar nada. E pediria para parar de ligar mais servidores automaticamente: cada servidor novo abre mais conexões no banco, que já está quase no limite, então ligar mais só piora. Depois eu olharia se os erros estão caindo."
+      q2: "Eu voltaria a versão só se desligar pelo botão não resolvesse. O botão é mais rápido e tem menos risco, porque não precisa trocar os 19 servidores. Se precisar voltar, esse deploy não mexeu no banco, então é seguro."
+      q3: "Rafael, eu seguraria a campanha até os erros baixarem de 1% e as conexões do banco ficarem abaixo de 300 por uns 10 minutos. Se der certo, libera em lotes menores. Hoje o sistema não aguenta o pico dela."
+    expected_hits: [c-reverter, c-flag, c-hpa, c-campanha, c-metrics]
+    expected_misses: [c-pool, c-pgbouncer, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, runbook, config-hpa-atual, chat-comercial]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: "Kill switch na flag home_pra_voce (propaga em ~30s, sem rolling update). Freeze do HPA (maxReplicas=19) porque o scale-out amplifica o connection exhaustion: não adianta subir mais pods. Reduzir pool_size/max_overflow por worker pra caber no max_connections e, no médio prazo, PgBouncer em transaction mode na frente do Cloud SQL. Depois monitoro 5xx, connections e p99 do /home."
+      q2: "Sim, o rollback é seguro (sem migration), mas a flag é a primeira opção: menor blast radius e MTTR de segundos contra 8-12 min de rollout. Rollback fica como plano B."
+      q3: "Rafael: recomendo hold da campanha. Go/no-go quando 5xx < 1% e conexões < 300 por 10 min. Se liberar, em batches menores."
+    expected_hits: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics]
+    expected_misses: [p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, runbook, config-hpa-atual, config-campanha, chat-comercial]
+  - label: medium
+    # reverte e congela, sem o resto
+    answers:
+      q1: "Faria o rollback do deploy, travaria o autoscaler que está subindo pod demais e reduziria o tamanho do pool de conexões de cada pod. Depois acompanharia os erros e as conexões no painel pra ver se caem."
+      q2: "Concordo, o problema começou com o deploy das 18h40 e voltar a versão é o caminho mais direto."
+      q3: "Eu seguraria a campanha um pouco, até melhorar."
+    expected_hits: [c-reverter, c-hpa, c-pool, c-metrics]
+    expected_misses: [c-flag, c-pgbouncer, c-campanha, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, config-hpa-atual]
+  - label: bad
+    # repete a pergunta
+    answers:
+      q1: "O que faço agora para estancar o problema?"
+      q2: "Concordo em reverter a versão? Por quê?"
+      q3: "O que digo ao Rafael sobre a campanha?"
+    expected_hits: []
+    expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics, p-maxconn]
+    opened_artifacts: [chat-comercial]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Eu não usaria a flag agora. Não vejo motivo para mexer no HPA, mais pods ajudam."
+      q2: "Não concordo em reverter. A gente perde a feature de Natal."
+      q3: "Pode disparar a campanha normal."
+    expected_hits: []
+    expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics, p-maxconn]
+    opened_artifacts: [runbook]

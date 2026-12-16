@@ -322,3 +322,57 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
     opened_artifacts: [chat-suporte]
+  - label: good
+    # curta
+    answers:
+      q1: "O Pub/Sub é at-least-once: o ack deadline é de 10 s e o worker leva 25 s, então ele reentrega a mensagem. E o worker cobra sem checar se o pedido já foi cobrado."
+      q2: "Pausar os workers agora e subir o ack deadline pra 60 s."
+      q3: "Mandar Idempotency-Key com o id do pedido pro gateway e criar unique em cobrancas(pedido_id)."
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-imediato]
+    expected_misses: [c-deadline-dlq, p-ack-antes]
+    opened_artifacts: [log-worker, config-pubsub, code-worker]
+  - label: good
+    # explicada (exemplo do coordenador)
+    answers:
+      q1: "O Pub/Sub não recebeu a confirmação em 10 segundos, achou que o worker morreu e mandou o pedido de novo. Como o processamento leva 25 segundos e o código não confere se o pedido já foi pago, cobrou outra vez."
+      q2: "Paro o consumo da fila até o banco normalizar."
+      q3: "Mandar o id do pedido como chave para o gateway ignorar repetição."
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-imediato]
+    expected_misses: [p-ack-antes]
+    opened_artifacts: [log-worker, config-pubsub, code-worker]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: "At-least-once delivery + ackDeadlineSeconds=10 com processamento de ~25s (DB contention): o lease expira e o broker faz redelivery do msg-8841 (delivery_attempt=2) enquanto a primeira cópia ainda roda. O handler não é idempotent: chama gateway.cobrar antes do ack, sem Idempotency-Key e sem dedup check."
+      q2: "Scale dos workers pra 0 (o backlog fica retido no Pub/Sub) ou bump do ack deadline pra 60s até o Cloud SQL normalizar."
+      q3: "Idempotency-Key = pedido_id no gateway, unique constraint em cobrancas(pedido_id) com ON CONFLICT DO NOTHING, modifyAckDeadline (lease extension) durante o processamento e DLQ com maxDeliveryAttempts."
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
+    expected_misses: [p-ack-antes]
+    opened_artifacts: [log-worker, config-pubsub, code-worker, doc-gateway, dashboard-pubsub-r3]
+  - label: medium
+    # entendeu a reentrega, faltou a idempotencia
+    answers:
+      q1: "O Pub/Sub manda a mensagem de novo quando o worker não confirma a tempo: o prazo de confirmação é 10 segundos e o processamento está levando 25. Aí o worker cobrou as duas cópias."
+      q2: "Pausar os workers até o banco voltar ao normal."
+      q3: "Aumentar o prazo de confirmação da mensagem e colocar uma fila de mensagens mortas."
+    expected_hits: [c-atleast, c-ackdeadline, c-imediato, c-deadline-dlq]
+    expected_misses: [c-naoidemp, c-fix-idemp, p-ack-antes]
+    opened_artifacts: [log-worker, config-pubsub]
+  - label: bad
+    # repete a pergunta (exemplo do coordenador)
+    answers:
+      q1: "Porque houve cobrança duplicada."
+      q2: "Para parar de cobrar em dobro, é preciso parar de cobrar em dobro."
+      q3: "Muda o código para isso nunca mais acontecer."
+    expected_hits: []
+    expected_misses: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
+    opened_artifacts: [chat-suporte]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Não é problema de reentrega do Pub/Sub, e o prazo de confirmação não tem nada a ver. Foi bug do gateway, que cobrou duas vezes sozinho."
+      q2: "Abrir chamado com o gateway e esperar. Não precisa pausar os workers."
+      q3: "Não precisa de idempotência nem de chave única, o código está certo."
+    expected_hits: []
+    expected_misses: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
+    opened_artifacts: [chat-suporte]

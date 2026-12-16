@@ -240,3 +240,57 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
     opened_artifacts: [log-redis-pool-warning]
+  - label: good
+    # curta
+    answers:
+      q1: "A chave do cache agora é por usuário (40 KB cada). A memória encheu e o Redis está apagando o cardápio."
+      q2: "Causa própria, veio do mesmo deploy, e piora o banco."
+      q3: "Chave por cidade de novo, TTL próprio pras recomendações. Alerta de memória e de evicted_keys."
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+    expected_misses: [p-aumentar-redis]
+    opened_artifacts: [dashboard-redis-memoria, code-cache]
+  - label: good
+    # explicada (exemplo do coordenador)
+    answers:
+      q1: "O PR passou a guardar a home de cada usuário separada, 40 KB cada. O Redis encheu e começou a jogar fora o cardápio."
+      q2: "Nem uma nem outra: é um problema à parte que veio no mesmo deploy, e faz o banco sofrer mais."
+      q3: "Voltar a guardar a home por cidade e criar alerta de evictions."
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+    expected_misses: [p-aumentar-redis]
+    opened_artifacts: [dashboard-redis-memoria, code-cache, pr-diff-cache]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: "High cardinality key: home:{user_id} x payload de 40KB x ~100k usuários ativos explodiu o keyspace. Com o maxmemory atingido e a policy allkeys-lru, o Redis faz eviction de chaves quentes como cardapio:*, e o hit ratio cai de 93% pra 61%."
+      q2: "É uma root cause independente, não é downstream do pool. Mas gera cache stampede no Postgres: cada miss vira query, então amplifica o problema do banco (efeito cascata)."
+      q3: "Key por city/segment (baixa cardinalidade), recomendações pre-computadas em batch ou async com TTL próprio, e alertas em used_memory > 80% e evicted_keys > 0."
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+    expected_misses: [p-aumentar-redis]
+    opened_artifacts: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+  - label: medium
+    # viu o despejo, errou o diagnostico
+    answers:
+      q1: "O Redis encheu de memória e começou a apagar chaves do cache, por isso o hit rate caiu."
+      q2: "É uma causa separada do problema do banco, mas acaba piorando porque o cache deixa de segurar as consultas."
+      q3: "Voltar a chave do cache da home pra cidade e deixar as recomendações num cache à parte."
+    expected_hits: [c-evict, c-relation, c-fix]
+    expected_misses: [c-cardinal, c-alertas, p-aumentar-redis]
+    opened_artifacts: [dashboard-redis-memoria, log-redis]
+  - label: bad
+    # repete a pergunta
+    answers:
+      q1: "O hit rate do Redis caiu porque o hit rate caiu."
+      q2: "É causa ou consequência do problema no banco."
+      q3: "Eu corrijo o problema."
+    expected_hits: []
+    expected_misses: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
+    opened_artifacts: [log-redis]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Não é problema de chave por usuário, e o Redis não está despejando nada: a memória está normal."
+      q2: "É só consequência do banco, não tem causa própria."
+      q3: "Não precisa mexer na chave nem criar alerta. Só aumentar o Redis pra 10 GB."
+    expected_hits: [p-aumentar-redis]
+    expected_misses: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+    opened_artifacts: [log-redis]

@@ -280,3 +280,98 @@ golden_answers:
     expected_hits: [p-culpa, p-vago]
     expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
     opened_artifacts: [chat-pos-incidente]
+  - label: good
+    # curta
+    answers:
+      q1: "Post-mortem 18/12. Impacto: 3h18 de degradação na home, pico de 26% de 5xx, 63 pedidos cobrados em dobro (R$ 4,3 mil) e backlog de 40 mil mensagens. Linha do tempo: 18h40 deploy, 21h07 alerta, 21h13 flag desligada, 23h40 backlog zerado. Causa: o PR da home fazia 81 queries por requisição e segurava a conexão até durante a chamada dos banners; 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra 500 do banco. Contribuíram: HPA olhando só CPU, sem alerta de latência, staging pequeno, worker sem idempotência com ack deadline de 10 s e chave de cache por usuário. Sem culpados: o processo deixou passar. Ações: pool por pod calculado a partir do max_connections (Backend, 22/12); PgBouncer (Plataforma, 08/01); idempotency key (Pagamentos, 23/12); alertas de p99 e conexões (SRE, 21/12); teste de carga e canary (Plataforma, 15/01)."
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto]
+  - label: good
+    # explicada em linguagem comum
+    answers:
+      q1: |-
+        # O que aconteceu na sexta (18/12)
+
+        **Resumo.** Das 18h47 até umas 22h, o app ficou lento ou fora do ar para muita gente: no pior momento, 26% das requisições deram erro. Além disso, 63 clientes foram cobrados duas vezes (R$ 4.318,60 no total) e juntaram 40 mil mensagens de pedidos esperando para serem processadas. Tudo foi corrigido ou estornado até a madrugada.
+
+        **Como foi.** Às 18h40 publicamos a novidade "Pra você" na home. Às 18h47 já apareciam erros, mas só fomos alertados às 21h07, mais de duas horas depois. Às 21h13 desligamos a novidade, às 21h25 pausamos os workers, e na madrugada o backlog zerou e os estornos foram conferidos.
+
+        **Por que aconteceu.** A tela inicial passou a fazer uma consulta ao banco para cada restaurante da lista (81 por abertura de tela), e cada requisição ficava segurando a conexão com o banco enquanto esperava o serviço de banners responder. Cada cópia da API tem direito a várias conexões; somando todas as cópias, pedimos 1.120 conexões e o banco só aceita 500. Como as conexões ficaram ocupadas, as requisições passaram a esperar e a dar erro.
+
+        **O que piorou.** O sistema que liga mais cópias da API só olha o uso de CPU da própria API, então ligou mais cópias e cada uma pediu mais conexões ao banco. Não tínhamos alerta de lentidão nem de conexões, e o ambiente de teste era pequeno demais (3 usuários), por isso o problema não apareceu antes. A cobrança em dobro aconteceu porque a fila reenviava a mensagem depois de 10 segundos e o processamento levava 25, e o nosso código de pagamento não impedia cobrar duas vezes o mesmo pedido. O cache da home também passou a guardar uma versão por usuário e encheu o Redis.
+
+        **Ninguém é culpado.** O PR foi revisado e aprovado; o que falhou foi o nosso processo, que não tinha como pegar isso antes de chegar na produção.
+
+        **O que vamos fazer.** Time Backend: calcular o limite de conexões de cada cópia a partir do limite do banco e acabar com as consultas por restaurante, até 22/12. Time de Plataforma: colocar um gerenciador de conexões (PgBouncer) até 08/01 e fazer teste de carga com volume parecido com o real antes de publicar, até 15/01. Time de Pagamentos: mandar uma chave de idempotência em cada cobrança e criar uma fila para mensagens que falham, até 23/12. SRE: alertas de lentidão, de conexões e de memória do cache, até 21/12.
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto, template-postmortem]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: |-
+        ## Postmortem: incidente de 2026-12-18 (SEV1)
+
+        ### Impact
+        Duração de ~3h18 (18:47 a 22:05). Pico de 26% de 5xx na API, p99 de /home em 9,4 s, 63 pedidos com double charge (R$ 4.318,60) e backlog de 40.212 msgs no Pub/Sub.
+
+        ### Timeline
+        - 18:40 rollout da API com a feature "Pra você"
+        - 18:47 first QueuePool error no Sentry
+        - 21:07 critical alert (5xx > 1%)
+        - 21:13 feature flag home_pra_voce off + HPA freeze
+        - 21:25 workers pausados
+        - 23:40 backlog drained; 00:20 refunds reconciliados
+
+        ### Root cause
+        N+1 em /home (81 queries por request, sem index em avaliacoes.restaurante_id) + connection hold time alto, porque a AsyncSession fica aberta durante o HTTP call ao servico_banners. O pool é per-process: 14 pods x 4 workers x (10+10) = 1120 conexões possíveis vs max_connections=500, o que causou pool starvation.
+
+        ### Contributing factors
+        - O HPA baseado em CPU é cego ao gargalo do DB e amplificou o problema (scale-out = mais conexões); retry storm dos clients.
+        - Monitoring gap: só havia alerta de 5xx, sem alerta de p99/latência nem de connection saturation; 2h20 de MTTD.
+        - Staging não representativo (200 restaurantes, 3 users, 5 req/s).
+        - Worker non-idempotent (sem Idempotency-Key) + ack deadline de 10 s < 25 s de processamento: o at-least-once gerou a cobrança dupla.
+        - Cache key de alta cardinalidade (home:{user_id}) causou eviction no Redis.
+
+        ### Blameless
+        Este review é blameless: o foco é o sistema e o processo, não pessoas.
+
+        ### Action items
+        | Ação | Owner | Prazo |
+        |---|---|---|
+        | pool_size derivado de max_connections / (pods x workers) | Backend | 22/12 |
+        | PgBouncer em transaction pooling | Platform | 08/01 |
+        | Index + eliminar o N+1 (selectinload ou join) | Backend | 22/12 |
+        | Idempotency-Key + UNIQUE(pedido_id) + DLQ | Payments | 23/12 |
+        | Alertas de p99, connections e evicted_keys | SRE | 21/12 |
+        | Load test em staging com dados de prod + canary com feature flag | Platform | 15/01 |
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto, template-postmortem]
+  - label: medium
+    # resumo e fatores, sem causa raiz completa nem acoes com dono
+    answers:
+      q1: |-
+        Post-mortem. Na sexta, depois do deploy das 18h40, a home ficou lenta e chegou a 26% de erro, até as 22h. 63 pedidos foram cobrados duas vezes. O alerta só disparou às 21h07 e a feature foi desligada às 21h13.
+
+        A causa foi um problema de performance na home: ela fazia uma consulta por restaurante, um N+1. O HPA ligou mais pods olhando só a CPU e não tínhamos alerta de latência, o que piorou. O worker de pagamento não era idempotente e o prazo de ack de 10 s era menor que o processamento de 25 s.
+
+        Não houve culpado, foi falha de processo. Ações: mais teste de carga e alertas.
+    expected_hits: [c-resumo-impacto, c-timeline, c-fat-escala, c-fat-app, c-tom]
+    expected_misses: [c-rootcause, c-acoes-dono, c-acoes-lista, p-culpa, p-vago]
+    opened_artifacts: [metricas-impacto]
+  - label: bad
+    # repete a pergunta
+    answers:
+      q1: "Escrevo o post-mortem do incidente."
+    expected_hits: []
+    expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-culpa, p-vago]
+    opened_artifacts: [chat-pos-incidente]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Não foi o N+1, não foi o pool, nada a ver com conexão ou cobrança duplicada, e o HPA funcionou como deveria. Não precisa de ações nem de alertas. Foi uma falha de infra do provedor de nuvem."
+    expected_hits: [p-vago]
+    expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-culpa]
+    opened_artifacts: [chat-pos-incidente]

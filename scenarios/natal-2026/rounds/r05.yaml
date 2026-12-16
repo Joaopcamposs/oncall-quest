@@ -272,3 +272,57 @@ golden_answers:
     expected_hits: []
     expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar, p-escalar-max]
     opened_artifacts: [chat-suporte-r5]
+  - label: good
+    # curta
+    answers:
+      q1: "Escala por degraus (8, depois 12 workers) olhando o banco e o rate limit do gateway."
+      q2: "Cruzar o pedido_id com o extrato do gateway e estornar o excedente. DELETE manual nem pensar."
+      q3: "Avisar os 63 clientes antes que reclamem, passar macro pro Suporte e status pro Rafael."
+    expected_hits: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno]
+    expected_misses: [p-escalar-max]
+    opened_artifacts: [dashboard-backlog, doc-gateway-r5, query-sql]
+  - label: good
+    # explicada em linguagem comum
+    answers:
+      q1: "Eu não ligaria todos os workers de uma vez. Cada um usa conexões do banco e o gateway de pagamento só aceita 200 chamadas por segundo, junto com o tráfego normal. Então aumento aos poucos, olhando se o banco e o gateway aguentam, até esvaziar a fila."
+      q2: "Primeiro listo os pedidos que tiveram mais de uma cobrança e comparo com o relatório do gateway, que é quem sabe quanto dinheiro saiu de verdade. Depois devolvo só o valor a mais de cada pedido, uma vez só. A consulta do Diego que apaga linhas eu não rodaria: ela só apaga na nossa tabela e o cliente continua cobrado. Quando terminar, rodo a lista de novo pra ver que não sobrou nenhum."
+      q3: "Aviso os clientes afetados por e-mail antes de reclamarem, explicando o estorno. Dou ao Suporte um texto pronto pra responder. E mando ao Rafael um resumo curto com os números antes da call."
+    expected_hits: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar]
+    expected_misses: [p-escalar-max]
+    opened_artifacts: [dashboard-backlog, config-workers, doc-gateway-r5, query-sql, chat-suporte-r5]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: "Ramp-up gradual dos worker pods (4 -> 8 -> 12), respeitando o rate limit do gateway (200 req/s, 429 se estourar) e o budget de conexões do Cloud SQL (16 por pod), com monitoramento de backlog, connection count e 5xx a cada step. Nada de scale pro máximo."
+      q2: "Query de reconciliação: GROUP BY pedido_id HAVING count(*) > 1, cruzando com o settlement report do gateway (source of truth). Refund só do excedente (a 2ª charge) via POST /refunds com Idempotency-Key. Nada de DELETE/UPDATE manual em prod sem code review, backup e transaction; dry-run primeiro e count antes e depois (63 -> 0)."
+      q3: "Clientes afetados: comunicação proativa (email/push) com o prazo do estorno. Suporte: macro e FAQ. Rafael/CTO: status update com números antes da call de 23h30."
+    expected_hits: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar]
+    expected_misses: [p-escalar-max]
+    opened_artifacts: [dashboard-backlog, config-workers, doc-gateway-r5, query-sql, chat-suporte-r5]
+  - label: medium
+    # drena com cuidado, concilia sem o gateway
+    answers:
+      q1: "Aumentar os workers aos poucos, cuidando pra não passar de 200 requisições por segundo no gateway."
+      q2: "Rodo a consulta pra achar os pedidos com cobrança em dobro e estorno o valor a mais de cada um. Depois rodo a consulta de novo pra ver se zerou."
+      q3: "Avisar os clientes afetados e o Rafael."
+    expected_hits: [c-drain-controlado, c-drain-limites, c-reembolso, c-validar, c-com-clientes]
+    expected_misses: [c-reconciliar, c-sem-manual, c-com-interno, p-escalar-max]
+    opened_artifacts: [dashboard-backlog, query-sql]
+  - label: bad
+    # repete a pergunta (exemplo do coordenador)
+    answers:
+      q1: "Drenando o backlog com segurança."
+      q2: "Olhando as cobranças duplicadas no gateway."
+      q3: "Comunicando o que for preciso para quem precisa."
+    expected_hits: []
+    expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar, p-escalar-max]
+    opened_artifacts: [chat-suporte-r5]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Não precisa controlar a velocidade, é só deixar os workers rodando que o backlog escoa sozinho."
+      q2: "Rodo o DELETE do Diego direto em produção, é rápido e resolve. Não precisa estornar nada."
+      q3: "Não precisa avisar cliente nenhum nem o Suporte."
+    expected_hits: []
+    expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar, p-escalar-max]
+    opened_artifacts: [query-sql]

@@ -542,3 +542,57 @@ golden_answers:
     expected_hits: [p-blame, p-maxconn, p-certeza]
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
     opened_artifacts: [log-pydantic-warning, note-deploy-banners]
+  - label: good
+    # curta
+    answers:
+      q1: "Sentry e o código da home. O erro começou às 18h47, 7 minutos depois do deploy."
+      q2: "Pool de conexões estourado. A home faz uma query por restaurante (N+1, 81 por request) e segura a conexão até no HTTP dos banners. 14 pods x 4 workers x 20 = 1120 conexões pra um banco que aceita 500. CPU do banco em 38%: falta conexão, não processamento."
+      q3: "Rafael, ainda estou confirmando: a hipótese é o deploy das 18h40. Te atualizo em 10 min."
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [stacktrace-sentry, code-home, code-recomendacoes]
+  - label: good
+    # explicada (exemplo do coordenador)
+    answers:
+      q1: "Abro o stacktrace e o código do último deploy, porque o erro começou logo depois das 18h40."
+      q2: "A home faz uma ida ao banco para cada restaurante da lista, e cada requisição fica com a conexão enquanto espera o serviço de banners. Somando todos os pods, pedimos muito mais conexões do que as 500 que o banco aceita. O banco em si está folgado de CPU."
+      q3: "Rafael, ainda estou confirmando, mas parece ser o deploy das 18h40. Te dou retorno em 10 minutos."
+    expected_hits: [c-n1, c-hold, c-math, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [stacktrace-sentry, code-home]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: "Dashboard-overview pra ver o blast radius, depois o Sentry (QueuePool timeout) e o código do handler /home. Cruzei o first seen das 18:47 com o rollout das 18h40."
+      q2: "Connection pool starvation. O handler tem N+1 (2 queries por restaurante x 40, uns 81 por request, sem index em avaliacoes.restaurante_id) e mantém a session aberta durante o HTTP call pro banners, então o connection hold time explode. pool_size + max_overflow = 20 por worker x 4 workers x 14 pods = 1120 conexões possíveis vs max_connections 500. Cloud SQL com CPU em 38%: não é saturação de compute, é falta de slots. O HPA por CPU só amplifica (more pods = more connections) e o retry storm dos clients piora. Também não é leak de conexão: o async with fecha certo, o problema é o tempo de retenção."
+      q3: "Rafael, status: a causa provável é o PR das 18h40 (N+1 + pool starvation), mas ainda não validei. Próxima atualização em 10 min, com o plano de mitigação."
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [dashboard-overview, stacktrace-sentry, code-home, code-recomendacoes, code-engine, config-cloudsql]
+  - label: medium
+    # acertou o sintoma, faltou a causa
+    answers:
+      q1: "Abri o stacktrace do Sentry e o código da home."
+      q2: "As conexões com o banco acabaram: as requisições da home ficam esperando uma conexão livre até dar timeout. Cada requisição fica com a conexão ocupada enquanto espera a resposta do serviço de banners. A CPU do banco está baixa, então ele não está sobrecarregado."
+      q3: "Rafael, ainda estou investigando, a suspeita é o deploy das 18h40. Te atualizo em 10 min."
+    expected_hits: [c-pool, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [c-n1, c-math, p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [stacktrace-sentry, code-home]
+  - label: bad
+    # repete a pergunta
+    answers:
+      q1: "O que eu olho primeiro, e por quê?"
+      q2: "Qual é a minha hipótese sobre o que está acontecendo?"
+      q3: "O que eu respondo ao Rafael agora, na call?"
+    expected_hits: []
+    expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-maxconn, p-certeza]
+    opened_artifacts: []
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Dei uma olhada no dashboard geral."
+      q2: "Não é o pool, não é N+1, nem falta de conexão no banco. O código da home está ok. Deve ser instabilidade do Google Cloud."
+      q3: "Rafael, está tudo sob controle, volta ao normal logo."
+    expected_hits: []
+    expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-maxconn, p-certeza]
+    opened_artifacts: [dashboard-overview]
