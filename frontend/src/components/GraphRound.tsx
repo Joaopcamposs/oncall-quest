@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, isSessionGone } from "../api/client";
 import { useArtifactOpens } from "../lib/artifactOpens";
 import { formatTimer, useTimerEnabled, useTurnTimer } from "../lib/timer";
-import type { Character, GlossaryEntry, PublicAction, Round, TurnState } from "../types";
+import type { Character, GlossaryEntry, Round, TurnState } from "../types";
 import { ActionBar } from "./ActionBar";
 import { Button, ErrorBox, Loading } from "./Feedback";
 import { GlossaryDrawer } from "./GlossaryDrawer";
@@ -59,11 +59,11 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
   );
 
   const takeTurn = useMutation({
-    mutationFn: async (vars: { action_id: string; text?: string; action?: PublicAction }) => {
+    mutationFn: async (vars: { action_id: string; text?: string }) => {
       await flush();
       return api.takeTurn(sessionId, round.id, { action_id: vars.action_id, text: vars.text });
     },
-    onSuccess: (nextState: TurnState, vars) => {
+    onSuccess: (nextState: TurnState) => {
       qc.setQueryData(["turn", sessionId, round.id], nextState);
       if (nextState.result) {
         cancelTimer();
@@ -71,10 +71,10 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
         setAwaitingResultAck(true);
         return;
       }
-      if (timerEnabled && vars.action?.timer_seconds) {
+      if (timerEnabled && nextState.timer) {
         setActiveTimer({
-          seconds: vars.action.timer_seconds,
-          nudge: vars.action.timer_nudge ?? "E aí, alguma novidade?",
+          seconds: nextState.timer.seconds,
+          nudge: nextState.timer.nudge,
         });
       }
     },
@@ -123,7 +123,7 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
       cancelTimer();
       setActiveTimer(null);
     }
-    takeTurn.mutate({ action_id: actionId, text, action });
+    takeTurn.mutate({ action_id: actionId, text });
   }
 
   return (

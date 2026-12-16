@@ -70,8 +70,11 @@ export interface PublicAction {
   label: string;
   prompt: string | null;
   max_chars: number | null;
-  timer_seconds: number | null;
-  timer_nudge: string | null;
+}
+
+export interface TurnTimer {
+  seconds: number;
+  nudge: string;
 }
 
 export interface TurnState {
@@ -80,6 +83,7 @@ export interface TurnState {
   transcript: TranscriptEntry[];
   artifacts: Artifact[];
   actions: PublicAction[];
+  timer: TurnTimer | null;
   result: RoundResult | null;
 }
 

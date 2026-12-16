@@ -108,15 +108,23 @@ describe("GraphRound optional timer", () => {
     renderApp("/");
     const buttons = await screen.findAllByRole("button", { name: "Iniciar plantão" });
     await userEvent.click(buttons[1]!);
-    await screen.findByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" });
+    await screen.findByRole("button", { name: "Responder ao Rafael" });
   }
 
-  it("starts countdown when timer is on", async () => {
+  function sendReply(text: string) {
+    fireEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), {
+      target: { value: text },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+  }
+
+  it("starts countdown from turn timer", async () => {
     saveTimerEnabled(true);
     await startPiloto();
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
+    sendReply("Me dá 2 minutos");
     expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
 
     await act(async () => {
@@ -125,12 +133,27 @@ describe("GraphRound optional timer", () => {
     expect(screen.getByText("⏱ 1:59")).toBeInTheDocument();
   });
 
+  it("uses seconds from server timer", async () => {
+    saveTimerEnabled(true);
+    await startPiloto();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    sendReply("Segura 30 segundos");
+    expect(await screen.findByText("⏱ 0:30")).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.queryByText(/⏱ \d+:\d{2}/)).not.toBeInTheDocument();
+    expect(screen.getByText(/E aí, alguma novidade\? O comercial está cobrando\./)).toBeInTheDocument();
+  });
+
   it("nudge appears after expiry", async () => {
     saveTimerEnabled(true);
     await startPiloto();
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
+    sendReply("Me dá 2 minutos");
     expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
 
     await act(async () => {
@@ -146,7 +169,7 @@ describe("GraphRound optional timer", () => {
     await startPiloto();
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
+    sendReply("Me dá 2 minutos");
     expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
 
     await act(async () => {
@@ -170,14 +193,10 @@ describe("GraphRound optional timer", () => {
     await startPiloto();
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
+    sendReply("Me dá 2 minutos");
     expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
-    fireEvent.change(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), {
-      target: { value: "Ainda estou investigando" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    sendReply("Ainda estou investigando");
 
     expect(await screen.findByText(/Isso ainda está vago/)).toBeInTheDocument();
     expect(screen.queryByText(/⏱ \d+:\d{2}/)).not.toBeInTheDocument();
@@ -192,8 +211,8 @@ describe("GraphRound optional timer", () => {
     await startPiloto();
     vi.useFakeTimers({ shouldAdvanceTime: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
-    expect(await screen.findByText(/Fechado, 2 minutos/)).toBeInTheDocument();
+    sendReply("Me dá 2 minutos");
+    expect(await screen.findByText(/Fechado, tô aqui na linha/)).toBeInTheDocument();
     expect(screen.queryByText(/⏱ \d+:\d{2}/)).not.toBeInTheDocument();
 
     await act(async () => {
@@ -211,10 +230,10 @@ describe("GraphRound optional timer", () => {
 
     const buttons = await screen.findAllByRole("button", { name: "Iniciar plantão" });
     await userEvent.click(buttons[1]!);
-    await screen.findByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" });
+    await screen.findByRole("button", { name: "Responder ao Rafael" });
 
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    fireEvent.click(screen.getByRole("button", { name: "Dizer ao Rafael que precisa de 2 minutos" }));
+    sendReply("Me dá 2 minutos");
     expect(await screen.findByText("⏱ 2:00")).toBeInTheDocument();
 
     await act(async () => {
@@ -226,7 +245,7 @@ describe("GraphRound optional timer", () => {
 
     renderApp("/play");
     expect(await screen.findByRole("switch", { name: /Jogar com cronômetro/i })).toHaveAttribute("aria-checked", "true");
-    expect(await screen.findByText(/Fechado, 2 minutos/)).toBeInTheDocument();
+    expect(await screen.findByText(/Fechado, tô aqui na linha/)).toBeInTheDocument();
     expect(screen.queryByText(/E aí, alguma novidade/)).not.toBeInTheDocument();
   });
 });
