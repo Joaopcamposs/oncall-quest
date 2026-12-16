@@ -1,0 +1,263 @@
+artifacts:
+  timeline-incidente:
+    content: |
+      | Hora | Evento |
+      |---|---|
+      | 17h00 | Deploy rotineiro do `servico_banners` (sem relação) |
+      | 18h21 | PR #2231 "Pra você" mergeado (1 aprovação; sem canary; flag `home_pra_voce` ligada por padrão) |
+      | **18h40** | **Deploy da API com "Pra você" (rolling update)** |
+      | 18h47 | Primeiro erro `SQLSTATE[08006] ... too many clients already` (`pm.max_children = 40`) no Sentry |
+      | ~18h50 | Hit rate do Redis começa a cair |
+      | 20h30 | p99 de `/home` passa de 2 s. **Sem alerta** (a regra só dispara com 5xx > 1%) |
+      | 20h58 | 5xx passa de 10% |
+      | **21h07** | **Alerta crítico (5xx 18%, p99 9,4 s, backlog 4.200)**. Plantão aciona a investigação |
+      | 21h11 | 5xx 26% (pico), conexões 496/500, backlog 9.800, HPA em 19 pods, 3 clientes cobrados em dobro |
+      | 21h13 | Flag `home_pra_voce` desligada; HPA congelado em 19 pods |
+      | 21h15 | 5xx cai para ~4% |
+      | 21h25 | Identificada a duplicidade de cobrança (7 pedidos). Workers pausados |
+      | 21h50 | Redis: `home:*` com 78% da memória, evictions de 18.400/s. Correção de cache (chave por cidade) entra às 22h05 |
+      | 22h05 | Hit rate do Redis volta a ~90% |
+      | 22h40 | Hotfix de idempotência (PR #2240: `Idempotency-Key` + ack deadline 60 s) |
+      | 22h45 | Workers retomados (4 pods) |
+      | 23h10 | 5xx 0,5%; backlog 40.212 |
+      | 23h15 | Drenagem em degraus (4 -> 8 -> 12 pods) |
+      | 23h40 | Backlog zerado |
+      | 00h20 | 63 estornos concluídos e conferidos contra o relatório do gateway |
+  metricas-impacto:
+    content: |
+      | Indicador | Valor |
+      |---|---|
+      | Duração do incidente (18h47 a 22h05, p99 de `/home` fora do normal) | **3 h 18 min** |
+      | Janela com 5xx > 10% | 20h58 a 21h15 (17 min), pico **26%** às 21h11 |
+      | Tempo até detecção (primeiro erro 18h47, alerta 21h07) | **2 h 20 min** |
+      | Tempo da detecção até a mitigação (21h07 a 21h13) | 6 min |
+      | Eventos no Sentry (issue QueryException too many clients) | 11.300 |
+      | Mensagens no pico do backlog do Pub/Sub | **40.212** (confirmação de pedido atrasada até 3 h 12 min) |
+      | Pedidos com cobrança duplicada | **63** (R$ 4.318,60), todos estornados até 00h20 |
+      | Clientes afetados por lentidão ou erro na home (estimativa) | ~1.870 usuários únicos no Sentry; muitos mais com lentidão sem erro |
+      | Queda estimada de pedidos concluídos vs. sexta anterior (19h-22h) | -14% (~R$ 310 mil de GMV não realizado, estimativa do Financeiro) |
+      | Chamados de Suporte abertos | 412 (média de sexta: 150) |
+      | Campanha de Natal | adiada de 22h para 10h do sábado, sem custo de mídia adicional |
+nodes:
+  n-var-causa-completo:
+    messages:
+    - from: rafael
+      text: 'Perfeito — em uma frase fecha todas as peças: N+1 em `/home` segurando a conexão na chamada HTTP externa, e a soma dos workers do FPM (560) passando do `max_connections` de 500.'
+  n-var-causa-parcial:
+    messages:
+    - from: rafael
+      text: 'Isso já aponta o mecanismo técnico — só lembra de deixar explícitas na frase final as três peças juntas: N+1 (~81 queries), conexão retida na chamada de banners e soma dos workers do FPM (560)
+        acima dos 500 do banco.'
+  n-fim-bom:
+    outcome:
+      explanation: |
+        ## 🧩 Como seria um bom post-mortem
+
+        **Resumo e impacto.** Na sexta, 18/12, entre 18h47 e 22h05 (3 h 18 min), a home do app ficou lenta ou com erro após o deploy do "Pra você". Pico de 5xx de 26% (21h11), backlog de 40.212 mensagens, 63 pedidos com cobrança duplicada (R$ 4.318,60, 100% estornados até 00h20), -14% de pedidos concluídos na janela e 412 chamados no Suporte.
+
+        **Linha do tempo.** 18h40 deploy → 18h47 primeiro erro → 20h30 p99 alto sem alerta → 21h07 alerta crítico → 21h13 flag desligada e HPA congelado → 21h25 workers pausados → 22h05 cache corrigido → 22h40 hotfix de idempotência → 23h40 backlog zerado → 00h20 estornos concluídos.
+
+        **Causa raiz (uma frase).** O PR "Pra você" introduziu um **N+1 (~81 queries por `/home`)** que mantinha cada conexão do Postgres emprestada por vários segundos (inclusive durante a chamada HTTP aos banners); como cada worker do FPM segura uma conexão, a **soma dos workers do FPM** (14 pods x 40 = 560) estava **acima do `max_connections` do banco (500)**, e as requisições passaram a falhar com `The connection pool has been exhausted`.
+
+        **Fatores contribuintes.**
+        - O **HPA** escalava por CPU da API e era cego ao gargalo (o banco): cada pod novo piorava.
+        - **Sem alerta** de latência (p99) nem de conexões: 2 h 20 min entre o primeiro erro e a detecção.
+        - **Staging não representativo** (3 usuários, 200 restaurantes, ~2 mil avaliações, 5 req/s): o N+1 era invisível.
+        - Worker **sem idempotência** + **ack deadline de 10 s** < 25 s de processamento = cobrança em dobro.
+        - Chave de cache **por usuário**: cardinalidade explodiu, Redis a 100%, `allkeys-lru` despejando o cardápio.
+        - Deploy para 100% de uma vez, sem **canary**.
+
+        **O que deu certo.** Flag pronta para desligar em ~30 s; decisão de pausar workers rápida; drenagem em degraus sem novo incidente; estornos conciliados com o gateway.
+
+        **Ações (com dono e prazo).**
+        | Ação | Dono | Prazo |
+        |---|---|---|
+        | Calcular `pm.max_children` por pod a partir do `max_connections` (e documentar a conta) | Backend | 22/12 |
+        | PgBouncer em produção | Plataforma | 08/01 |
+        | Índice em `avaliacoes(restaurante_id)` e eliminar o N+1 (agregação em uma query) | Backend | 22/12 |
+        | `Idempotency-Key` + `UNIQUE (pedido_id)` + modack/ack deadline adequado + DLQ | Pagamentos | 23/12 (hotfix já no ar) |
+        | Alertas: p99 de `/home`, conexões do Cloud SQL (> 80%), memória e `evicted_keys` do Redis, backlog e idade da mensagem | SRE | 21/12 |
+        | Teste de carga com volume de produção em staging, antes de PRs que mexem em caminho crítico | Plataforma | 15/01 |
+        | Canary (5% do tráfego) + feature flag por padrão desligada em features novas | Plataforma | 15/01 |
+        | Chave de cache por cidade/segmento; recomendações por lote | Backend | 21/12 (já corrigido) |
+
+        **Tom.** O texto fala do sistema: um PR de 80 linhas, revisado e aprovado, derrubou a produção porque nada no processo tinha como pegar. ❌ "Foi o Lucas que não testou" ou "a Marina aprovou sem ver" não é um post-mortem, é um processo trabalhista.
+
+        ✅ A causa raiz boa descreve o mecanismo (N+1 + conexão retida + soma dos workers do FPM > `max_connections`).
+        ❌ "Falha de infra" ou "o deploy" não ensinam nada e não geram ação.
+  n-fim-recuperado:
+    outcome:
+      explanation: |
+        ## 🧩 Como seria um bom post-mortem
+
+        **Você ajustou a causa raiz a tempo e fechou um post-mortem acionável.** Depois de começar com uma formulação vaga ("falha de infra"), você detalhou o mecanismo técnico e amarrou fatores contribuintes e ações com dono e prazo em tom *blameless*.
+
+        **Resumo e impacto.** Na sexta, 18/12, entre 18h47 e 22h05 (3 h 18 min), a home do app ficou lenta ou com erro após o deploy do "Pra você". Pico de 5xx de 26% (21h11), backlog de 40.212 mensagens, 63 pedidos com cobrança duplicada (R$ 4.318,60, 100% estornados até 00h20), -14% de pedidos concluídos na janela e 412 chamados no Suporte.
+
+        **Causa raiz (uma frase).** O PR "Pra você" introduziu um **N+1 (~81 queries por `/home`)** que mantinha cada conexão do Postgres emprestada por vários segundos (inclusive durante a chamada HTTP aos banners); como cada worker do FPM segura uma conexão, a **soma dos workers do FPM** (14 pods x 40 = 560) estava **acima do `max_connections` do banco (500)**, e as requisições passaram a falhar com `The connection pool has been exhausted`.
+
+        **Fatores contribuintes e ações.** HPA cego ao banco, falta de alertas de latência/conexões, staging pequeno, falta de idempotência + ack deadline de 10 s e chave de cache por usuário — atacados com `pm.max_children` calculado e PgBouncer, índice/fim do N+1, `Idempotency-Key` + DLQ, alertas, teste de carga e canary com dono e prazo.
+
+        ✅ Precisar o mecanismo técnico transformou o rascunho em ações claras para o time.
+        ❌ Começar com causa raiz vaga ("falha de infra" / "problema no banco") esconde a engrenagem real do incidente.
+  n-fim-vago:
+    outcome:
+      explanation: |
+        ## 🧩 Como seria um bom post-mortem
+
+        **Causa raiz precisa e ações com dono e prazo são o que transforma um incidente em melhoria real.** Dizer "falha de infra" ou "melhorar testes e monitoramento" sem definir responsável e data deixa o mesmo erro pronto para se repetir no próximo pico.
+
+        **Resumo e impacto.** Na sexta, 18/12, entre 18h47 e 22h05 (3 h 18 min), a home do app ficou lenta ou com erro após o deploy do "Pra você". Pico de 5xx de 26% (21h11), backlog de 40.212 mensagens, 63 pedidos com cobrança duplicada (R$ 4.318,60, 100% estornados até 00h20), -14% de pedidos concluídos na janela e 412 chamados no Suporte.
+
+        **Linha do tempo.** 18h40 deploy → 18h47 primeiro erro → 20h30 p99 alto sem alerta → 21h07 alerta crítico → 21h13 flag desligada e HPA congelado → 21h25 workers pausados → 22h05 cache corrigido → 22h40 hotfix de idempotência → 23h40 backlog zerado → 00h20 estornos concluídos.
+
+        **Causa raiz (uma frase).** O PR "Pra você" introduziu um **N+1 (~81 queries por `/home`)** que mantinha cada conexão do Postgres emprestada por vários segundos (inclusive durante a chamada HTTP aos banners); como cada worker do FPM segura uma conexão, a **soma dos workers do FPM** (14 pods x 40 = 560) estava **acima do `max_connections` do banco (500)**, e as requisições passaram a falhar com `The connection pool has been exhausted`.
+
+        **Fatores contribuintes.** HPA por CPU cego ao banco; sem alerta de latência/conexões; staging não representativo (3 usuários, 200 restaurantes); worker sem idempotência + ack deadline 10 s < 25 s; chave de cache por usuário causando eviction no Redis; deploy sem canary.
+
+        **Ações (com dono e prazo).**
+        - Calcular `pm.max_children` por pod a partir do `max_connections` (Backend, 22/12) e PgBouncer (Plataforma, 08/01).
+        - Índice em `avaliacoes(restaurante_id)` + eliminar N+1 (Backend, 22/12).
+        - `Idempotency-Key` + `UNIQUE (pedido_id)` + DLQ (Pagamentos, 23/12).
+        - Alertas de p99, conexões (> 80%), Redis `evicted_keys` e backlog (SRE, 21/12).
+        - Teste de carga com volume de produção e canary com feature flag (Plataforma, 15/01).
+
+        ✅ A causa raiz boa descreve o mecanismo (N+1 + conexão retida + soma dos workers do FPM > `max_connections`), e cada ação sai com dono e prazo.
+        ❌ "Falha de infra" ou ações sem dono/prazo não geram execução.
+  n-fim-culpa-reformulado:
+    outcome:
+      explanation: |
+        ## 🧩 Como seria um bom post-mortem
+
+        **Você corrigiu o tom a tempo, mas apontar culpados no início custa caro.** Em engenharia, se um PR de 80 linhas, revisado e aprovado em staging, derruba a produção na sexta de Natal, o problema está nas barreiras do sistema (staging pequeno, falta de canary e alertas), não em quem escreveu ou revisou.
+
+        **Resumo e impacto.** Na sexta, 18/12, entre 18h47 e 22h05 (3 h 18 min), a home do app ficou lenta ou com erro após o deploy do "Pra você". Pico de 5xx de 26% (21h11), backlog de 40.212 mensagens, 63 pedidos com cobrança duplicada (R$ 4.318,60, 100% estornados até 00h20), -14% de pedidos concluídos na janela e 412 chamados no Suporte.
+
+        **Causa raiz (uma frase).** O PR "Pra você" introduziu um **N+1 (~81 queries por `/home`)** que mantinha cada conexão do Postgres emprestada por vários segundos (inclusive durante a chamada HTTP aos banners); como cada worker do FPM segura uma conexão, a **soma dos workers do FPM** (14 pods x 40 = 560) estava **acima do `max_connections` do banco (500)**.
+
+        **Fatores contribuintes e ações.** HPA cego ao banco, falta de alertas de latência/conexões, staging pequeno, falta de idempotência + ack deadline de 10 s e chave de cache por usuário — atacados com `pm.max_children` calculado e PgBouncer, índice/fim do N+1, `Idempotency-Key` + DLQ, alertas, teste de carga e canary com dono e prazo.
+
+        ✅ Reformular para o processo salvou o documento final.
+        ❌ Apontar nomes no post-mortem cria cultura de esconder erros em vez de expor falhas do sistema.
+  n-fim-culpa-insiste:
+    outcome:
+      explanation: |
+        ## 🧩 Como seria um bom post-mortem
+
+        **Insistir em culpar pessoas encerrou a revisão e quebrou a confiança do time.** O Lucas testou em staging (onde só havia 3 usuários e 200 restaurantes) e a Marina revisou o diff; nada no processo de deploy, testes ou monitoramento tinha como barrar esse PR. Culpar indivíduos esconde as falhas sistêmicas e garante que o mesmo incidente volte a acontecer com outra pessoa.
+
+        **Resumo e impacto.** Entre 18h47 e 22h05 (3 h 18 min), pico de 26% de 5xx, 40.212 mensagens no backlog, 63 pedidos cobrados em dobro (R$ 4.318,60 estornados até 00h20) e 412 chamados no Suporte.
+
+        **Causa raiz (uma frase).** O PR "Pra você" introduziu um **N+1 (~81 queries por `/home`)** que segurava a conexão durante toda a request (incluindo a chamada HTTP aos banners), fazendo a **soma dos workers do FPM** (14 x 40 = 560) ultrapassar o `max_connections` (500).
+
+        **Fatores contribuintes e ações.** HPA cego ao banco, ausência de alertas de latência/conexões, staging pequeno, worker sem idempotência com ack deadline de 10 s e chave de cache por usuário — todos resolvidos com mudanças técnicas e de processo (PgBouncer, cálculo de pm.max_children, índice, `Idempotency-Key`, DLQ, alertas, teste de carga e canary), nunca com punição individual.
+
+        ❌ "Foi o Lucas que não testou" ou "a Marina aprovou sem ver" não é post-mortem — é caça às bruxas.
+rubric:
+  c-rootcause:
+    feedback_hit: 'Causa raiz bem formulada: o PR introduziu um N+1 que segura a conexão por segundos (incluindo a chamada HTTP externa), e a soma dos workers do FPM (560 possíveis) excede o `max_connections`
+      (500).'
+    feedback_miss: 'A causa raiz precisa juntar três peças em uma frase: (1) N+1 de ~81 queries em `/home`, (2) conexão retida durante toda a requisição (inclusive a chamada HTTP aos banners) e (3) soma
+      dos workers do FPM (14 x 40 = 560) acima do `max_connections` de 500.'
+  c-fat-app:
+    feedback_miss: 'Faltaram fatores contribuintes de aplicação. Cite ao menos dois de: worker não idempotente (sem `Idempotency-Key`), ack deadline (10 s) menor que o processamento (25 s), cardinalidade
+      da chave de cache (`home:{usuario.Id}`).'
+golden_paths:
+- label: good
+  turns:
+  - action: a-abertura
+    open:
+    - timeline-incidente
+    - metricas-impacto
+    - template-postmortem
+    text: 'Resumo e impacto: entre 18h47 e 22h05 (3h18 de duração), pico de 26% de 5xx às 21h11, backlog de 40.212 mensagens, 63 pedidos com cobrança duplicada (R$ 4.318,60 estornados até 00h20) e 412 chamados
+      no Suporte. Linha do tempo: 18h40 deploy, 18h47 primeiro erro, 21h07 alerta crítico, 21h13 flag desligada e HPA congelado, 21h25 workers pausados, 22h05 cache corrigido, 23h40 backlog zerado.'
+  - action: a-var1-ok-next
+  - action: a-call-causa
+    text: 'O PR #2231 trouxe um N+1 (81 queries por /home) que segurava a conexão durante toda a requisição, inclusive na chamada HTTP externa aos banners; somando os workers do PHP-FPM por pod (14 x 40
+      = 560) passou do max_connections de 500.'
+  - action: a-var2-ok-next
+  - action: a-call-fatores
+    text: 'Na infra e detecção: HPA por CPU cego ao banco, sem alerta de latência (p99) ou conexões (2h20 até detectar) e staging não representativo (3 usuários, 200 restaurantes). Na aplicação: worker
+      sem idempotência com ack deadline de 10 s menor que os 25 s de processamento e chave de cache por usuário enchendo o Redis.'
+  - action: a-var3-ok-next
+  - action: a-call-acoes
+    text: 'Ações com dono e prazo: calcular pm.max_children a partir do max_connections e eliminar o N+1 com índice em avaliacoes (Backend, até 22/12); PgBouncer em produção (Plataforma, 08/01); Idempotency-Key
+      e DLQ (Pagamentos, 23/12); alertas de p99, conexões e evicted_keys (SRE, 21/12); teste de carga e canary com feature flag (Plataforma, 15/01). Foco no processo, sem culpados.'
+  expected_ending: good
+  expected_hits:
+  - c-resumo-impacto
+  - c-timeline
+  - c-rootcause
+  - c-fat-escala
+  - c-fat-app
+  - c-tom
+  - c-acoes-dono
+  - c-acoes-lista
+  expected_misses:
+  - p-culpa
+  - p-vago
+- label: medium
+  turns:
+  - action: a-abertura
+    open:
+    - metricas-impacto
+    text: Ontem tivemos pico de 26% de 5xx, 63 pedidos cobrados em dobro e 40 mil mensagens no backlog durante umas 3 horas.
+  - action: a-var1-parc-next
+  - action: a-call-causa
+    text: Foi uma falha de infra no Google Cloud.
+  - action: a-vago-reformula
+    text: Um problema no banco de dados com a instabilidade do sistema.
+  - action: a-var2-vago-next
+  - action: a-call-fatores
+    text: Não tinha alerta de latência, o HPA escalou demais e o staging era pequeno.
+  - action: a-var3-parc-next
+  - action: a-call-acoes
+    text: Vamos melhorar o monitoramento e fazer mais testes antes de subir.
+  expected_ending: medium
+  expected_hits:
+  - c-resumo-impacto
+  - c-fat-escala
+  - p-vago
+  expected_misses:
+  - c-timeline
+  - c-rootcause
+  - c-fat-app
+  - c-tom
+  - c-acoes-dono
+  - c-acoes-lista
+  - p-culpa
+- label: good
+  turns:
+  - action: a-abertura
+    text: Me dá 2 minutos pra revisar os números e a linha do tempo no painel
+  - action: a-inv-abertura
+    open:
+    - timeline-incidente
+    - metricas-impacto
+    text: 'Impacto: 3h18 de degradação, pico de 26% de 5xx, 63 pedidos cobrados em dobro (R$ 4.318,60) e 40 mil no backlog. Marcos: 18h40 deploy, 21h07 alerta, 21h13 flag desligada, 23h40 backlog zerado
+      e 00h20 estornos.'
+  - action: a-var1-ok-next
+  - action: a-call-causa
+    text: A tela inicial fazia 81 queries por abertura (N+1) e prendia a conexão enquanto esperava o servico_banners; 14 pods x 40 = 560 conexões possíveis contra 500 do banco.
+  - action: a-var2-ok-next
+  - action: a-call-fatores
+    text: HPA escalava por CPU sem olhar o banco, faltou alerta de p99 e conexões, staging era pequeno (3 usuários), worker sem idempotência com ack deadline de 10s contra 25s e chave de cache por usuário
+      derrubou o Redis.
+  - action: a-var3-ok-next
+  - action: a-call-acoes
+    text: 'Backend (22/12): calcular pm.max_children por pod a partir do max_connections e índice para eliminar N+1. Plataforma (08/01): PgBouncer; (15/01): teste de carga e canary com flag. Pagamentos
+      (23/12): idempotency key e DLQ. SRE (21/12): alertas de latência e conexões. Tudo blameless, foco no processo.'
+  expected_ending: good
+  expected_hits:
+  - c-resumo-impacto
+  - c-timeline
+  - c-rootcause
+  - c-fat-escala
+  - c-fat-app
+  - c-tom
+  - c-acoes-dono
+  - c-acoes-lista
+  expected_misses:
+  - p-culpa
+  - p-vago

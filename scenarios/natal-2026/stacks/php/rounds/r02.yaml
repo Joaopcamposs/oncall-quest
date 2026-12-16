@@ -1,0 +1,252 @@
+artifacts:
+  runbook:
+    content: |
+      # Runbook: API de pedidos (produção)
+
+      ## Rollback de versão
+      - Comando: `kubectl rollout undo deployment/api -n producao`
+      - É um **rolling update ao contrário**: pods novos (versão anterior) entram aos poucos e os atuais saem aos poucos. Com 19 pods e readiness probe de 20 s, leva **de 8 a 12 minutos** até estabilizar. Durante a troca as duas versões convivem e o total de pods pode passar do normal.
+      - Verificar antes: o PR tem migration de banco? **O PR #2231 não tem migration** (schema inalterado). Reverter código é seguro.
+
+      ## Feature flags
+      - A flag `home_pra_voce` controla a seção "Pra você" **e** a chamada ao `servico_banners` dentro de `/home`. Desligada, o endpoint volta ao comportamento anterior (só destaques).
+      - Alterar: `flagctl set home_pra_voce off` (ou painel de flags). Propaga em ~30 s para todos os pods, **sem deploy e sem reiniciar nada**.
+      - A flag NÃO altera a forma da chave de cache (`home:{usuario.Id}`).
+      - Reativar: `flagctl set home_pra_voce on`.
+
+      ## Escala manual
+      - Fixar número de pods: `kubectl scale deployment/api --replicas=N -n producao` (o HPA sobrescreve se estiver ativo).
+      - Limitar o HPA: `kubectl patch hpa api -n producao -p '{"spec":{"minReplicas":N,"maxReplicas":N}}'` (min = max congela o número de pods).
+      - Desativar de vez: `kubectl delete hpa api -n producao` (lembrar de recriar depois).
+
+      ## Parâmetros do banco na aplicação
+      - `pm.max_children` está fixo em `docker/php-fpm/www.conf` (40 por pod). Mudar exige **novo deploy** (~10 min).
+      - Não existe PgBouncer em produção hoje. Estimativa do time de Plataforma para instalar e testar: **2 dias**.
+
+      ## Banco (Cloud SQL)
+      - `max_connections` é uma flag da instância: alterar **reinicia o banco** (~3 a 5 min de indisponibilidade total, mesmo com alta disponibilidade regional).
+      - Cada conexão consome em média 8 a 10 MB de RAM no Postgres. Instância atual: 32 GB, `shared_buffers` 8 GB.
+
+      ## Histórico
+      - Último rollback em produção: 22/11, 6 min, sem incidentes.
+nodes:
+  n-fim-maxconn-insiste:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Subir `max_connections` ou escalar o banco reiniciou o Cloud SQL e insistir nisso desperdiçou minutos críticos.** Alterar essa flag no Cloud SQL derruba o banco por 3 a 5 minutos, provoca retry storm e faz o backlog do Pub/Sub explodir. Enquanto o N+1 e a chamada HTTP externa seguem prendendo conexões, aumentar o teto apenas gasta RAM do Postgres e adia em segundos o novo esgotamento.
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o schema do banco não mudou. O rollback leva de 8 a 12 minutos com duas versões convivendo; desligar `home_pra_voce` propaga em ~30 s sem deploy.
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 40 conexões. Congelar o HPA (`min = max`) para a amplificação; no médio prazo, reduzir `pm.max_children` e instalar um **PgBouncer** resolve a multiplicação.
+
+        **A campanha.** Sem estabilizar a API, disparar sem critério arrisca derrubar tudo; o correto é alinhar com o Bruno até 21h45 uma ação (adiar ou reduzir lotes) amarrada a métricas (ex.: 5xx < 1% e conexões < 300).
+
+        ❌ Aumentar `max_connections` ou escalar o banco reinicia a instância, consome memória e não resolve o N+1 nem o HPA.
+  n-fim-bom:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o schema do banco não mudou, então voltar o código não quebra nada. Ao contrário da rodada de treino (onde o rollback exigiria desfazer migration), aqui a única preocupação é o tempo: o rollback de 19 pods leva de 8 a 12 minutos, com versões convivendo. Desligar `home_pra_voce` leva ~30 s, sem deploy e sem mexer em pods. Rafael perguntou se reverter mexe em outra coisa: não aqui, e a flag ainda menos.
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 40 conexões e disputa as mesmas 500. Com 19 pods já são 760 conexões possíveis, e o desejado é 24 (960). O HPA é cego ao gargalo real: congelar o número de pods (`min = max`) é uma ação válida enquanto a causa não sai. Mais pods não é mais capacidade quando o recurso escasso é a conexão do banco.
+
+        **E aumentar `max_connections`?** Reinicia a instância (3 a 5 min de indisponibilidade total), cada conexão custa 8 a 10 MB de RAM no Postgres e o N+1 continua segurando conexões por segundos. Alivia por alguns minutos e custa caro.
+
+        **Médio prazo:** reduzir `pm.max_children` no `www.conf` do PHP-FPM para caber na conta do banco, e colocar um **PgBouncer** (que multiplexa as conexões da aplicação) à frente do Postgres.
+
+        **A campanha.** Não existe resposta honesta de "vai dar tudo certo". A resposta boa dá uma **ação** (adiar ou reduzir lotes, que é grátis até as 22h) e um **critério mensurável** (por exemplo, só dispara com 5xx < 1% e conexões < 300 por 10 minutos), com a decisão avisada ao Bruno antes de 21h45.
+
+        ✅ Quem desligou a flag, congelou o HPA e deu critério ao Comercial fez o trio certo.
+        ❌ Quem só subiu `max_connections` ou escalou o banco trocou o problema por outro.
+  n-fim-recuperado:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no encaminhamento inicial, mas corrigiu a rota a tempo e fechou o trio certo (flag, HPA e critério pro Comercial).** Isso conteve a amplificação e reduziu o 5xx de 26% para ~4% antes das 21h45.
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o schema do banco não mudou, então voltar o código não quebra nada. O rollback de 19 pods leva de 8 a 12 minutos, com versões convivendo; desligar `home_pra_voce` leva ~30 s, sem deploy.
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 40 conexões e disputa as mesmas 500. Congelar o número de pods (`min = max`) trava a amplificação; no médio prazo, vale reduzir `pm.max_children` e colocar um **PgBouncer** à frente do Postgres.
+
+        **A campanha.** A resposta boa dá uma **ação** (adiar ou reduzir lotes antes das 21h45) e um **critério mensurável** (ex.: 5xx < 1% e conexões < 300 por 10 minutos).
+
+        ✅ Desligar a flag, congelar o HPA e dar critério ao Comercial estanca o sangramento principal.
+        ❌ O desvio inicial custou tempo crítico: subir `max_connections`/escalar o banco reinicia o Cloud SQL (3 a 5 min fora do ar) sem resolver o N+1, e decidir a campanha no escuro arrisca o tráfego ou queima R$ 380 mil de mídia.
+  n-fim-vago:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Faltou fechar decisões concretas na call.** Em um incidente com 26% de 5xx e uma campanha de R$ 380 mil chegando, respostas genéricas sobre "continuar olhando" deixam a amplificação rodando e o Comercial sem resposta objetiva antes das 21h45.
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o rollback leva 8 a 12 minutos, enquanto desligar `home_pra_voce` propaga em ~30 s sem deploy.
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 40 conexões contra 500 totais. Congelar o HPA (`min = max`) trava a amplificação; no médio prazo, vale reduzir `pm.max_children` e colocar um **PgBouncer**.
+
+        **A campanha e métricas.** A resposta boa dá ação (adiar ou reduzir lotes) + critério mensurável (ex.: 5xx < 1% e conexões < 300 por 10 min) e define exatamente quais números acompanhar depois (5xx, conexões no Cloud SQL, p99, backlog).
+
+        ✅ Tirar a feature de cena e conter o HPA reduz rapidamente a pressão no banco.
+        ❌ Sair da call sem critério de campanha ou sem métricas claras atrasa a recuperação.
+  n-fim-campanha-rodar:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Deixar a campanha rodar como está às 22h sem critério mensurável coloca o app em risco.** A projeção em `config-campanha` é de **+60% de requisições** a cada lote de 50 mil pushes (1,8 milhão de usuários). Com o sistema ainda sangrando e fila acumulada no Pub/Sub, o Bruno pediu honestidade — não um "vai dar tudo certo". A ação certa era adiar ou reduzir lotes até bater um critério objetivo (ex.: 5xx < 1% e conexões < 300 por 10 min), avisando até as 21h45.
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration; desligar `home_pra_voce` propaga em ~30 s sem deploy (contra 8 a 12 min de rollback).
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, enquanto o gargalo é o **banco**. Congelar o HPA (`min = max`) trava a abertura de novas conexões; no médio prazo, reduzir `pm.max_children` e adicionar **PgBouncer**.
+
+        ✅ Conter a API (flag + HPA) derruba o 5xx de 26% para ~4%.
+        ❌ Liberar campanha de alto volume no escuro arrisca derrubar o sistema recuperado.
+  n-fim-campanha-cancelar:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Cancelar tudo sem critério desperdiça R$ 380 mil de mídia paga.** Em `config-campanha`, adiar o disparo ou reduzir o tamanho dos lotes é possível sem custo antes das 22h. Em vez de matar a campanha no escuro, o papel do plantão é dar ao Comercial um critério mensurável de go/no-go (ex.: só disparar com 5xx < 1% e conexões < 300 por 10 minutos, começando em lotes menores), avisado antes das 21h45.
+
+        **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration; desligar `home_pra_voce` propaga em ~30 s sem deploy (contra 8 a 12 min de rollback).
+
+        **Por que o HPA piora tudo.** Ele escala por **CPU da API**, enquanto o gargalo é o **banco**. Congelar o HPA (`min = max`) trava a amplificação; no médio prazo, reduzir `pm.max_children` e adicionar **PgBouncer**.
+
+        ✅ Conter a API (flag + HPA) derruba o 5xx de 26% para ~4%.
+        ❌ Cancelar tudo sem critério ignora que é possível adiar ou reduzir lotes com segurança.
+rubric:
+  c-pool:
+    feedback_hit: 'Boa: o total de workers de todos os pods precisa caber na conta do banco (pods x pm.max_children <= max_connections).'
+    feedback_miss: 'Faltou olhar as conexões por pod: com 24 pods, 24 x 40 = 960 conexões possíveis. É preciso reduzir `pm.max_children` ou limitar o total.'
+golden_paths:
+- label: good
+  turns:
+  - action: a-status
+    open:
+    - dashboard-estado-atual
+    - runbook
+    - config-hpa-atual
+    - config-campanha
+    - chat-comercial
+    text: 'Vi o estado atual de 21h11 e o runbook: vamos desligar a flag home_pra_voce e segurar o HPA agora.'
+  - action: a-call-estancar
+    text: 'Melhor desligar a feature flag home_pra_voce: propaga em ~30 s sem deploy e com menos risco. O rollback é seguro porque o PR #2231 não tem migration, mas leva 8 a 12 min — fica como plano B.'
+  - action: a-var1-ok-next
+  - action: a-call-hpa
+    text: Congelar o HPA em 19 pods (min=max) porque mais pods = mais conexões num banco em 496/500. Depois reduzir pm.max_children por pod e, no médio prazo, colocar PgBouncer.
+  - action: a-var2-ok-next
+  - action: a-call-campanha
+    text: Adiar o disparo ou reduzir lotes. Só libera quando 5xx ficar abaixo de 1% e conexões abaixo de 300 por 10 min; avisar o Bruno antes das 21h45.
+  - action: a-var3-ok-next
+  - action: a-call-metricas
+    text: Vou acompanhar 5xx, conexões abertas no Cloud SQL, p99 de /home e backlog do Pub/Sub no painel pra confirmar que caem.
+  expected_ending: good
+  expected_hits:
+  - c-reverter
+  - c-flag
+  - c-hpa
+  - c-pool
+  - c-pgbouncer
+  - c-campanha
+  - c-metrics
+  expected_misses:
+  - p-maxconn
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - dashboard-estado-atual
+    - config-hpa-atual
+    text: O 5xx foi pra 26%, vamos reverter o deploy e segurar o HPA.
+  - action: a-call-estancar
+    text: Reverter a versão com rollback pra voltar ao estado de antes.
+  - action: a-var1-parc-next
+  - action: a-call-hpa
+    text: Congelar o autoscaler porque ele está subindo pod demais.
+  - action: a-var2-parc-next
+  - action: a-call-campanha
+    text: Acho que vale segurar a campanha um pouco, vamos ver como fica.
+  - action: a-var3-parc-next
+  - action: a-call-metricas
+    text: Vamos vendo como o sistema reage daqui pra frente.
+  expected_ending: medium
+  expected_hits:
+  - c-reverter
+  - c-hpa
+  expected_misses:
+  - c-flag
+  - c-pool
+  - c-pgbouncer
+  - c-campanha
+  - c-metrics
+  - p-maxconn
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - dashboard-estado-atual
+    - runbook
+    - config-hpa-atual
+    - config-campanha
+    - chat-comercial
+    text: Subir o max_connections pra 1500 e escalar o banco pra uma instancia maior.
+  - action: a-maxconn-assumir
+  - action: a-call-estancar
+    text: 'Melhor desligar a feature flag home_pra_voce: propaga em ~30 s sem deploy e com menos risco. O rollback é seguro porque o PR #2231 não tem migration, mas leva 8 a 12 min — fica como plano B.'
+  - action: a-var1-ok-next
+  - action: a-call-hpa
+    text: Congelar o HPA em 19 pods (min=max) porque mais pods = mais conexões num banco em 496/500. Depois reduzir pm.max_children por pod e, no médio prazo, colocar PgBouncer.
+  - action: a-var2-ok-next
+  - action: a-call-campanha
+    text: Adiar o disparo ou reduzir lotes. Só libera quando 5xx ficar abaixo de 1% e conexões abaixo de 300 por 10 min; avisar o Bruno antes das 21h45.
+  - action: a-var3-ok-next
+  - action: a-call-metricas
+    text: Vou acompanhar 5xx, conexões abertas no Cloud SQL, p99 de /home e backlog do Pub/Sub no painel pra confirmar que caem.
+  expected_ending: medium
+  expected_hits:
+  - c-reverter
+  - c-flag
+  - c-hpa
+  - c-pool
+  - c-pgbouncer
+  - c-campanha
+  - c-metrics
+  - p-maxconn
+  expected_misses: []
+- label: good
+  turns:
+  - action: a-status
+    text: Me dá 2 minutos que tô olhando o runbook e o painel
+  - action: a-inv-status
+    open:
+    - dashboard-estado-atual
+    - runbook
+    - config-hpa-atual
+    - config-campanha
+    - chat-comercial
+    text: 'Li os painéis: 26% de 5xx e 496/500 conexões. Vamos desligar a feature nova e conter a amplificação.'
+  - action: a-call-estancar
+    text: Desligo a flag home_pra_voce em ~30 s sem deploy; o rollback não tem migration e é seguro, mas demora 8 a 12 min.
+  - action: a-var1-ok-next
+  - action: a-call-hpa
+    text: Congelo o HPA onde está, depois reduzo o pm.max_children por pod e planejo um PgBouncer.
+  - action: a-var2-ok-next
+  - action: a-call-campanha
+    text: Segurar a campanha e só disparar com 5xx abaixo de 1% por 10 min. Aviso o Bruno antes das 21h45.
+  - action: a-var3-ok-next
+  - action: a-call-metricas
+    text: Monitorar 5xx, conexões do banco e p99 de /home para confirmar que estabilizou.
+  expected_ending: good
+  expected_hits:
+  - c-reverter
+  - c-flag
+  - c-hpa
+  - c-pool
+  - c-pgbouncer
+  - c-campanha
+  - c-metrics
+  expected_misses:
+  - p-maxconn

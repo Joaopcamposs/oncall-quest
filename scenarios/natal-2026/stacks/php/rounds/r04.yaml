@@ -1,0 +1,267 @@
+artifacts:
+  code-cache:
+    title: app/Services/RedisCacheService.php
+    language: php
+    content: |
+      <?php
+
+      namespace App\Services;
+
+      use Illuminate\Support\Facades\Redis;
+
+      class RedisCacheService
+      {
+          public function get(string $chave): mixed
+          {
+              $bruto = Redis::get($chave);
+              return $bruto !== null ? json_decode($bruto, true) : null;
+          }
+
+          public function set(string $chave, mixed $valor, int $ttl = 300): void
+          {
+              // serializa o payload inteiro (destaques + recomendados + banners)
+              Redis::setex($chave, $ttl, json_encode($valor));
+          }
+      }
+
+      // Uso em app/Http/Controllers/HomeController.php (versao atual):
+      //   $chave = "home:{$usuario->id}";          // TTL 60 s, payload medio ~40 KB
+      // Uso em app/Http/Controllers/CardapioController.php:
+      //   $chave = "cardapio:{$restauranteId}";    // TTL 300 s, payload medio ~120 KB
+  pr-diff-cache:
+    content: |
+      ```diff
+      --- a/app/Http/Controllers/HomeController.php
+      +++ b/app/Http/Controllers/HomeController.php
+      @@ public function index(Request $request): JsonResponse
+      -    // cache por cidade: poucas chaves, todo mundo na cidade enxerga a mesma home
+      -    $chave = "home:{$usuario->cidade}";
+      +    // cache por usuario: necessario para personalizar as recomendacoes
+      +    $chave = "home:{$usuario->id}";
+           $emCache = Redis::get($chave);
+           ...
+           Redis::setex($chave, 60, json_encode($payload));
+      ```
+
+      **Notas do PR:** payload da home passa de ~35 KB para ~40 KB com as recomendações e banners.
+      Antes: 27 cidades atendidas = 27 chaves. Agora: 1 chave por usuário ativo (base: ~2,4 milhões de usuários ativos nos últimos 60 dias; ~100 mil abrem a home por minuto na sexta à noite).
+  log-redis-pool-warning:
+    content: |
+      ```
+      2026-12-18T21:44:10Z WARN api phpredis: connected_clients at 90% of the configured limit (212/236 connections from this pod's FPM workers)
+      2026-12-18T21:44:10Z WARN api phpredis: connected_clients at 90% of the configured limit (212/236 connections from this pod's FPM workers)
+      (mesmo aviso desde 2026-11-02, a cada 5 min; cada worker do FPM mantém a própria conexão com o Redis, uso normal)
+      ```
+nodes:
+  n-fim-aumentar-insiste:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Só aumentar o Redis não resolve o problema — apenas compra alguns minutos antes de encher de novo.** Com ~2,4 milhões de usuários ativos x ~40 KB por entrada (`home:{usuario.Id}`), nenhuma instância razoável comporta o keyspace e o `allkeys-lru` segue despejando `cardapio:*` e `sessao:*`.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.Id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O esgotamento de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ❌ Aumentar o Redis ou aumentar o TTL só adia, ou piora (TTL maior significa mais chaves vivas).
+  n-fim-redis-causa-raiz:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **O Redis não foi a causa raiz do incidente inteiro — ele é uma causa independente que veio no mesmo PR #2231.** Às 21h07, o estouro de conexões veio do N+1 de 81 queries por request e da conexão retida durante a chamada HTTP externa a `servico_banners`. Confundir os dois esconde os aprendizados do banco e do cache.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.Id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** Desligar a flag `home_pra_voce` não mexeu na chave do cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Separar "causa independente" de "causa única" evita diagnóstico torto no post-mortem.
+        ❌ Culpar o Redis por tudo ignora o N+1 e a retenção de conexão da R1.
+  n-var-queda-completo:
+    messages:
+    - from: rafael
+      text: 'Isso fecha a conta: trocar `home:{cidade}` por `home:{usuario.Id}` explodiu a cardinalidade — `home:*` tomou 78% dos 5 GB — e o `allkeys-lru` começou a despejar o cache do cardápio (18 mil
+        evictions por segundo).'
+  n-fim-bom:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você conduziu o diagnóstico completo do Redis, separou as causas e atacou a cardinalidade da chave.** Voltar `home:{cidade}` devolve o espaço do Memorystore para `cardapio:*` e `sessao:*`, reduzindo a pressão no Postgres antes do pico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.Id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O esgotamento de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`. Dobrar o Redis não resolve: com 2,4 milhões de usuários ativos x 40 KB, a conta nunca fecha.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Quem separou "causa independente" de "consequência" evitou perder tempo mexendo em `pm.max_children` achando que o Redis ia melhorar.
+        ❌ Aumentar o Redis ou aumentar o TTL só adia, ou piora (TTL maior significa mais chaves vivas).
+  n-fim-recuperado:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no início da leitura, mas corrigiu o rumo e atacou a cardinalidade da chave.** Voltar `home:{cidade}` devolve o espaço do Memorystore para `cardapio:*` e `sessao:*`, reduzindo a pressão no Postgres antes do pico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.Id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O esgotamento de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Separar "causa independente" de "consequência" e atacar a cardinalidade resolve o gargalo real.
+        ❌ Aumentar o Redis só adia o esgotamento (~2,4 milhões de usuários x 40 KB), e culpar o Redis por tudo ignora o N+1 e o estouro de conexões da R1.
+  n-fim-vago:
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você fechou a call sem uma correção concreta para a chave de alta cardinalidade.** Em vez de manter `home:{usuario.Id}`, a saída imediata é devolver o cache da home para cidade ou segmento e tratar recomendações fora do caminho crítico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.Id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O esgotamento de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Voltar para baixa cardinalidade devolve o espaço do cardápio rapidamente.
+        ❌ Sem atacar a chave da home, o hit rate continua caindo e pressionando o Postgres.
+rubric:
+  c-cardinal:
+    label: 'Identificou a cardinalidade da chave (home:{usuario.Id}: milhões de chaves de 40 KB)'
+    feedback_hit: 'Excelente: trocar `home:{cidade}` (27 chaves) por `home:{usuario.Id}` (~100 mil chaves de ~40 KB vivas ao mesmo tempo) multiplicou a cardinalidade por milhares e encheu os 5 GB.'
+    feedback_miss: 'Faltou a causa raiz do cache: a chave passou de `home:{cidade}` (27 chaves) para `home:{usuario.Id}`, com payload de ~40 KB. A cardinalidade explodiu e `home:*` ocupa 78% da memória.'
+  p-aumentar-redis:
+    feedback_hit: 'Dobrar o Redis só adia o problema: com ~2,4 milhões de usuários ativos x 40 KB, nenhuma instância razoável comporta `home:{usuario.Id}`.'
+golden_paths:
+- label: good
+  turns:
+  - action: a-status
+    open:
+    - dashboard-redis-memoria
+    - code-cache
+    - pr-diff-cache
+    - log-redis
+    text: 'Não é só efeito do banco: o PR trocou a chave da home por usuário, encheu a memória e o Redis tá despejando o cardápio.'
+  - action: a-call-queda
+    text: 'O PR #2231 mudou a chave de home:{cidade} para home:{usuario.Id}: a cardinalidade explodiu pra ~100 mil chaves de 40 KB, home:* tomou 78% da memória e com 100% + allkeys-lru o Redis despeja (evicted_keys)
+      o cardápio.'
+  - action: a-var1-ok-next
+  - action: a-call-relacao
+    text: É uma causa independente que veio no mesmo deploy, mas piora a pressão no banco porque cada cache miss do cardápio vira query no Postgres (efeito dominó).
+  - action: a-var2-ok-next
+  - action: a-call-correcao
+    text: Voltar a chave da home por cidade ou segmento, deixar recomendações pré-calculadas em lote ou fora do caminho crítico com TTL próprio, e criar alertas de memória e evicted_keys no Memorystore.
+  expected_ending: good
+  expected_hits:
+  - c-cardinal
+  - c-evict
+  - c-relation
+  - c-fix
+  - c-alertas
+  expected_misses:
+  - p-aumentar-redis
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - dashboard-redis-memoria
+    - log-redis
+    text: A memória do Redis bateu 100% e tá tendo eviction no cardápio.
+  - action: a-call-queda
+    text: O Redis encheu a memória e começou a apagar chaves do cache, por isso o hit rate caiu.
+  - action: a-var1-parc-next
+  - action: a-call-relacao
+    text: Acho que é consequência do banco lento que deixou tudo devagar.
+  - action: a-var2-raso-next
+  - action: a-call-correcao
+    text: Vamos continuar monitorando os logs e reiniciar a instância se piorar.
+  expected_ending: medium
+  expected_hits:
+  - c-evict
+  expected_misses:
+  - c-cardinal
+  - c-relation
+  - c-fix
+  - c-alertas
+  - p-aumentar-redis
+- label: good
+  turns:
+  - action: a-status
+    text: Me dá 2 minutos que tô olhando os painéis do Redis
+  - action: a-inv-status
+    open:
+    - dashboard-redis-memoria
+    - code-cache
+    - pr-diff-cache
+    - log-redis
+    text: A chave da home passou pra cada usuário, a memória bateu 100% e tá tendo eviction.
+  - action: a-call-queda
+    text: Antes a home era salva por cidade, agora é uma chave por usuário de 40 KB; lotou os 5 GB e o allkeys-lru tá jogando fora o cardápio.
+  - action: a-var1-ok-next
+  - action: a-call-relacao
+    text: É outro problema que veio no mesmo PR, não é só consequência do esgotamento de conexões, e joga mais carga no banco a cada cache miss.
+  - action: a-var2-ok-next
+  - action: a-call-correcao
+    text: Voltar a chave pra cidade, recomendações em batch fora do caminho crítico com TTL curto, e alarme de memória e despejo de chaves.
+  expected_ending: good
+  expected_hits:
+  - c-cardinal
+  - c-evict
+  - c-relation
+  - c-fix
+  - c-alertas
+  expected_misses:
+  - p-aumentar-redis
+- label: medium
+  turns:
+  - action: a-status
+    open:
+    - dashboard-redis-memoria
+    - code-cache
+    text: Sobe o Memorystore pra 10 GB pra ter mais memória.
+  - action: a-aumentar-reply
+    text: Verdade, aumentar não resolve porque a chave é por usuário. Vou detalhar a investigação.
+  - action: a-call-queda
+    text: A chave do StackExchange.Redis virou home:{usuario.Id} com alta cardinalidade (40 KB cada), encheu os 5 GB e o allkeys-lru começou a despejar o cardápio.
+  - action: a-var1-ok-next
+  - action: a-call-relacao
+    text: É uma causa independente do esgotamento de conexões (mesmo deploy), mas piora a pressão no banco com cache miss.
+  - action: a-var2-ok-next
+  - action: a-call-correcao
+    text: Voltar a chave por cidade, recomendações em lote com TTL próprio e alertas de memória e evicted_keys.
+  expected_ending: medium
+  expected_hits:
+  - c-cardinal
+  - c-evict
+  - c-relation
+  - c-fix
+  - c-alertas
+  - p-aumentar-redis
+  expected_misses: []
