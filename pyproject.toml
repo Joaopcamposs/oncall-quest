@@ -43,8 +43,14 @@ select = ["E", "F", "I", "UP", "B", "D1"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D101", "D102", "D103"]
 
+[tool.pyrefly]
+python-version = "3.14"
+python-interpreter-path = ".venv/bin/python"
+search-path = ["src"]
+
 [tool.ty.environment]
 python-version = "3.14"
+python = ".venv"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
