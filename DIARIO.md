@@ -61,6 +61,12 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Grafo explícito no YAML no lugar de eventos ou texto quebrado:** cada nó declara mensagens, artefatos revelados e ações, e cada ação aponta para o próximo nó (ou rota padrão em `reply`). Isso permite provar na subida do servidor (via BFS) que todo nó é alcançável e nenhum vira beco sem saída, mantendo as rodadas lineares intactas.
 - **Estado reconstruído de `TurnLog`:** uma tabela append-only guarda os turnos (`seq`, `node_from`, `action_id`, `text`, `node_to`), permitindo retomar exatamente o mesmo ponto ao recarregar sem guardar estado em memória.
 - **Revelado não é aberto:** investigar revela o artefato, mas o critério de evidência continua exigindo que o jogador o abra (`POST .../open`, que responde 404 para artefatos ainda não revelados).
+- **Artefatos livres desde o início:** o dono não quis precisar clicar em "olhar Sentry/abrir banco" para liberar artefatos; o nó inicial revela tudo e a investigação volta a ser abrir cards, como no modo antigo. O que muda é a conversa com o Rafael.
+- **Pedido de tempo em texto livre:** sem botão "preciso de 2 minutos"; o jogador escreve ("segura 30 segundos") e o backend lê a duração (`DurationParser`, entre 30 s e 10 min; sem número, o padrão do nó). O cronômetro é do nó (`timer_seconds`) e vem no `TurnState.timer`.
+- **Recuperação de ramo fora do trilho:** assumir o erro volta para a call e termina em desfecho `medium`, perdendo só o ponto da penalidade; insistir encerra a rodada. Premia reconhecer o erro, que é o comportamento certo num plantão.
+- **Penalidade presa ao nó, não ao texto:** penalidade por `requires_nodes_visited` no nó `n-alt-*` evita que rota e rubrica usem padrões diferentes e o jogador escape do desconto.
+- **Contador de artefatos por rodada:** o painel somava os abertos na sessão inteira ("10 de 5"); agora conta só os da rodada.
+- **Falas do Rafael ainda fixas por nó:** soam genéricas; próximos passos possíveis são variações sorteadas por nó e, depois, um LLM só para a voz do Rafael (grafo e rubrica seguem determinísticos).
 
 ## Funções agrupadas em classes
 

@@ -8,7 +8,7 @@ Jogo de plantão em que você investiga incidentes de produção, rodada a rodad
 
 1. Escolha um cenário na tela inicial.
 2. Em cada rodada, leia a narrativa e abra os artefatos disponíveis (dashboards, stacktraces, trechos de código, logs, mensagens de chat).
-3. Responda às perguntas da rodada (ou avance turno a turno nas rodadas em grafo, com cronômetro opcional no front) e envie para receber a pontuação por critério e a explicação do que realmente aconteceu.
+3. Converse turno a turno com o time nas rodadas do cenário `natal-2026` (com cronômetro opcional no front; o modo linear de perguntas continua suportado pelo motor) até chegar ao desfecho e receber a pontuação por critério e a explicação do que realmente aconteceu.
 
 ## Rodar com Docker (caminho principal)
 
