@@ -1,11 +1,12 @@
-// Tela da rodada em turnos (grafo): conversa cronológica, barra de ações e artefatos revelados aos poucos.
-import { useState } from "react";
+// Tela da rodada em turnos (grafo): conversa cronológica, barra de ações, artefatos e cronômetro opcional.
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, isSessionGone } from "../api/client";
 import { useArtifactOpens } from "../lib/artifactOpens";
-import type { Character, GlossaryEntry, Round, TurnState } from "../types";
+import { formatTimer, useTimerEnabled, useTurnTimer } from "../lib/timer";
+import type { Character, GlossaryEntry, PublicAction, Round, TurnState } from "../types";
 import { ActionBar } from "./ActionBar";
-import { ErrorBox, Button, Loading } from "./Feedback";
+import { Button, ErrorBox, Loading } from "./Feedback";
 import { GlossaryDrawer } from "./GlossaryDrawer";
 import { InvestigationPanel } from "./InvestigationPanel";
 import { InlineMarkdown, Markdown } from "./Markdown";
@@ -25,30 +26,75 @@ interface Props {
 
 type GraphTab = "chat" | "investigate";
 
+interface LocalNudge {
+  afterSeq: number;
+  text: string;
+}
+
 /** Sala de guerra em turnos: transcrição + ações à esquerda e artefatos revelados à direita. */
 export function GraphRound({ sessionId, round, glossary, characters, notice, onFinished, onAlreadyAnswered }: Props) {
   const qc = useQueryClient();
   const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [tab, setTab] = useState<GraphTab>("chat");
+  const timerEnabled = useTimerEnabled();
+  const [activeTimer, setActiveTimer] = useState<{ seconds: number; nudge: string } | null>(null);
+  const [localNudges, setLocalNudges] = useState<LocalNudge[]>([]);
 
   const turnQuery = useQuery({
     queryKey: ["turn", sessionId, round.id],
     queryFn: () => api.getTurn(sessionId, round.id),
   });
 
-  const takeTurn = useMutation({
-    mutationFn: async (body: { action_id: string; text?: string }) => {
-      await flush();
-      return api.takeTurn(sessionId, round.id, body);
+  const { remaining, cancel: cancelTimer } = useTurnTimer(
+    timerEnabled && activeTimer ? activeTimer.seconds : null,
+    () => {
+      if (!activeTimer) return;
+      const afterSeq = turnQuery.data?.transcript.length ?? 0;
+      const text = activeTimer.nudge;
+      setLocalNudges((prev) => [...prev, { afterSeq, text }]);
+      setActiveTimer(null);
     },
-    onSuccess: (nextState: TurnState) => {
+  );
+
+  const takeTurn = useMutation({
+    mutationFn: async (vars: { action_id: string; text?: string; action?: PublicAction }) => {
+      await flush();
+      return api.takeTurn(sessionId, round.id, { action_id: vars.action_id, text: vars.text });
+    },
+    onSuccess: (nextState: TurnState, vars) => {
       qc.setQueryData(["turn", sessionId, round.id], nextState);
+      if (timerEnabled && vars.action?.timer_seconds && !nextState.result) {
+        setActiveTimer({
+          seconds: vars.action.timer_seconds,
+          nudge: vars.action.timer_nudge ?? "E aí, alguma novidade?",
+        });
+      }
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) onAlreadyAnswered();
     },
   });
+
+  const entries = useMemo<DisplayTranscriptEntry[]>(() => {
+    const serverEntries = turnQuery.data?.transcript ?? [];
+    if (localNudges.length === 0) return serverEntries;
+    const merged: DisplayTranscriptEntry[] = [];
+    for (let i = 0; i < serverEntries.length; i++) {
+      merged.push(serverEntries[i]!);
+      for (const nudge of localNudges) {
+        if (nudge.afterSeq === i + 1) {
+          merged.push({ seq: 10000 + merged.length, kind: "message", from: "rafael", text: nudge.text, local: true });
+        }
+      }
+    }
+    for (const nudge of localNudges) {
+      if (nudge.afterSeq === 0 || nudge.afterSeq > serverEntries.length) {
+        merged.push({ seq: 10000 + merged.length, kind: "message", from: "rafael", text: nudge.text, local: true });
+      }
+    }
+    return merged;
+  }, [turnQuery.data?.transcript, localNudges]);
 
   if (isSessionGone(turnQuery.error) || isSessionGone(takeTurn.error)) return <SessionLost />;
   if (turnQuery.isPending) return <Loading label="Carregando turnos…" />;
@@ -61,8 +107,14 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
   }
 
   const conflict = takeTurn.error instanceof ApiError && takeTurn.error.status === 409;
-  const entries: DisplayTranscriptEntry[] = turn.transcript;
   const unopenCount = turn.artifacts.filter((a) => !opened.has(a.id)).length;
+
+  function handleAction(actionId: string, text?: string) {
+    const action = turn.actions.find((a) => a.id === actionId);
+    cancelTimer();
+    setActiveTimer(null);
+    takeTurn.mutate({ action_id: actionId, text, action });
+  }
 
   return (
     <div className="mx-auto grid max-w-[110rem] grid-cols-[minmax(0,1fr)] gap-4 p-4 lg:h-[calc(100dvh-var(--header-h))] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -75,6 +127,14 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
             <h1 className="text-2xl font-black"><InlineMarkdown>{round.title}</InlineMarkdown></h1>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {timerEnabled && remaining !== null && (
+              <span
+                className="tap inline-flex items-center whitespace-nowrap rounded-token border border-warn bg-warn-soft px-3 py-1 font-code text-warn"
+                aria-label={`Cronômetro ${remaining} segundos`}
+              >
+                {formatTimer(remaining)}
+              </span>
+            )}
             <span
               className="tap inline-flex items-center whitespace-nowrap rounded-token border border-accent bg-accent-soft px-3 py-1 font-code text-accent"
               aria-label={`Horário em jogo ${turn.clock}`}
@@ -131,7 +191,7 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
             key={`${turn.node_id}:${turn.transcript.length}`}
             actions={turn.actions}
             disabled={takeTurn.isPending}
-            onAction={(actionId, text) => takeTurn.mutate({ action_id: actionId, text })}
+            onAction={handleAction}
           />
           {takeTurn.isError && !conflict && <ErrorBox error={takeTurn.error} onRetry={() => takeTurn.reset()} />}
         </div>
