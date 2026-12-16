@@ -25,10 +25,11 @@ O entrypoint (`oncall.asgi:app`) e a versão do Python já vêm do `pyproject.to
 uv run fastapi login
 ```
 
-2. O FastAPI Cloud **não** roda o build do frontend. Gere `frontend/dist/` localmente e envie o pacote:
+2. O FastAPI Cloud **não** roda o build do frontend. Instale as dependências do front (se ainda não instalou) e rode `make deploy` (que gera `frontend/dist/` e envia o pacote com `uv run fastapi deploy`):
 
 ```bash
-cd frontend && pnpm install --frozen-lockfile && pnpm build && cd .. && uv run fastapi deploy
+make front-install
+make deploy
 ```
 
 Confira antes do upload que `frontend/dist/` existe (com `index.html` e `assets/`). O primeiro deploy cria a pasta `.fastapicloud/`, que fica fora do git.
@@ -42,7 +43,7 @@ Para conectar o Postgres no Neon pelo painel do FastAPI Cloud:
 1. No painel do time: **Integrations** > **Connect** no **Neon**.
 2. Na app recém-criada: aba **Integrations** > **Connect Integration** > **Neon** > escolha **projeto**, **branch** e **banco**.
 
-Isso cria automaticamente a variável secreta `DATABASE_URL` na aplicação e refaz o deploy. As tabelas são criadas na subida (`create_all`).
+Isso cria automaticamente a variável secreta `DATABASE_URL` na aplicação; o redeploy pelo painel é opcional — se optar por não refazer o deploy na hora, confirme que houve um deploy depois de conectar (via painel ou `make deploy`) para a app passar a usar o Postgres. As tabelas são criadas na subida (`create_all`).
 
 ### Variáveis de ambiente manuais
 
@@ -84,10 +85,10 @@ uv run fastapi cloud logs --no-follow --tail 50 --since 1h
 
 ## 5. Publicar atualização
 
-Sempre gere o build do frontend antes de enviar o novo deploy (o cache da CDN é limpo a cada deploy):
+Sempre gere o build do frontend antes de enviar o novo deploy (o cache da CDN é limpo a cada deploy); `make deploy` já faz os dois passos em sequência:
 
 ```bash
-cd frontend && pnpm install --frozen-lockfile && pnpm build && cd .. && uv run fastapi deploy
+make deploy
 ```
 
 Para listar deploys ou ver logs de build:
@@ -99,14 +100,14 @@ uv run fastapi cloud deployments build-logs <deployment_id>
 
 ## 6. Voltar atrás (deploy do commit anterior)
 
-Faça checkout do commit anterior (em uma branch/worktree limpa ou revertendo o commit na branch principal), reconstrua `frontend/dist/` daquele estado e envie um novo deploy:
+Faça checkout do commit anterior (em uma branch/worktree limpa ou revertendo o commit na branch principal), instale as dependências do front se necessário e rode `make deploy`:
 
 ```bash
 git checkout <commit-anterior>
-cd frontend && pnpm install --frozen-lockfile && pnpm build && cd .. && uv run fastapi deploy
+make front-install && make deploy
 ```
 
-Depois lembre-se de voltar para a branch principal (`git switch main`). Se preferir manter histórico linear na `main`, use `git revert <commit>` e faça o build + `uv run fastapi deploy` normalmente.
+Depois lembre-se de voltar para a branch principal (`git switch main`). Se preferir manter histórico linear na `main`, use `git revert <commit>` e rode `make deploy` normalmente.
 
 ## 7. Problemas comuns
 
