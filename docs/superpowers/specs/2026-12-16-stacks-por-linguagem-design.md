@@ -42,7 +42,7 @@ O dono aprovou a ideia de variantes e delegou o "como"; a escolha da abordagem 1
 
 ```
 scenarios/natal-2026/
-  scenario.yaml            # ganha `stacks: [python, java, typescript, go, dotnet, php]` (a primeira é o padrão)
+  scenario.yaml            # sem mudança de formato
   rounds/r01.yaml ...      # base = Python, sem mudança de formato
   stacks/
     python/stack.yaml      # só metadados (a base já é Python)
@@ -51,10 +51,11 @@ scenarios/natal-2026/
     ...
 ```
 
-`stacks/<stack>/stack.yaml`:
+`stacks/<stack>/stack.yaml` (as stacks são descobertas pelas pastas e ordenadas por `order`; a de menor `order` é a padrão):
 
 ```yaml
 id: java
+order: 1
 label: "Java · Spring Boot"
 player_role: "Engenheiro(a) backend de plantão (Java/Spring Boot)"
 glossary_extra:            # opcional; entra depois do glossário do cenário
@@ -85,7 +86,7 @@ golden_paths: [...]                      # obrigatório: ao menos o `good` limpo
 ```
 
 Regras de validação (conteúdo inválido impede a subida, como hoje):
-- `scenario.yaml` lista stacks e cada uma tem `stacks/<id>/stack.yaml` com o mesmo `id`.
+- Cada `stacks/<id>/stack.yaml` tem `id` igual ao nome da pasta e `order` único.
 - Ids sobrescritos (artefato, nó, critério) existem na rodada base; não dá para criar nem remover artefato, nó, ação ou critério por overlay.
 - `language` do artefato é um dos suportados pelo realce de código.
 - `match_extra` segue as mesmas regras de padrão do `match`.
@@ -98,7 +99,7 @@ O texto do jogador passa por `TextMatcher.normalize` e, em seguida, pela **canon
 
 ### Sessão e API (contrato em PR próprio, antes do código)
 
-- `GET /scenarios`: cada cenário ganha `stacks: [{id, label}]` na ordem do `scenario.yaml`.
+- `GET /scenarios`: cada cenário ganha `stacks: [{id, label}]` na ordem de `order`.
 - `POST /sessions`: `{scenario_id, stack?}`. Sem `stack`, usa a padrão. Stack fora da lista do cenário: 422 no formato atual (`details` sem ecoar o valor).
 - `GET /sessions/{sid}`: devolve `stack`. Rodada pública, `TurnState`, resultado e resumo saem mesclados para a stack da sessão (artefatos, falas, `outcome`, feedbacks, glossário e papel do jogador).
 - Tabela `sessions` ganha a coluna `stack` (texto, padrão `python`). O banco de produção já existe e o projeto usa `create_all` sem migrações: a subida faz um `ADD COLUMN` idempotente dentro do schema do app (`DB_SCHEMA`), sob a mesma trava `pg_advisory_xact_lock`, e no SQLite verifica pelo inspector antes de alterar. Nada fora do schema do app.
