@@ -6,15 +6,20 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from oncall.domain.scenario import (
+    SUPPORTED_LANGUAGES,
     Criterion,
     CriterionKind,
     Round,
     RoundMode,
     Scenario,
     ScenarioMeta,
+    Stack,
+    StackRoundOverlay,
+    TermAlias,
 )
 from oncall.services.graph import GraphValidator
 from oncall.services.scorer import TextMatcher
+from oncall.services.stacks import StackMerger
 
 
 class ScenarioError(Exception):
@@ -25,12 +30,18 @@ class ScenarioValidator:
     """Regras puras de validação estrutural e de referências de cenários e rodadas."""
 
     @staticmethod
-    def validate_round(round: Round, where: str) -> list[str]:
+    def validate_round(round: Round, where: str, terms: list[TermAlias] | None = None) -> list[str]:
         """Confere as referências internas de uma rodada e devolve os problemas encontrados."""
         errors: list[str] = []
         errors.extend(
             ScenarioValidator._duplicate_ids([a.id for a in round.artifacts], where, "artefato")
         )
+        for artifact in round.artifacts:
+            if artifact.language is not None and artifact.language not in SUPPORTED_LANGUAGES:
+                errors.append(
+                    f"{where}: artefato '{artifact.id}' usa language não suportada "
+                    f"'{artifact.language}'"
+                )
         errors.extend(
             ScenarioValidator._duplicate_ids([q.id for q in round.questions], where, "pergunta")
         )
@@ -44,7 +55,7 @@ class ScenarioValidator:
 
         if round.mode == RoundMode.GRAPH:
             errors.extend(ScenarioValidator._validate_graph_rubric(round, where, artifact_ids))
-            errors.extend(f"{where}: {msg}" for msg in GraphValidator.validate(round))
+            errors.extend(f"{where}: {msg}" for msg in GraphValidator.validate(round, terms))
             return errors
 
         errors.extend(
@@ -196,6 +207,13 @@ class ScenarioValidator:
                     criterion.match, f"critério '{criterion.id}'"
                 )
             )
+        for alt_groups in criterion.match_extra:
+            errors.extend(
+                f"{where}: {msg}"
+                for msg in TextMatcher.validate_match_groups(
+                    alt_groups, f"critério '{criterion.id}' (match_extra)"
+                )
+            )
         if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
             errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
         if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
@@ -210,18 +228,21 @@ class ScenarioLoader:
         """Guarda a pasta dos cenários, relativa ao diretório de execução."""
         self.root = root
 
-    def load_all(self) -> dict[str, Scenario]:
-        """Carrega todos os cenários da pasta; pasta inexistente significa nenhum cenário."""
+    def load_all(self) -> dict[str, dict[str, Scenario]]:
+        """Carrega todos os cenários por id e stack; o primeiro item de cada um é a padrão."""
         if not self.root.is_dir():
             return {}
         directories = sorted(
             p for p in self.root.iterdir() if p.is_dir() and (p / "scenario.yaml").exists()
         )
-        scenarios = [self.load(d.name) for d in directories]
-        return {s.id: s for s in scenarios}
+        return {d.name: self.load_stacks(d.name) for d in directories}
 
     def load(self, name: str) -> Scenario:
-        """Carrega e valida um cenário; qualquer problema vira `ScenarioError`."""
+        """Carrega e valida a stack padrão de um cenário."""
+        return next(iter(self.load_stacks(name).values()))
+
+    def load_stacks(self, name: str) -> dict[str, Scenario]:
+        """Carrega e valida todas as stacks de um cenário; erros viram `ScenarioError`."""
         directory = self.root / name
         meta_path = directory / "scenario.yaml"
         if not meta_path.is_file():
@@ -235,17 +256,111 @@ class ScenarioLoader:
         round_files = sorted((directory / "rounds").glob("*.y*ml"))
         if not round_files:
             raise ScenarioError(f"{directory}: nenhuma rodada em rounds/")
-        rounds: list[Round] = []
+        round_pairs: list[tuple[str, Round]] = []
         errors: list[str] = []
         for path in round_files:
             round = self._parse(Round, self._read_yaml(path), path)
             errors += ScenarioValidator.validate_round(round, f"{meta.id}/{path.name}")
-            rounds.append(round)
-        rounds.sort(key=lambda r: r.order)
+            round_pairs.append((path.name, round))
+        round_pairs.sort(key=lambda pair: pair[1].order)
+        rounds = [r for _, r in round_pairs]
         errors += ScenarioValidator.validate_scenario_ids(meta.id, rounds)
         if errors:
             raise ScenarioError("Cenário inválido:\n  - " + "\n  - ".join(errors))
-        return Scenario(meta=meta, rounds=rounds)
+
+        stacks_dir = directory / "stacks"
+        if not stacks_dir.is_dir():
+            player_role = next((c.role for c in meta.characters if c.id == "voce"), "")
+            default_stack = Stack(
+                id="python",
+                order=0,
+                label="Python · FastAPI",
+                player_role=player_role,
+            )
+            return {
+                default_stack.id: Scenario(
+                    meta=meta, rounds=rounds, stack=default_stack, stacks=[default_stack]
+                )
+            }
+
+        ordered_stacks = self._load_stack_defs(stacks_dir, meta.id)
+        all_stacks = [s for s, _ in ordered_stacks]
+        default_stack = all_stacks[0]
+
+        if any(r.mode == RoundMode.LINEAR for r in rounds) and len(ordered_stacks) > 1:
+            raise ScenarioError(f"{meta.id}: cenário com rodada linear só pode ter a stack padrão")
+
+        result: dict[str, Scenario] = {}
+        for stack, stack_dir in ordered_stacks:
+            merged_meta = StackMerger.merge_meta(meta, stack)
+            if stack.id == default_stack.id:
+                merged_rounds = rounds
+            else:
+                merged_rounds, stack_errors = self._load_overlay_rounds(
+                    meta.id, stack, stack_dir, round_pairs
+                )
+                errors.extend(stack_errors)
+            result[stack.id] = Scenario(
+                meta=merged_meta, rounds=merged_rounds, stack=stack, stacks=all_stacks
+            )
+        if errors:
+            raise ScenarioError("Cenário inválido:\n  - " + "\n  - ".join(errors))
+        return result
+
+    def _load_stack_defs(self, stacks_dir: Path, scenario_id: str) -> list[tuple[Stack, Path]]:
+        """Lê e ordena os `stacks/*/stack.yaml` de um cenário."""
+        stack_dirs = sorted(
+            p for p in stacks_dir.iterdir() if p.is_dir() and (p / "stack.yaml").is_file()
+        )
+        if not stack_dirs:
+            raise ScenarioError(f"{stacks_dir}: nenhum stack.yaml encontrado")
+        parsed: list[tuple[Stack, Path]] = []
+        seen_orders: set[int] = set()
+        for sdir in stack_dirs:
+            spath = sdir / "stack.yaml"
+            stack = self._parse(Stack, self._read_yaml(spath), spath)
+            if stack.id != sdir.name:
+                raise ScenarioError(f"{spath}: id '{stack.id}' difere da pasta '{sdir.name}'")
+            if stack.order in seen_orders:
+                raise ScenarioError(f"{scenario_id}: order de stack duplicado {stack.order}")
+            seen_orders.add(stack.order)
+            parsed.append((stack, sdir))
+        parsed.sort(key=lambda item: item[0].order)
+        return parsed
+
+    def _load_overlay_rounds(
+        self,
+        scenario_id: str,
+        stack: Stack,
+        stack_dir: Path,
+        base_pairs: list[tuple[str, Round]],
+    ) -> tuple[list[Round], list[str]]:
+        """Carrega, mescla e valida os overlays de rodada de uma stack não padrão."""
+        errors: list[str] = []
+        merged_rounds: list[Round] = []
+        ov_dir = stack_dir / "rounds"
+        expected_names = {fname for fname, _ in base_pairs}
+        if ov_dir.is_dir():
+            for extra_file in sorted(ov_dir.glob("*.y*ml")):
+                if extra_file.name not in expected_names:
+                    errors.append(
+                        f"{scenario_id}/stacks/{stack.id}: overlay sem rodada base "
+                        f"'{extra_file.name}'"
+                    )
+        for fname, base_round in base_pairs:
+            ov_path = ov_dir / fname
+            if not ov_path.is_file():
+                errors.append(f"{scenario_id}/stacks/{stack.id}: overlay ausente para '{fname}'")
+                continue
+            overlay = self._parse(StackRoundOverlay, self._read_yaml(ov_path), ov_path)
+            if not overlay.golden_paths:
+                errors.append(f"{ov_path}: overlay precisa de golden_paths")
+            where = f"{scenario_id}/stacks/{stack.id}/{fname}"
+            merged, merge_errors = StackMerger.merge_round(base_round, overlay, where)
+            errors.extend(merge_errors)
+            errors.extend(ScenarioValidator.validate_round(merged, where, terms=stack.terms))
+            merged_rounds.append(merged)
+        return merged_rounds, errors
 
     @staticmethod
     def _read_yaml(path: Path) -> dict[str, object]:

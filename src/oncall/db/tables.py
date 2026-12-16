@@ -18,6 +18,7 @@ class GameSession(SQLModel, table=True):
 
     id: str = Field(primary_key=True)
     scenario_id: str
+    stack: str = Field(default="python")
     created_at: datetime = Field(default_factory=utc_now)
 
 

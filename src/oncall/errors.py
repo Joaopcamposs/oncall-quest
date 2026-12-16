@@ -10,6 +10,7 @@ from oncall.services.game import (
     ActionNotAvailableError,
     ArtifactNotFoundError,
     InvalidAnswerError,
+    InvalidStackError,
     RoundAlreadyAnsweredError,
     RoundLockedError,
     RoundNotFoundError,
@@ -78,6 +79,15 @@ def register_error_handlers(app: FastAPI) -> None:
     async def wrong_round_mode(_: Request, exc: WrongRoundModeError) -> JSONResponse:
         """Rota incompatível com o modo (`linear` ou `graph`) da rodada."""
         return ErrorResponses.error_response(409, "Operação incompatível com o modo da rodada.")
+
+    @app.exception_handler(InvalidStackError)
+    async def invalid_stack(_: Request, exc: InvalidStackError) -> JSONResponse:
+        """Stack desconhecida para o cenário; aponta o campo sem ecoar o valor enviado."""
+        body = ErrorResponse(
+            error="Requisição inválida.",
+            details=[FieldError(field=exc.field, message=exc.message)],
+        )
+        return JSONResponse(status_code=422, content=body.model_dump())
 
     @app.exception_handler(InvalidAnswerError)
     async def invalid_answer(_: Request, exc: InvalidAnswerError) -> JSONResponse:

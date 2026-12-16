@@ -3,7 +3,7 @@
 import re
 import unicodedata
 
-from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round
+from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round, TermAlias
 from oncall.schemas import CriterionResult, Grade, RoundResult
 
 
@@ -16,6 +16,27 @@ class TextMatcher:
         decomposed = unicodedata.normalize("NFKD", text)
         stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
         return re.sub(r"\s+", " ", stripped.lower()).strip()
+
+    @staticmethod
+    def canonicalize(normalized: str, terms: list[TermAlias]) -> str:
+        """Troca variantes normalizadas pelo termo canônico, por palavra inteira."""
+        if not terms or not normalized:
+            return normalized
+        pairs: list[tuple[str, str]] = []
+        for alias in terms:
+            canonical = TextMatcher.normalize(alias.canonical)
+            for variant in alias.variants:
+                norm_variant = TextMatcher.normalize(variant)
+                if norm_variant:
+                    pairs.append((norm_variant, canonical))
+        if not pairs:
+            return normalized
+        # Variantes mais longas primeiro para evitar troca parcial de prefixos.
+        pairs.sort(key=lambda item: len(item[0]), reverse=True)
+        mapping = dict(pairs)
+        alternation = "|".join(re.escape(variant) for variant, _ in pairs)
+        pattern = re.compile(rf"(?<!\w)(?:{alternation})(?!\w)")
+        return pattern.sub(lambda match: mapping[match.group(0)], normalized)
 
     @staticmethod
     def is_regex(pattern: str) -> bool:
@@ -37,6 +58,13 @@ class TextMatcher:
         return all(
             any(TextMatcher.alternative_matches(alt, text) for alt in group) for group in groups
         )
+
+    @staticmethod
+    def match_criterion(criterion: Criterion, text: str) -> bool:
+        """Acerta se `match` da base ou qualquer `match` alternativo em `match_extra` casar."""
+        if TextMatcher.match_groups(criterion.match, text):
+            return True
+        return any(TextMatcher.match_groups(alt, text) for alt in criterion.match_extra)
 
     @staticmethod
     def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
@@ -100,10 +128,13 @@ class RubricScorer:
         opened_artifacts: set[str],
         visited_nodes: set[str],
         end_node: Node,
+        terms: list[TermAlias] | None = None,
     ) -> RoundResult:
         """Pontua uma rodada em grafo usando as falas do jogador, artefatos e nós visitados."""
+        active_terms = terms or []
         normalized_replies = [
-            (action_id, TextMatcher.normalize(text)) for action_id, text in replies
+            (action_id, TextMatcher.canonicalize(TextMatcher.normalize(text), active_terms))
+            for action_id, text in replies
         ]
         everything = " . ".join(text for _, text in normalized_replies)
         hits = [
@@ -170,7 +201,7 @@ class RubricScorer:
             text = everything
         else:
             text = normalized.get(criterion.question_id or "", "")
-        return TextMatcher.match_groups(criterion.match, text)
+        return TextMatcher.match_criterion(criterion, text)
 
     @staticmethod
     def _hit_graph(
@@ -198,7 +229,7 @@ class RubricScorer:
             nodes_ok = all(n in visited_nodes for n in criterion.requires_nodes_visited)
             if not nodes_ok:
                 return False
-            if criterion.match:
-                return TextMatcher.match_groups(criterion.match, text)
+            if criterion.match or criterion.match_extra:
+                return TextMatcher.match_criterion(criterion, text)
             return True
-        return TextMatcher.match_groups(criterion.match, text)
+        return TextMatcher.match_criterion(criterion, text)

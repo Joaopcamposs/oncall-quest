@@ -15,17 +15,19 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = [ROOT / "scenarios", Path(__file__).parent / "fixtures"]
 
 CASES = [
-    pytest.param(sc, rnd, g, id=f"{sc.id}-{rnd.id}-{g.label}")
+    pytest.param(sc, rnd, g, id=f"{sc.id}-{sc.stack.id}-{rnd.id}-{g.label}")
     for src in SOURCES
-    for sc in ScenarioLoader(src).load_all().values()
+    for stacks_map in ScenarioLoader(src).load_all().values()
+    for sc in stacks_map.values()
     for rnd in sc.rounds
     for g in rnd.golden_answers
 ]
 
 GRAPH_CASES = [
-    pytest.param(src, sc, rnd, gp, id=f"{sc.id}-{rnd.id}-{gp.label}")
+    pytest.param(src, sc, rnd, gp, id=f"{sc.id}-{sc.stack.id}-{rnd.id}-{gp.label}")
     for src in SOURCES
-    for sc in ScenarioLoader(src).load_all().values()
+    for stacks_map in ScenarioLoader(src).load_all().values()
+    for sc in stacks_map.values()
     for rnd in sc.rounds
     for gp in rnd.golden_paths
 ]
@@ -69,7 +71,9 @@ def test_golden_paths(
         database_url="sqlite://", scenarios_dir=source_dir, frontend_dir=frontend_dir
     )
     with TestClient(create_app(settings)) as client:
-        session = client.post("/api/sessions", json={"scenario_id": scenario.id})
+        session = client.post(
+            "/api/sessions", json={"scenario_id": scenario.id, "stack": scenario.stack.id}
+        )
         assert session.status_code == 201
         sid = session.json()["session_id"]
 

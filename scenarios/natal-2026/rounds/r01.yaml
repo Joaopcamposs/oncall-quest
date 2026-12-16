@@ -1024,7 +1024,7 @@ rubric:
     feedback_miss: "Faltou o N+1: o código de recomendações faz queries dentro de um `for` (log-api mostra `db_queries=81` por requisição)."
   - id: c-math
     action_id: "*"
-    label: "Fez a conta: pods x workers x (pool + overflow) acima do max_connections"
+    label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
     points: 2
     match:
