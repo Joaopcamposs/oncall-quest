@@ -3,7 +3,7 @@ title: "A Noite em que o Natal Quase Não Chegou"
 summary: "Sexta, 18 de dezembro, o dia de maior volume do ano na Entregaí. Você é o plantonista e o app começa a cair depois de um deploy. Investigue, estanque o problema, evite cobranças duplicadas e escreva o post-mortem."
 difficulty: medio
 estimated_minutes: 40
-tags: [python, fastapi, postgres, gke, pubsub, redis]
+tags: [postgres, gke, pubsub, redis]
 characters:
   - { id: voce, name: "Você", role: "Engenheiro(a) backend de plantão (Python/FastAPI)" }
   - { id: rafael, name: "Rafael", role: "CTO" }
@@ -15,7 +15,7 @@ glossary:
   - term: "Node"
     definition: "Uma máquina (VM) do cluster. É o 'servidor físico' onde os Pods rodam. O cluster pode ligar mais nodes automaticamente quando falta espaço."
   - term: "Pod"
-    definition: "A menor unidade que o Kubernetes roda: normalmente um container da sua aplicação. Na prática, é uma cópia da sua API em execução. 14 pods = 14 cópias do seu processo uvicorn."
+    definition: "A menor unidade que o Kubernetes roda: normalmente um container da sua aplicação. Na prática, é uma cópia da sua API em execução. 14 pods = 14 cópias do processo da sua API."
   - term: "Deployment"
     definition: "A descrição de 'quero N cópias desta versão da aplicação'. Quando você muda a imagem, o Deployment troca os Pods antigos pelos novos."
   - term: "Rolling update"
@@ -39,7 +39,7 @@ glossary:
   - term: "max_connections"
     definition: "Parâmetro do Postgres com o número máximo de conexões simultâneas aceitas pelo servidor (aqui, 500). Passou disso, novas conexões são recusadas. Cada conexão consome memória no banco, então subir esse número tem custo."
   - term: "Pool de conexões"
-    definition: "Um conjunto de conexões ao banco abertas e reaproveitadas, para não abrir uma nova a cada query. No SQLAlchemy, `pool_size` é o tamanho fixo e `max_overflow` é quantas conexões extras podem ser abertas em picos. O pool é POR PROCESSO: cada worker do uvicorn em cada pod tem o seu."
+    definition: "Um conjunto de conexões ao banco abertas e reaproveitadas, para não abrir uma nova a cada query. Cada processo da sua API em cada pod mantém o seu próprio pool até o limite configurado."
   - term: "QueuePool limit"
     definition: "Erro do SQLAlchemy: todas as conexões do pool estão emprestadas e a requisição esperou o timeout sem conseguir uma. Quer dizer 'o pool acabou', não necessariamente 'o banco caiu'."
   - term: "PgBouncer"
