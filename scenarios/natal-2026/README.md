@@ -21,11 +21,11 @@ Plantão na Entregaí (app de delivery), sexta 18/12, dia de maior volume do ano
 
 ## Validar
 
-```bash
-uv run --with pyyaml python scripts/validate_scenarios.py scenarios/natal-2026
-```
+O teste oficial é o do backend (`cd backend && pytest -x --tb=short -q -k golden`): carrega os cenários com o carregador real e confere `expected_hits`/`expected_misses` de cada golden answer.
 
-O script confere estrutura, ids, referências, regex e roda as golden answers com um corretor de referência. O teste oficial é o do backend (`cd backend && pytest -x --tb=short -q -k golden`).
+## Limite conhecido (v1)
+
+Uma lista de palavras-chave sem explicação ainda engana o corretor (ele procura ideias por padrão, não entende texto).
 
 ## Como adicionar um novo cenário (checklist)
 
@@ -33,8 +33,8 @@ O script confere estrutura, ids, referências, regex e roda as golden answers co
 2. Crie `scenarios/<id>/scenario.yaml` (`id` igual ao nome da pasta) com personagens e glossário.
 3. Crie `rounds/r01.yaml` ... com `id`, `order`, `title`, `clock`, `narrative`.
 4. Artefatos: tudo que o jogador precisa para investigar, completo e realista; ids únicos no cenário; misture pistas falsas (`red_herring: true`). Nunca coloque dicas em perguntas ou narrativa.
-5. Rubrica: pontos positivos somam o máximo da rodada; penalidades negativas, simples e seguras. Padrões de `match` sem acento, em minúsculas, vários sinônimos por grupo; regex entre barras (`'/.../'`, entre aspas simples no YAML).
-6. Para penalidades de "só faz X", use lookahead negativo `/(?s)^(?!.*(alternativas boas)).*X/`. Para evitar casar negações, use lookbehind (`(?<!nao )`).
+5. Rubrica: pontos positivos somam o máximo da rodada; penalidades negativas, simples e seguras. Escreva cada critério pela **ideia** (o jogador é dev de backend: o termo técnico é só uma alternativa, ao lado de paráfrases em linguagem comum). Padrões de `match` sem acento, em minúsculas, uma alternativa por linha; todo padrão com sintaxe de regex precisa de barras (`'/.../'`, entre aspas simples no YAML), senão é texto literal e nunca casa. Não pontue eco do enunciado nem negação direta ("não é o pool", "não usaria a flag"), mas aceite negação que faz parte da resposta certa ("não adianta subir mais pods").
+6. Para penalidades de "só faz X", use lookahead negativo `/(?s)^(?!.*(alternativas boas)).*X/`. Para evitar casar negações, use lookbehind (`(?<!nao )`) ou limite o termo à mesma oração (`[^.;!?:,]{0,N}` no lugar de `.*`), sem backtracking caro (a correção de uma resposta no tamanho máximo deve ficar abaixo de 50 ms).
 7. `outcome.explanation` (o que realmente aconteceu, com ✅ e ❌) e `next_narrative`.
-8. Pelo menos 3 `golden_answers` por rodada (good, medium, bad) em linguagem natural, com `expected_hits`, `expected_misses` e `opened_artifacts` coerentes.
-9. Rode o validador e o teste de golden answers do backend. Só então abra o PR.
+8. Pelo menos 3 `good` (curta e direta; explicada em linguagem comum; técnica com jargão em inglês), 1 `medium` e 2 `bad` (repete a pergunta; nega o conceito certo) por rodada, em linguagem natural, com `expected_hits`, `expected_misses` e `opened_artifacts` coerentes. Escreva as respostas **antes** dos padrões e não as ajuste para caber neles.
+9. Rode o teste de golden answers do backend. Só então abra o PR.
