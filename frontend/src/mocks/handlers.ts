@@ -14,6 +14,7 @@ interface MockGraphState {
 
 interface MockSession {
   scenario_id: string;
+  stack: string;
   current_round_id: string | null;
   completed: RoundResult[];
   opened: Set<string>;
@@ -137,19 +138,44 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
 /** Rotas simuladas da API sob /api. */
 export const handlers = [
   http.get("/api/scenarios", () => HttpResponse.json(mockScenarioList)),
-  http.get("/api/scenarios/:id", ({ params }) => {
+  http.get("/api/scenarios/:id", ({ params, request }) => {
     const scenario = mockScenarios[params.id as string];
-    return scenario ? HttpResponse.json(scenario) : HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
+    if (!scenario) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
+    const stack = new URL(request.url).searchParams.get("stack");
+    if (stack && !scenario.stacks.some((st) => st.id === stack)) {
+      return HttpResponse.json(
+        { error: "Stack inválida", details: [{ field: "query.stack", message: "stack inválida" }] },
+        { status: 422 },
+      );
+    }
+    if (stack === "java") {
+      return HttpResponse.json({
+        ...scenario,
+        glossary: [
+          ...scenario.glossary,
+          { term: "HikariCP", definition: "Pool de conexões JDBC padrão do Spring Boot." },
+        ],
+      });
+    }
+    return HttpResponse.json(scenario);
   }),
   http.post("/api/sessions", async ({ request }) => {
-    const { scenario_id } = (await request.json()) as { scenario_id: string };
+    const { scenario_id, stack } = (await request.json()) as { scenario_id: string; stack?: string };
     const scenario = mockScenarios[scenario_id];
     if (!scenario) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
+    const resolvedStack = stack ?? scenario.stacks[0]!.id;
+    if (!scenario.stacks.some((st) => st.id === resolvedStack)) {
+      return HttpResponse.json(
+        { error: "Stack inválida", details: [{ field: "body.stack", message: "stack inválida" }] },
+        { status: 422 },
+      );
+    }
     const session_id = `mock-${++counter}`;
     const firstRoundId = scenario.rounds[0]!.id;
     const isGraph = mockRounds[firstRoundId]?.mode === "graph";
     sessions.set(session_id, {
       scenario_id,
+      stack: resolvedStack,
       current_round_id: firstRoundId,
       completed: [],
       opened: new Set(),
@@ -162,6 +188,7 @@ export const handlers = [
     if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
     return HttpResponse.json({
       scenario_id: s.scenario_id,
+      stack: s.stack,
       current_round_id: s.current_round_id,
       completed_round_ids: s.completed.map((r) => r.round_id),
       total_score: s.completed.reduce((a, r) => a + r.score, 0),

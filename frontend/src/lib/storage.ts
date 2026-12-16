@@ -94,3 +94,20 @@ export function subscribeTimerEnabled(listener: () => void): () => void {
     window.removeEventListener("storage", onStorage);
   };
 }
+
+const STACK_KEY = "oncall.stack";
+
+/** Lê a última stack escolhida pelo jogador no localStorage. */
+export function loadStack(): string | null {
+  try {
+    const raw = localStorage.getItem(STACK_KEY);
+    return raw ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Salva a preferência de stack do jogador no localStorage. */
+export function saveStack(id: string): void {
+  localStorage.setItem(STACK_KEY, id);
+}

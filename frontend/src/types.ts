@@ -7,6 +7,8 @@ export type ActionKind = "investigate" | "choice" | "reply";
 export type Ending = "good" | "medium" | "bad";
 export type TranscriptKind = "message" | "player" | "action";
 
+export interface Stack { id: string; label: string }
+
 export interface ScenarioListItem {
   id: string;
   title: string;
@@ -15,7 +17,10 @@ export interface ScenarioListItem {
   estimated_minutes: number;
   tags: string[];
   rounds_count: number;
+  stacks: Stack[];
 }
+
+export type ScenarioSummary = ScenarioListItem;
 
 export interface GlossaryEntry { term: string; definition: string }
 export interface Character { id: string; name: string; role: string }
@@ -30,6 +35,7 @@ export interface SessionCreated { session_id: string; current_round_id: string }
 
 export interface SessionState {
   scenario_id: string;
+  stack: string;
   current_round_id: string | null;
   completed_round_ids: string[];
   total_score: number;

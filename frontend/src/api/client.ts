@@ -42,9 +42,13 @@ export function isSessionGone(error: unknown): boolean {
 /** Chamadas da API, uma por rota do contrato. */
 export const api = {
   listScenarios: () => request<ScenarioListItem[]>("/scenarios"),
-  getScenario: (id: string) => request<ScenarioDetail>(`/scenarios/${id}`),
-  createSession: (scenario_id: string) =>
-    request<SessionCreated>("/sessions", { method: "POST", body: JSON.stringify({ scenario_id }) }),
+  getScenario: (id: string, stack?: string) =>
+    request<ScenarioDetail>(stack ? `/scenarios/${id}?stack=${encodeURIComponent(stack)}` : `/scenarios/${id}`),
+  createSession: (scenario_id: string, stack?: string) =>
+    request<SessionCreated>("/sessions", {
+      method: "POST",
+      body: JSON.stringify(stack ? { scenario_id, stack } : { scenario_id }),
+    }),
   getSession: (sid: string) => request<SessionState>(`/sessions/${sid}`),
   getRound: (sid: string, rid: string) => request<Round>(`/sessions/${sid}/rounds/${rid}`),
   openArtifact: (sid: string, aid: string) =>
