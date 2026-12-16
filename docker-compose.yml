@@ -1,23 +1,21 @@
+# Sobe a API em http://localhost:${API_PORT:-8000}. Banco e origens vêm do ambiente ou do padrão.
 services:
-  backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+  api:
+    build: .
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     environment:
-      SCENARIOS_DIR: /scenarios
-      DATABASE_URL: sqlite:////data/oncall.db
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///data/oncall.db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    restart: unless-stopped
     volumes:
-      - ./scenarios:/scenarios:ro
-      - backend-data:/data
+      - oncall-data:/app/data  # o SQLite sobrevive a rebuilds
+      - ./scenarios:/app/scenarios:ro  # conteúdo editável sem rebuild
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 3s
       retries: 5
 
-  # frontend: (serviço a ser adicionado pelo worker B)
-
 volumes:
-  backend-data:
+  oncall-data:
