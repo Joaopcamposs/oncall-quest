@@ -1,0 +1,51 @@
+id: dotnet
+order: 4
+label: "C# · ASP.NET Core"
+player_role: "Engenheiro(a) backend de plantão (C#/ASP.NET Core)"
+glossary_extra:
+  - term: "Npgsql"
+    definition: "Driver e provedor PostgreSQL para .NET. Mantém um pool de conexões por processo, configurado por parâmetros como `Max Pool Size` e `Timeout` na connection string."
+  - term: "Connection pool exhausted"
+    definition: "Erro do Npgsql (`The connection pool has been exhausted`): todas as conexões do pool estão em uso e a requisição esperou o `Timeout` (15 s) sem conseguir uma. Quer dizer 'o pool acabou', não necessariamente 'o banco caiu'."
+  - term: "EF Core Lazy Loading"
+    definition: "Carregamento automático de propriedades de navegação (como `r.Avaliacoes`) no momento em que são acessadas. Dentro de um `foreach`, cada acesso dispara uma nova query ao banco (N+1)."
+  - term: "BeginTransactionAsync"
+    definition: "Método do EF Core que abre uma transação explícita no banco e segura a conexão até o `CommitAsync` ou o descarte pelo `await using`."
+  - term: "StackExchange.Redis"
+    definition: "Biblioteca cliente de Redis padrão no ecossistema .NET, baseada em um `ConnectionMultiplexer` compartilhado pelo processo."
+terms:
+  - canonical: "queuepool"
+    variants:
+      - "the connection pool has been exhausted"
+      - "connection pool has been exhausted"
+      - "pool has been exhausted"
+      - "npgsqlconnectorpool"
+      - "npgsqlexception"
+  - canonical: "pool_size"
+    variants:
+      - "max pool size"
+  - canonical: "get_db"
+    variants:
+      - "begintransactionasync"
+      - "begintransaction"
+      - "await using var tx"
+      - "appdbcontext"
+      - "dbcontext"
+  - canonical: "recomendacoes_para_voce"
+    variants:
+      - "recomendacoesservice"
+      - "paravoceasync"
+      - "paravoce"
+  - canonical: "for"
+    variants:
+      - "foreach"
+  - canonical: "1120"
+    variants:
+      - "560"
+  - canonical: "1920"
+    variants:
+      - "960"
+  - canonical: "selectinload"
+    variants:
+      - "eager loading"
+      - "splitquery"
