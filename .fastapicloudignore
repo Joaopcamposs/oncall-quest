@@ -1,0 +1,18 @@
+# O upload do `fastapi deploy` respeita o .gitignore; este arquivo tem precedência.
+
+# Inclui apenas o build estático do frontend (ignorado pelo .gitignore)
+frontend/*
+!frontend/dist/
+!frontend/dist/**
+
+# Exclui arquivos que a aplicação não usa em produção
+tests/
+docs/
+.github/
+Dockerfile
+docker-compose.yml
+.dockerignore
+.env.example
+Makefile
+AGENTS.md
+DIARIO.md
