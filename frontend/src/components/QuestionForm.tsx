@@ -2,16 +2,23 @@
 import { useState } from "react";
 import type { Question } from "../types";
 import { Button } from "./Feedback";
+import { InlineMarkdown } from "./Markdown";
 
 interface Props {
   questions: Question[];
   submitting: boolean;
+  /** Rascunho a restaurar (ao recarregar a página). */
+  initial: Record<string, string>;
+  /** Chamado a cada edição para guardar o rascunho. */
+  onDraft: (answers: Record<string, string>) => void;
   onSubmit: (answers: Record<string, string>) => void;
 }
 
-/** Só envia quando todas as perguntas têm resposta. */
-export function QuestionForm({ questions, submitting, onSubmit }: Props) {
-  const [answers, setAnswers] = useState<Record<string, string>>({});
+/** Só envia quando todas as perguntas têm resposta; o botão fica colado ao fim da tela no celular. */
+export function QuestionForm({ questions, submitting, initial, onDraft, onSubmit }: Props) {
+  const [answers, setAnswers] = useState<Record<string, string>>(() =>
+    Object.fromEntries(questions.map((q) => [q.id, (initial[q.id] ?? "").slice(0, q.max_chars)]).filter((e) => e[1])),
+  );
   const allFilled = questions.every((q) => (answers[q.id] ?? "").trim().length > 0);
 
   return (
@@ -29,7 +36,7 @@ export function QuestionForm({ questions, submitting, onSubmit }: Props) {
         return (
           <div key={q.id}>
             <label htmlFor={`ans-${q.id}`} className="block font-semibold mb-1.5">
-              {i + 1}. {q.prompt}
+              {i + 1}. <InlineMarkdown>{q.prompt}</InlineMarkdown>
             </label>
             <textarea
               id={`ans-${q.id}`}
@@ -37,9 +44,13 @@ export function QuestionForm({ questions, submitting, onSubmit }: Props) {
               maxLength={q.max_chars}
               rows={4}
               disabled={submitting}
-              onChange={(e) => setAnswers((a) => ({ ...a, [q.id]: e.target.value }))}
+              onChange={(e) => {
+                const next = { ...answers, [q.id]: e.target.value };
+                setAnswers(next);
+                onDraft(next);
+              }}
               aria-describedby={`cnt-${q.id}`}
-              className="w-full resize-y rounded-token border border-line bg-surface-2 p-2.5 text-sm placeholder:text-muted disabled:opacity-60"
+              className="w-full resize-y rounded-token border border-line bg-surface-2 p-2.5 text-base placeholder:text-muted disabled:opacity-60"
               placeholder="Escreva sua resposta…"
             />
             <p id={`cnt-${q.id}`} className={`text-right text-xs ${left < 50 ? "text-warn" : "text-muted"}`}>
@@ -48,10 +59,12 @@ export function QuestionForm({ questions, submitting, onSubmit }: Props) {
           </div>
         );
       })}
-      <Button type="submit" disabled={!allFilled || submitting}>
-        {submitting ? "Enviando…" : "Enviar respostas"}
-      </Button>
-      {!allFilled && <p className="text-xs text-muted">Responda todas as perguntas para enviar.</p>}
+      <div className="space-y-1 max-lg:sticky max-lg:bottom-0 max-lg:-mx-4 max-lg:border-t max-lg:border-line max-lg:bg-app max-lg:px-4 max-lg:py-2">
+        <Button type="submit" disabled={!allFilled || submitting}>
+          {submitting ? "Enviando…" : "Enviar respostas"}
+        </Button>
+        {!allFilled && <p className="text-xs text-muted">Responda todas as perguntas para enviar.</p>}
+      </div>
     </form>
   );
 }

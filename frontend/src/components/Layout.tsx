@@ -13,16 +13,16 @@ export function Layout() {
   return (
     <div className="flex min-h-full flex-col bg-app text-fg">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-accent focus:text-on-accent focus:p-2">Pular para o conteúdo</a>
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-14 max-w-[110rem] items-center justify-between gap-3 px-4">
-          <Link to="/" className="flex min-w-0 items-center gap-3 rounded-token">
+      <header className="h-(--header-h) border-b border-line bg-surface">
+        <div className="mx-auto flex h-full max-w-[110rem] items-center justify-between gap-3 px-4">
+          <Link to="/" className="tap flex min-w-0 items-center gap-3 rounded-token">
             <img src={theme === "dark" ? logoDark : logoLight} alt="OnCall Quest" className="h-8 w-auto shrink-0" />
             <span className="hidden font-code text-xs text-muted sm:inline">Plantão Dev Game</span>
           </Link>
           <button
             type="button"
             onClick={() => { setTheme(next); applyTheme(next, true); }}
-            className="shrink-0 rounded-token border border-line bg-surface-2 px-3 py-1.5 font-code text-xs hover:border-accent"
+            className="tap shrink-0 rounded-token border border-line bg-surface-2 px-3 py-1.5 font-code text-xs hover:border-accent"
           >
             {next === "light" ? "Tema claro" : "Tema escuro"}
           </button>

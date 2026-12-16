@@ -32,7 +32,7 @@ export function Empty({ children }: { children: ReactNode }) {
 
 /** Botão primário (âmbar) ou secundário (`ghost`). */
 export function Button({ variant = "primary", className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) {
-  const base = "rounded-token px-4 py-2 font-code font-bold text-sm transition disabled:opacity-50 disabled:cursor-not-allowed";
+  const base = "tap rounded-token px-4 py-2 font-code font-bold text-sm transition disabled:opacity-50 disabled:cursor-not-allowed";
   const v = variant === "primary" ? "bg-accent text-on-accent hover:brightness-110" : "border border-line bg-surface hover:bg-surface-2";
   return <button className={`${base} ${v} ${className}`} {...props} />;
 }
