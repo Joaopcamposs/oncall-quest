@@ -14,13 +14,18 @@ IN_MEMORY_URLS = ("sqlite://", f"{SQLITE_PREFIX}:memory:")
 
 
 class Database:
-    """Dono do engine. Uma instância por aplicação, guardada em `app.state`."""
+    """Dono do engine. Uma instância por aplicação, guardada em `app.state`.
+
+    `sqlite://` (memória) serve só a testes sem concorrência: o banco vive numa única conexão
+    compartilhada entre as threads. Concorrência real exige SQLite em arquivo ou Postgres.
+    """
 
     def __init__(self, url: str) -> None:
         """Abre o banco: SQLite (arquivo ou memória) em desenvolvimento, Postgres em produção."""
         self.engine: Engine
         if url in IN_MEMORY_URLS:
-            # Memória compartilhada entre threads: um único pool de uma conexão.
+            # Só para testes sem concorrência: as threads dividem uma única conexão, então não
+            # há isolamento entre requisições simultâneas. Para concorrência, use arquivo.
             self.engine = create_engine(
                 url, connect_args={"check_same_thread": False}, poolclass=StaticPool
             )
