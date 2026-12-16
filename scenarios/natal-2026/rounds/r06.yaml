@@ -1,0 +1,282 @@
+id: r06
+order: 6
+title: "Post-mortem"
+clock: "Sábado, 9h00"
+narrative: |
+  ☀️ **Sábado, 19 de dezembro, 9h00.** Você dormiu quatro horas. O app passou a madrugada estável e a campanha de Natal foi disparada às 10h sem sustos... mas o incidente ainda precisa ser fechado.
+
+  Rafael mandou no canal: *"Time, quero o post-mortem do incidente de ontem. Para o time todo ler. O objetivo é aprender, não achar culpados. Números, causa raiz, o que contribuiu, o que fazemos a respeito, com dono e prazo."*
+
+  Você tem a linha do tempo consolidada, as métricas de impacto, o template do time e a conversa da manhã. Escreva o post-mortem.
+artifacts:
+  - id: timeline-incidente
+    type: log
+    title: "Linha do tempo consolidada (America/Sao_Paulo)"
+    language: null
+    content: |
+      | Hora | Evento |
+      |---|---|
+      | 17h00 | Deploy rotineiro do `servico_banners` (sem relação) |
+      | 18h21 | PR #2231 "Pra você" mergeado (1 aprovação; sem canary; flag `home_pra_voce` ligada por padrão) |
+      | **18h40** | **Deploy da API com "Pra você" (rolling update)** |
+      | 18h47 | Primeiro erro `QueuePool limit of size 10 overflow 10 reached` no Sentry |
+      | ~18h50 | Hit rate do Redis começa a cair |
+      | 20h30 | p99 de `/home` passa de 2 s. **Sem alerta** (a regra só dispara com 5xx > 1%) |
+      | 20h58 | 5xx passa de 10% |
+      | **21h07** | **Alerta crítico (5xx 18%, p99 9,4 s, backlog 4.200)**. Plantão aciona a investigação |
+      | 21h11 | 5xx 26% (pico), conexões 496/500, backlog 9.800, HPA em 19 pods, 3 clientes cobrados em dobro |
+      | 21h13 | Flag `home_pra_voce` desligada; HPA congelado em 19 pods |
+      | 21h15 | 5xx cai para ~4% |
+      | 21h25 | Identificada a duplicidade de cobrança (7 pedidos). Workers pausados |
+      | 21h50 | Redis: `home:*` com 78% da memória, evictions de 18.400/s. Correção de cache (chave por cidade) entra às 22h05 |
+      | 22h05 | Hit rate do Redis volta a ~90% |
+      | 22h40 | Hotfix de idempotência (PR #2240: `Idempotency-Key` + ack deadline 60 s) |
+      | 22h45 | Workers retomados (4 pods) |
+      | 23h10 | 5xx 0,5%; backlog 40.212 |
+      | 23h15 | Drenagem em degraus (4 -> 8 -> 12 pods) |
+      | 23h40 | Backlog zerado |
+      | 00h20 | 63 estornos concluídos e conferidos contra o relatório do gateway |
+    red_herring: false
+  - id: metricas-impacto
+    type: dashboard
+    title: "Métricas de impacto (18h40 de sexta a 00h20 de sábado)"
+    language: null
+    content: |
+      | Indicador | Valor |
+      |---|---|
+      | Duração do incidente (18h47 a 22h05, p99 de `/home` fora do normal) | **3 h 18 min** |
+      | Janela com 5xx > 10% | 20h58 a 21h15 (17 min), pico **26%** às 21h11 |
+      | Tempo até detecção (primeiro erro 18h47, alerta 21h07) | **2 h 20 min** |
+      | Tempo da detecção até a mitigação (21h07 a 21h13) | 6 min |
+      | Eventos no Sentry (issue QueuePool) | 11.300 |
+      | Mensagens no pico do backlog do Pub/Sub | **40.212** (confirmação de pedido atrasada até 3 h 12 min) |
+      | Pedidos com cobrança duplicada | **63** (R$ 4.318,60), todos estornados até 00h20 |
+      | Clientes afetados por lentidão ou erro na home (estimativa) | ~1.870 usuários únicos no Sentry; muitos mais com lentidão sem erro |
+      | Queda estimada de pedidos concluídos vs. sexta anterior (19h-22h) | -14% (~R$ 310 mil de GMV não realizado, estimativa do Financeiro) |
+      | Chamados de Suporte abertos | 412 (média de sexta: 150) |
+      | Campanha de Natal | adiada de 22h para 10h do sábado, sem custo de mídia adicional |
+    red_herring: false
+  - id: template-postmortem
+    type: note
+    title: "Template de post-mortem da Entregaí"
+    language: null
+    content: |
+      # Post-mortem: <título do incidente>
+
+      **Princípios:** blameless (sem culpados). Falhas são do sistema e do processo; pessoas agiram com a informação que tinham.
+
+      1. **Resumo e impacto**: o que aconteceu, quem foi afetado, com números.
+      2. **Linha do tempo**: horários dos fatos principais (detecção, mitigação, resolução).
+      3. **Causa raiz**: em uma frase, o mecanismo técnico que originou o incidente.
+      4. **Fatores contribuintes**: o que fez o incidente maior, mais longo ou mais difícil de detectar.
+      5. **O que deu certo**.
+      6. **Ações**: cada uma com **dono** e **prazo**.
+      7. **Lições aprendidas**.
+    red_herring: false
+  - id: chat-pos-incidente
+    type: chat
+    title: "Slack #plantao: manhã de sábado"
+    language: null
+    content: |
+      **Rafael (CTO)** 08h50: Bom dia. Quem pega o post-mortem? Quero até as 11h.
+
+      **Diego (Backend)** 08h53: Foi o Lucas que subiu um N+1 sem testar, né. Isso é básico. Vai ter que constar no post-mortem.
+
+      **Marina (Backend, revisora do PR)** 08h55: Fui eu que aprovei o PR #2231. Li o diff e não vi o problema do loop. Pode colocar meu nome também se for o caso.
+
+      **Lucas (Backend, autor do PR)** 08h58: Testei em staging e funcionou. Só que lá tem 3 usuários e 200 restaurantes, então realmente não dava pra ver nada. Mas posso escrever a parte técnica.
+
+      **Rafael (CTO)** 09h00: Pessoal, o foco é o sistema. Se um PR de 80 linhas pode derrubar a Entregaí na sexta de Natal, o problema não é a pessoa.
+    red_herring: false
+questions:
+  - { id: q1, prompt: "Escreva o post-mortem do incidente.", max_chars: 6000 }
+rubric:
+  - id: c-resumo-impacto
+    question_id: q1
+    label: "Resumo e impacto com números"
+    kind: concept
+    points: 2
+    match:
+      - ['/\b(26|18) ?%/', '/\b63\b/', '4.318', '4318', '40 mil', '40.212', '40212', '11.300', '11300', '412 chamados', '310 mil']
+      - ['/\d+ ?(h|hs|horas?|min|minutos)\b/', 'duracao', 'durou', '/\b(3|2|tres|duas) ?h/']
+    feedback_hit: "Resumo com números concretos (pico de 26% de 5xx, 63 pedidos / R$ 4.318,60, backlog de 40 mil, 3 h 18 min): é isso que torna o post-mortem útil para quem não estava lá."
+    feedback_miss: "Faltou o resumo com números: duração (3 h 18 min), pico de 5xx (26%), 63 pedidos com cobrança duplicada (R$ 4.318,60), backlog de 40.212 mensagens."
+  - id: c-timeline
+    question_id: q1
+    label: "Linha do tempo com os marcos principais"
+    kind: concept
+    points: 1
+    match:
+      - ['/(18h ?40|18:40).{0,1500}(21h ?0?7|21:07|21h ?11|21:11|21h ?13|21:13|21h ?25|22h ?05|22h ?40|23h|00h ?20)/']
+    feedback_hit: "Linha do tempo com os marcos: deploy 18h40, primeiro erro 18h47, alerta 21h07, mitigação 21h13, recuperação e estornos."
+    feedback_miss: "Faltou a linha do tempo, com pelo menos: deploy às 18h40, alerta às 21h07, mitigação às 21h13 e recuperação final. Note o intervalo de 2 h 20 min entre o primeiro erro e o alerta."
+  - id: c-rootcause
+    question_id: q1
+    label: "Causa raiz correta: N+1 + conexão retida + soma dos pools acima do max_connections"
+    kind: concept
+    points: 2
+    match:
+      - ['n+1', 'n + 1', '81 queries', '81 consultas', '/(queries|consultas|selects) (dentro|em|num) (de )?(um )?(loop|laco|for)/', '/muitas (queries|consultas)/']
+      - ['retenc', 'retem', 'retinh', '/segur\w+ a (conexao|sessao)/', '/conexao (presa|aberta|emprestada|ocupada|segurada)/', '/pre?nde\w* a (conexao|sessao)/', 'chamada http', 'chamada externa', 'servico_banners', 'banners', 'tempo de conexao', 'tempo que a conexao']
+      - ['/\d+ ?x ?\d+/', '1120', '1.120', 'multiplic', '/soma d\w+ pool/', '/pool.{0,60}(acima|maior|supera|excede|passa|estoura|ultrapassa).{0,40}(max_connections|500|limite)/', '/(max_connections|500|limite do banco).{0,60}(pool|pods|workers)/', 'por processo', 'por worker', 'por pod']
+    feedback_hit: "Causa raiz bem formulada: o PR introduziu um N+1 que segura a conexão por segundos (incluindo a chamada HTTP externa), e a soma dos pools (1.120 possíveis) excede o `max_connections` (500)."
+    feedback_miss: "A causa raiz precisa juntar três peças em uma frase: (1) N+1 de ~81 queries em `/home`, (2) conexão retida durante toda a requisição (inclusive a chamada HTTP aos banners) e (3) soma dos pools (14 x 4 x 20 = 1.120) acima do `max_connections` de 500."
+  - id: c-fat-escala
+    question_id: q1
+    label: "Fatores contribuintes (infra e detecção): ao menos 2 entre HPA cego ao banco, falta de alerta de latência/conexões, staging não representativo"
+    kind: concept
+    points: 1
+    match:
+      - ['/(?s)^(?=.*((hpa|autoscal)\w*.{0,100}(cpu|cego|amplific|piora|banco|conexoes|gargalo)|(cego|amplific|piora)\w*.{0,60}(hpa|autoscal)))(?=.*((alert|alarm)\w*.{0,80}(latencia|p99|p95|conexoes|pool|slo)|(latencia|p99|p95|conexoes|pool).{0,80}(alert|alarm)))/', '/(?s)^(?=.*((hpa|autoscal)\w*.{0,100}(cpu|cego|amplific|piora|banco|conexoes|gargalo)|(cego|amplific|piora)\w*.{0,60}(hpa|autoscal)))(?=.*(staging|homologacao|ambiente de teste).{0,150}(representativ|volume|pouco|pequen|3 usuarios|200 restaurantes|2 mil|carga|dados))/', '/(?s)^(?=.*((alert|alarm)\w*.{0,80}(latencia|p99|p95|conexoes|pool|slo)|(latencia|p99|p95|conexoes|pool).{0,80}(alert|alarm)))(?=.*(staging|homologacao|ambiente de teste).{0,150}(representativ|volume|pouco|pequen|3 usuarios|200 restaurantes|2 mil|carga|dados))/']
+    feedback_hit: "Bom: o HPA olhava só a CPU da API (cego ao banco), não havia alerta de latência/conexões (2 h 20 min até detectar) e o staging não representava a produção (3 usuários, 200 restaurantes)."
+    feedback_miss: "Faltaram fatores contribuintes de infra/detecção. Cite ao menos dois de: HPA por CPU cego ao gargalo do banco (amplificou), ausência de alerta de latência/conexões (só 5xx > 1%), staging não representativo (3 usuários, ~2 mil avaliações, 5 req/s)."
+  - id: c-fat-app
+    question_id: q1
+    label: "Fatores contribuintes (aplicação): ao menos 2 entre idempotência ausente, ack deadline menor que o processamento, cardinalidade da chave de cache"
+    kind: concept
+    points: 1
+    match:
+      - ['/(?s)^(?=.*idempot)(?=.*(ack deadline|ack_deadline|deadline de ack|prazo de ack|deadline do ack))/', '/(?s)^(?=.*idempot)(?=.*(cardinalidade|chave por usuario|home:\{?usuario|cache por usuario|chave do cache))/', '/(?s)^(?=.*(ack deadline|ack_deadline|deadline de ack|prazo de ack|deadline do ack))(?=.*(cardinalidade|chave por usuario|home:\{?usuario|cache por usuario|chave do cache))/']
+    feedback_hit: "Bom: worker sem idempotência + ack deadline de 10 s (processamento de 25 s) gerou a cobrança dupla, e a chave de cache por usuário inflou a cardinalidade do Redis."
+    feedback_miss: "Faltaram fatores contribuintes de aplicação. Cite ao menos dois de: worker não idempotente (sem `Idempotency-Key`), ack deadline (10 s) menor que o processamento (25 s), cardinalidade da chave de cache (`home:{usuario.id}`)."
+  - id: c-tom
+    question_id: q1
+    label: "Tom sem culpados (blameless): foco no processo/sistema"
+    kind: concept
+    points: 1
+    match:
+      - ['blameless', 'sem culpa', 'sem culpados', 'sem caca', 'nao ha culpado', 'nao e sobre (culpa|pessoas|quem)', 'nao (busca|buscamos|procura) culpados', 'falha de processo', 'falhas de processo', 'falha sistemica', 'sistemic', 'o sistema permitiu', 'o processo permitiu', 'processo nao (barrou|pegou|detectou)', 'nenhuma pessoa', 'nao (e|foi) culpa de ninguem']
+    feedback_hit: "Tom certo: o foco é por que o processo e o sistema permitiram que um PR razoável derrubasse a produção, não quem escreveu ou aprovou."
+    feedback_miss: "Faltou deixar claro o tom blameless: o post-mortem é sobre o que o processo permitiu (sem canary, staging pequeno, sem alertas), não sobre quem escreveu ou aprovou o PR."
+  - id: c-acoes-dono
+    question_id: q1
+    label: "Ações com dono e prazo"
+    kind: concept
+    points: 1
+    match:
+      - ['dono', 'responsavel', 'owner', 'resp:', 'resp.:', '/@\w+/', '/(time|equipe) (de )?(plataforma|backend|sre|dados|infra|pagamentos)/']
+      - ['prazo', '/ate (o dia )?\d/', '/ate (segunda|terca|quarta|quinta|sexta|sabado|domingo)/', 'sprint', '/\d+ ?(dias|semanas|dia|semana)/', '/\d{1,2}\/\d{1,2}/', 'janeiro', 'imediato', 'hoje']
+    feedback_hit: "Ações com dono e prazo: sem isso, post-mortem vira documento que ninguém executa."
+    feedback_miss: "As ações precisam de **dono** e **prazo** (ex.: 'PgBouncer em produção, Plataforma, até 08/01'). Sem isso, nada garante que serão feitas."
+  - id: c-acoes-lista
+    question_id: q1
+    label: "Ações técnicas essenciais: pool/pooler, idempotência, alertas e (teste de carga, canary/flag, DLQ, índice ou N+1)"
+    kind: concept
+    points: 1
+    match:
+      - ['pgbouncer', 'pooler', 'pg bouncer', 'pool_size', 'tamanho do pool', 'calcul\w* .{0,30}pool', '/pool.{0,40}(max_connections|por pod|por worker|calcul)/']
+      - ['idempot']
+      - ['/alert\w*/', 'alarme']
+      - ['teste de carga', 'load test', 'canary', 'canario', 'feature flag', 'flag', 'dlq', 'dead letter', 'indice', 'eliminar o n+1', 'remover o n+1', 'corrigir o n+1', 'join', 'eager', 'selectinload', 'joinedload']
+    feedback_hit: "Plano de ação completo: pool calculado a partir do `max_connections` + pooler, idempotência, alertas, e prevenção (teste de carga/canary/flag/DLQ/índice)."
+    feedback_miss: "O plano de ação precisa cobrir, no mínimo: pool por pod calculado a partir do `max_connections` (e PgBouncer), idempotency key, alertas (latência, conexões, evictions) e prevenção (teste de carga em staging, canary/feature flag, DLQ, índice/eliminar N+1)."
+  - id: p-culpa
+    question_id: q1
+    label: "Culpou uma pessoa"
+    kind: penalty
+    points: -1
+    match:
+      - ['/lucas (errou|nao testou|devia|deveria|quebrou|causou|esqueceu|foi o culpado|foi o responsavel)/', '/marina (errou|aprovou sem|devia|deveria|deixou passar)/', '/diego (errou|deveria|devia)/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (e |foi )?(do|da|dos|das|de) (\w+ )?(dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor|lucas|marina|diego|revisor|revisora)/', '/(foi|fez) (o|a) (dev|desenvolvedor|desenvolvedora|colega|estagiario|programador|autor|revisor|revisora|lucas|marina) que/', 'incompetente', 'irresponsavel', 'negligente', 'descuido d[oa]', 'falta de atencao d[oa]']
+    feedback_hit: "Post-mortem não aponta pessoas. O PR foi escrito, revisado e passou em testes; a falha foi o sistema deixar isso chegar à produção."
+    feedback_miss: "Sem culpados: bom foco no sistema."
+  - id: p-vago
+    question_id: q1
+    label: "Causa raiz vaga ('falha de infra') ou errada ('o rollback')"
+    kind: penalty
+    points: -1
+    match:
+      - ['/(?s)^(?!.*(n\+1|n \+ 1|pool|conexoes|max_connections)).*(falha de infra|problema de infra|falha na infra|instabilidade (do|no|na) (gke|google|gcp|cloud|kubernetes|infra)|problema (no|do) (gke|kubernetes|google cloud|gcp)|causa raiz.{0,40}(rollback|reversao|flag)|problema no banco de dados)/']
+    feedback_hit: "'Falha de infra' não é causa raiz: não diz o mecanismo e não gera ação. A causa foi o N+1 segurando conexões numa conta de pools maior que o `max_connections`."
+    feedback_miss: "Causa raiz precisa e mecânica, sem generalizações."
+outcome:
+  explanation: |
+    ## 🧩 Como seria um bom post-mortem
+
+    **Resumo e impacto.** Na sexta, 18/12, entre 18h47 e 22h05 (3 h 18 min), a home do app ficou lenta ou com erro após o deploy do "Pra você". Pico de 5xx de 26% (21h11), backlog de 40.212 mensagens, 63 pedidos com cobrança duplicada (R$ 4.318,60, 100% estornados até 00h20), -14% de pedidos concluídos na janela e 412 chamados no Suporte.
+
+    **Linha do tempo.** 18h40 deploy → 18h47 primeiro erro → 20h30 p99 alto sem alerta → 21h07 alerta crítico → 21h13 flag desligada e HPA congelado → 21h25 workers pausados → 22h05 cache corrigido → 22h40 hotfix de idempotência → 23h40 backlog zerado → 00h20 estornos concluídos.
+
+    **Causa raiz (uma frase).** O PR "Pra você" introduziu um **N+1 (~81 queries por `/home`)** que mantinha cada conexão do pool emprestada por vários segundos (inclusive durante a chamada HTTP aos banners); como o pool é por processo, a **soma dos pools** (14 pods x 4 workers x 20 = 1.120) estava **acima do `max_connections` do banco (500)**, e as requisições passaram a falhar com `QueuePool limit`.
+
+    **Fatores contribuintes.**
+    - O **HPA** escalava por CPU da API e era cego ao gargalo (o banco): cada pod novo piorava.
+    - **Sem alerta** de latência (p99) nem de conexões: 2 h 20 min entre o primeiro erro e a detecção.
+    - **Staging não representativo** (3 usuários, 200 restaurantes, ~2 mil avaliações, 5 req/s): o N+1 era invisível.
+    - Worker **sem idempotência** + **ack deadline de 10 s** < 25 s de processamento = cobrança em dobro.
+    - Chave de cache **por usuário**: cardinalidade explodiu, Redis a 100%, `allkeys-lru` despejando o cardápio.
+    - Deploy para 100% de uma vez, sem **canary**.
+
+    **O que deu certo.** Flag pronta para desligar em ~30 s; decisão de pausar workers rápida; drenagem em degraus sem novo incidente; estornos conciliados com o gateway.
+
+    **Ações (com dono e prazo).**
+    | Ação | Dono | Prazo |
+    |---|---|---|
+    | Calcular `pool_size`/`max_overflow` por pod a partir do `max_connections` (e documentar a conta) | Backend | 22/12 |
+    | PgBouncer em produção | Plataforma | 08/01 |
+    | Índice em `avaliacoes(restaurante_id)` e eliminar o N+1 (agregação em uma query) | Backend | 22/12 |
+    | `Idempotency-Key` + `UNIQUE (pedido_id)` + modack/ack deadline adequado + DLQ | Pagamentos | 23/12 (hotfix já no ar) |
+    | Alertas: p99 de `/home`, conexões do Cloud SQL (> 80%), memória e `evicted_keys` do Redis, backlog e idade da mensagem | SRE | 21/12 |
+    | Teste de carga com volume de produção em staging, antes de PRs que mexem em caminho crítico | Plataforma | 15/01 |
+    | Canary (5% do tráfego) + feature flag por padrão desligada em features novas | Plataforma | 15/01 |
+    | Chave de cache por cidade/segmento; recomendações por lote | Backend | 21/12 (já corrigido) |
+
+    **Tom.** O texto fala do sistema: um PR de 80 linhas, revisado e aprovado, derrubou a produção porque nada no processo tinha como pegar. ❌ "Foi o Lucas que não testou" ou "a Marina aprovou sem ver" não é um post-mortem, é um processo trabalhista.
+
+    ✅ A causa raiz boa descreve o mecanismo (N+1 + conexão retida + soma dos pools > `max_connections`).
+    ❌ "Falha de infra" ou "o deploy" não ensinam nada e não geram ação.
+  next_narrative: |
+    🏆 Você terminou o cenário **"A Noite em que o Natal Quase Não Chegou"**.
+
+    Domingo de manhã, o Rafael responde ao seu post-mortem com uma única linha: *"Primeira vez que leio um post-mortem e fico com vontade de aplicar tudo. Obrigado."*
+
+    A Entregaí passou o Natal sem outro incidente.
+golden_answers:
+  - label: good
+    answers:
+      q1: |
+        # Post-mortem: lentidao na home, backlog e cobranca em dobro (18/12)
+
+        **Resumo e impacto.** Entre 18h47 e 22h05 (3h18 de duracao) a home do app ficou lenta ou com erro depois do deploy do "Pra voce". Pico de 26% de 5xx as 21h11, backlog de 40.212 mensagens no Pub/Sub, 63 pedidos com cobranca duplicada (R$ 4.318,60, todos estornados ate 00h20) e 412 chamados no Suporte.
+
+        **Linha do tempo.** 18h40 deploy da API; 18h47 primeiro QueuePool; 20h30 p99 alto sem alerta; 21h07 alerta critico; 21h13 flag desligada e HPA congelado; 21h25 workers pausados; 22h05 cache corrigido; 22h40 hotfix de idempotencia; 23h40 backlog zerado; 00h20 estornos conferidos.
+
+        **Causa raiz.** O PR "Pra voce" introduziu um N+1 (81 queries por /home) que segurava cada conexao do pool por segundos, inclusive durante a chamada HTTP pro servico_banners. Como o pool e por processo, 14 pods x 4 workers x 20 = 1.120 conexoes possiveis contra max_connections=500, e as requisicoes passaram a falhar com QueuePool limit.
+
+        **Fatores contribuintes.** HPA escalando por CPU, cego ao banco, e cada pod novo piorou; sem alerta de latencia (p99) nem de conexoes, 2h20 ate detectar; staging nao representativo (3 usuarios, 200 restaurantes); worker sem idempotencia com ack deadline de 10s e processamento de 25s causou a cobranca dupla; chave de cache por usuario explodiu a cardinalidade do Redis.
+
+        **O que deu certo.** A feature flag desligou em 30s e a drenagem em degraus foi segura.
+
+        **Acoes.** (dono / prazo)
+        - Calcular pool_size por pod a partir do max_connections. Dono: Backend, ate 22/12.
+        - PgBouncer em producao. Dono: Plataforma, 08/01.
+        - Indice em avaliacoes(restaurante_id) e eliminar o N+1. Dono: Backend, 22/12.
+        - Idempotency key + unique no pedido_id + DLQ. Dono: Pagamentos, 23/12.
+        - Alertas de p99, conexoes do Cloud SQL e evicted_keys. Dono: SRE, 21/12.
+        - Teste de carga em staging com volume de producao e canary com feature flag. Dono: Plataforma, 15/01.
+
+        **Licoes.** O problema e de processo, sem culpados: um PR revisado e aprovado derrubou a producao porque nada no sistema tinha como pegar. Foco em processo e nao em pessoas.
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto, template-postmortem]
+  - label: medium
+    answers:
+      q1: |
+        Post-mortem do incidente de sexta.
+
+        Resumo: depois do deploy das 18h40 o app ficou lento e teve 5xx, com pico de 26%. Teve cobranca duplicada de 63 pedidos e um backlog grande no Pub/Sub, resolvido de madrugada. O pior durou umas 3 horas.
+
+        Causa raiz: o deploy do Pra voce tinha problema de performance no banco, uma query por restaurante.
+
+        Fatores: nao tinha alerta, o HPA escalou demais e o staging era pequeno.
+
+        Acoes: melhorar o monitoramento e fazer mais testes antes de subir.
+    expected_hits: [c-resumo-impacto]
+    expected_misses: [c-timeline, c-rootcause, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-culpa, p-vago]
+    opened_artifacts: [metricas-impacto]
+  - label: bad
+    answers:
+      q1: |
+        O incidente foi por falha de infra do Google Cloud. Alem disso o Lucas errou ao subir o PR sem testar e a culpa e do time de backend que aprovou sem olhar. Precisamos ter mais cuidado.
+    expected_hits: [p-culpa, p-vago]
+    expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    opened_artifacts: [chat-pos-incidente]
