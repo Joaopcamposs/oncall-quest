@@ -306,7 +306,7 @@ artifacts:
       **Descrição do PR:** nova seção de recomendações personalizadas na home. Cache da home passa a ser por usuário
       para personalizar as recomendações.
 
-      **Testes:** passou em staging (200 restaurantes, 3 usuários de teste, ~2 mil avaliações, carga de 5 req/s). Sem feature flag.
+      **Testes:** passou em staging (200 restaurantes, 3 usuários de teste, ~2 mil avaliações, carga de 5 req/s). A seção "Pra você" e a chamada de banners ficam atrás da feature flag `home_pra_voce` (ligada por padrão neste deploy). A chave de cache por usuário não depende da flag.
 
       ```diff
       --- a/app/routers/home.py
