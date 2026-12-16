@@ -6,7 +6,7 @@ import pytest
 
 from oncall.settings import Settings
 
-VARIABLES = ("DATABASE_URL", "SCENARIOS_DIR", "FRONTEND_DIR", "CORS_ORIGINS")
+VARIABLES = ("DATABASE_URL", "DB_SCHEMA", "SCENARIOS_DIR", "FRONTEND_DIR", "CORS_ORIGINS")
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +20,7 @@ def clean_env(monkeypatch, tmp_path):
 def test_defaults_follow_the_contract():
     settings = Settings.from_env()
     assert settings.database_url == "sqlite:///data/oncall.db"
+    assert settings.db_schema == "oncall"
     assert settings.scenarios_dir == Path("scenarios")
     assert settings.frontend_dir == Path("frontend/dist")
     assert settings.cors_origins == ()
@@ -27,11 +28,13 @@ def test_defaults_follow_the_contract():
 
 def test_reads_environment(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@host/db")
+    monkeypatch.setenv("DB_SCHEMA", "outro")
     monkeypatch.setenv("SCENARIOS_DIR", "/conteudo")
     monkeypatch.setenv("FRONTEND_DIR", "build")
     monkeypatch.setenv("CORS_ORIGINS", " http://a.test , ,http://b.test ")
     settings = Settings.from_env()
     assert settings.database_url == "postgresql://u:p@host/db"
+    assert settings.db_schema == "outro"
     assert settings.scenarios_dir == Path("/conteudo")
     assert settings.frontend_dir == Path("build")
     assert settings.cors_origins == ("http://a.test", "http://b.test")

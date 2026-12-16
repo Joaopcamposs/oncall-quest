@@ -2,15 +2,23 @@
 
 from pathlib import Path
 
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, make_url, select
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateSchema
 from sqlmodel import Session, create_engine
 
 from oncall.db.tables import metadata
+from oncall.settings import DEFAULT_DB_SCHEMA
 
-# `postgresql://` usa o psycopg 3 (dependência `psycopg[binary]`) no SQLAlchemy 2.1.
 SQLITE_PREFIX = "sqlite:///"
 IN_MEMORY_URLS = ("sqlite://", f"{SQLITE_PREFIX}:memory:")
+
+# Teto de conexões por processo (POOL_SIZE + MAX_OVERFLOW): cada réplica multiplica esse número, e
+# o limite é do banco inteiro, dividido com outros apps.
+POOL_SIZE = 2
+MAX_OVERFLOW = 3
+# Número arbitrário e fixo: a trava que impede duas réplicas de criarem as tabelas ao mesmo tempo.
+CREATE_TABLES_LOCK = 20261218
 
 
 class Database:
@@ -20,9 +28,13 @@ class Database:
     compartilhada entre as threads. Concorrência real exige SQLite em arquivo ou Postgres.
     """
 
-    def __init__(self, url: str) -> None:
-        """Abre o banco: SQLite (arquivo ou memória) em desenvolvimento, Postgres em produção."""
+    def __init__(self, url: str, schema: str = DEFAULT_DB_SCHEMA) -> None:
+        """Abre o banco: SQLite (arquivo ou memória) em desenvolvimento, Postgres em produção.
+
+        `schema` vale só no Postgres: todas as tabelas ficam nele, nunca no `public`.
+        """
         self.engine: Engine
+        self.schema: str | None = None
         if url in IN_MEMORY_URLS:
             # Só para testes sem concorrência: as threads dividem uma única conexão, então não
             # há isolamento entre requisições simultâneas. Para concorrência, use arquivo.
@@ -34,12 +46,27 @@ class Database:
             # O servidor atende em threads diferentes; a sessão, porém, é uma por operação.
             self.engine = create_engine(url, connect_args={"check_same_thread": False})
         else:
-            # `pool_pre_ping`: o Postgres serverless (Neon) hiberna e derruba conexões ociosas.
-            self.engine = create_engine(url, pool_pre_ping=True)
+            self.schema = schema
+            self.engine = create_engine(
+                # Aceita `postgres://` e `postgresql+asyncpg://`: o driver daqui é sempre o psycopg.
+                make_url(url).set(drivername="postgresql+psycopg"),
+                pool_size=POOL_SIZE,
+                max_overflow=MAX_OVERFLOW,
+                # O pooler derruba conexões ociosas; confere antes de usar.
+                pool_pre_ping=True,
+                # O pooler do Supabase em modo transaction não aceita prepared statements.
+                connect_args={"prepare_threshold": None},
+                # Escreve o schema em cada comando; `search_path` não sobrevive no modo transaction.
+                execution_options={"schema_translate_map": {None: schema}},
+            )
 
     def create_tables(self) -> None:
         """Cria as tabelas que faltam (sem migrações: o banco guarda só partidas descartáveis)."""
-        metadata.create_all(self.engine)
+        with self.engine.begin() as connection:
+            if self.schema is not None:
+                connection.execute(select(func.pg_advisory_xact_lock(CREATE_TABLES_LOCK)))
+                connection.execute(CreateSchema(self.schema, if_not_exists=True))
+            metadata.create_all(connection)
 
     def session(self) -> Session:
         """Abre uma sessão; quem chama é responsável por fechá-la (`with`)."""
