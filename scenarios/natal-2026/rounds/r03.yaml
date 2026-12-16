@@ -985,7 +985,7 @@ rubric:
     kind: penalty
     label: "Dar ack antes de cobrar sem tratar a falha"
     points: -1
-    requires_nodes_visited: [n-fim-ack-antes]
+    requires_nodes_visited: [n-alt-ack-antes]
     feedback_hit: "Dar ack antes de cobrar troca cobrança duplicada por pedido sem cobrança: se o worker cair depois do ack, a mensagem se perde. Exige outbox/reprocessamento."
     feedback_miss: "Sem pegadinha do 'ack antes': ótimo."
 
@@ -1079,8 +1079,8 @@ golden_paths:
       - action: a-call-codigo
         text: "Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id), além de modack e DLQ."
     expected_ending: medium
-    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
-    expected_misses: [p-ack-antes]
+    expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
+    expected_misses: []
   - label: good
     # cobra evidencia antes e fala coloquial
     turns:

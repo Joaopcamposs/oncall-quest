@@ -778,12 +778,10 @@ rubric:
     feedback_hit: "Post-mortem não aponta pessoas. O PR foi escrito, revisado e passou em testes; a falha foi o sistema deixar isso chegar à produção."
     feedback_miss: "Sem culpados: bom foco no sistema."
   - id: p-vago
-    action_id: "*"
     label: "Causa raiz vaga ('falha de infra') ou errada ('o rollback')"
     kind: penalty
     points: -1
-    match:
-      - - '/^(?!.*(?<!nao foi )(?<!nao foi o )(?<!nao foi a )(?<!nao e o )(?<!nem )(?<!nem o )(?<!nada de )(?<!nada a ver com )(?<!nada a ver com o )(?:n ?\+ ?1|pool|conexoes|max_connections)).*(?:falha de infra|problema de infra|falha na infra|instabilidade (?:do|no|na) (?:gke|google|gcp|cloud|kubernetes|infra)|problema (?:no|do) (?:gke|kubernetes|google cloud|gcp)|causa raiz.{0,40}(?:rollback|reversao|flag)|problema no banco de dados)/'
+    requires_nodes_visited: [n-alt-vago]
     feedback_hit: "'Falha de infra' não é causa raiz: não diz o mecanismo e não gera ação. A causa foi o N+1 segurando conexões numa conta de pools maior que o `max_connections`."
     feedback_miss: "Causa raiz precisa e mecânica, sem generalizações."
 
@@ -886,8 +884,8 @@ golden_paths:
       - action: a-call-acoes
         text: "Pool por pod calculado com PgBouncer (Plataforma, 08/01), índice e fim do N+1 (Backend, 22/12), idempotency key e DLQ (Pagamentos, 23/12), alertas de p99 (SRE, 21/12), teste de carga e canary (Plataforma, 15/01). Foco blameless no processo."
     expected_ending: medium
-    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
-    expected_misses: [p-culpa, p-vago]
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-vago]
+    expected_misses: [p-culpa]
   - label: bad
     # culpa uma pessoa e insiste
     turns:
