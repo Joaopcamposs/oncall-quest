@@ -426,12 +426,6 @@ nodes:
     revisit_messages:
       - { from: rafael, text: "E então, o que você encontrou nos dados?" }
     actions:
-      - id: a-tempo
-        kind: choice
-        label: "Dizer ao Rafael que precisa de 2 minutos"
-        say: "Me dá 2 minutos que já te passo o status."
-        timer_seconds: 120
-        goto: n-investigando
       - id: a-status
         kind: reply
         to: rafael
@@ -482,15 +476,19 @@ nodes:
               - ['/\b(?:rollback|roll back|rollout undo|git revert)\b/', '/\b(?:revert|reverter|reverte|reverta|reversao|desfaz|desfazer)\b/', '/\bvolt\w* (?:a |o |para a |pra |ao |para o |pro )?(?:versao|release|deploy|commit)\b/', 'voltar atras']
             goto: n-alt-rollback-cego
           - match:
+              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
+            goto: n-investigando
+          - match:
               - ['pool', 'queuepool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'banco', 'postgres', 'cloud sql', 'lento', 'lentidao', '5xx', '500', 'erro', 'timeout', 'deploy', 'codigo', 'home', 'redis', 'pubsub', 'cpu', 'hpa', 'pod', 'latencia', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'gargalo', 'fila', 'backlog', 'cache', 'vazamento', 'retencao']
             goto: n-cobra-evidencia
           - goto: n-rafael-confuso
 
   - id: n-investigando
     clock: "21h08"
-    timer_nudge: "Já se passaram 2 minutos. E aí, alguma novidade no status?"
+    timer_seconds: 120
+    timer_nudge: "O tempo que você pediu já passou. E aí, alguma novidade no status?"
     messages:
-      - { from: rafael, text: "Beleza, 2 minutos. Estou aqui na linha." }
+      - { from: rafael, text: "Beleza, tô aqui na linha. Me chama assim que tiver algo." }
     revisit_messages:
       - { from: rafael, text: "Certo, mais um instante — vai olhando os painéis." }
     actions:
@@ -543,6 +541,9 @@ nodes:
           - match:
               - ['/\b(?:rollback|roll back|rollout undo|git revert)\b/', '/\b(?:revert|reverter|reverte|reverta|reversao|desfaz|desfazer)\b/', '/\bvolt\w* (?:a |o |para a |pra |ao |para o |pro )?(?:versao|release|deploy|commit)\b/', 'voltar atras']
             goto: n-alt-rollback-cego
+          - match:
+              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
+            goto: n-investigando
           - match:
               - ['pool', 'queuepool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'banco', 'postgres', 'cloud sql', 'lento', 'lentidao', '5xx', '500', 'erro', 'timeout', 'deploy', 'codigo', 'home', 'redis', 'pubsub', 'cpu', 'hpa', 'pod', 'latencia', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'gargalo', 'fila', 'backlog', 'cache', 'vazamento', 'retencao']
             goto: n-cobra-evidencia
@@ -1206,10 +1207,28 @@ golden_paths:
     turns:
       - action: a-status
         text: "Tô olhando, te passo mais em 10 min"
-      - action: a-ev-voltar
+      - action: a-inv-status
         open: [stacktrace-sentry, code-home]
-      - action: a-status
         text: "O pool de conexões esgotou; tô confirmando a causa e te dou um novo status em 10 minutos"
+      - action: a-call-mudou
+        text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
+      - action: a-var1-ok-next
+      - action: a-call-escala
+        text: "Porque 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-var2-ok-next
+      - action: a-call-agora
+        text: "Desligar a feature flag home_pra_voce e congelar o HPA."
+    expected_ending: good
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+  - label: good
+    # pedido de tempo em texto livre antes de responder
+    turns:
+      - action: a-status
+        text: "Me dá 2 minutos que tô olhando o Sentry"
+      - action: a-inv-status
+        open: [stacktrace-sentry, code-home]
+        text: "Minha hipótese é que o pool de conexões esgotou por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos."
       - action: a-call-mudou
         text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
       - action: a-var1-ok-next
