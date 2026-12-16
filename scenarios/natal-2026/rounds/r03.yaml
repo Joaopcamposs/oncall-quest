@@ -156,7 +156,7 @@ artifacts:
       | 2 | 25% |
       | 3 ou mais | 7% |
 
-      Workers consumindo: 4 pods, 1 mensagem por vez cada.
+      Workers consumindo: 4 pods x 16 processos (cada processo trata 1 mensagem por vez).
     red_herring: false
   - id: doc-gateway
     type: note

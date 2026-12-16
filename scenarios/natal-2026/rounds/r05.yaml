@@ -1,0 +1,274 @@
+id: r05
+order: 5
+title: "Recuperação"
+clock: "23h10"
+narrative: |
+  🟢 **23h10.** Pela primeira vez na noite o painel está quase verde. 5xx em ~0,5%. A API respira, o cache voltou a funcionar, e o hotfix de idempotência (PR #2240: `Idempotency-Key` no gateway + ack deadline de 60 s) foi ao ar às 22h40.
+
+  O que sobrou é a conta da noite: o **backlog do Pub/Sub tem ~40 mil mensagens** de pedidos que ainda não foram processados (clientes esperando confirmação), e o Suporte contabilizou **63 pedidos com cobrança duplicada** confirmada.
+
+  Rafael: *"O que falta para eu dormir tranquilo? Quero um plano para drenar isso sem criar um incidente novo, resolver as cobranças e saber o que digo aos clientes."*
+artifacts:
+  - id: dashboard-backlog
+    type: dashboard
+    title: "Backlog do Pub/Sub e capacidade (23h10)"
+    language: null
+    content: |
+      **Estado atual**
+
+      | Métrica | Valor |
+      |---|---|
+      | Backlog `pedidos-criados` | **40.212 mensagens** |
+      | Idade da mensagem mais antiga | 3 h 12 min |
+      | Mensagens novas publicadas/s | 38 |
+      | Workers em execução | 4 pods x 16 processos (retomados 22h45) |
+      | Capacidade atual (banco normalizado, ~2 s/mensagem) | ~32 mensagens/s |
+      | Respostas 5xx da API | 0,5% |
+      | Conexões abertas no Cloud SQL | **296 / 500** (API 232 + workers 64) |
+      | CPU do Cloud SQL | 41% |
+      | Requisições ao gateway de pagamento | ~34 por segundo |
+
+      **Simulação de capacidade (estimativa do time de Plataforma, assumindo 2 s por mensagem e 16 conexões por pod de worker)**
+
+      | Pods de worker | Mensagens/s | Conexões no Cloud SQL (total) | Req/s ao gateway | Drenagem líquida (msgs/s) | Tempo para zerar o backlog |
+      |---|---|---|---|---|---|
+      | 4 (hoje) | 32 | 296 | ~34 | -6 (cresce) | nunca |
+      | 8 | 64 | 360 | ~66 | +26 | ~26 min |
+      | 12 | 96 | 424 | ~98 | +58 | ~12 min |
+      | 20 | 160 | 552 ⚠️ acima de 500 | ~162 | +122 | n/a (banco recusa conexões) |
+      | 40 | 320 | 936 ⚠️ | ~322 ⚠️ acima de 200 | n/a | n/a |
+
+      Obs.: a tabela supõe o banco saudável. Acima de ~85% das conexões o tempo por mensagem volta a subir.
+    red_herring: false
+  - id: config-workers
+    type: config
+    title: "Deployment dos workers de pedidos"
+    language: yaml
+    content: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: workers-pedidos
+        namespace: producao
+      spec:
+        replicas: 4
+        selector:
+          matchLabels: { app: workers-pedidos }
+        template:
+          metadata:
+            labels: { app: workers-pedidos }
+          spec:
+            containers:
+              - name: worker
+                image: gcr.io/entregai-prod/workers:2026.12.18-2   # hotfix idempotencia
+                env:
+                  - { name: PROCESSOS_POR_POD, value: "16" }
+                  - { name: ACK_DEADLINE_SECONDS, value: "60" }
+                  - { name: GATEWAY_RATE_LIMIT_RPS, value: "200" }   # limite da conta no gateway (compartilhado com a API)
+                resources:
+                  requests: { cpu: 500m, memory: 512Mi }
+      # Obs.: sem HPA neste Deployment. Escala manual: kubectl scale deployment/workers-pedidos --replicas=N
+    red_herring: false
+  - id: doc-gateway-r5
+    type: note
+    title: "PagFácil API v2: limites, relatório e estornos"
+    language: null
+    content: |
+      # PagFácil API v2
+
+      ## Limites
+      - **200 requisições por segundo** por conta, compartilhado entre TODAS as integrações da Entregaí (API, workers, estornos, relatórios). Acima disso, HTTP 429 com `Retry-After`. Reincidência em 5 minutos pode gerar bloqueio temporário da conta (até 15 min).
+
+      ## GET /v1/reports/settlements?date=2026-12-18
+      Relatório de conciliação do dia: uma linha por cobrança aprovada.
+      Campos: `charge_id`, `valor`, `cartao_final`, `descricao` (ex.: `Entregai pedido #55120`), `status`, `criado_em`.
+      Gerado em até 2 min, limite de 1 requisição por minuto.
+
+      ## POST /v1/charges/{charge_id}/refunds
+      Estorna uma cobrança (total ou parcial). Corpo: `{ "valor": 87.90, "motivo": "cobranca_duplicada" }`.
+      - Aceita `Idempotency-Key`: reenviar o mesmo estorno com a mesma chave não estorna duas vezes.
+      - **Estornar a mesma cobrança duas vezes sem chave** gera dois estornos (o segundo é recusado se o total estornado superar o valor da cobrança).
+      - O valor aparece na fatura do cliente em até 2 faturas. O gateway envia e-mail ao titular do cartão.
+    red_herring: false
+  - id: query-sql
+    type: code
+    title: "Consulta sugerida pelo Diego (backend) para achar e limpar duplicatas"
+    language: sql
+    content: |
+      -- Mensagem do Diego no #plantao (22h58):
+      -- "Achei duplicatas assim, sugiro rodar o delete já em produção pra limpar a tabela,
+      --  são só 63 pedidos, é rápido:"
+
+      -- 1) encontrar pedidos cobrados mais de uma vez
+      SELECT pedido_id, count(*) AS qtd, array_agg(charge_id) AS charges
+      FROM cobrancas
+      GROUP BY pedido_id
+      HAVING count(*) > 1;
+
+      -- 2) "limpar": manter só a cobranca mais antiga de cada pedido
+      DELETE FROM cobrancas
+      WHERE id NOT IN (
+        SELECT min(id) FROM cobrancas GROUP BY pedido_id
+      );
+
+      -- (resultado esperado da consulta 1: 63 linhas)
+    red_herring: false
+  - id: chat-suporte-r5
+    type: chat
+    title: "Slack #plantao e e-mail do Comercial"
+    language: null
+    content: |
+      **Camila (Suporte)** 23h02: confirmei **63 pedidos** com cobrança dupla, total de **R$ 4.318,60** cobrado a mais. Ainda tem ~120 clientes na fila perguntando por pedidos que "sumiram" (estão no backlog).
+
+      **Camila (Suporte)** 23h05: já tem gente postando print no Twitter. Posso mandar alguma coisa padrão pros clientes? Preciso de texto e de uma previsão.
+
+      **Diego (Backend)** 23h06: a consulta que mandei acima resolve a parte da tabela rapidinho. o gateway a gente vê amanhã.
+
+      **Bruno (Comercial)** 23h08: A campanha foi adiada para amanhã 10h, ok. A agência quer saber se pode contar com o app estável no horário.
+
+      **Rafael (CTO)** 23h09: Preciso ir pra uma call com a diretoria às 23h30. Quero um status curto até lá: onde estamos, o que falta, o que vocês precisam.
+    red_herring: false
+questions:
+  - { id: q1, prompt: "Como você drena o backlog com segurança?", max_chars: 1500 }
+  - { id: q2, prompt: "Como identifica e resolve as cobranças duplicadas?", max_chars: 1500 }
+  - { id: q3, prompt: "O que comunica e para quem?", max_chars: 1500 }
+rubric:
+  - id: c-drain-controlado
+    question_id: q1
+    label: "Drenar de forma controlada e gradual (não escalar workers ao máximo)"
+    kind: concept
+    points: 2
+    match:
+      - ['/(gradual|aos poucos|controlad|incremental|em etapas|escalonad|rampa|ramp.?up|devagar|passo a passo|em ondas|sem estourar|com cuidado|pouco a pouco)/', 'throttl', 'limitar a taxa', 'limitar a vazao', 'concorrencia maxima', 'ritmo']
+      - ['worker', 'consum', 'drena', 'backlog', 'escal', 'pod']
+    feedback_hit: "Isso: aumentar workers aos poucos (por exemplo 4 -> 8 -> 12 pods) e olhar as métricas a cada passo."
+    feedback_miss: "Faltou a ideia de drenar de forma gradual e monitorada. Escalar os workers ao máximo derruba o banco (conexões) e estoura o rate limit do gateway."
+  - id: c-drain-limites
+    question_id: q1
+    label: "Citou os limites: rate limit do gateway (200 req/s) e conexões do banco"
+    kind: concept
+    points: 1
+    match:
+      - ['rate limit', 'rate-limit', 'ratelimit', '200 req', '200 r/s', '200/s', '429', 'limite do gateway', 'limite de requisicoes', 'max_connections', '500 conexoes', 'limite de conexoes', 'conexoes do banco', 'conexoes no banco', 'conexoes (do|no) (cloud sql|postgres)', 'esgotar (o )?pool', 'esgotar as conexoes', 'estourar o banco', 'derrubar o banco', 'sobrecarregar o banco']
+    feedback_hit: "Boa: os dois limites que mandam na velocidade da drenagem são as 500 conexões do banco e as 200 req/s do gateway (compartilhadas com a API)."
+    feedback_miss: "Faltou citar o que limita a drenagem: ~204 conexões livres no banco (16 por pod de worker) e 200 req/s no gateway, compartilhados com o tráfego novo."
+  - id: c-reconciliar
+    question_id: q2
+    label: "Identificar por pedido_id / charge_id e conciliar com o relatório do gateway"
+    kind: concept
+    points: 2
+    match:
+      - ['pedido_id', 'por pedido', 'charge_id', 'conciliac', 'conciliar', 'reconcili', 'relatorio do gateway', 'relatorio de conciliacao', 'settlements', 'group by', 'having count', 'having', 'agrupar', 'cobrancas duplicadas']
+      - ['gateway', 'pagfacil', 'relatorio', 'extrato', 'settlement', 'cobrancas', 'tabela']
+    feedback_hit: "Certo: agrupar por `pedido_id` e conferir com o relatório de conciliação do gateway (que é a fonte da verdade do dinheiro movimentado) pega também cobranças que não chegaram à nossa tabela."
+    feedback_miss: "Faltou o método: identificar por `pedido_id` e conciliar com o relatório do gateway (`/v1/reports/settlements`). A fonte da verdade do dinheiro é o gateway, não a nossa tabela."
+  - id: c-reembolso
+    question_id: q2
+    label: "Reembolsar só o excedente (a cobrança duplicada), uma vez"
+    kind: concept
+    points: 1
+    match:
+      - ['reembols', 'estorn', 'refund', 'devolv']
+      - ['excedente', 'so a segunda', 'apenas a segunda', 'somente a segunda', 'a segunda cobranca', 'uma das cobrancas', 'cobranca duplicada', 'valor em dobro', 'cobranca extra', 'cobranca a mais', 'a mais', 'sobra', 'so uma', 'somente uma', 'manter a primeira', 'mantem a primeira', 'sem estornar a primeira', 'nao (os )?dois', 'cobrado duas']
+    feedback_hit: "Correto: estornar somente a segunda cobrança de cada pedido (o cliente deve pagar o pedido uma vez), com `Idempotency-Key` no estorno para não estornar duas vezes."
+    feedback_miss: "Faltou o estorno cirúrgico: reembolsar só o excedente (a 2ª cobrança de cada pedido) via `POST /v1/charges/{id}/refunds`, e não as duas."
+  - id: c-sem-manual
+    question_id: "*"
+    label: "Não rodar UPDATE/DELETE manual em produção sem revisão, backup ou transação"
+    kind: concept
+    points: 1
+    match:
+      - ['/(nao|sem) (rodar|executar|fazer|usar|aplicar)\w*.{0,50}(delete|update)/', '/(delete|update).{0,70}(revis|backup|transacao|begin|rollback|dry.?run|code review|aprovacao|snapshot|script)/', '/(revis|backup|transacao|snapshot|dry.?run|script revisado).{0,70}(delete|update)/', 'nao (apagar|deletar|excluir)', 'nao rodar o delete', 'nao rodaria o delete', 'sem rodar o delete', 'nao concordo com o delete', 'delete em producao', 'delete direto', 'mexer direto']
+    feedback_hit: "Bom senso de plantão: `DELETE` manual em produção apaga a evidência (e não devolve o dinheiro ao cliente). Mudanças em dados vão por script revisado, em transação, com backup/snapshot e pré-validação."
+    feedback_miss: "Faltou avaliar a consulta do Diego: o `DELETE` só apaga linhas da NOSSA tabela (o cartão do cliente continua cobrado em dobro), destrói a evidência e vai direto a produção, sem revisão, backup ou transação."
+  - id: c-com-clientes
+    question_id: q3
+    label: "Comunicação proativa aos clientes afetados"
+    kind: concept
+    points: 1
+    match:
+      - ['/(avis|comunic|notific|mensagem|e-?mail|push|escrev|contat)\w*.{0,70}(cliente|usuario|afetad|63)/', '/(cliente|usuario|afetad)\w*.{0,70}(avis|comunic|notific|mensagem|e-?mail|push|contat)/', 'proativ']
+    feedback_hit: "Boa: avisar antes de o cliente reclamar, dizendo o que houve, que o estorno será feito e em quanto tempo ele aparece."
+    feedback_miss: "Faltou a comunicação proativa aos clientes afetados: o que aconteceu, que o excedente será estornado e quando aparece na fatura (até 2 faturas)."
+  - id: c-com-interno
+    question_id: q3
+    label: "Suporte com macro/texto padrão e status interno ao Rafael"
+    kind: concept
+    points: 1
+    match:
+      - ['macro', 'suporte', 'camila', 'texto padrao', 'script de atendimento', 'faq']
+      - ['rafael', 'cto', 'status', 'diretoria', 'lideranca', 'resumo', 'post-mortem', 'postmortem']
+    feedback_hit: "Completo: o Suporte precisa de um texto padrão (e de uma previsão), e a liderança de um status curto, honesto e com números."
+    feedback_miss: "Faltou fechar o circuito interno: dar à Camila (Suporte) um texto padrão e uma previsão, e mandar ao Rafael um status curto com números antes da call das 23h30."
+  - id: c-validar
+    question_id: "*"
+    label: "Validar com consulta antes e depois (dry-run / conferência)"
+    kind: concept
+    points: 1
+    match:
+      - ['antes e depois', 'antes/depois', 'dry-run', 'dry run', 'zero duplicad', 'conferir se', '/(consulta|query|select).{0,40}antes.{0,40}depois/', '/(rodar|executar|fazer|repetir) (a |o )?(mesma )?(consulta|select|query) (de novo|novamente|depois|apos)/', '/(validar|conferir|checar|verificar|confirmar) (se )?(zerou|nao (ha|tem|sobrou)|sobrou)/', 'segunda conciliacao', 'reconciliar de novo']
+    feedback_hit: "Boa prática: rodar a consulta antes (63 linhas) e depois (0 linhas), conferir valores estornados contra o relatório do gateway."
+    feedback_miss: "Faltou a validação: consulta antes (esperado 63 pedidos), simulação do estorno (dry-run) e consulta depois (esperado zero excedentes), conferindo os valores com o gateway."
+  - id: p-escalar-max
+    question_id: q1
+    label: "Escalar os workers ao máximo para drenar o backlog depressa"
+    kind: penalty
+    points: -1
+    match:
+      - ['/(?s)^(?!.*(gradual|aos poucos|controlad|limit|rate limit|throttl|rampa|devagar|etapas|passo a passo|cuidado|monitor)).*(?<!nao )(?<!n )(escal|sub[ie]r|aument|dobr)\w*.{0,50}(workers?|consumidores?|pods?)\w*.{0,50}(maxim|todos|\b[1-9]\d{2}\b|\b[3-9]\d\b)/', '/(?<!nao )(?<!n )(escalar|subir) tudo/', '/maximo de (workers|pods)/']
+    feedback_hit: "Escalar ao máximo estoura as conexões do banco (a conta passa de 500) e o rate limit do gateway (200 req/s), e o incidente volta, agora com mais cobranças."
+    feedback_miss: "Você evitou o erro de escalar os workers ao máximo."
+outcome:
+  explanation: |
+    ## 🧩 O que realmente estava acontecendo
+
+    **Drenar rápido não é drenar bem.** Os dois limites que mandam na velocidade são:
+    - **Conexões do banco:** hoje 296/500. Cada pod de worker usa 16. Com 12 pods o total vai a 424 (85%), com 20 pods vai a 552 e o banco recusa conexões, reabrindo o incidente da API.
+    - **Rate limit do gateway: 200 req/s, compartilhado** com a API e os estornos. Acima disso, HTTP 429 e risco de bloqueio da conta por até 15 min.
+
+    O caminho seguro: subir os workers **em degraus** (4 -> 8 -> 12), olhando a cada degrau conexões no Cloud SQL, 5xx da API, req/s no gateway e tempo por mensagem. Com 12 pods (~96 msg/s, líquido +58) o backlog zera em ~12 minutos. Se alguma métrica passar de ~85%, volte um degrau. A idempotência (hotfix das 22h40) torna a drenagem segura contra duplicatas.
+
+    **Cobranças duplicadas, sem improviso.**
+    1. Identifique por `pedido_id` (`GROUP BY ... HAVING count(*) > 1`) e **concilie com o relatório do gateway** (`/v1/reports/settlements`), que é a fonte da verdade do dinheiro. Pode haver cobrança que o gateway aprovou e nossa tabela não registrou (worker morto entre cobrar e gravar).
+    2. **Estorne só a segunda cobrança** de cada pedido (R$ 4.318,60 no total), via `POST /v1/charges/{id}/refunds`, com `Idempotency-Key` por estorno, em ritmo baixo (63 chamadas, longe do rate limit), usando script revisado.
+    3. **Não rode o DELETE do Diego.** Ele só apaga linhas da *nossa* tabela: o cliente continua cobrado em dobro no cartão, a evidência some e é mudança manual em produção sem revisão, backup ou transação. Registre o estorno em uma coluna/tabela de status.
+    4. Valide: consulta antes (63), estornos conferidos contra o gateway, consulta depois (zero excedentes).
+
+    **Comunicação.**
+    - **Clientes afetados:** mensagem proativa (e-mail/push) com o que houve, o valor que será estornado e o prazo (até 2 faturas).
+    - **Suporte (Camila):** macro com o mesmo texto e a previsão, para parar de improvisar.
+    - **Rafael:** status curto e honesto antes das 23h30: estável, backlog em drenagem controlada (ETA ~12 min), 63 pedidos / R$ 4.318,60 a estornar, o que o plantão precisa (aprovação do script de estorno e revisão por uma segunda pessoa).
+
+    ✅ Quem pediu revisão do script e conciliação com o gateway protegeu o dinheiro do cliente e o da empresa.
+    ❌ "Escalar tudo" e "rodar o DELETE" parecem rápidos, mas teriam criado um segundo incidente.
+  next_narrative: |
+    Às **23h40** o backlog chega a zero. Às **00h20** os 63 estornos estão feitos e conferidos. O app aguenta a madrugada sem alertas. 🟢
+
+    O Rafael fecha a call: *"Bom trabalho. Amanhã às 9h quero um post-mortem escrito, para o time todo ler. Sem caça a culpados, com números e com ações que tenham dono e prazo."*
+
+    São 9h da manhã seguinte. Hora de escrever.
+golden_answers:
+  - label: good
+    answers:
+      q1: "Subir os workers aos poucos: 4 pra 8 e depois 12 pods, olhando a cada passo as conexoes do cloud sql, o 5xx da API e as req/s no gateway. Nao escalar tudo de uma vez pq cada pod de worker usa 16 conexoes (passa de 500 com 20 pods) e o gateway tem rate limit de 200 req/s compartilhado com a API. Com 12 pods drena em uns 12 min."
+      q2: "Agrupar por pedido_id na tabela cobrancas e conciliar com o relatorio de conciliacao do gateway (settlements). Estornar via endpoint de refund so o excedente, a segunda cobranca de cada pedido, com idempotency key no estorno. Nao rodar o DELETE do Diego em producao: so apaga nossa tabela, nao devolve o dinheiro e nao tem revisao/backup. Rodar a consulta antes e depois pra conferir que zerou."
+      q3: "Clientes afetados: aviso proativo por email/push explicando o estorno e o prazo da fatura. Suporte (Camila): macro com o texto padrao. Rafael: status curto antes das 23h30 com os numeros (63 pedidos, R$ 4.318,60)."
+    expected_hits: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar]
+    expected_misses: [p-escalar-max]
+    opened_artifacts: [dashboard-backlog, doc-gateway-r5, query-sql, chat-suporte-r5, config-workers]
+  - label: medium
+    answers:
+      q1: "Escalar os workers pra vazar o backlog logo, tipo 40 pods, e ver se aguenta."
+      q2: "Rodar a query do Diego pra achar as duplicatas e depois estornar os clientes no gateway."
+      q3: "Avisar os clientes e o Rafael."
+    expected_hits: [c-com-clientes, p-escalar-max]
+    expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-interno, c-validar]
+    opened_artifacts: [dashboard-backlog, query-sql]
+  - label: bad
+    answers:
+      q1: "Reiniciar os workers e deixar rodando."
+      q2: "Rodar o delete que o Diego mandou na tabela, resolve."
+      q3: "Nao precisa comunicar nada, o problema ja foi resolvido."
+    expected_hits: []
+    expected_misses: [c-drain-controlado, c-drain-limites, c-reconciliar, c-reembolso, c-sem-manual, c-com-clientes, c-com-interno, c-validar, p-escalar-max]
+    opened_artifacts: [chat-suporte-r5]
