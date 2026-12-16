@@ -1,0 +1,250 @@
+"""Contratos da API (corpos de requisição e resposta); o formato vem de docs/CONTRACT.md."""
+
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from oncall.domain.scenario import (
+    Artifact,
+    ArtifactType,
+    Character,
+    CriterionKind,
+    Difficulty,
+    GlossaryItem,
+    Question,
+    Round,
+    Scenario,
+)
+
+
+class Grade(StrEnum):
+    """Nota de uma rodada ou da partida inteira."""
+
+    S = "S"
+    A = "A"
+    B = "B"
+    C = "C"
+
+
+class HealthResponse(BaseModel):
+    """Estado do serviço."""
+
+    status: str
+
+
+class FieldError(BaseModel):
+    """Um campo inválido da requisição; nunca carrega o valor enviado."""
+
+    field: str = Field(description="Caminho do campo, ex.: `body.scenario_id`")
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    """Corpo padrão de erro, com mensagem segura. `details` só aparece em erros de validação."""
+
+    error: str
+    details: list[FieldError] | None = None
+
+
+ERROR_DESCRIPTIONS: dict[int, str] = {
+    403: "Rodada ainda não liberada.",
+    404: "Cenário, sessão, rodada, artefato ou rota inexistente.",
+    409: "Rodada já respondida.",
+    422: "Corpo inválido, pergunta desconhecida ou resposta acima de `max_chars`.",
+}
+
+
+def error_responses(statuses: list[int]) -> dict[int | str, dict[str, Any]]:
+    """Monta o `responses` do Swagger para os erros que a rota pode devolver."""
+    return {
+        status: {"model": ErrorResponse, "description": ERROR_DESCRIPTIONS[status]}
+        for status in statuses
+    }
+
+
+class CriterionResult(BaseModel):
+    """Como um critério da rubrica saiu numa rodada."""
+
+    id: str
+    label: str
+    kind: CriterionKind
+    points: float
+    earned: float
+    hit: bool
+    feedback: str
+
+
+class RoundResult(BaseModel):
+    """Resultado de uma rodada: nota, critérios e o que realmente aconteceu."""
+
+    round_id: str
+    score: float
+    max: float
+    grade: Grade
+    criteria: list[CriterionResult]
+    explanation: str
+    next_narrative: str | None = None
+    next_round_id: str | None = None
+
+
+class ScenarioSummary(BaseModel):
+    """Cenário na tela de seleção."""
+
+    id: str
+    title: str
+    summary: str
+    difficulty: Difficulty
+    estimated_minutes: int
+    tags: list[str]
+    rounds_count: int
+
+    @classmethod
+    def from_scenario(cls, scenario: Scenario) -> ScenarioSummary:
+        """Resume o cenário para a listagem."""
+        meta = scenario.meta
+        return cls(
+            id=meta.id,
+            title=meta.title,
+            summary=meta.summary,
+            difficulty=meta.difficulty,
+            estimated_minutes=meta.estimated_minutes,
+            tags=meta.tags,
+            rounds_count=len(scenario.rounds),
+        )
+
+
+class RoundRef(BaseModel):
+    """Referência a uma rodada na lista do cenário."""
+
+    id: str
+    order: int
+    title: str
+
+
+class ScenarioDetail(BaseModel):
+    """Metadados completos do cenário, com glossário e a lista de rodadas."""
+
+    id: str
+    title: str
+    summary: str
+    difficulty: Difficulty
+    estimated_minutes: int
+    tags: list[str]
+    characters: list[Character]
+    glossary: list[GlossaryItem]
+    rounds: list[RoundRef]
+
+    @classmethod
+    def from_scenario(cls, scenario: Scenario) -> ScenarioDetail:
+        """Monta o detalhe a partir do cenário."""
+        meta = scenario.meta
+        return cls(
+            id=meta.id,
+            title=meta.title,
+            summary=meta.summary,
+            difficulty=meta.difficulty,
+            estimated_minutes=meta.estimated_minutes,
+            tags=meta.tags,
+            characters=meta.characters,
+            glossary=meta.glossary,
+            rounds=[RoundRef(id=r.id, order=r.order, title=r.title) for r in scenario.rounds],
+        )
+
+
+class PublicArtifact(BaseModel):
+    """Artefato como o jogador vê: sem `red_herring`."""
+
+    id: str
+    type: ArtifactType
+    title: str
+    language: str | None
+    content: str
+
+    @classmethod
+    def from_artifact(cls, artifact: Artifact) -> PublicArtifact:
+        """Copia só os campos públicos do artefato."""
+        return cls(
+            id=artifact.id,
+            type=artifact.type,
+            title=artifact.title,
+            language=artifact.language,
+            content=artifact.content,
+        )
+
+
+class PublicQuestion(BaseModel):
+    """Pergunta como o jogador vê."""
+
+    id: str
+    prompt: str
+    max_chars: int
+
+    @classmethod
+    def from_question(cls, question: Question) -> PublicQuestion:
+        """Copia os campos públicos da pergunta."""
+        return cls(id=question.id, prompt=question.prompt, max_chars=question.max_chars)
+
+
+class PublicRound(BaseModel):
+    """Rodada como o jogador vê: sem rubrica, sem `red_herring` e sem desfecho."""
+
+    id: str
+    order: int
+    title: str
+    clock: str
+    narrative: str
+    artifacts: list[PublicArtifact]
+    questions: list[PublicQuestion]
+
+    @classmethod
+    def from_round(cls, round: Round) -> PublicRound:
+        """Monta a visão pública; é aqui que o gabarito deixa de existir para a API."""
+        return cls(
+            id=round.id,
+            order=round.order,
+            title=round.title,
+            clock=round.clock,
+            narrative=round.narrative,
+            artifacts=[PublicArtifact.from_artifact(a) for a in round.artifacts],
+            questions=[PublicQuestion.from_question(q) for q in round.questions],
+        )
+
+
+class CreateSession(BaseModel):
+    """Pedido para abrir uma partida."""
+
+    scenario_id: str
+
+
+class SessionCreated(BaseModel):
+    """Partida aberta, já apontando para a primeira rodada."""
+
+    session_id: str
+    current_round_id: str | None
+
+
+class SessionState(BaseModel):
+    """Andamento de uma partida."""
+
+    scenario_id: str
+    current_round_id: str | None
+    completed_round_ids: list[str]
+    total_score: float
+    total_max: float
+
+
+class AnswersBody(BaseModel):
+    """Respostas de uma rodada, por id de pergunta."""
+
+    answers: dict[str, str]
+
+
+class Summary(BaseModel):
+    """Resumo da partida: só as rodadas concluídas, na ordem do cenário."""
+
+    scenario_id: str
+    rounds: list[RoundResult]
+    total_score: float
+    total_max: float
+    grade: Grade
