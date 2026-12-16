@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from sqlalchemy import Engine, func, inspect, make_url, select, text
+from sqlalchemy import Connection, Engine, func, inspect, make_url, select, text
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateSchema
 from sqlmodel import Session, create_engine
@@ -69,11 +69,8 @@ class Database:
             metadata.create_all(connection)
             self._ensure_stack_column(connection)
 
-    def _ensure_stack_column(self, connection: object) -> None:
+    def _ensure_stack_column(self, connection: Connection) -> None:
         """Adiciona `gamesession.stack` de forma idempotente em bancos já existentes."""
-        from sqlalchemy import Connection
-
-        assert isinstance(connection, Connection)
         columns = {
             col["name"]
             for col in inspect(connection).get_columns("gamesession", schema=self.schema)

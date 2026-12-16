@@ -52,7 +52,7 @@ artifacts:                   # tudo que o jogador pode abrir; TODOS visíveis de
   - id: dash-overview
     type: dashboard          # dashboard | code | stacktrace | log | chat | config | diagram | note
     title: "Visão geral (Cloud Monitoring)"
-    language: null           # para type=code: python, yaml, sql, json, bash, typescript, javascript, toml, text, java, go, csharp, php
+    language: null           # para type=code: python, yaml, sql, json, bash, typescript, javascript, toml, text, diff, java, go, csharp, php
     content: |               # markdown/texto. dashboard pode usar tabela markdown
       ...
     red_herring: false       # pista falsa de propósito (NÃO é exposto pela API ao jogador)
@@ -276,7 +276,7 @@ Adicionais para stacks e overlays:
 - Overlay só é permitido em rodada `mode: graph`; cenário com rodada `mode: linear` só tem a stack padrão.
 - Toda stack diferente da padrão tem overlay de todas as rodadas do cenário, cada uma com `golden_paths`.
 - Ids sobrescritos no overlay (`artifacts`, `nodes`, `actions`, `rubric`) existem na rodada base; não é possível criar nem remover artefato, nó, ação, critério ou rota por overlay.
-- `language` do artefato (base ou overlay) é `null` ou um dos valores suportados pelo realce de código: `python`, `yaml`, `sql`, `json`, `bash`, `typescript`, `javascript`, `toml`, `text`, `java`, `go`, `csharp`, `php`.
+- `language` do artefato (base ou overlay) é `null` ou um dos valores suportados pelo realce de código: `python`, `yaml`, `sql`, `json`, `bash`, `typescript`, `javascript`, `toml`, `text`, `diff`, `java`, `go`, `csharp`, `php`.
 - `match_extra` segue as mesmas regras de formato e validação de `match`.
 - A rodada mesclada passa por todas as validações do modo grafo (usando os `golden_paths` do overlay).
 
