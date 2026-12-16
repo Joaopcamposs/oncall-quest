@@ -1,0 +1,39 @@
+"""Tabelas do SQLModel: três tabelas, usadas direto pelo serviço (sem camada de repositório)."""
+
+from datetime import UTC, datetime
+
+from sqlmodel import Field, SQLModel
+
+# Metadados com as tabelas abaixo; importar este módulo as registra (usado em `create_tables`).
+metadata = SQLModel.metadata
+
+
+def utc_now() -> datetime:
+    """Instante atual em UTC, usado como valor padrão dos carimbos de data."""
+    return datetime.now(UTC)
+
+
+class GameSession(SQLModel, table=True):
+    """Uma partida: um jogador percorrendo um cenário."""
+
+    id: str = Field(primary_key=True)
+    scenario_id: str
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class OpenedArtifact(SQLModel, table=True):
+    """Artefato que o jogador abriu; alimenta os critérios de evidência."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    artifact_id: str = Field(primary_key=True)
+    opened_at: datetime = Field(default_factory=utc_now)
+
+
+class StoredRoundResult(SQLModel, table=True):
+    """Resposta e resultado de uma rodada; a chave composta garante uma submissão por rodada."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    round_id: str = Field(primary_key=True)
+    answers_json: str
+    result_json: str
+    submitted_at: datetime = Field(default_factory=utc_now)

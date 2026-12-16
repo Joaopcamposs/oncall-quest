@@ -1,0 +1,73 @@
+/* Estilos globais: utilitários ligados aos tokens da marca (src/brand/tokens.css), tipografia, markdown e código. */
+@import "tailwindcss";
+
+/* Utilitários ligados DIRETAMENTE aos tokens do contrato (--color-*).
+   Não usamos @theme porque os nomes do contrato colidiriam com o namespace de cores do Tailwind. */
+@utility bg-app { background-color: var(--color-bg); }
+@utility bg-surface { background-color: var(--color-surface); }
+@utility bg-surface-2 { background-color: var(--color-surface-2); }
+@utility bg-accent { background-color: var(--color-accent); }
+@utility bg-ok-soft { background-color: color-mix(in srgb, var(--color-ok) 14%, transparent); }
+@utility bg-warn-soft { background-color: color-mix(in srgb, var(--color-warn) 14%, transparent); }
+@utility bg-danger-soft { background-color: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+@utility bg-accent-soft { background-color: color-mix(in srgb, var(--color-accent) 16%, transparent); }
+@utility border-line { border-color: var(--color-border); }
+@utility border-accent { border-color: var(--color-accent); }
+@utility border-ok { border-color: var(--color-ok); }
+@utility border-warn { border-color: var(--color-warn); }
+@utility border-danger { border-color: var(--color-danger); }
+@utility text-fg { color: var(--color-text); }
+@utility text-muted { color: var(--color-text-muted); }
+@utility text-accent { color: var(--color-accent); }
+@utility text-on-accent { color: var(--color-accent-contrast); }
+@utility text-ok { color: var(--color-ok); }
+@utility text-warn { color: var(--color-warn); }
+@utility text-danger { color: var(--color-danger); }
+@utility font-ui { font-family: var(--font-sans); }
+@utility font-code { font-family: var(--font-mono); }
+@utility rounded-token { border-radius: var(--radius); }
+@utility shadow-token { box-shadow: var(--shadow); }
+
+/* Altura do cabeçalho (inclui a borda): usada pelo Layout e pela sala de guerra. */
+:root { --header-h: 3.5rem; }
+/* Alvo de toque de pelo menos 44x44 px abaixo de lg (celular e tablet). */
+@utility tap { @media (width < 64rem) { min-height: 2.75rem; min-width: 2.75rem; } }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+  }
+  /* Títulos em monoespaçada (guia de marca); texto corrido em Inter. */
+  h1, h2, h3 { font-family: var(--font-mono); letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
+/* Markdown renderizado */
+.md { line-height: 1.6; overflow-wrap: anywhere; }
+.md > * + * { margin-top: 0.75em; }
+.md h1, .md h2, .md h3 { font-weight: 700; line-height: 1.25; }
+.md h1 { font-size: 1.35rem; } .md h2 { font-size: 1.15rem; } .md h3 { font-size: 1.05rem; }
+.md ul { list-style: disc; padding-left: 1.4em; }
+.md ol { list-style: decimal; padding-left: 1.4em; }
+.md a { color: var(--color-accent); text-decoration: underline; }
+.md blockquote { border-left: 3px solid var(--color-border); padding-left: 0.9em; color: var(--color-text-muted); }
+.md code, .md-inline code { font-family: var(--font-mono); font-size: 0.9em; background: var(--color-surface-2); padding: 0.1em 0.35em; border-radius: 4px; }
+.md pre { background: var(--color-surface-2); padding: 0.75em; border-radius: var(--radius); overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md table { border-collapse: collapse; width: 100%; font-size: 0.9em; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--color-border); padding: 0.4em 0.7em; text-align: left; }
+/* Palavras inteiras nas células: a tabela larga rola sozinha em vez de quebrar no meio da palavra. */
+.md th, .md td { overflow-wrap: normal; }
+.md th { background: var(--color-surface-2); }
+
+/* Shiki + números de linha */
+/* Shiki em dois temas: cada token carrega --shiki-light e --shiki-dark; o tema da marca escolhe qual vale. */
+.code-block .shiki, .code-block .shiki span { color: var(--shiki-dark); }
+[data-theme="light"] .code-block .shiki, [data-theme="light"] .code-block .shiki span { color: var(--shiki-light); }
+.code-block pre { margin: 0; padding: 0.75rem 0; overflow-x: auto; background: transparent !important; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.55; }
+.code-block code { counter-reset: line; display: block; }
+.code-block .line { display: inline-block; width: 100%; padding: 0 1rem 0 0; }
+.code-block .line::before { counter-increment: line; content: counter(line); display: inline-block; width: 3ch; margin: 0 1rem; text-align: right; color: var(--color-text-muted); opacity: 0.7; }

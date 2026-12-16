@@ -1,0 +1,97 @@
+"""Corretor por rubrica: casamento de texto, pontuação, penalidades e notas."""
+
+from pathlib import Path
+
+from oncall.schemas import Grade
+from oncall.services.scenario_loader import ScenarioLoader
+from oncall.services.scorer import RubricScorer, grade_for, match_groups, normalize
+
+FIXTURES = Path(__file__).parent / "fixtures"
+R1 = ScenarioLoader(FIXTURES).load("mini").rounds[0]
+scorer = RubricScorer()
+
+
+def hits(result):
+    return {c.id for c in result.criteria if c.hit}
+
+
+def test_normalize_accents_case_spaces():
+    assert normalize("  ÇONEXÕES   Esgotadas\n") == "conexoes esgotadas"
+
+
+def test_and_between_groups_or_within():
+    groups = [["a", "b"], ["c"]]
+    assert match_groups(groups, "xx b yy c")
+    assert not match_groups(groups, "a b")
+    assert not match_groups([], "anything")
+
+
+def test_regex_alternative_and_accented_pattern_text():
+    assert match_groups([["/pool.{0,10}cheio/"]], normalize("o POOL estava cheio"))
+    assert not match_groups([["/pool.{0,10}cheio/"]], "pool com muito texto no meio cheio")
+
+
+def test_accent_insensitive_substring():
+    assert match_groups([["conexões"]], normalize("As conexoes caíram"))
+
+
+def test_concept_and_question_scoping():
+    r = scorer.score(R1, {"q1": "pool esgotado", "q2": "nada"}, set())
+    assert "c-pool" not in hits(r)  # only looks at q2
+    r = scorer.score(R1, {"q1": "x", "q2": "QueuePool esgotado"}, set())
+    assert "c-pool" in hits(r)
+
+
+def test_wildcard_searches_all_answers():
+    r = scorer.score(R1, {"q1": "vejo os LOGS", "q2": ""}, set())
+    assert "c-any" in hits(r)
+
+
+def test_wildcard_keeps_a_boundary_between_answers():
+    wildcard = next(c for c in R1.rubric if c.question_id in (None, "*") and c.match)
+    clause = wildcard.model_copy(update={"match": [["/cpu[^.;]{0,40}tranquil/"]]})
+    rnd = R1.model_copy(update={"rubric": [clause]})
+    split = scorer.score(rnd, {"q1": "a CPU está em 100%", "q2": "fica tranquilo"}, set())
+    assert hits(split) == set()
+    same = scorer.score(rnd, {"q1": "a CPU está tranquila", "q2": "x"}, set())
+    assert hits(same) == {clause.id}
+
+
+def test_evidence_requires_all_artifacts():
+    assert "e-open" not in hits(scorer.score(R1, {}, {"stack"}))
+    assert "e-open" in hits(scorer.score(R1, {}, {"stack", "code", "dash"}))
+
+
+def test_penalty_subtracts_and_floors_at_zero():
+    r = scorer.score(R1, {"q2": "foi o cpu"}, set())
+    assert r.score == 0  # -3 floored
+    assert r.grade == Grade.C
+    pen = next(c for c in r.criteria if c.id == "c-blame")
+    assert pen.hit and pen.earned == -3 and pen.feedback == "CPU era pista falsa."
+
+
+def test_penalty_offsets_points():
+    r = scorer.score(R1, {"q1": "logs", "q2": "pool esgotado mas talvez cpu"}, {"stack", "code"})
+    assert r.score == 4 + 2 + 2 - 3
+    assert r.max == 8
+
+
+def test_miss_feedback_and_full_score():
+    r = scorer.score(R1, {"q1": "logs", "q2": "pool esgotado"}, {"stack", "code"})
+    assert r.score == r.max == 8 and r.grade == Grade.S
+    r = scorer.score(R1, {}, set())
+    assert next(c for c in r.criteria if c.id == "c-pool").feedback == "Olhe o pool."
+
+
+def test_missing_answer_is_ok():
+    assert scorer.score(R1, {}, set()).score == 0
+
+
+def test_grade_thresholds():
+    assert grade_for(9, 10) == Grade.S
+    assert grade_for(8.9, 10) == Grade.A
+    assert grade_for(7.5, 10) == Grade.A
+    assert grade_for(7.4, 10) == Grade.B
+    assert grade_for(5.5, 10) == Grade.B
+    assert grade_for(5.4, 10) == Grade.C
+    assert grade_for(-2, 10) == Grade.C

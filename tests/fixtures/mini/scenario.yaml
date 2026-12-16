@@ -1,0 +1,10 @@
+id: mini
+title: "Cenário Mínimo"
+summary: "Fixture de testes"
+difficulty: facil
+estimated_minutes: 5
+tags: [python]
+characters:
+  - { id: rafael, name: "Rafael", role: "CTO" }
+glossary:
+  - { term: "Pod", definition: "Unidade de execução." }

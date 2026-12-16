@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="OnCall Quest">
+  <title>OnCall Quest</title>
+  <rect width="64" height="64" rx="14" fill="#0A0F1C"/>
+  <path d="M16 23 30 33 16 43" fill="none" stroke="#FFB020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M35 45H49" stroke="#E8ECF4" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="47" cy="19" r="5" fill="#FFB020"/>
+  <path d="M47 8.5A10.5 10.5 0 0 1 57.5 19" fill="none" stroke="#FFB020" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+</svg>

@@ -1,0 +1,58 @@
+// Cliente tipado da API (prefixo /api). Erros viram ApiError com a mensagem do campo `error`.
+import type { Round, RoundResult, ScenarioDetail, ScenarioListItem, SessionCreated, SessionState, Summary } from "../types";
+
+/** Erro HTTP da API; `status` 0 significa falha de rede. */
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch {
+    throw new ApiError(0, "Não foi possível falar com o servidor. Verifique sua conexão.");
+  }
+  if (!res.ok) {
+    let message = `Erro ${res.status}`;
+    try {
+      const body = (await res.json()) as { error?: unknown };
+      if (typeof body.error === "string") message = body.error;
+    } catch {
+      /* corpo não-JSON */
+    }
+    throw new ApiError(res.status, message);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+/** Um 404 numa rota de sessão significa partida perdida (CONTRACT.md): o cliente limpa a sessão e oferece recomeçar. */
+export function isSessionGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+/** Chamadas da API, uma por rota do contrato. */
+export const api = {
+  listScenarios: () => request<ScenarioListItem[]>("/scenarios"),
+  getScenario: (id: string) => request<ScenarioDetail>(`/scenarios/${id}`),
+  createSession: (scenario_id: string) =>
+    request<SessionCreated>("/sessions", { method: "POST", body: JSON.stringify({ scenario_id }) }),
+  getSession: (sid: string) => request<SessionState>(`/sessions/${sid}`),
+  getRound: (sid: string, rid: string) => request<Round>(`/sessions/${sid}/rounds/${rid}`),
+  openArtifact: (sid: string, aid: string) =>
+    request<void>(`/sessions/${sid}/artifacts/${aid}/open`, { method: "POST" }),
+  submitAnswers: (sid: string, rid: string, answers: Record<string, string>) =>
+    request<RoundResult>(`/sessions/${sid}/rounds/${rid}/answers`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  getSummary: (sid: string) => request<Summary>(`/sessions/${sid}/summary`),
+};

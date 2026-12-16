@@ -1,0 +1,34 @@
+# Diário
+
+## Padronização do backend conforme o ai-engineer-lab
+
+O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviços e `/healthz`. Esta migração o alinhou aos padrões do ai-engineer-lab e ao contrato novo.
+
+### Por quê
+
+- **Layout na raiz** (`pyproject.toml`, `src/oncall`, `tests/`): o FastAPI Cloud espera o projeto na raiz e lê o entrypoint do `[tool.fastapi]`. Os `git mv` preservam o histórico.
+- **`create_app` fábrica + `asgi.py`:** a CLI do FastAPI (`fastapi dev`/`run`) não aceita fábrica. `asgi.py` é o único módulo que instancia a app no import, e saiu o truque do `__getattr__` que simulava `app` preguiçoso.
+- **Sem `Protocol` no corretor:** só existe o `RubricScorer`. O ponto de troca é a injeção em `create_app`; a interface comum nasce junto com o juiz LLM, quando soubermos o que ele exige (latência, falha, custo).
+- **Sem repositório:** três tabelas não pagam uma camada. O `GameService` abre a sessão do banco e consulta direto.
+- **Serviço levanta exceção, `errors.py` traduz:** o serviço não conhece HTTP, então dá para testá-lo sem FastAPI e mudar status sem mexer na regra. O formato `{"error": ...}` fica em um lugar só.
+- **Python 3.14:** aceito pelo FastAPI Cloud e por todas as dependências (resolveu sem ajuste).
+- **Caminhos relativos ao diretório de execução**, nunca a `__file__`: o pacote pode ser instalado fora da raiz e o `__file__` apontaria para o lugar errado.
+
+### O que aprendi
+
+- **O front engole o 404 da API.** `app.frontend("/")` devolve o `index.html` para qualquer GET sem rota, inclusive `GET /api/nope` com `Accept: text/html`. Escrevi o teste primeiro: sem a rota coringa ele recebia 200 com o HTML. A coringa é registrada por último dentro de `/api`. Efeito colateral aceito: método errado em rota existente de `/api` dá 404 em vez de 405.
+- **`ruff format .` formata os blocos Python dos Markdown** (quis reescrever o código de exemplo de `docs/STORY.md`). `docs/` entrou no `extend-exclude`: é conteúdo, não código.
+- **`load_dotenv()` procura o `.env` a partir do arquivo do código**, não do diretório de execução, o que quebraria a regra dos caminhos. Troquei por `find_dotenv(usecwd=True)`.
+- **Postgres:** no SQLAlchemy 2.1 `postgresql://` já usa psycopg 3 (`psycopg[binary]`), sem mexer na URL. `pool_pre_ping=True` por causa do Neon, que hiberna: reiniciei o Postgres com a API de pé e a requisição seguinte passou. `check_same_thread` só vale para SQLite.
+- **Verificação em container:** imagem construída (não-root, healthcheck em `/health`), fluxo completo exercitado com SQLite e com um Postgres descartável. O teste de integração (`make test-int`, `POSTGRES_TEST_URL`) repete o fluxo contra qualquer Postgres.
+- **Corrida no `open` do artefato (achada com o front real):** `db.get` e `insert` não são atômicos, então chamadas simultâneas para o mesmo artefato davam 500 (`IntegrityError` na chave composta) e o jogador perdia o ponto de evidência. Agora o conflito no `commit` com rollback significa "já aberto" e a rota responde 204. A mesma chave composta já protegia a submissão de respostas (uma 200, o resto 409). Os testes de regressão usam SQLite em arquivo e threads com barreira: o banco em memória divide uma conexão entre as threads e esconde a corrida (documentado no `Database`).
+- **Conexão resetada não reproduzida:** servidor real (`fastapi run` e `fastapi dev`, SQLite em arquivo), 8 a 64 chamadas simultâneas com conexão nova e com cliente em keep-alive após ociosidade, 0 resets e 0 tracebacks no código corrigido; no código antigo só apareceram os 500 do `IntegrityError`. Sem evidência de causa no servidor.
+- **Pendências conhecidas (resolvida a seguir):** o front ainda não era servido e `FRONTEND_DIR` só estava lido nas configurações.
+
+## Servindo o front pela API e cache HTTP
+
+- **`app.frontend("/", directory=settings.frontend_dir, fallback="index.html")`** entrou depois dos routers de `/health` e `/api`: rotas da API têm prioridade e `/api/*` inexistente segue respondendo 404 em JSON.
+- **`/assets` registrado à parte, sem fallback:** com um registro só, o navegador (que aceita HTML) recebia o `index.html` com 200 para um asset inexistente, contra o contrato.
+- **`check_dir` ficou em `"auto"`:** em desenvolvimento (`fastapi dev`, que define `FASTAPI_ENV=development`), a ausência de `frontend/dist` gera apenas um aviso porque o Vite roda em paralelo com proxy; em produção, a ausência impede a subida para evitar deploy sem build.
+- **Cache em middleware ASGI puro (`src/oncall/frontend.py`):** sem `BaseHTTPMiddleware`, aplica `public, max-age=31536000, immutable` em `/assets/*` (somente 200, 206 e 304, nunca em 404) e `no-cache` no resto do front (200 e 304), deixando `/api`, `/health` e `/docs` intocados.
+- **500 genérico e Docker multi-stage:** `errors.py` trata `Exception` com `{"error": "Erro interno. Tente de novo."}` preservando o traceback no log do servidor, e o `Dockerfile` builda o front em `node:22-slim` antes de copiar só `frontend/dist` para a imagem Python final.
