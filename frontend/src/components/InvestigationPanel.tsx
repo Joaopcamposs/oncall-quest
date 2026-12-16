@@ -26,7 +26,7 @@ export function InvestigationPanel({ artifacts, opened, onOpen }: Props) {
   }
 
   return (
-    <section aria-label="Painel de investigação" className="flex flex-col rounded-token border border-line bg-surface min-h-0">
+    <section aria-label="Painel de investigação" className="flex min-w-0 flex-col rounded-token border border-line bg-surface min-h-0">
       <header className="border-b border-line p-3">
         <h2 className="font-bold">🔎 Painel de investigação</h2>
         <p className="text-xs text-muted">{opened.size} de {artifacts.length} artefatos abertos</p>

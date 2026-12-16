@@ -100,7 +100,7 @@ function RoundScreen({ sessionId, roundId, glossary, onResult }: ScreenProps) {
   const r: Round = round.data;
 
   return (
-    <div className="mx-auto grid max-w-[110rem] gap-4 p-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:h-[calc(100vh-3.25rem)]">
+    <div className="mx-auto grid max-w-[110rem] grid-cols-[minmax(0,1fr)] gap-4 p-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:h-[calc(100vh-3.25rem)]">
       <div className="space-y-6 lg:overflow-y-auto lg:pr-2">
         <header className="flex items-start justify-between gap-3">
           <div>

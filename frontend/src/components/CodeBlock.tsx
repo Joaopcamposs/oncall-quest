@@ -47,7 +47,7 @@ export function CodeBlock({ code, language }: { code: string; language: string |
   }, [code, lang]);
 
   return (
-    <div className="code-block rounded-token border border-line bg-surface-2 overflow-hidden" data-testid="code-block">
+    <div className="code-block rounded-token border border-line bg-surface overflow-hidden" data-testid="code-block">
       {html ? (
         <div dangerouslySetInnerHTML={{ __html: html }} />
       ) : (
