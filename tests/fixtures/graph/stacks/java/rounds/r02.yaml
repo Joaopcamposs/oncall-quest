@@ -1,0 +1,8 @@
+golden_paths:
+  - label: good
+    turns:
+      - action: a-flag
+        text: "Desligar a flag"
+    expected_ending: good
+    expected_hits: [c-fix]
+    expected_misses: []

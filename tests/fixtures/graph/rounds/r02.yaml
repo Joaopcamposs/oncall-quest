@@ -2,23 +2,48 @@ id: r02
 order: 2
 title: "Mitigação"
 clock: "21h11"
+mode: graph
 narrative: "Hora de mitigar."
 artifacts:
   - { id: g-fix, type: note, title: "Plano", content: "Desligar flag", red_herring: false }
-questions:
-  - { id: q1, prompt: "O que fazer?", max_chars: 200 }
+start: n-mitiga
+nodes:
+  - id: n-mitiga
+    clock: "21h11"
+    messages:
+      - { from: rafael, text: "O que fazemos agora?" }
+    reveal: [g-fix]
+    actions:
+      - id: a-flag
+        kind: reply
+        label: "Responder ao Rafael"
+        to: rafael
+        prompt: "Qual ação imediata?"
+        max_chars: 200
+        routes:
+          - goto: n-mitiga-ok
+  - id: n-mitiga-ok
+    clock: "21h12"
+    ending: good
+    messages:
+      - { from: rafael, text: "Flag desligada." }
+    outcome:
+      explanation: "Flag desligada."
 rubric:
   - id: c-fix
-    question_id: q1
+    action_id: a-flag
     label: "Desligar flag"
     kind: concept
     points: 2
     match:
       - ["flag", "reverter"]
-outcome:
-  explanation: "Flag desligada."
-golden_answers:
+    feedback_hit: "Acertou."
+    feedback_miss: "Faltou."
+golden_paths:
   - label: good
-    answers: { q1: "Desligar a flag" }
+    turns:
+      - action: a-flag
+        text: "Desligar a flag"
+    expected_ending: good
     expected_hits: [c-fix]
     expected_misses: []

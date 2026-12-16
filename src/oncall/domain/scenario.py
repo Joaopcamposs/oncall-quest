@@ -86,6 +86,70 @@ class GlossaryItem(StrictModel):
     definition: str
 
 
+SUPPORTED_LANGUAGES: frozenset[str] = frozenset(
+    {
+        "python",
+        "yaml",
+        "sql",
+        "json",
+        "bash",
+        "typescript",
+        "javascript",
+        "toml",
+        "text",
+        "diff",
+        "java",
+        "go",
+        "csharp",
+        "php",
+    }
+)
+
+
+class TermAlias(StrictModel):
+    """Sinônimos de uma stack mapeados para o termo canônico da base."""
+
+    canonical: str
+    variants: list[str]
+
+
+class Stack(StrictModel):
+    """Definição de uma stack de linguagem do cenário (`stacks/<id>/stack.yaml`)."""
+
+    id: str
+    order: int
+    label: str
+    player_role: str
+    summary: str | None = None
+    tags: list[str] | None = None
+    glossary_override: dict[str, str] = Field(default_factory=dict)
+    glossary_extra: list[GlossaryItem] = Field(default_factory=list)
+    terms: list[TermAlias] = Field(default_factory=list)
+
+
+class ArtifactOverride(StrictModel):
+    """Sobrescrita opcional de campos de um artefato pelo overlay da stack."""
+
+    title: str | None = None
+    language: str | None = None
+    content: str | None = None
+
+
+class ActionTextOverride(StrictModel):
+    """Sobrescrita opcional apenas dos textos de uma ação do grafo."""
+
+    label: str | None = None
+    say: str | None = None
+    prompt: str | None = None
+
+
+class OutcomeOverride(StrictModel):
+    """Sobrescrita opcional do desfecho de um nó final pelo overlay."""
+
+    explanation: str | None = None
+    next_narrative: str | None = None
+
+
 class ScenarioMeta(StrictModel):
     """Metadados do cenário (`scenario.yaml`)."""
 
@@ -128,6 +192,7 @@ class Criterion(StrictModel):
     kind: CriterionKind
     points: float
     match: list[list[str]] = Field(default_factory=list)
+    match_extra: list[list[list[str]]] = Field(default_factory=list)
     requires_artifacts_opened: list[str] = Field(default_factory=list)
     requires_nodes_visited: list[str] = Field(default_factory=list)
     feedback_hit: str = ""
@@ -219,6 +284,35 @@ class GoldenPath(StrictModel):
     expected_misses: list[str] = Field(default_factory=list)
 
 
+class NodeOverride(StrictModel):
+    """Sobrescrita opcional de falas, nudge, desfecho e textos de ações de um nó."""
+
+    messages: list[NodeMessage] | None = None
+    revisit_messages: list[NodeMessage] | None = None
+    timer_nudge: str | None = None
+    outcome: OutcomeOverride | None = None
+    actions: dict[str, ActionTextOverride] = Field(default_factory=dict)
+
+
+class CriterionOverride(StrictModel):
+    """Sobrescrita opcional de textos e padrões alternativos de um critério."""
+
+    label: str | None = None
+    feedback_hit: str | None = None
+    feedback_miss: str | None = None
+    match_extra: list[list[list[str]]] = Field(default_factory=list)
+
+
+class StackRoundOverlay(StrictModel):
+    """Overlay de uma rodada para uma stack (`stacks/<id>/rounds/rNN.yaml`)."""
+
+    narrative: str | None = None
+    artifacts: dict[str, ArtifactOverride] = Field(default_factory=dict)
+    nodes: dict[str, NodeOverride] = Field(default_factory=dict)
+    rubric: dict[str, CriterionOverride] = Field(default_factory=dict)
+    golden_paths: list[GoldenPath] = Field(default_factory=list)
+
+
 class Round(StrictModel):
     """Uma rodada: narrativa, artefatos, perguntas (linear) ou grafo, rubrica e desfecho."""
 
@@ -244,10 +338,12 @@ class Round(StrictModel):
 
 
 class Scenario(StrictModel):
-    """Cenário completo, já validado: metadados e rodadas na ordem do jogo."""
+    """Cenário completo, já validado: metadados, rodadas e stacks na ordem do jogo."""
 
     meta: ScenarioMeta
     rounds: list[Round]
+    stack: Stack
+    stacks: list[Stack] = Field(default_factory=list)
 
     @property
     def id(self) -> str:

@@ -1,0 +1,29 @@
+artifacts:
+  g-stack:
+    title: "Sentry: HikariPool"
+    content: "HikariPool-1 - Connection is not available, request timed out"
+  g-code:
+    title: "HomeController.java"
+    language: java
+    content: "maximumPoolSize=40"
+nodes:
+  n-call:
+    messages:
+      - { from: rafael, text: "Entendi o HikariPool. Qual o próximo passo?" }
+rubric:
+  c-pool:
+    feedback_hit: "Acertou o HikariPool."
+    match_extra:
+      - [["hikari", "hikaripool"], ["esgot", "cheio", "560"]]
+golden_paths:
+  - label: good
+    turns:
+      - action: a-sentry
+      - action: a-status
+        open: [g-stack]
+        text: "O HikariPool esgotou com 560 conexões"
+      - action: a-plan
+        text: "Vamos reverter a feature"
+    expected_ending: good
+    expected_hits: [c-pool, c-action, e-open]
+    expected_misses: [p-maxconn]

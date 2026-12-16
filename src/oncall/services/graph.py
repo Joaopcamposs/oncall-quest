@@ -3,7 +3,7 @@
 import re
 from collections import deque
 
-from oncall.domain.scenario import Action, ActionKind, Node, Round, Route
+from oncall.domain.scenario import Action, ActionKind, Node, Round, Route, TermAlias
 from oncall.services.scorer import TextMatcher
 
 MIN_TIMER_SECONDS = 30
@@ -86,7 +86,12 @@ class GraphNavigator:
 
     @staticmethod
     def next_node_id(
-        node: Node, action: Action, text: str | None, opened: set[str], visited: set[str]
+        node: Node,
+        action: Action,
+        text: str | None,
+        opened: set[str],
+        visited: set[str],
+        terms: list[TermAlias] | None = None,
     ) -> str:
         """Calcula o nó de destino após executar a ação no nó atual."""
         if action.kind == ActionKind.INVESTIGATE:
@@ -95,7 +100,7 @@ class GraphNavigator:
             if action.goto is None:
                 raise ValueError(f"Ação choice '{action.id}' sem goto.")
             return action.goto
-        normalized = TextMatcher.normalize(text or "")
+        normalized = TextMatcher.canonicalize(TextMatcher.normalize(text or ""), terms or [])
         for route in action.routes:
             if GraphNavigator._route_matches(route, normalized, opened, visited):
                 return route.goto
@@ -106,7 +111,7 @@ class GraphValidator:
     """Validação estrutural, de alcance e de `golden_paths` para rodadas em grafo."""
 
     @staticmethod
-    def validate(round: Round) -> list[str]:
+    def validate(round: Round, terms: list[TermAlias] | None = None) -> list[str]:
         """Valida a estrutura, referências, alcance, finais e `golden_paths` de uma rodada."""
         errors: list[str] = []
         artifact_ids = {a.id for a in round.artifacts}
@@ -167,7 +172,9 @@ class GraphValidator:
 
         errors.extend(GraphValidator._validate_reachability(round, node_map))
         errors.extend(
-            GraphValidator._validate_golden_paths(round, node_map, artifact_ids, criterion_ids)
+            GraphValidator._validate_golden_paths(
+                round, node_map, artifact_ids, criterion_ids, terms
+            )
         )
         return errors
 
@@ -286,7 +293,11 @@ class GraphValidator:
 
     @staticmethod
     def _validate_golden_paths(
-        round: Round, node_map: dict[str, Node], artifact_ids: set[str], criterion_ids: set[str]
+        round: Round,
+        node_map: dict[str, Node],
+        artifact_ids: set[str],
+        criterion_ids: set[str],
+        terms: list[TermAlias] | None = None,
     ) -> list[str]:
         """Simula cada `golden_path` do início ao fim para garantir validade no grafo."""
         errors: list[str] = []
@@ -348,7 +359,7 @@ class GraphValidator:
                         break
                 try:
                     target_id = GraphNavigator.next_node_id(
-                        node, action, turn.text, opened, visited
+                        node, action, turn.text, opened, visited, terms
                     )
                 except ValueError as exc:
                     errors.append(f"golden_path '{golden.label}': {exc}")

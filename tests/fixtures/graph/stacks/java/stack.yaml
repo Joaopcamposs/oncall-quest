@@ -1,0 +1,9 @@
+id: java
+order: 1
+label: "Java · Spring Boot"
+player_role: "Engenheiro(a) backend de plantão (Java/Spring Boot)"
+glossary_extra:
+  - { term: "HikariCP", definition: "Pool de conexões padrão do Spring Boot." }
+terms:
+  - { canonical: "queuepool", variants: ["hikaripool", "hikari", "connection is not available"] }
+  - { canonical: "1120", variants: ["560"] }
