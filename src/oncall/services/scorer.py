@@ -19,21 +19,6 @@ def is_regex(pattern: str) -> bool:
     return len(pattern) >= 2 and pattern.startswith("/") and pattern.endswith("/")
 
 
-def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
-    """Confere grupos de `match`: não podem ser vazios e toda regex precisa compilar."""
-    errors: list[str] = []
-    for group in groups:
-        if not group:
-            errors.append(f"{context} tem grupo de match vazio")
-        for alternative in group:
-            if is_regex(alternative):
-                try:
-                    re.compile(alternative[1:-1])
-                except re.error as exc:
-                    errors.append(f"{context} regex inválida {alternative!r}: {exc}")
-    return errors
-
-
 def alternative_matches(alternative: str, text: str) -> bool:
     """Confere uma alternativa contra o texto já normalizado."""
     if is_regex(alternative):
@@ -68,6 +53,21 @@ class RubricScorer:
     É injetado em `create_app`, que é o ponto de troca por um corretor diferente (por exemplo,
     um juiz LLM). Não há interface comum enquanto existir uma só implementação.
     """
+
+    @staticmethod
+    def validate_match_groups(groups: list[list[str]], context: str) -> list[str]:
+        """Confere grupos de `match`: não podem ser vazios e toda regex precisa compilar."""
+        errors: list[str] = []
+        for group in groups:
+            if not group:
+                errors.append(f"{context} tem grupo de match vazio")
+            for alternative in group:
+                if is_regex(alternative):
+                    try:
+                        re.compile(alternative[1:-1])
+                    except re.error as exc:
+                        errors.append(f"{context} regex inválida {alternative!r}: {exc}")
+        return errors
 
     def score(
         self, round: Round, answers: dict[str, str], opened_artifacts: set[str]

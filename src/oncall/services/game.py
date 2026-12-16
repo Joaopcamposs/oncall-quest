@@ -25,7 +25,7 @@ from oncall.schemas import (
     TranscriptEntry,
     TurnState,
 )
-from oncall.services.graph import available_actions, next_node_id
+from oncall.services.graph import GraphNavigator
 from oncall.services.scorer import RubricScorer, grade_for
 
 MAX_TURNS_PER_ROUND = 200
@@ -252,7 +252,10 @@ class GameService:
             opened = self._opened_artifacts(db, session_id)
             progress = self._reconstruct_graph(round, logs)
             avail = {
-                a.id: a for a in available_actions(progress.current_node, opened, progress.visited)
+                a.id: a
+                for a in GraphNavigator.available_actions(
+                    progress.current_node, opened, progress.visited
+                )
             }
             action = avail.get(action_id)
             if action is None:
@@ -268,7 +271,9 @@ class GameService:
                         "body.text", f"Resposta acima de {action.max_chars} caracteres."
                     )
 
-            target_id = next_node_id(progress.current_node, action, text, opened, progress.visited)
+            target_id = GraphNavigator.next_node_id(
+                progress.current_node, action, text, opened, progress.visited
+            )
             log = TurnLog(
                 session_id=session_id,
                 round_id=round_id,
@@ -526,7 +531,9 @@ class GameService:
         if result is not None or progress.current_node.ending is not None:
             actions: list[PublicAction] = []
         else:
-            avail = available_actions(progress.current_node, opened, progress.visited)
+            avail = GraphNavigator.available_actions(
+                progress.current_node, opened, progress.visited
+            )
             actions = [GameService._to_public_action(a, node_map) for a in avail]
         return TurnState(
             node_id=progress.current_node.id,

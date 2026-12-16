@@ -13,34 +13,12 @@ from oncall.domain.scenario import (
     Scenario,
     ScenarioMeta,
 )
-from oncall.services.graph import validate_graph
-from oncall.services.scorer import validate_match_groups
+from oncall.services.graph import GraphValidator
+from oncall.services.scorer import RubricScorer
 
 
 class ScenarioError(Exception):
     """Conteúdo de cenário inválido; a mensagem diz o arquivo e o que corrigir."""
-
-
-def _validate_criterion_common(
-    criterion: Criterion, where: str, artifact_ids: set[str]
-) -> list[str]:
-    """Regras de rubrica compartilhadas entre os modos linear e grafo."""
-    errors: list[str] = []
-    for artifact in criterion.requires_artifacts_opened:
-        if artifact not in artifact_ids:
-            errors.append(
-                f"{where}: critério '{criterion.id}' exige artefato inexistente '{artifact}'"
-            )
-    if criterion.match:
-        errors.extend(
-            f"{where}: {msg}"
-            for msg in validate_match_groups(criterion.match, f"critério '{criterion.id}'")
-        )
-    if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
-        errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
-    if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
-        errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
-    return errors
 
 
 def validate_round(round: Round, where: str) -> list[str]:
@@ -91,8 +69,8 @@ def validate_round(round: Round, where: str) -> list[str]:
                 errors.append(
                     f"{where}: penalty '{criterion.id}' precisa de match ou requires_nodes_visited"
                 )
-            errors.extend(_validate_criterion_common(criterion, where, artifact_ids))
-        errors.extend(f"{where}: {msg}" for msg in validate_graph(round))
+            errors.extend(ScenarioLoader._validate_criterion_common(criterion, where, artifact_ids))
+        errors.extend(f"{where}: {msg}" for msg in GraphValidator.validate(round))
         return errors
 
     if round.outcome is None:
@@ -111,7 +89,7 @@ def validate_round(round: Round, where: str) -> list[str]:
                 )
         elif not criterion.match:
             errors.append(f"{where}: critério '{criterion.id}' ({criterion.kind}) sem match")
-        errors.extend(_validate_criterion_common(criterion, where, artifact_ids))
+        errors.extend(ScenarioLoader._validate_criterion_common(criterion, where, artifact_ids))
 
     for golden in round.golden_answers:
         for question_id in golden.answers:
@@ -210,6 +188,30 @@ class ScenarioLoader:
         if not isinstance(data, dict):
             raise ScenarioError(f"{path}: esperado um mapeamento YAML na raiz")
         return data
+
+    @staticmethod
+    def _validate_criterion_common(
+        criterion: Criterion, where: str, artifact_ids: set[str]
+    ) -> list[str]:
+        """Regras de rubrica compartilhadas entre os modos linear e grafo."""
+        errors: list[str] = []
+        for artifact in criterion.requires_artifacts_opened:
+            if artifact not in artifact_ids:
+                errors.append(
+                    f"{where}: critério '{criterion.id}' exige artefato inexistente '{artifact}'"
+                )
+        if criterion.match:
+            errors.extend(
+                f"{where}: {msg}"
+                for msg in RubricScorer.validate_match_groups(
+                    criterion.match, f"critério '{criterion.id}'"
+                )
+            )
+        if criterion.kind == CriterionKind.PENALTY and criterion.points > 0:
+            errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
+        if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
+            errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
+        return errors
 
     @staticmethod
     def _parse[T: BaseModel](model: type[T], data: dict[str, object], path: Path) -> T:
