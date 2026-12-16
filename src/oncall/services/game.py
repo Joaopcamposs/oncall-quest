@@ -37,6 +37,16 @@ class ScenarioNotFoundError(Exception):
     """O cenário pedido não existe."""
 
 
+class InvalidStackError(Exception):
+    """A stack pedida não existe neste cenário."""
+
+    def __init__(self, field: str, message: str) -> None:
+        """Guarda o campo (`body.stack` ou `query.stack`) e a mensagem sem ecoar o valor."""
+        super().__init__(message)
+        self.field = field
+        self.message = message
+
+
 class SessionNotFoundError(Exception):
     """A partida pedida não existe."""
 
@@ -101,7 +111,10 @@ class GameService:
     """Casos de uso do jogo sobre os cenários carregados, o banco e o corretor injetados."""
 
     def __init__(
-        self, scenarios: dict[str, Scenario], database: Database, scorer: RubricScorer
+        self,
+        scenarios: dict[str, dict[str, Scenario]],
+        database: Database,
+        scorer: RubricScorer,
     ) -> None:
         """Recebe tudo pronto: nada é lido nem criado aqui."""
         self._scenarios = scenarios
@@ -109,24 +122,33 @@ class GameService:
         self._scorer = scorer
 
     def list_scenarios(self) -> list[Scenario]:
-        """Cenários disponíveis, na ordem em que foram carregados."""
-        return list(self._scenarios.values())
+        """Cenários disponíveis (na stack padrão), na ordem em que foram carregados."""
+        return [next(iter(stacks.values())) for stacks in self._scenarios.values()]
 
-    def get_scenario(self, scenario_id: str) -> Scenario:
-        """Devolve um cenário ou levanta `ScenarioNotFoundError`."""
-        scenario = self._scenarios.get(scenario_id)
-        if scenario is None:
-            raise ScenarioNotFoundError(scenario_id)
-        return scenario
+    def get_scenario(self, scenario_id: str, stack: str | None = None) -> Scenario:
+        """Devolve um cenário na stack pedida (ou na padrão), ou levanta erro."""
+        return self._resolve_scenario(scenario_id, stack, "query.stack")
 
-    def create_session(self, scenario_id: str) -> SessionCreated:
-        """Abre uma partida na primeira rodada do cenário."""
-        scenario = self.get_scenario(scenario_id)
+    def create_session(self, scenario_id: str, stack: str | None = None) -> SessionCreated:
+        """Abre uma partida na primeira rodada do cenário e na stack escolhida."""
+        scenario = self._resolve_scenario(scenario_id, stack, "body.stack")
         session_id = uuid.uuid4().hex
         with self._database.session() as db:
-            db.add(GameSession(id=session_id, scenario_id=scenario.id))
+            db.add(GameSession(id=session_id, scenario_id=scenario.id, stack=scenario.stack.id))
             db.commit()
         return SessionCreated(session_id=session_id, current_round_id=scenario.rounds[0].id)
+
+    def _resolve_scenario(self, scenario_id: str, stack: str | None, stack_field: str) -> Scenario:
+        """Resolve cenário e stack, levantando `ScenarioNotFoundError` ou `InvalidStackError`."""
+        stacks_map = self._scenarios.get(scenario_id)
+        if stacks_map is None:
+            raise ScenarioNotFoundError(scenario_id)
+        if stack is None:
+            return next(iter(stacks_map.values()))
+        resolved = stacks_map.get(stack)
+        if resolved is None:
+            raise InvalidStackError(stack_field, "Stack desconhecida para este cenário.")
+        return resolved
 
     def get_state(self, session_id: str) -> SessionState:
         """Andamento da partida: rodada atual, concluídas e pontos."""
@@ -136,6 +158,7 @@ class GameService:
         current = self._current_round(scenario, set(results))
         return SessionState(
             scenario_id=scenario.id,
+            stack=scenario.stack.id,
             current_round_id=current.id if current else None,
             completed_round_ids=[r.id for r in scenario.rounds if r.id in results],
             total_score=sum(r.score for r in results.values()),
@@ -273,7 +296,7 @@ class GameService:
                     )
 
             target_id = GraphNavigator.next_node_id(
-                progress.current_node, action, text, opened, progress.visited
+                progress.current_node, action, text, opened, progress.visited, scenario.stack.terms
             )
             log = TurnLog(
                 session_id=session_id,
@@ -296,6 +319,7 @@ class GameService:
                     opened,
                     updated_progress.visited,
                     updated_progress.current_node,
+                    scenario.stack.terms,
                 )
                 result.next_round_id = self._next_round_id(scenario, round)
                 db.add(
@@ -350,11 +374,17 @@ class GameService:
         )
 
     def _scenario_of(self, db: Session, session_id: str) -> Scenario:
-        """Cenário da partida; 404 de partida vem antes do de cenário."""
+        """Cenário e stack da partida; 404 de partida vem antes do de cenário."""
         game_session = db.get(GameSession, session_id)
         if game_session is None:
             raise SessionNotFoundError(session_id)
-        return self.get_scenario(game_session.scenario_id)
+        stacks_map = self._scenarios.get(game_session.scenario_id)
+        if stacks_map is None:
+            raise ScenarioNotFoundError(game_session.scenario_id)
+        scenario = stacks_map.get(game_session.stack)
+        if scenario is None:
+            raise SessionNotFoundError(session_id)
+        return scenario
 
     @staticmethod
     def _results(db: Session, session_id: str) -> dict[str, RoundResult]:

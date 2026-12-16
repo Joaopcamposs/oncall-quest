@@ -1,8 +1,13 @@
 """Fluxo HTTP da rodada em turnos (grafo): estado, ações, vazamento, limites e erros."""
 
-from fastapi.testclient import TestClient
+from pathlib import Path
 
-from oncall.db.tables import TurnLog
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import inspect, text
+
+from oncall.db.database import Database
+from oncall.db.tables import GameSession, TurnLog
 from oncall.main import create_app
 
 
@@ -294,3 +299,111 @@ def test_get_turn_never_returns_timer(client: TestClient):
     get_resp = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
     assert get_resp.status_code == 200
     assert get_resp.json()["timer"] is None
+
+
+def test_session_stack_default_and_overlay(client: TestClient):
+    default_sid = start_graph(client)
+    assert client.get(f"/api/sessions/{default_sid}").json()["stack"] == "python"
+
+    java_resp = client.post("/api/sessions", json={"scenario_id": "graph", "stack": "java"})
+    assert java_resp.status_code == 201
+    java_sid = java_resp.json()["session_id"]
+    assert client.get(f"/api/sessions/{java_sid}").json()["stack"] == "java"
+
+    client.post(f"/api/sessions/{java_sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    rnd = client.get(f"/api/sessions/{java_sid}/rounds/r01").json()
+    code_art = next(a for a in rnd["artifacts"] if a["id"] == "g-code")
+    assert code_art["title"] == "HomeController.java"
+    assert code_art["language"] == "java"
+    assert code_art["content"] == "maximumPoolSize=40"
+
+
+@pytest.mark.parametrize("bad_stack", ["rust", "", "   "])
+def test_create_session_invalid_stack_422(client: TestClient, bad_stack: str):
+    resp = client.post("/api/sessions", json={"scenario_id": "graph", "stack": bad_stack})
+    assert resp.status_code == 422
+    body = resp.json()
+    assert body["details"][0]["field"] == "body.stack"
+    if bad_stack.strip():
+        assert bad_stack not in resp.text
+
+
+def test_scenarios_list_and_detail_with_stack(client: TestClient):
+    catalog = client.get("/api/scenarios").json()
+    graph_item = next(s for s in catalog if s["id"] == "graph")
+    assert graph_item["stacks"] == [
+        {"id": "python", "label": "Python · FastAPI"},
+        {"id": "java", "label": "Java · Spring Boot"},
+    ]
+
+    detail = client.get("/api/scenarios/graph?stack=java").json()
+    assert detail["stacks"] == graph_item["stacks"]
+    assert any(g["term"] == "HikariCP" for g in detail["glossary"])
+
+    bad = client.get("/api/scenarios/graph?stack=xx")
+    assert bad.status_code == 422
+    assert "xx" not in bad.text
+
+
+def test_java_turn_canonicalizes_for_routing_and_keeps_original_transcript(client: TestClient):
+    sid = client.post("/api/sessions", json={"scenario_id": "graph", "stack": "java"}).json()[
+        "session_id"
+    ]
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    client.post(f"/api/sessions/{sid}/artifacts/g-stack/open")
+
+    original = "O HikariPool esgotou com 560 conexões"
+    turn = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": original},
+    )
+    assert turn.status_code == 200
+    body = turn.json()
+    # Canonicalizou "hikaripool" -> "queuepool" / rota de pool, mas preservou o texto original.
+    assert body["node_id"] == "n-call"
+    player_entries = [e for e in body["transcript"] if e["kind"] == "player"]
+    assert player_entries[-1]["text"] == original
+
+
+def test_session_with_removed_stack_returns_404(settings):
+    app = create_app(settings)
+    with TestClient(app) as client:
+        sid = start_graph(client)
+        with app.state.game._database.session() as db:
+            row = db.get(GameSession, sid)
+            assert row is not None
+            row.stack = "stack-removida"
+            db.commit()
+
+        resp = client.get(f"/api/sessions/{sid}")
+        assert resp.status_code == 404
+        assert resp.json() == {"error": "Sessão não encontrada."}
+
+
+def test_adds_stack_column_to_old_table(tmp_path: Path):
+    db_path = tmp_path / "legacy.db"
+    db = Database(f"sqlite:///{db_path}")
+    with db.engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE TABLE gamesession ("
+                "id VARCHAR NOT NULL PRIMARY KEY, "
+                "scenario_id VARCHAR NOT NULL, "
+                "created_at DATETIME NOT NULL)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO gamesession (id, scenario_id, created_at) "
+                "VALUES ('s1', 'graph', '2026-12-01 00:00:00')"
+            )
+        )
+
+    db.create_tables()
+
+    columns = {col["name"] for col in inspect(db.engine).get_columns("gamesession")}
+    assert "stack" in columns
+    with db.session() as session:
+        row = session.get(GameSession, "s1")
+        assert row is not None
+        assert row.stack == "python"

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from sqlalchemy import Engine, func, make_url, select
+from sqlalchemy import Engine, func, inspect, make_url, select, text
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateSchema
 from sqlmodel import Session, create_engine
@@ -67,6 +67,27 @@ class Database:
                 connection.execute(select(func.pg_advisory_xact_lock(CREATE_TABLES_LOCK)))
                 connection.execute(CreateSchema(self.schema, if_not_exists=True))
             metadata.create_all(connection)
+            self._ensure_stack_column(connection)
+
+    def _ensure_stack_column(self, connection: object) -> None:
+        """Adiciona `gamesession.stack` de forma idempotente em bancos já existentes."""
+        from sqlalchemy import Connection
+
+        assert isinstance(connection, Connection)
+        columns = {
+            col["name"]
+            for col in inspect(connection).get_columns("gamesession", schema=self.schema)
+        }
+        if "stack" in columns:
+            return
+        table_ref = (
+            f"{connection.dialect.identifier_preparer.quote(self.schema)}.gamesession"
+            if self.schema is not None
+            else "gamesession"
+        )
+        connection.execute(
+            text(f"ALTER TABLE {table_ref} ADD COLUMN stack TEXT NOT NULL DEFAULT 'python'")
+        )
 
     def session(self) -> Session:
         """Abre uma sessão; quem chama é responsável por fechá-la (`with`)."""

@@ -99,6 +99,13 @@ class RoundResult(BaseModel):
     next_round_id: str | None = None
 
 
+class StackSummary(BaseModel):
+    """Stack disponível para seleção em um cenário."""
+
+    id: str
+    label: str
+
+
 class ScenarioSummary(BaseModel):
     """Cenário na tela de seleção."""
 
@@ -109,6 +116,7 @@ class ScenarioSummary(BaseModel):
     estimated_minutes: int
     tags: list[str]
     rounds_count: int
+    stacks: list[StackSummary]
 
     @classmethod
     def from_scenario(cls, scenario: Scenario) -> ScenarioSummary:
@@ -122,6 +130,7 @@ class ScenarioSummary(BaseModel):
             estimated_minutes=meta.estimated_minutes,
             tags=meta.tags,
             rounds_count=len(scenario.rounds),
+            stacks=[StackSummary(id=s.id, label=s.label) for s in scenario.stacks],
         )
 
 
@@ -144,6 +153,7 @@ class ScenarioDetail(BaseModel):
     tags: list[str]
     characters: list[Character]
     glossary: list[GlossaryItem]
+    stacks: list[StackSummary]
     rounds: list[RoundRef]
 
     @classmethod
@@ -159,6 +169,7 @@ class ScenarioDetail(BaseModel):
             tags=meta.tags,
             characters=meta.characters,
             glossary=meta.glossary,
+            stacks=[StackSummary(id=s.id, label=s.label) for s in scenario.stacks],
             rounds=[RoundRef(id=r.id, order=r.order, title=r.title) for r in scenario.rounds],
         )
 
@@ -281,6 +292,7 @@ class CreateSession(BaseModel):
     """Pedido para abrir uma partida."""
 
     scenario_id: str
+    stack: str | None = None
 
 
 class SessionCreated(BaseModel):
@@ -294,6 +306,7 @@ class SessionState(BaseModel):
     """Andamento de uma partida."""
 
     scenario_id: str
+    stack: str
     current_round_id: str | None
     completed_round_ids: list[str]
     total_score: float
