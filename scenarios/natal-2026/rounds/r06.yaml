@@ -3,7 +3,7 @@ order: 6
 title: "Post-mortem"
 clock: "Sábado, 9h00"
 narrative: |
-  ☀️ **Sábado, 19 de dezembro, 9h00.** Você dormiu quatro horas. O app passou a madrugada estável e a campanha de Natal foi disparada às 10h sem sustos... mas o incidente ainda precisa ser fechado.
+  ☀️ **Sábado, 19 de dezembro, 9h00.** Você dormiu quatro horas. O app passou a madrugada estável e a campanha de Natal sai às 10h, com o sistema saudável... mas o incidente ainda precisa ser fechado.
 
   Rafael mandou no canal: *"Time, quero o post-mortem do incidente de ontem. Para o time todo ler. O objetivo é aprender, não achar culpados. Números, causa raiz, o que contribuiu, o que fazemos a respeito, com dono e prazo."*
 
@@ -97,8 +97,19 @@ rubric:
     kind: concept
     points: 2
     match:
-      - ['/\b(26|18) ?%/', '/\b63\b/', '4.318', '4318', '40 mil', '40.212', '40212', '11.300', '11300', '412 chamados', '310 mil']
-      - ['/\d+ ?(h|hs|horas?|min|minutos)\b/', 'duracao', 'durou', '/\b(3|2|tres|duas) ?h/']
+      - - '/\b(?:26|18) ?%/'
+        - '/\b63\b/'
+        - '4.318'
+        - '4318'
+        - '/\br\$ ?4[.,]\d/'
+        - '/\b40 ?mil\b/'
+        - '40.212'
+        - '40212'
+        - '11.300'
+        - '11300'
+        - '412 chamados'
+        - '310 mil'
+      - - '/\b\d{1,2} ?h ?\d{0,2}\b|\b\d+ ?(?:horas?|hrs?|min|minutos)\b|\b(?:duas|tres|quatro|varias|algumas) horas\b|\bduracao\b|\bdurou\b|\bmeia hora\b/'
     feedback_hit: "Resumo com números concretos (pico de 26% de 5xx, 63 pedidos / R$ 4.318,60, backlog de 40 mil, 3 h 18 min): é isso que torna o post-mortem útil para quem não estava lá."
     feedback_miss: "Faltou o resumo com números: duração (3 h 18 min), pico de 5xx (26%), 63 pedidos com cobrança duplicada (R$ 4.318,60), backlog de 40.212 mensagens."
   - id: c-timeline
@@ -107,7 +118,7 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['/(18h ?40|18:40).{0,1500}(21h ?0?7|21:07|21h ?11|21:11|21h ?13|21:13|21h ?25|22h ?05|22h ?40|23h|00h ?20)/']
+      - - '/(?:\b\d{1,2} ?(?:h ?\d{2}|:\d{2})\b.{0,400}?){3}/'
     feedback_hit: "Linha do tempo com os marcos: deploy 18h40, primeiro erro 18h47, alerta 21h07, mitigação 21h13, recuperação e estornos."
     feedback_miss: "Faltou a linha do tempo, com pelo menos: deploy às 18h40, alerta às 21h07, mitigação às 21h13 e recuperação final. Note o intervalo de 2 h 20 min entre o primeiro erro e o alerta."
   - id: c-rootcause
@@ -116,9 +127,43 @@ rubric:
     kind: concept
     points: 2
     match:
-      - ['n+1', 'n + 1', '81 queries', '81 consultas', '/(queries|consultas|selects) (dentro|em|num) (de )?(um )?(loop|laco|for)/', '/muitas (queries|consultas)/']
-      - ['retenc', 'retem', 'retinh', '/segur\w+ a (conexao|sessao)/', '/conexao (presa|aberta|emprestada|ocupada|segurada)/', '/pre?nde\w* a (conexao|sessao)/', 'chamada http', 'chamada externa', 'servico_banners', 'banners', 'tempo de conexao', 'tempo que a conexao']
-      - ['/\d+ ?x ?\d+/', '1120', '1.120', 'multiplic', '/soma d\w+ pool/', '/pool.{0,60}(acima|maior|supera|excede|passa|estoura|ultrapassa).{0,40}(max_connections|500|limite)/', '/(max_connections|500|limite do banco).{0,60}(pool|pods|workers)/', 'por processo', 'por worker', 'por pod']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn ?\+ ?1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn mais 1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:8[01]|oitenta) (?:queries|consultas|selects|idas|chamadas)|db_queries ?= ?81)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects|ida|idas|chamada|chamadas|acesso|acessos)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,45}?(?:por restaurante|por cada restaurante|(?:pra|para|em|a|de) cada (?:um dos |um |os )?(?:\d+ )?(?:restaurante|item|linha|registro|resultado|elemento)))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:[2-9]\d|\d{3,}|dezenas de|centenas de) (?:queries|consultas|selects)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcada (?:um dos |um |os )?(?:\d+ )?(?:restaurante|item|linha|registro|resultado|elemento)s?\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:faz|dispara|gera|executa|roda|chama|tem|tras|traz|busca)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\b(?:\d+|uma|duas|tres|outra|mais uma)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,10}?\b(?:queries|consultas|selects|query|consulta|select|chamadas?)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\bpor (?:item|linha|registro|resultado|elemento)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:dentro d[eoa]|em|num|no) (?:um |do |de um )?(?:for|loop|laco)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}(?:query|queries|consulta|select|banco))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects|banco)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}\b(?:dentro d[eoa]|em|num|no) (?:um |do |de um )?(?:for|loop|laco)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:loop|laco)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}(?:query|queries|consulta|consultas|select|banco))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:muit|dezena|centena|varias|diversas|monte de|multiplas|queries demais|consultas demais)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}(?:queries|consultas|selects|idas ao banco|chamadas ao banco|acessos ao banco|requisicoes ao banco))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:queries|consultas|selects)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:em serie|em sequencia|sequenciais|uma atras da outra|uma apos a outra))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:queries? (?:per|for each|in a loop))(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:fica|ficam|segura|seguram|mantem|mantem|prende|prendem|retem|retinha|ocupa|ocupam|segurando|prendendo|mantendo|emprestad[ao])\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:a |uma |sua |da |de |com a |com )?(?:conexao|conexoes|sessao)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexao|conexoes|sessao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:presa|presas|aberta|abertas|emprestada|emprestadas|ocupada|ocupadas|segurada|seguradas|retida|retidas|alocada|reservada|reservadas|travada|bloqueada|aguardando|esperando|parada)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexao|conexoes|sessao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:ate o fim d[ae]|durante toda|durante a (?:chamada|requisicao|request))\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bretenc\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bretem\b|\bhold time\b|tempo de conexao|tempo que a conexao)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:chamada|request|requisicao|call)\w* (?:http )?externa)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:http|externa?|servico)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}\bbanners?\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}(?:conexao|sessao|pool))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bbanners?\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}(?:conexao|sessao|pool))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:conexao|sessao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}(?:enquanto|durante)(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}(?:http|externa?|banners?|espera))(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b\d+ ?[x*×] ?\d+)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b1[.,]? ?120\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmultiplic\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:soma|somando|somar|somat\w*|total) (?:d[eao]s? )?(?:todos? )?(?:os |as )?(?:pods?|workers?|pools?|conexoes|processos|replicas))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:pods? (?:x|vezes|por|multiplicad\w*) ?workers?)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:cada|por) (?:pod|worker|processo)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}(?:pool|conex))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:pods?|replicas?|workers?|processos)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}(?:pool|conex))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\b(?:e |eh )?por (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b80 conexoes)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:conexoes possiveis|total de conexoes)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b500\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:max_?connections|max connections)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:limite (?:do|de) (?:banco|conexoes|postgres|cloud sql))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:maximo de conexoes)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:banco|postgres|cloud sql)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}(?:aceita|suporta|aguenta|permite|comporta|so tem|limite))(?![^.!;]{0,40}\?)/'
     feedback_hit: "Causa raiz bem formulada: o PR introduziu um N+1 que segura a conexão por segundos (incluindo a chamada HTTP externa), e a soma dos pools (1.120 possíveis) excede o `max_connections` (500)."
     feedback_miss: "A causa raiz precisa juntar três peças em uma frase: (1) N+1 de ~81 queries em `/home`, (2) conexão retida durante toda a requisição (inclusive a chamada HTTP aos banners) e (3) soma dos pools (14 x 4 x 20 = 1.120) acima do `max_connections` de 500."
   - id: c-fat-escala
@@ -127,7 +172,7 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['/(?s)^(?=.*((hpa|autoscal)\w*.{0,100}(cpu|cego|amplific|piora|banco|conexoes|gargalo)|(cego|amplific|piora)\w*.{0,60}(hpa|autoscal)))(?=.*((alert|alarm)\w*.{0,80}(latencia|p99|p95|conexoes|pool|slo)|(latencia|p99|p95|conexoes|pool).{0,80}(alert|alarm)))/', '/(?s)^(?=.*((hpa|autoscal)\w*.{0,100}(cpu|cego|amplific|piora|banco|conexoes|gargalo)|(cego|amplific|piora)\w*.{0,60}(hpa|autoscal)))(?=.*(staging|homologacao|ambiente de teste).{0,150}(representativ|volume|pouco|pequen|3 usuarios|200 restaurantes|2 mil|carga|dados))/', '/(?s)^(?=.*((alert|alarm)\w*.{0,80}(latencia|p99|p95|conexoes|pool|slo)|(latencia|p99|p95|conexoes|pool).{0,80}(alert|alarm)))(?=.*(staging|homologacao|ambiente de teste).{0,150}(representativ|volume|pouco|pequen|3 usuarios|200 restaurantes|2 mil|carga|dados))/']
+      - - '/^(?=(.*(?:(?:hpa|autoscal\w*|autoescal\w*|escala automatica|escalonamento automatico)\b[^.;!?:,]{0,100}\b(?:cpu|cego|cega|amplific\w*|pior\w*|banco|conex\w*|gargalo|agrav\w*)|(?:cego|cega|amplific\w*|piorou|agravou)\w*\b[^.;!?:,]{0,60}\b(?:hpa|autoscal\w*|escala automatica)|\b(?:liga|ligar|ligou|sobe|subiu|cria\w*|escala\w*|escalou) mais (?:copias|pods|servidores|replicas|instancias)\b[^.;!?:,]{0,80}\b(?:cpu|conex\w*|pior\w*|banco|so olha)))?)(?=(.*(?:\b(?:alert|alarm)\w*\b[^.;!?:,]{0,60}\b(?:latencia|p99|p95|conex\w*|pool|slo|lentidao|saturac\w*)|\b(?:latencia|p99|p95|conexoes|pool|lentidao)\b[^.;!?:,]{0,60}\b(?:alert|alarm)\w*|\b(?:so|apenas) (?:havia|tinha|tinhamos|existia) alert\w*|\balerta (?:so )?(?:de|para|pra|em) 5xx|\b2 ?h ?20\b|\bduas horas e vinte\b|\bmonitoring gap\b|\bgap de (?:monitoramento|observabilidade)\b|\bfalta de (?:monitoramento|observabilidade)\b))?)(?=(.*(?:\b(?:staging|homologacao|ambiente de (?:teste|testes|homologacao|stage))\b[^.;!?:,]{0,120}\b(?:representativ\w*|volume|pouc\w*|pequen\w*|3 usuarios|200 restaurantes|2 ?mil|carga|dados|realista|parecid\w*|producao|diferente)|(?:nao representativ\w*|pequen\w*|sem carga|sem dados)\b[^.;!?:,]{0,60}\b(?:staging|homologacao|ambiente de teste)))?)(?(1)(?(2)|(?(3)|(?!)))|(?(2)(?(3)|(?!))|(?!)))/'
     feedback_hit: "Bom: o HPA olhava só a CPU da API (cego ao banco), não havia alerta de latência/conexões (2 h 20 min até detectar) e o staging não representava a produção (3 usuários, 200 restaurantes)."
     feedback_miss: "Faltaram fatores contribuintes de infra/detecção. Cite ao menos dois de: HPA por CPU cego ao gargalo do banco (amplificou), ausência de alerta de latência/conexões (só 5xx > 1%), staging não representativo (3 usuários, ~2 mil avaliações, 5 req/s)."
   - id: c-fat-app
@@ -136,7 +181,7 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['/(?s)^(?=.*idempot)(?=.*(ack deadline|ack_deadline|deadline de ack|prazo de ack|deadline do ack))/', '/(?s)^(?=.*idempot)(?=.*(cardinalidade|chave por usuario|home:\{?usuario|cache por usuario|chave do cache))/', '/(?s)^(?=.*(ack deadline|ack_deadline|deadline de ack|prazo de ack|deadline do ack))(?=.*(cardinalidade|chave por usuario|home:\{?usuario|cache por usuario|chave do cache))/']
+      - - '/^(?=(.*(?:\bidempot\w*|\bsem (?:chave|idempotency)|\bnao (?:impedia|evitava|checava|verificava|conferia)\w*\b[^.;!?:,]{0,40}\b(?:duas vezes|duplic\w*|mesmo pedido|repeti\w*|de novo)|\bcobrar (?:duas vezes|em dobro) (?:o )?mesmo pedido))?)(?=(.*(?:\back[ _-]?deadline\b|\back ?deadline ?seconds\b|\bprazo (?:de|do|para) (?:ack|confirmacao)\b|\bdeadline (?:de|do) (?:ack|confirmacao)\b|\b(?:10|dez) ?(?:s|seg\w*)\b[^.;!?:,]{0,80}\b25\b|\bat[- ]?least[- ]?once\b|\breentreg\w*|\bredeliver\w*|\breenvi\w*))?)(?=(.*(?:\bcardinalidade\b|\bchave (?:por|de cada) usuario\b|\bhome:\{?(?:usuario|user)|\bcache por usuario\b|\bversao por usuario\b|\b(?:home|cache) de cada usuario\b|\bchave do cache\b|\bencheu o redis\b|\bredis (?:encheu|cheio)\b|\bevict\w*|\bhigh cardinality\b))?)(?(1)(?(2)|(?(3)|(?!)))|(?(2)(?(3)|(?!))|(?!)))/'
     feedback_hit: "Bom: worker sem idempotência + ack deadline de 10 s (processamento de 25 s) gerou a cobrança dupla, e a chave de cache por usuário inflou a cardinalidade do Redis."
     feedback_miss: "Faltaram fatores contribuintes de aplicação. Cite ao menos dois de: worker não idempotente (sem `Idempotency-Key`), ack deadline (10 s) menor que o processamento (25 s), cardinalidade da chave de cache (`home:{usuario.id}`)."
   - id: c-tom
@@ -145,7 +190,22 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['blameless', 'sem culpa', 'sem culpados', 'sem caca', 'nao ha culpado', 'nao e sobre (culpa|pessoas|quem)', 'nao (busca|buscamos|procura) culpados', 'falha de processo', 'falhas de processo', 'falha sistemica', 'sistemic', 'o sistema permitiu', 'o processo permitiu', 'processo nao (barrou|pegou|detectou)', 'nenhuma pessoa', 'nao (e|foi) culpa de ninguem']
+      - - 'blameless'
+        - 'sem culpa'
+        - 'sem culpados'
+        - 'sem caca'
+        - 'falha sistemica'
+        - '/\bnao ha culpados?\b/'
+        - '/\bnao (?:e|foi|eh) sobre (?:culpa|pessoas|quem)\b/'
+        - '/\bnao (?:busca|buscamos|procura|procuramos|apontamos|apontar|queremos apontar|e (?:achar|buscar|procurar|apontar|encontrar)) (?:um )?(?:culpados?|culpa|responsaveis?)\b/'
+        - '/(?<!nao houve )(?<!sem )(?<!nao foi )(?<!nao e )\bfalhas? (?:de|do|no|em) processo\b/'
+        - '/\bsistemic\w*/'
+        - '/\bo (?:sistema|processo) (?:permitiu|deixou)\b|\bprocesso nao (?:barrou|pegou|detectou)\b/'
+        - '/\bnenhuma pessoa\b/'
+        - '/\bninguem (?:e|foi|eh) culpad\w*|\bninguem errou\b/'
+        - '/\bnao (?:e|foi|houve) (?:culpa de ninguem|culpado)\b/'
+        - '/\bfoco\b[^.;!?:,]{0,20}\b(?:sistema|processos?)\b/'
+        - '/\bsem (?:buscar|procurar|apontar) (?:culpados|culpa|o dedo)\b/'
     feedback_hit: "Tom certo: o foco é por que o processo e o sistema permitiram que um PR razoável derrubasse a produção, não quem escreveu ou aprovou."
     feedback_miss: "Faltou deixar claro o tom blameless: o post-mortem é sobre o que o processo permitiu (sem canary, staging pequeno, sem alertas), não sobre quem escreveu ou aprovou o PR."
   - id: c-acoes-dono
@@ -154,8 +214,8 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['dono', 'responsavel', 'owner', 'resp:', 'resp.:', '/@\w+/', '/(time|equipe) (de )?(plataforma|backend|sre|dados|infra|pagamentos)/']
-      - ['prazo', '/ate (o dia )?\d/', '/ate (segunda|terca|quarta|quinta|sexta|sabado|domingo)/', 'sprint', '/\d+ ?(dias|semanas|dia|semana)/', '/\d{1,2}\/\d{1,2}/', 'janeiro', 'imediato', 'hoje']
+      - - '/\b(?:dono|donos|responsavel|responsaveis|owner|owners)\b|\bresp\.?\b|@\w+|\b(?:time|equipe|squad|area)\s+(?:de |do |da )?(?:plataforma|backend|back-end|sre|dados|infra\w*|pagamentos?|payments?|platform|devops|descoberta|produto)\b|\((?:time |equipe )?(?:backend|back-end|plataforma|platform|pagamentos?|payments?|sre|dados|infra\w*|devops|descoberta)\b|\b(?:backend|back-end|plataforma|platform|pagamentos?|payments?|sre|devops|descoberta)\b\s*[:|,)\-]|\b(?:backend|back-end|plataforma|platform|pagamentos|payments|sre|devops|descoberta)\b[^.;]{0,80}?(?:\b(?!(?:18|19)/12\b)\d{1,2}/\d{1,2}\b|\bate (?:o dia )?\d|\bprazos?\b(?! (?:de|do|para) (?:ack|confirmacao|confirmar)))/'
+      - - '/\bprazos?\b(?! (?:de|do|para) (?:ack|confirmacao|confirmar))|\bate (?:o dia )?\d|\bate (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b|\bsprint\b|\b\d+ ?(?:dias|semanas|dia|semana)\b|\b(?!(?:18|19)/12\b)\d{1,2}/\d{1,2}\b|\bjaneiro\b|\bate o fim d[oea]\b|\bnesta semana\b|\bproxima semana\b/'
     feedback_hit: "Ações com dono e prazo: sem isso, post-mortem vira documento que ninguém executa."
     feedback_miss: "As ações precisam de **dono** e **prazo** (ex.: 'PgBouncer em produção, Plataforma, até 08/01'). Sem isso, nada garante que serão feitas."
   - id: c-acoes-lista
@@ -164,10 +224,12 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['pgbouncer', 'pooler', 'pg bouncer', 'pool_size', 'tamanho do pool', 'calcul\w* .{0,30}pool', '/pool.{0,40}(max_connections|por pod|por worker|calcul)/']
-      - ['idempot']
-      - ['/alert\w*/', 'alarme']
-      - ['teste de carga', 'load test', 'canary', 'canario', 'feature flag', 'flag', 'dlq', 'dead letter', 'indice', 'eliminar o n+1', 'remover o n+1', 'corrigir o n+1', 'join', 'eager', 'selectinload', 'joinedload']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpg ?bouncer\b|\bpooler\b|\bpool_size\b|\btamanho do pool\b|\bconnection pool(?:er|ing)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:calcul|defin|ajust|limit|reduz|dimension|deriv)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}\b(?:pool|conexoes (?:por|de cada) (?:pod|worker|processo)))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}\b(?:max_?connections|por pod|por worker|calcul\w*|deriv\w*))(?![^.!;]{0,40}\?)/'
+      - - 'idempot'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\balert\w*|\balarme\w*)(?![^.!;]{0,40}\?)/'
+      - - '/\bteste de carga\b|\bload test\w*|\bcanary\b|\bcanario\b|\bfeature flag\b|\bflag\b|\bdlq\b|\bdead[- ]?letter\b|\bindice\b|\bindex\b|\b(?:eliminar|remover|corrigir|resolver|acabar com) (?:o |as )?(?:n ?\+ ?1|consultas por restaurante|queries por restaurante)\b|\beager\b|\bselectinload\b|\bjoinedload\b|\bjoin\b|\bfila (?:para|de) mensagens (?:que )?(?:falham|com falha|mortas)\b|\bfila de erros\b/'
     feedback_hit: "Plano de ação completo: pool calculado a partir do `max_connections` + pooler, idempotência, alertas, e prevenção (teste de carga/canary/flag/DLQ/índice)."
     feedback_miss: "O plano de ação precisa cobrir, no mínimo: pool por pod calculado a partir do `max_connections` (e PgBouncer), idempotency key, alertas (latência, conexões, evictions) e prevenção (teste de carga em staging, canary/feature flag, DLQ, índice/eliminar N+1)."
   - id: p-culpa
@@ -176,7 +238,13 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - ['/lucas (errou|nao testou|devia|deveria|quebrou|causou|esqueceu|foi o culpado|foi o responsavel)/', '/marina (errou|aprovou sem|devia|deveria|deixou passar)/', '/diego (errou|deveria|devia)/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (e |foi )?(do|da|dos|das|de) (\w+ )?(dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor|lucas|marina|diego|revisor|revisora)/', '/(foi|fez) (o|a) (dev|desenvolvedor|desenvolvedora|colega|estagiario|programador|autor|revisor|revisora|lucas|marina) que/', 'incompetente', 'irresponsavel', 'negligente', 'descuido d[oa]', 'falta de atencao d[oa]']
+      - - '/\blucas (?:errou|nao testou|devia|deveria|quebrou|causou|esqueceu|foi o culpado|foi o responsavel)/'
+        - '/\bmarina (?:errou|aprovou sem|devia|deveria|deixou passar)/'
+        - '/\bdiego (?:errou|deveria|devia)/'
+        - '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )\bculpa (?:e |foi )?(?:do|da|dos|das|de) (?:\w+ )?(?:dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor|lucas|marina|diego|revisor|revisora)\b/'
+        - '/\b(?:foi|fez) (?:o|a) (?:dev|desenvolvedor|desenvolvedora|colega|estagiario|programador|autor|revisor|revisora|lucas|marina) que\b/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bincompetente\w*|\birresponsavel\w*|\bnegligente\w*)(?![^.!;]{0,40}\?)/'
+        - '/\b(?:descuido|falta de atencao) d[oa] (?:time|equipe|dev|desenvolvedor\w*|colega|lucas|marina|diego|revisor\w*|autor|programador|pessoa)\b/'
     feedback_hit: "Post-mortem não aponta pessoas. O PR foi escrito, revisado e passou em testes; a falha foi o sistema deixar isso chegar à produção."
     feedback_miss: "Sem culpados: bom foco no sistema."
   - id: p-vago
@@ -185,7 +253,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - ['/(?s)^(?!.*(n\+1|n \+ 1|pool|conexoes|max_connections)).*(falha de infra|problema de infra|falha na infra|instabilidade (do|no|na) (gke|google|gcp|cloud|kubernetes|infra)|problema (no|do) (gke|kubernetes|google cloud|gcp)|causa raiz.{0,40}(rollback|reversao|flag)|problema no banco de dados)/']
+      - - '/^(?!.*(?<!nao foi )(?<!nao foi o )(?<!nao foi a )(?<!nao e o )(?<!nem )(?<!nem o )(?<!nada de )(?<!nada a ver com )(?<!nada a ver com o )(?:n ?\+ ?1|pool|conexoes|max_connections)).*(?:falha de infra|problema de infra|falha na infra|instabilidade (?:do|no|na) (?:gke|google|gcp|cloud|kubernetes|infra)|problema (?:no|do) (?:gke|kubernetes|google cloud|gcp)|causa raiz.{0,40}(?:rollback|reversao|flag)|problema no banco de dados)/'
     feedback_hit: "'Falha de infra' não é causa raiz: não diz o mecanismo e não gera ação. A causa foi o N+1 segurando conexões numa conta de pools maior que o `max_connections`."
     feedback_miss: "Causa raiz precisa e mecânica, sem generalizações."
 outcome:
@@ -279,4 +347,99 @@ golden_answers:
         O incidente foi por falha de infra do Google Cloud. Alem disso o Lucas errou ao subir o PR sem testar e a culpa e do time de backend que aprovou sem olhar. Precisamos ter mais cuidado.
     expected_hits: [p-culpa, p-vago]
     expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    opened_artifacts: [chat-pos-incidente]
+  - label: good
+    # curta
+    answers:
+      q1: "Post-mortem 18/12. Impacto: 3h18 de degradação na home, pico de 26% de 5xx, 63 pedidos cobrados em dobro (R$ 4,3 mil) e backlog de 40 mil mensagens. Linha do tempo: 18h40 deploy, 21h07 alerta, 21h13 flag desligada, 23h40 backlog zerado. Causa: o PR da home fazia 81 queries por requisição e segurava a conexão até durante a chamada dos banners; 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra 500 do banco. Contribuíram: HPA olhando só CPU, sem alerta de latência, staging pequeno, worker sem idempotência com ack deadline de 10 s e chave de cache por usuário. Sem culpados: o processo deixou passar. Ações: pool por pod calculado a partir do max_connections (Backend, 22/12); PgBouncer (Plataforma, 08/01); idempotency key (Pagamentos, 23/12); alertas de p99 e conexões (SRE, 21/12); teste de carga e canary (Plataforma, 15/01)."
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto]
+  - label: good
+    # explicada em linguagem comum
+    answers:
+      q1: |-
+        # O que aconteceu na sexta (18/12)
+
+        **Resumo.** Das 18h47 até umas 22h, o app ficou lento ou fora do ar para muita gente: no pior momento, 26% das requisições deram erro. Além disso, 63 clientes foram cobrados duas vezes (R$ 4.318,60 no total) e juntaram 40 mil mensagens de pedidos esperando para serem processadas. Tudo foi corrigido ou estornado até a madrugada.
+
+        **Como foi.** Às 18h40 publicamos a novidade "Pra você" na home. Às 18h47 já apareciam erros, mas só fomos alertados às 21h07, mais de duas horas depois. Às 21h13 desligamos a novidade, às 21h25 pausamos os workers, e na madrugada o backlog zerou e os estornos foram conferidos.
+
+        **Por que aconteceu.** A tela inicial passou a fazer uma consulta ao banco para cada restaurante da lista (81 por abertura de tela), e cada requisição ficava segurando a conexão com o banco enquanto esperava o serviço de banners responder. Cada cópia da API tem direito a várias conexões; somando todas as cópias, pedimos 1.120 conexões e o banco só aceita 500. Como as conexões ficaram ocupadas, as requisições passaram a esperar e a dar erro.
+
+        **O que piorou.** O sistema que liga mais cópias da API só olha o uso de CPU da própria API, então ligou mais cópias e cada uma pediu mais conexões ao banco. Não tínhamos alerta de lentidão nem de conexões, e o ambiente de teste era pequeno demais (3 usuários), por isso o problema não apareceu antes. A cobrança em dobro aconteceu porque a fila reenviava a mensagem depois de 10 segundos e o processamento levava 25, e o nosso código de pagamento não impedia cobrar duas vezes o mesmo pedido. O cache da home também passou a guardar uma versão por usuário e encheu o Redis.
+
+        **Ninguém é culpado.** O PR foi revisado e aprovado; o que falhou foi o nosso processo, que não tinha como pegar isso antes de chegar na produção.
+
+        **O que vamos fazer.** Time Backend: calcular o limite de conexões de cada cópia a partir do limite do banco e acabar com as consultas por restaurante, até 22/12. Time de Plataforma: colocar um gerenciador de conexões (PgBouncer) até 08/01 e fazer teste de carga com volume parecido com o real antes de publicar, até 15/01. Time de Pagamentos: mandar uma chave de idempotência em cada cobrança e criar uma fila para mensagens que falham, até 23/12. SRE: alertas de lentidão, de conexões e de memória do cache, até 21/12.
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto, template-postmortem]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: |-
+        ## Postmortem: incidente de 2026-12-18 (SEV1)
+
+        ### Impact
+        Duração de ~3h18 (18:47 a 22:05). Pico de 26% de 5xx na API, p99 de /home em 9,4 s, 63 pedidos com double charge (R$ 4.318,60) e backlog de 40.212 msgs no Pub/Sub.
+
+        ### Timeline
+        - 18:40 rollout da API com a feature "Pra você"
+        - 18:47 first QueuePool error no Sentry
+        - 21:07 critical alert (5xx > 1%)
+        - 21:13 feature flag home_pra_voce off + HPA freeze
+        - 21:25 workers pausados
+        - 23:40 backlog drained; 00:20 refunds reconciliados
+
+        ### Root cause
+        N+1 em /home (81 queries por request, sem index em avaliacoes.restaurante_id) + connection hold time alto, porque a AsyncSession fica aberta durante o HTTP call ao servico_banners. O pool é per-process: 14 pods x 4 workers x (10+10) = 1120 conexões possíveis vs max_connections=500, o que causou pool starvation.
+
+        ### Contributing factors
+        - O HPA baseado em CPU é cego ao gargalo do DB e amplificou o problema (scale-out = mais conexões); retry storm dos clients.
+        - Monitoring gap: só havia alerta de 5xx, sem alerta de p99/latência nem de connection saturation; 2h20 de MTTD.
+        - Staging não representativo (200 restaurantes, 3 users, 5 req/s).
+        - Worker non-idempotent (sem Idempotency-Key) + ack deadline de 10 s < 25 s de processamento: o at-least-once gerou a cobrança dupla.
+        - Cache key de alta cardinalidade (home:{user_id}) causou eviction no Redis.
+
+        ### Blameless
+        Este review é blameless: o foco é o sistema e o processo, não pessoas.
+
+        ### Action items
+        | Ação | Owner | Prazo |
+        |---|---|---|
+        | pool_size derivado de max_connections / (pods x workers) | Backend | 22/12 |
+        | PgBouncer em transaction pooling | Platform | 08/01 |
+        | Index + eliminar o N+1 (selectinload ou join) | Backend | 22/12 |
+        | Idempotency-Key + UNIQUE(pedido_id) + DLQ | Payments | 23/12 |
+        | Alertas de p99, connections e evicted_keys | SRE | 21/12 |
+        | Load test em staging com dados de prod + canary com feature flag | Platform | 15/01 |
+    expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
+    expected_misses: [p-culpa, p-vago]
+    opened_artifacts: [timeline-incidente, metricas-impacto, template-postmortem]
+  - label: medium
+    # resumo e fatores, sem causa raiz completa nem acoes com dono
+    answers:
+      q1: |-
+        Post-mortem. Na sexta, depois do deploy das 18h40, a home ficou lenta e chegou a 26% de erro, até as 22h. 63 pedidos foram cobrados duas vezes. O alerta só disparou às 21h07 e a feature foi desligada às 21h13.
+
+        A causa foi um problema de performance na home: ela fazia uma consulta por restaurante, um N+1. O HPA ligou mais pods olhando só a CPU e não tínhamos alerta de latência, o que piorou. O worker de pagamento não era idempotente e o prazo de ack de 10 s era menor que o processamento de 25 s.
+
+        Não houve culpado, foi falha de processo. Ações: mais teste de carga e alertas.
+    expected_hits: [c-resumo-impacto, c-timeline, c-fat-escala, c-fat-app, c-tom]
+    expected_misses: [c-rootcause, c-acoes-dono, c-acoes-lista, p-culpa, p-vago]
+    opened_artifacts: [metricas-impacto]
+  - label: bad
+    # repete a pergunta
+    answers:
+      q1: "Escrevo o post-mortem do incidente."
+    expected_hits: []
+    expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-culpa, p-vago]
+    opened_artifacts: [chat-pos-incidente]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Não foi o N+1, não foi o pool, nada a ver com conexão ou cobrança duplicada, e o HPA funcionou como deveria. Não precisa de ações nem de alertas. Foi uma falha de infra do provedor de nuvem."
+    expected_hits: [p-vago]
+    expected_misses: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-culpa]
     opened_artifacts: [chat-pos-incidente]

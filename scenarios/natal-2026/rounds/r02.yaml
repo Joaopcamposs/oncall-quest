@@ -130,7 +130,16 @@ rubric:
     kind: concept
     points: 2
     match:
-      - ['/(?<!nao )(?<!nao vale )(?<!nao precisa )(?<!nao deve )(?<!nao devemos )(?<!sem )(rollback|reverter|reversao|reverte|desligar|desliga|voltar a versao|voltar para a versao|rollout undo|desativar a feature|desativar o pra voce)/', 'flag', 'home_pra_voce']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:rollback|roll back)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\brollout undo\b|\bgit revert\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:revert|reverter|reverte|reverta|reversao|reverti|reverto)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdesfaz\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}(?:deploy|versao|release|pr|mudanca))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bvolt\w+ (?:a |o |para a |pra |ao |para o |pro |com o |com a )?(?:versao|release|deploy|estado|commit)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bvolt\w+ atras\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:deslig|desativ|desabilit|tir|remov|apag|cort|pausa)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:flag|feature|funcionalidade|recurso|novidade|pra voce|home_pra_voce|toggle|interruptor|botao)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bkill ?switch\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:flag|home_pra_voce)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}\b(?:off|desligad\w*|false|desativad\w*)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:usar|usaria|usando|pela|via|pelo|atraves d[ae]|com a) (?:a |o )?(?:feature )?(?:flag|toggle|interruptor)\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Certo: o problema nasceu com o deploy das 18h40 e reverter/desligar a feature remove a causa direta."
     feedback_miss: "Faltou a ação principal: tirar a feature nova de cena (rollback ou, melhor, desligar a flag `home_pra_voce`). O incidente começou com o deploy das 18h40."
   - id: c-flag
@@ -139,8 +148,26 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['flag', 'home_pra_voce', 'feature toggle']
-      - ['rapid', 'sem deploy', 'menos risco', 'menor risco', 'sem rollout', 'segundos', 'imediat', 'instantane', '30 s', '30s', 'mais seguro', 'prefiro', 'melhor opcao', 'em vez de (reverter|rollback)', 'ao inves de (reverter|rollback)', 'sem reiniciar']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bflag\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhome_pra_voce\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bfeature toggle\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\btoggle\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\binterruptor\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bbotao\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bkill ?switch\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdeslig\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:feature|funcionalidade|recurso|novidade|pra voce)\b)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\brapid\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsem (?:precisar de |fazer |novo |um )?(?:deploy|rollout|rolling|publicar|reiniciar|subir (?:uma )?(?:nova )?versao|trocar|build))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao precisa (?:de )?(?:novo )?(?:publicar|deploy|trocar|reiniciar|rollout))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsegundos\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b30 ?s\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bimediat\w*|\binstantane\w*|\bna hora\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmenos risc\w*|\bmenor risc\w*|\bmais segur\w*|\bsem risco\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bblast radius\b|\bmttr\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bprefir\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmelhor opcao\b|\bprimeira opcao\b|\bmais simples\b|\bmais barato\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bem vez d[eo]\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}(?:reverter|rollback|versao))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bao inves d[eo]\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}(?:reverter|rollback|versao))(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa escolha: a flag propaga em ~30 s sem rolling update (o rollback leva 8 a 12 min e mexe em ~19 pods durante a troca)."
     feedback_miss: "A feature flag `home_pra_voce` desliga a causa em ~30 s, sem deploy. O rollback leva de 8 a 12 min, com duas versões convivendo no meio."
   - id: c-hpa
@@ -149,8 +176,14 @@ rubric:
     kind: concept
     points: 2
     match:
-      - ['hpa', 'autoscal', 'autoescal', 'escala automatica', 'escalonador']
-      - ['/(congel|travar|trava|fixar|fixa|limitar|limita|desativ|desabilit|pausar|pausa|parar|para de|segurar|impedir|reduzir o max|maxreplicas|max replicas|minreplicas)/', 'mais pods', 'nao (deixar|deixa) escalar', 'piora']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|horizontal pod autoscaler)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|teto|reduz|deslig|segur|impe)\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|estanc|reduz|deslig|segur|impe)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:parar|pare|paro|parando)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:max ?replicas|min ?replicas)\b|\bmin ?= ?max\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:limit|reduz|trav|fix|segur|congel)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:numero|quantidade|qtd|maximo|max)\b (?:de |maximo de )?(?:pods|replicas|instancias|servidores)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:congel|fix|trav|segur|limit)\w* (?:em |nos |nas |no |a )?\d+ (?:pods?|replicas))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:parar de|pare de|para de|chega de|nao adianta|nao precisa|nao vale a pena) (?:ligar|subir|criar|adicionar|escalar|aumentar|abrir)\w* (?:mais )?(?:pods?|replicas?|servidor\w*|instancias?|copias?|maquinas?)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:deixa\w*|dei\w*|permit\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:hpa|autoscal\w*|escalar|subir mais|mais pods|ligar mais))(?![^.!;]{0,40}\?)/'
     feedback_hit: "Esse é o ponto contraintuitivo: o HPA olha CPU da API e pede mais pods, e cada pod novo abre até 80 conexões num banco que já está em 496/500."
     feedback_miss: "Faltou conter o HPA. Ele escala por CPU da API e cada pod novo (já são 19, desejado 24) abre mais conexões, piorando o gargalo no banco."
   - id: c-pool
@@ -159,7 +192,12 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['/(reduz|diminu|baix|menor|limit|ajust|calcul)\w*.{0,40}(pool|pool_size|overflow|conexoes (por|totais|total))/', '/pool.{0,30}(menor|reduz|diminu|por pod|por worker)/', 'conexoes totais', 'total de conexoes', '/(pool|conexoes) (do|por) (pod|worker)/']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
+        - '/\b(?<!nao )baix(?:o|ar|aria|amos|ando) (?:o |os )?(?:tamanho do )?(?:pool|pool_size|max_overflow)\b/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:menor|reduzid|diminuid|por pod|por worker|por processo|calculad|ajustad|limitad))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexoes|pool) (?:por|de cada|do) (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bconexoes totais\b|\btotal de conexoes\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:pool_size|max_overflow) ?=? ?\d+)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa: o pool de cada processo precisa caber na conta do banco (pods x workers x pool <= max_connections)."
     feedback_miss: "Faltou olhar o pool por pod: com 24 pods, 24 x 4 x 20 = 1.920 conexões possíveis. É preciso reduzir `pool_size`/`max_overflow` ou limitar o total."
   - id: c-pgbouncer
@@ -168,17 +206,40 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['pgbouncer', 'pg bouncer', 'pooler', 'pgpool', 'proxy de conexao', 'proxy de conexoes', 'multiplex']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpg ?bouncer\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpooler\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpgpool\b|\bpgcat\b|\bodyssey\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bproxy de conex\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bconnection pool(?:er|ing)\b|\bpooling\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:proxy|intermediario|camada|gerenciador|servico) (?:de|das|entre|que)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}\bconex\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmultiplex\w*)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Isso: um pooler multiplexa centenas de conexões da aplicação em poucas conexões reais ao Postgres. Não é a ação desta noite (2 dias), mas é o caminho."
     feedback_miss: "Faltou citar um pooler (PgBouncer) como solução de médio prazo: a aplicação não deveria conhecer o limite do banco pod a pod."
   - id: c-campanha
-    question_id: "*"
+    question_id: q3
     label: "Campanha: reduzir/adiar o disparo até estabilizar, com critério mensurável e honestidade"
     kind: concept
     points: 2
     match:
-      - ['adiar', 'atrasar', 'postergar', 'segurar a campanha', 'segurar o disparo', 'reduz', 'diminu', 'pausar', 'pausa', 'em lotes menores', 'lotes menores', 'gradual', 'em ondas', 'espacar']
-      - ['/(quando|se|enquanto|ate|so depois|so se).{0,70}(5xx|erros?|latencia|p99|conexoes|backlog|estabiliz|normaliz)/', '/(abaixo|menos|menor) (de|que) \d/', 'criterio', 'metrica']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\batras(?:ar|o|aria|aria|e|ado)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bposterg\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsegur(?:ar|aria|ariamos|a|o|e|em)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\breduz\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdiminu\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpaus\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsuspen\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\blotes? menor\w*|\bbatches menor\w*|\bem lotes\b|\bem batches\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\bem ondas\b|\bescalonad\w*|\bespac\w*|\bfatia\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhold\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:disparar|dispare|liberar|libere|soltar|enviar)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:so|somente) (?:libera|dispara|solta|envia)\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\besperar\b|\baguard\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bparcial\w*)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:quando|se|enquanto|ate|ate que|so depois|depois que|apos|assim que|desde que)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\b(?:5xx|erros?|latencia|p99|p95|conexoes|conexao|backlog|taxa de erro|metricas?|indicador\w*))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:abaixo|menos|menor|inferior|<) ?(?:de |que |do que )?\d)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcriterio\w*|\bmetric\w*|\bindicador\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|erros?|latencia|p99|conexoes|backlog)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:abaixo|menos|menor|voltar|baix\w+|cair|cai|normaliz\w*))(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa resposta ao Comercial: ação concreta (adiar ou reduzir lotes) amarrada a um critério mensurável de saúde, e dentro do prazo do Bruno (21h45)."
     feedback_miss: "Faltou uma resposta para a campanha com critério mensurável (por exemplo: só dispara com 5xx < 1% e conexões abaixo de 300 por 10 min) e uma ação concreta (adiar, reduzir lote), considerando que o Bruno precisa decidir até 21h45."
   - id: c-metrics
@@ -187,7 +248,9 @@ rubric:
     kind: concept
     points: 1
     match:
-      - ['/(acompanh|monitor|observ|vigi|olhar|checar|verific|validar|confirm|conferir|ver se)\w*.{0,60}(metric|erro|5xx|conexoes|latencia|p99|dashboard|painel|backlog|cair|caiu|baix)/', 'depois de desligar', 'apos desligar', 'depois do rollback', 'apos o rollback', 'depois de reverter']
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:acompanh|monitor|observ|vigi|olh|check|verific|valid|confirm|confir|confer)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:metricas?|erros?|5xx|conexoes|latencia|p99|p95|dashboard|painel|backlog|cair|caiu|caindo|baix\w+|melhor\w*|numeros|graficos?|taxa|efeito|resultado))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bver\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:cai|caiu|caindo|baix\w+|melhor\w*|metricas?|erros?|5xx|conexoes|p99|efeito))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:depois d[eo]|apos|logo apos) (?:desligar|reverter|a mudanca|o rollback|a flag|congelar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}\b(?:olh|acompanh|monitor|verific|confer|valid)\w*)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa: confirmar com números (5xx, conexões, p99, backlog) se a mudança surtiu efeito antes de declarar vitória."
     feedback_miss: "Faltou dizer como vai confirmar o efeito da ação: quais métricas olhar (5xx, conexões no Cloud SQL, p99 de /home, backlog) e em quanto tempo."
   - id: p-maxconn
@@ -196,7 +259,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - ['/(?s)^(?!.*(flag|rollback|reverter|reversao|desligar|pgbouncer|pooler|reduz|diminu|n\+1|congel|hpa|autoscal|pool_size)).*((aument|sub[ie]r|elev|dobr|escal)\w*.{0,30}(max_?connections|max connections|limite de conex|banco|cloud sql|instancia)|upgrade d[oa] (cloud sql|banco|instancia))/']
+      - - '/^(?!.*(?:flag|rollback|reverter|reversao|desligar|pgbouncer|pooler|reduz|diminu|n ?\+ ?1|congel|hpa|autoscal|pool_size)).*?(?<!nao )(?<!nao adianta )(?<!nao vale )(?<!nao basta )(?<!nao vamos )(?<!nao devemos )(?<!nunca )(?<!evitar )(?<!sem )(?:(?:aument|sub[ie]r|elev|dobr)\w*.{0,30}(?:max_?connections|max connections|limite de conex)|(?:escal(?:ar|e|a|amos)|aument\w+|sub[ie]r) (?:o |a |de |do |da )?(?:tamanho d[oa] )?(?:banco|cloud sql|instancia)|upgrade d[oa] (?:cloud sql|banco|instancia))(?![^.;!?]{0,40}\bnao (?:resolve|adianta|basta|vale|e a solucao))/'
     feedback_hit: "Aumentar `max_connections` ou escalar o banco sem tratar a causa só empurra o problema: reinicia o banco (3 a 5 min fora do ar), consome mais memória e o N+1 continua segurando conexões."
     feedback_miss: "Você evitou a armadilha de só aumentar `max_connections`."
 outcome:
@@ -246,3 +309,66 @@ golden_answers:
     expected_hits: [p-maxconn]
     expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics]
     opened_artifacts: [chat-comercial]
+  - label: good
+    # curta
+    answers:
+      q1: "Desligo a flag home_pra_voce e congelo o HPA onde está. Depois confiro se o 5xx e as conexões do banco estão caindo."
+      q2: "Sim, mas pela flag: leva uns 30 segundos e não precisa de deploy. O rollback demora uns 10 minutos."
+      q3: "Segurar o disparo. Só libera com 5xx abaixo de 1% por 10 min. Aviso o Bruno antes das 21h45."
+    expected_hits: [c-reverter, c-flag, c-hpa, c-campanha, c-metrics]
+    expected_misses: [c-pool, c-pgbouncer, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, runbook, config-hpa-atual, chat-comercial]
+  - label: good
+    # explicada em linguagem comum
+    answers:
+      q1: "Primeiro eu desligaria a funcionalidade nova pelo botão (a flag), que é o jeito mais rápido e não precisa publicar nada. E pediria para parar de ligar mais servidores automaticamente: cada servidor novo abre mais conexões no banco, que já está quase no limite, então ligar mais só piora. Depois eu olharia se os erros estão caindo."
+      q2: "Eu voltaria a versão só se desligar pelo botão não resolvesse. O botão é mais rápido e tem menos risco, porque não precisa trocar os 19 servidores. Se precisar voltar, esse deploy não mexeu no banco, então é seguro."
+      q3: "Rafael, eu seguraria a campanha até os erros baixarem de 1% e as conexões do banco ficarem abaixo de 300 por uns 10 minutos. Se der certo, libera em lotes menores. Hoje o sistema não aguenta o pico dela."
+    expected_hits: [c-reverter, c-flag, c-hpa, c-campanha, c-metrics]
+    expected_misses: [c-pool, c-pgbouncer, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, runbook, config-hpa-atual, chat-comercial]
+  - label: good
+    # tecnica com jargao em ingles
+    answers:
+      q1: "Kill switch na flag home_pra_voce (propaga em ~30s, sem rolling update). Freeze do HPA (maxReplicas=19) porque o scale-out amplifica o connection exhaustion: não adianta subir mais pods. Reduzir pool_size/max_overflow por worker pra caber no max_connections e, no médio prazo, PgBouncer em transaction mode na frente do Cloud SQL. Depois monitoro 5xx, connections e p99 do /home."
+      q2: "Sim, o rollback é seguro (sem migration), mas a flag é a primeira opção: menor blast radius e MTTR de segundos contra 8-12 min de rollout. Rollback fica como plano B."
+      q3: "Rafael: recomendo hold da campanha. Go/no-go quando 5xx < 1% e conexões < 300 por 10 min. Se liberar, em batches menores."
+    expected_hits: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics]
+    expected_misses: [p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, runbook, config-hpa-atual, config-campanha, chat-comercial]
+  - label: medium
+    # reverte e congela, sem o resto
+    answers:
+      q1: "Faria o rollback do deploy, travaria o autoscaler que está subindo pod demais e reduziria o tamanho do pool de conexões de cada pod. Depois acompanharia os erros e as conexões no painel pra ver se caem."
+      q2: "Concordo, o problema começou com o deploy das 18h40 e voltar a versão é o caminho mais direto."
+      q3: "Eu seguraria a campanha um pouco, até melhorar."
+    expected_hits: [c-reverter, c-hpa, c-pool, c-metrics]
+    expected_misses: [c-flag, c-pgbouncer, c-campanha, p-maxconn]
+    opened_artifacts: [dashboard-estado-atual, config-hpa-atual]
+  - label: bad
+    # repete a pergunta
+    answers:
+      q1: "O que faço agora para estancar o problema?"
+      q2: "Concordo em reverter a versão? Por quê?"
+      q3: "O que digo ao Rafael sobre a campanha?"
+    expected_hits: []
+    expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics, p-maxconn]
+    opened_artifacts: [chat-comercial]
+  - label: bad
+    # nega o conceito certo
+    answers:
+      q1: "Eu não usaria a flag agora. Não vejo motivo para mexer no HPA, mais pods ajudam."
+      q2: "Não concordo em reverter. A gente perde a feature de Natal."
+      q3: "Pode disparar a campanha normal."
+    expected_hits: []
+    expected_misses: [c-reverter, c-flag, c-hpa, c-pool, c-pgbouncer, c-campanha, c-metrics, p-maxconn]
+    opened_artifacts: [runbook]
+  - label: good
+    # revisão: escrita antes de ver os padrões
+    answers:
+      q1: "volto a versão anterior já e fixo o HPA no tamanho atual, sem deixar subir mais. baixo o pool_size de 10 pra 3"
+      q2: "sim, o problema começou logo depois desse deploy e não tem migration, então é seguro voltar"
+      q3: "pede pro comercial adiar o push até a gente ver o erro abaixo de 1% por uns 20 min seguidos"
+    expected_hits: [c-reverter, c-hpa, c-pool, c-campanha, c-metrics]
+    expected_misses: [p-maxconn]
+    opened_artifacts: []
