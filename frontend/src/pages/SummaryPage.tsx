@@ -18,22 +18,33 @@ export function SummaryPage() {
     queryFn: () => api.getSummary(stored!.sessionId),
     enabled: !!stored,
   });
-  const scenario = useQuery({
-    queryKey: ["scenario", stored?.scenarioId],
-    queryFn: () => api.getScenario(stored!.scenarioId),
+  const session = useQuery({
+    queryKey: ["session", stored?.sessionId],
+    queryFn: () => api.getSession(stored!.sessionId),
     enabled: !!stored,
+    retry: false,
+  });
+  const stackId = session.data?.stack;
+  const scenario = useQuery({
+    queryKey: ["scenario", stored?.scenarioId, stackId],
+    queryFn: () => api.getScenario(stored!.scenarioId, stackId),
+    enabled: !!stored && (session.isSuccess || session.isError),
   });
   if (!stored) return <Navigate to="/" replace />;
-  if (summary.isPending || scenario.isPending) return <Loading label="Calculando resultado final…" />;
-  if (isSessionGone(summary.error)) return <SessionLost />;
+  if (summary.isPending || session.isPending || scenario.isPending) return <Loading label="Calculando resultado final…" />;
+  if (isSessionGone(summary.error) || isSessionGone(session.error)) return <SessionLost />;
   if (summary.isError) return <ErrorBox error={summary.error} onRetry={() => summary.refetch()} />;
   const s = summary.data;
   const roundTitle = (id: string) => scenario.data?.rounds.find((r) => r.id === id);
+  const stackLabel = scenario.data?.stacks.find((st) => st.id === stackId)?.label ?? stackId;
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">
       <header className="flex flex-col items-center gap-3 text-center">
         <p className="text-sm uppercase tracking-wider text-muted">Plantão encerrado</p>
+        {stackLabel && (
+          <p className="rounded-full border border-line bg-surface px-3 py-0.5 font-code text-xs text-muted">{stackLabel}</p>
+        )}
         <GradeBadge grade={s.grade} />
         <h1 className="text-2xl font-bold">{s.total_score} / {s.total_max} pontos</h1>
       </header>

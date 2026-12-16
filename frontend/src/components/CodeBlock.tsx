@@ -1,7 +1,7 @@
 // Bloco de código com realce Shiki, carregado sob demanda.
 import { useEffect, useState } from "react";
 
-const LANGS = ["python", "yaml", "sql", "json", "bash", "typescript", "javascript", "toml", "text"];
+const LANGS = ["python", "yaml", "sql", "json", "bash", "typescript", "javascript", "toml", "text", "java", "go", "csharp", "php"];
 
 // Bundle enxuto: só as linguagens que os cenários usam (evita centenas de chunks do shiki completo).
 let highlighterPromise: Promise<import("shiki/core").HighlighterCore> | null = null;
@@ -23,6 +23,10 @@ function getHighlighter() {
         import("shiki/langs/typescript.mjs"),
         import("shiki/langs/javascript.mjs"),
         import("shiki/langs/toml.mjs"),
+        import("shiki/langs/java.mjs"),
+        import("shiki/langs/go.mjs"),
+        import("shiki/langs/csharp.mjs"),
+        import("shiki/langs/php.mjs"),
       ],
       engine: engine.createJavaScriptRegexEngine(),
     }),

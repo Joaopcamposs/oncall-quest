@@ -17,6 +17,7 @@ import { Transcript, type DisplayTranscriptEntry } from "./Transcript";
 interface Props {
   sessionId: string;
   round: Round;
+  stackLabel?: string;
   glossary: GlossaryEntry[];
   characters?: Character[];
   notice: string | null;
@@ -32,7 +33,7 @@ interface LocalNudge {
 }
 
 /** Sala de guerra em turnos: transcrição + ações à esquerda e artefatos revelados à direita. */
-export function GraphRound({ sessionId, round, glossary, characters, notice, onFinished, onAlreadyAnswered }: Props) {
+export function GraphRound({ sessionId, round, stackLabel, glossary, characters, notice, onFinished, onAlreadyAnswered }: Props) {
   const qc = useQueryClient();
   const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -133,7 +134,9 @@ export function GraphRound({ sessionId, round, glossary, characters, notice, onF
 
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wider text-muted">Rodada {round.order}</p>
+            <p className="text-xs uppercase tracking-wider text-muted">
+              Rodada {round.order}{stackLabel ? ` · ${stackLabel}` : ""}
+            </p>
             <h1 className="text-2xl font-black"><InlineMarkdown>{round.title}</InlineMarkdown></h1>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">

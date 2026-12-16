@@ -26,7 +26,12 @@ export function RoundPage() {
 function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId: string }) {
   const navigate = useNavigate();
   const session = useQuery({ queryKey: ["session", sessionId], queryFn: () => api.getSession(sessionId), retry: false });
-  const scenario = useQuery({ queryKey: ["scenario", scenarioId], queryFn: () => api.getScenario(scenarioId) });
+  const stackId = session.data?.stack;
+  const scenario = useQuery({
+    queryKey: ["scenario", scenarioId, stackId],
+    queryFn: () => api.getScenario(scenarioId, stackId),
+    enabled: !!stackId,
+  });
   const [result, setResult] = useState<RoundResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const qc = useQueryClient();
@@ -52,11 +57,14 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
   const roundId = session.data.current_round_id;
   if (!roundId) return <Navigate to="/summary" replace />;
 
+  const stackLabel = scenario.data?.stacks.find((st) => st.id === stackId)?.label ?? stackId;
+
   return (
     <RoundScreen
       key={roundId}
       sessionId={sessionId}
       roundId={roundId}
+      stackLabel={stackLabel}
       glossary={scenario.data?.glossary ?? []}
       characters={scenario.data?.characters}
       notice={notice}
@@ -75,6 +83,7 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
 interface ScreenProps {
   sessionId: string;
   roundId: string;
+  stackLabel?: string;
   glossary: GlossaryEntry[];
   characters?: Character[];
   notice: string | null;
@@ -84,7 +93,7 @@ interface ScreenProps {
 }
 
 /** Decide entre rodada em turnos (grafo) e rodada linear clássica. */
-function RoundScreen({ sessionId, roundId, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
+function RoundScreen({ sessionId, roundId, stackLabel, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
   const round = useQuery({ queryKey: ["round", sessionId, roundId], queryFn: () => api.getRound(sessionId, roundId) });
 
   if (isSessionGone(round.error)) return <SessionLost />;
@@ -96,6 +105,7 @@ function RoundScreen({ sessionId, roundId, glossary, characters, notice, onResul
       <GraphRound
         sessionId={sessionId}
         round={round.data}
+        stackLabel={stackLabel}
         glossary={glossary}
         characters={characters}
         notice={notice}
@@ -109,6 +119,7 @@ function RoundScreen({ sessionId, roundId, glossary, characters, notice, onResul
     <LinearRound
       sessionId={sessionId}
       round={round.data}
+      stackLabel={stackLabel}
       glossary={glossary}
       notice={notice}
       onResult={onResult}
@@ -120,6 +131,7 @@ function RoundScreen({ sessionId, roundId, glossary, characters, notice, onResul
 interface LinearProps {
   sessionId: string;
   round: Round;
+  stackLabel?: string;
   glossary: GlossaryEntry[];
   notice: string | null;
   onResult: (r: RoundResult) => void;
@@ -127,7 +139,7 @@ interface LinearProps {
 }
 
 /** Sala de guerra linear: abas no celular (Caso, Investigar, Responder); no desktop, duas colunas. */
-function LinearRound({ sessionId, round, glossary, notice, onResult, onAlreadyAnswered }: LinearProps) {
+function LinearRound({ sessionId, round, stackLabel, glossary, notice, onResult, onAlreadyAnswered }: LinearProps) {
   const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [tab, setTab] = useState<TabId>("case");
@@ -157,7 +169,9 @@ function LinearRound({ sessionId, round, glossary, notice, onResult, onAlreadyAn
         {notice && <p role="status" className="rounded-token border border-warn bg-warn-soft p-3 text-sm">{notice}</p>}
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wider text-muted">Rodada {round.order}</p>
+            <p className="text-xs uppercase tracking-wider text-muted">
+              Rodada {round.order}{stackLabel ? ` · ${stackLabel}` : ""}
+            </p>
             <h1 className="text-2xl font-black"><InlineMarkdown>{round.title}</InlineMarkdown></h1>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">

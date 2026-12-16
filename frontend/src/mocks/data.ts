@@ -8,8 +8,12 @@ export const mockScenarioList: ScenarioListItem[] = [
     summary: "Sexta, 18 de dezembro, dia de maior volume do ano. O pool de conexões está esgotado e o Rafael quer respostas.",
     difficulty: "medio",
     estimated_minutes: 30,
-    tags: ["python", "fastapi", "postgres", "gke", "pubsub", "redis"],
+    tags: ["postgres", "gke", "pubsub", "redis"],
     rounds_count: 2,
+    stacks: [
+      { id: "python", label: "Python · FastAPI" },
+      { id: "java", label: "Java · Spring Boot" },
+    ],
   },
   {
     id: "piloto-turnos",
@@ -17,8 +21,12 @@ export const mockScenarioList: ScenarioListItem[] = [
     summary: "Rodada 1 em modo grafo: converse com o Rafael turno a turno, revele artefatos aos poucos e decida os próximos passos.",
     difficulty: "medio",
     estimated_minutes: 10,
-    tags: ["python", "fastapi", "postgres", "turnos"],
+    tags: ["postgres", "turnos"],
     rounds_count: 1,
+    stacks: [
+      { id: "python", label: "Python · FastAPI" },
+      { id: "java", label: "Java · Spring Boot" },
+    ],
   },
 ];
 
