@@ -191,6 +191,7 @@ Adicionais para `mode: graph`:
 - `start` existe nos `nodes`; ids de nó e de ação são únicos na rodada; todo `goto` aponta para nó existente.
 - Todo nó é alcançável a partir de `start`.
 - De todo nó há caminho até algum nó com `ending` (sem beco sem saída).
+- Todo nó sem `ending` tem ao menos uma ação incondicional (sem `requires_opened` nem `requires_visited`).
 - Nó com `ending` não tem `actions` e precisa ter `outcome`.
 - Todo `reply` termina com uma rota padrão (sem `match`, `opened` nem `visited`).
 - `reveal`, `opened` e `requires_opened` só citam artefatos da rodada; `visited` e `requires_visited` só citam nós da rodada.

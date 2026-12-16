@@ -104,6 +104,11 @@ def validate_graph(round: Round) -> list[str]:
                 errors.append(f"nó final '{node.id}' com ending não pode ter ações")
             if node.outcome is None:
                 errors.append(f"nó final '{node.id}' com ending precisa de outcome")
+        elif not any(not a.requires_opened and not a.requires_visited for a in node.actions):
+            errors.append(
+                f"nó '{node.id}' precisa de ao menos uma ação incondicional "
+                "(sem requires_opened nem requires_visited)"
+            )
 
         for action in node.actions:
             errors.extend(_validate_action(node, action, node_ids, artifact_ids))

@@ -3,6 +3,7 @@
 Os métodos levantam exceções próprias; quem as traduz em HTTP é `oncall.errors`.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 
@@ -28,6 +29,7 @@ from oncall.services.graph import available_actions, next_node_id
 from oncall.services.scorer import RubricScorer, grade_for
 
 MAX_TURNS_PER_ROUND = 200
+logger = logging.getLogger(__name__)
 
 
 class ScenarioNotFoundError(Exception):
@@ -404,8 +406,12 @@ class GameService:
     def _reconstruct_graph(round: Round, logs: list[TurnLog]) -> _GraphProgress:
         """Reconstrói nó atual, transcrição, artefatos revelados e falas a partir do `TurnLog`."""
         node_map = {n.id: n for n in round.nodes}
-        assert round.start is not None
-        current_node = node_map[round.start]
+        current_node = node_map.get(round.start or "")
+        if current_node is None:
+            logger.warning(
+                "Rodada %s sem nó inicial %r ao reconstruir histórico.", round.id, round.start
+            )
+            raise SessionNotFoundError(round.id)
         clock = current_node.clock if current_node.clock is not None else round.clock
         visited: set[str] = {current_node.id}
         revealed: set[str] = set(current_node.reveal)
@@ -416,8 +422,26 @@ class GameService:
         replies: list[tuple[str, str]] = []
 
         for log in logs:
-            node_from = node_map[log.node_from]
-            action = next(a for a in node_from.actions if a.id == log.action_id)
+            node_from = node_map.get(log.node_from)
+            if node_from is None:
+                logger.warning(
+                    "TurnLog obsoleto na sessão %s (rodada %s, seq %d): node_from %r ausente.",
+                    log.session_id,
+                    log.round_id,
+                    log.seq,
+                    log.node_from,
+                )
+                raise SessionNotFoundError(log.session_id)
+            action = next((a for a in node_from.actions if a.id == log.action_id), None)
+            if action is None:
+                logger.warning(
+                    "TurnLog obsoleto na sessão %s (rodada %s, seq %d): action_id %r ausente.",
+                    log.session_id,
+                    log.round_id,
+                    log.seq,
+                    log.action_id,
+                )
+                raise SessionNotFoundError(log.session_id)
             revealed.update(action.reveal)
 
             if action.kind == ActionKind.INVESTIGATE:
@@ -453,7 +477,17 @@ class GameService:
                 replies.append((action.id, reply_text))
 
             stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
-            current_node = node_map[log.node_to]
+            target_node = node_map.get(log.node_to)
+            if target_node is None:
+                logger.warning(
+                    "TurnLog obsoleto na sessão %s (rodada %s, seq %d): node_to %r ausente.",
+                    log.session_id,
+                    log.round_id,
+                    log.seq,
+                    log.node_to,
+                )
+                raise SessionNotFoundError(log.session_id)
+            current_node = target_node
             if not stayed_in_place:
                 first_visit = current_node.id not in visited
                 visited.add(current_node.id)

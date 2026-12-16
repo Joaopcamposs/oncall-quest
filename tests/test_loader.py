@@ -201,3 +201,13 @@ def test_graph_golden_path_unavailable_action(tmp_path):
     loader = broken(tmp_path, early_revert, name="graph")
     with pytest.raises(ScenarioError, match="indisponível"):
         loader.load("graph")
+
+
+def test_node_with_only_conditional_actions_fails(tmp_path):
+    def only_conditional(r: dict[str, Any]) -> None:
+        wait_node = next(n for n in r["nodes"] if n["id"] == "n-wait")
+        wait_node["actions"][0]["requires_opened"] = ["g-code"]
+
+    loader = broken(tmp_path, only_conditional, name="graph")
+    with pytest.raises(ScenarioError, match="incondicional"):
+        loader.load("graph")

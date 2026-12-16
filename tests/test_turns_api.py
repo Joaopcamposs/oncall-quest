@@ -2,6 +2,9 @@
 
 from fastapi.testclient import TestClient
 
+from oncall.db.tables import TurnLog
+from oncall.main import create_app
+
 
 def start_graph(client: TestClient) -> str:
     """Abre uma partida no cenário `graph` e devolve o id da sessão."""
@@ -216,3 +219,33 @@ def test_turn_after_ending_409(client: TestClient):
         json={"action_id": "a-sentry"},
     )
     assert again.status_code == 409
+
+
+def test_turn_log_with_unknown_node_returns_404(settings):
+    app = create_app(settings)
+    with TestClient(app) as client:
+        sid = start_graph(client)
+        with app.state.game._database.session() as db:
+            db.add(
+                TurnLog(
+                    session_id=sid,
+                    round_id="r01",
+                    seq=0,
+                    node_from="n-start",
+                    action_id="a-wait",
+                    text=None,
+                    node_to="n-removido",
+                )
+            )
+            db.commit()
+
+        get_resp = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+        assert get_resp.status_code == 404
+        assert get_resp.json() == {"error": "Sessão não encontrada."}
+
+        post_resp = client.post(
+            f"/api/sessions/{sid}/rounds/r01/turns",
+            json={"action_id": "a-sentry"},
+        )
+        assert post_resp.status_code == 404
+        assert post_resp.json() == {"error": "Sessão não encontrada."}
