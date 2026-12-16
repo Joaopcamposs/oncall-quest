@@ -23,6 +23,17 @@ Plantão na Entregaí (app de delivery), sexta 18/12, dia de maior volume do ano
 
 O teste oficial é o do backend (`make test T=tests/test_golden.py`): carrega os cenários com o carregador real e confere o `expected_ending` e `expected_hits`/`expected_misses` de cada caminho em `golden_paths` (e de cada `golden_answers` nas rodadas lineares).
 
+## Como criar uma stack nova
+
+As stacks são variantes por linguagem do mesmo incidente: a base (`rounds/rNN.yaml`) é Python e cada stack troca só o que depende da linguagem.
+
+1. Crie `stacks/<id>/` (o `id` é o nome da pasta; `order` define a ordem na escolha: a base Python é `0`).
+2. `stack.yaml` com `id`, `order`, `label`, `player_role`, `terms` (canonicalização) e `glossary_extra` (termos novos; `glossary_override` troca a definição de um termo da base).
+3. Overlays em `stacks/<id>/rounds/rNN.yaml`, casados por **id** (artefatos, mensagens, ações) sobre a base: só o que muda (código, logs, configs, falas que citam a tecnologia). Grafo e pontos continuam da base.
+4. `terms`: cada termo da stack (ex.: `hikaripool`, `setmaxopenconns`) é uma variante que canonicaliza, por palavra inteira e só na cópia usada no matching, para o termo da base (`queuepool`, `pool_size`, `get_db`...). Assim a rubrica da base corrige respostas na linguagem da stack. O que a base não cobre vai em `match_extra` no critério do overlay.
+5. Conteúdo da stack não pode citar termos Python da base (SQLAlchemy, `QueuePool`, `pool_size`, `uvicorn`...): o teste de vazamento barra.
+6. Valide: `make test T=tests/test_stacks.py`, `make test T=tests/test_golden.py` e `make test T=tests/test_loader.py`. Os golden paths da base precisam atingir o mesmo desfecho na stack nova.
+
 ## Limite conhecido (v1)
 
 Uma lista de palavras-chave sem explicação ainda engana o corretor (ele procura ideias por padrão, não entende texto).

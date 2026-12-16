@@ -71,3 +71,13 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 ## Funções agrupadas em classes
 
 - **Sem funções soltas fora dos pontos de entrada do framework:** funções puras e auxiliares do mesmo assunto passaram a viver em classes (`TextMatcher`, `ScenarioValidator`, `ErrorResponses`, `ApiDocs` e `@staticmethod` em `RubricScorer` e `FrontendCacheMiddleware`), mantendo soltos apenas rotas, `deps.py`, `create_app`, `register_error_handlers` e `default_factory` de tabela.
+
+## Stacks por linguagem (2026-12-16)
+
+- **Overlay por id sobre a base Python:** cada stack só reescreve artefatos, falas e ações que citam a tecnologia; grafo, pontos e golden paths vêm da base. Evita duplicar história e rubrica seis vezes.
+- **Canonicalização de `terms` por palavra inteira, só na cópia de matching:** a resposta do jogador (`hikaripool`, `setmaxopenconns`) vira o termo da base antes de casar; o texto original nunca é alterado e `hikari` não casa dentro de outra palavra.
+- **Descoberta por pasta:** as stacks são as pastas `stacks/*/stack.yaml`, ordenadas por `order`; stack nova não exige mudança de código.
+- **PHP sem pool em processo:** PHP-FPM não compartilha memória entre requisições, então cada worker abre a sua conexão; o glossário sobrescreve "Pool de conexões" e a conta é pods x `pm.max_children`.
+- **Base neutralizada:** a regex do número do pool aceita `=`, `(` ou `:` (`pool_size=10`, `SetMaxOpenConns(40)`, `maximum-pool-size: 40`), para a mesma rubrica corrigir todas as linguagens.
+- **Processo:** workers em Sonnet com checklist pré-extraído da base, um por stack, para gastar menos tokens.
+

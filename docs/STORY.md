@@ -83,6 +83,19 @@ Pistas falsas (red_herring: true, não aparecem como tal para o jogador): warnin
 | Hit rate do Redis | 61% | 93% |
 | Erros nos logs da API | `QueuePool limit of size 10 overflow 10 reached` e `connection timeout` | quase nenhum |
 
+## O incidente em cada stack
+
+O incidente é o mesmo (14 pods multiplicam o pool e passam do `max_connections` de 500); muda só o mecanismo de pool de cada linguagem.
+
+| Stack | Erro / sintoma | Configuração que estoura | Conta |
+|---|---|---|---|
+| Python · FastAPI | SQLAlchemy `QueuePool limit` | `pool_size=10` + `max_overflow=10` por processo | 14 pods x 4 processos x 20 = 1.120 |
+| Java · Spring Boot | HikariCP `Connection is not available` | `maximum-pool-size: 40` | 14 pods x 40 = 560 |
+| TypeScript · NestJS | Prisma `P2024` | `connection_limit=20` por `PrismaClient`, 4 processos (cluster) por pod | 14 pods x 4 processos x 20 = 1.120 |
+| Go · net/http | `context deadline exceeded` esperando conexão | `SetMaxOpenConns(40)` | 14 pods x 40 = 560 |
+| C# · ASP.NET Core | Npgsql `connection pool has been exhausted` | `Max Pool Size=40` | 14 pods x 40 = 560 |
+| PHP · Laravel | Postgres `too many clients already` / `server reached pm.max_children` | PHP-FPM `pm.max_children = 40`, **sem pool em processo** (1 conexão por worker) | 14 pods x 40 = 560 |
+
 ## Rodadas
 
 ### R1 Triagem (21h07)
