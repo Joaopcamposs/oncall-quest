@@ -98,7 +98,7 @@ uv run fastapi cloud logs --no-follow --tail 50 --since 1h
 
 ## 5. Publicar atualização
 
-Sempre gere o build do frontend antes de enviar o novo deploy (o cache da CDN é limpo a cada deploy); `make deploy` já faz os dois passos em sequência:
+O deploy envia a pasta local, não a `main` do GitHub: atualize-a antes com `git switch main && git pull`. Sempre gere o build do frontend antes de enviar o novo deploy (o cache da CDN é limpo a cada deploy); `make deploy` já faz os dois passos em sequência:
 
 ```bash
 make deploy
