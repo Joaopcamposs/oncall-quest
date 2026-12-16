@@ -190,7 +190,7 @@ rubric:
     kind: penalty
     points: -1
     match:
-      - ['/(?s)^(?!.*(cidade|segmento|ttl|chave|cardinal|lote|payload|caminho critico|precomput|compress|regiao)).*(aument|sub[ie]r|dobr|elev|escal|upgrade|ampli)\w*.{0,30}(redis|memorystore|memoria|instancia|maxmemory)/']
+      - ['/(?s)^(?!.*(cidade|segmento|cardinal|lote|payload|caminho critico|precomput|compress|regiao)).*(aument|sub[ie]r|dobr|elev|escal|upgrade|ampli)\w*.{0,30}(redis|memorystore|memoria|instancia|maxmemory)/']
     feedback_hit: "Dobrar o Redis só adia o problema: com ~2,4 milhões de usuários ativos x 40 KB, nenhuma instância razoável comporta `home:{usuario.id}`."
     feedback_miss: "Você não ficou preso à solução fácil de só aumentar o Redis."
 outcome:
