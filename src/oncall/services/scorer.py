@@ -1,77 +1,80 @@
-"""Deterministic rubric scorer (no network, no LLM)."""
-
-from __future__ import annotations
+"""Corretor determinístico por rubrica: sem rede e sem LLM."""
 
 import re
 import unicodedata
-from typing import Protocol
 
-from app.models import Criterion, CriterionResult, Round, RoundResult
+from oncall.domain.scenario import Criterion, CriterionKind, Round
+from oncall.schemas import CriterionResult, Grade, RoundResult
 
 
 def normalize(text: str) -> str:
+    """Tira acentos, passa para minúsculas e colapsa espaços, para casar sem depender da grafia."""
     decomposed = unicodedata.normalize("NFKD", text)
     stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
     return re.sub(r"\s+", " ", stripped.lower()).strip()
 
 
 def is_regex(pattern: str) -> bool:
+    """Alternativa escrita entre barras (`/.../`) é expressão regular; o resto é substring."""
     return len(pattern) >= 2 and pattern.startswith("/") and pattern.endswith("/")
 
 
-def alternative_matches(alt: str, text: str) -> bool:
-    if is_regex(alt):
-        return re.search(alt[1:-1], text) is not None
-    return normalize(alt) in text
+def alternative_matches(alternative: str, text: str) -> bool:
+    """Confere uma alternativa contra o texto já normalizado."""
+    if is_regex(alternative):
+        return re.search(alternative[1:-1], text) is not None
+    return normalize(alternative) in text
 
 
 def match_groups(groups: list[list[str]], text: str) -> bool:
-    """AND across groups, OR within each group. No groups => no match."""
+    """E entre os grupos, OU dentro de cada grupo. Sem grupos, não casa."""
     if not groups:
         return False
     return all(any(alternative_matches(alt, text) for alt in group) for group in groups)
 
 
-def grade_for(score: float, max_points: float) -> str:
+def grade_for(score: float, max_points: float) -> Grade:
+    """Nota pelo percentual do máximo: S >= 90%, A >= 75%, B >= 55%, C no resto."""
     if max_points <= 0:
-        return "C"
-    pct = max(score, 0) / max_points
-    if pct >= 0.90:
-        return "S"
-    if pct >= 0.75:
-        return "A"
-    if pct >= 0.55:
-        return "B"
-    return "C"
-
-
-class Scorer(Protocol):
-    def score(
-        self, round: Round, answers: dict[str, str], opened_artifacts: set[str]
-    ) -> RoundResult: ...
+        return Grade.C
+    percent = max(score, 0) / max_points
+    if percent >= 0.90:
+        return Grade.S
+    if percent >= 0.75:
+        return Grade.A
+    if percent >= 0.55:
+        return Grade.B
+    return Grade.C
 
 
 class RubricScorer:
+    """Corrige as respostas de uma rodada pela rubrica do cenário.
+
+    É injetado em `create_app`, que é o ponto de troca por um corretor diferente (por exemplo,
+    um juiz LLM). Não há interface comum enquanto existir uma só implementação.
+    """
+
     def score(
         self, round: Round, answers: dict[str, str], opened_artifacts: set[str]
     ) -> RoundResult:
+        """Pontua a rodada; `next_round_id` fica vazio, quem conhece a ordem preenche."""
         normalized = {qid: normalize(text) for qid, text in answers.items()}
         everything = " ".join(normalized.values())
         results: list[CriterionResult] = []
         total = 0.0
-        for c in round.rubric:
-            hit = self._hit(c, normalized, everything, opened_artifacts)
-            earned = c.points if hit else 0.0
+        for criterion in round.rubric:
+            hit = self._hit(criterion, normalized, everything, opened_artifacts)
+            earned = criterion.points if hit else 0.0
             total += earned
             results.append(
                 CriterionResult(
-                    id=c.id,
-                    label=c.label,
-                    kind=c.kind,
-                    points=c.points,
+                    id=criterion.id,
+                    label=criterion.label,
+                    kind=criterion.kind,
+                    points=criterion.points,
                     earned=earned,
                     hit=hit,
-                    feedback=c.feedback_hit if hit else c.feedback_miss,
+                    feedback=criterion.feedback_hit if hit else criterion.feedback_miss,
                 )
             )
         score = max(total, 0.0)
@@ -87,13 +90,16 @@ class RubricScorer:
         )
 
     @staticmethod
-    def _hit(c: Criterion, normalized: dict[str, str], everything: str, opened: set[str]) -> bool:
-        if c.kind == "evidence":
-            return bool(c.requires_artifacts_opened) and all(
-                a in opened for a in c.requires_artifacts_opened
+    def _hit(
+        criterion: Criterion, normalized: dict[str, str], everything: str, opened: set[str]
+    ) -> bool:
+        """Diz se o critério acertou: evidência olha os artefatos abertos, o resto olha o texto."""
+        if criterion.kind == CriterionKind.EVIDENCE:
+            return bool(criterion.requires_artifacts_opened) and all(
+                artifact in opened for artifact in criterion.requires_artifacts_opened
             )
-        if c.question_id in (None, "*"):
+        if criterion.question_id in (None, "*"):
             text = everything
         else:
-            text = normalized.get(c.question_id, "")
-        return match_groups(c.match, text)
+            text = normalized.get(criterion.question_id or "", "")
+        return match_groups(criterion.match, text)
