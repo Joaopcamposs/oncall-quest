@@ -40,5 +40,7 @@ def create_app(settings: Settings | None = None, scorer: RubricScorer | None = N
     app.include_router(health.router)
     app.include_router(api.router)
     # Registrado depois dos routers: rotas da API têm prioridade sobre o fallback do front.
+    # `/assets` fica à parte, sem fallback: arquivo inexistente é 404, nunca o `index.html`.
+    app.frontend("/assets", directory=settings.frontend_dir / "assets")
     app.frontend("/", directory=settings.frontend_dir, fallback="index.html")
     return app

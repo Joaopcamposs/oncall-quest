@@ -20,11 +20,10 @@ pytestmark = [
 ]
 
 
-def test_full_flow_on_postgres(tmp_path):
-    dist = tmp_path / "dist"
-    dist.mkdir()
-    (dist / "index.html").write_text("<html></html>")
-    settings = Settings(database_url=POSTGRES_URL, scenarios_dir=FIXTURES, frontend_dir=dist)
+def test_full_flow_on_postgres(frontend_dir):
+    settings = Settings(
+        database_url=POSTGRES_URL, scenarios_dir=FIXTURES, frontend_dir=frontend_dir
+    )
     with TestClient(create_app(settings)) as client:
         sid = client.post("/api/sessions", json={"scenario_id": "mini"}).json()["session_id"]
         assert client.post(f"/api/sessions/{sid}/artifacts/stack/open").status_code == 204

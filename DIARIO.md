@@ -28,6 +28,7 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 ## Servindo o front pela API e cache HTTP
 
 - **`app.frontend("/", directory=settings.frontend_dir, fallback="index.html")`** entrou depois dos routers de `/health` e `/api`: rotas da API têm prioridade e `/api/*` inexistente segue respondendo 404 em JSON.
+- **`/assets` registrado à parte, sem fallback:** com um registro só, o navegador (que aceita HTML) recebia o `index.html` com 200 para um asset inexistente, contra o contrato.
 - **`check_dir` ficou em `"auto"`:** em desenvolvimento (`fastapi dev`, que define `FASTAPI_ENV=development`), a ausência de `frontend/dist` gera apenas um aviso porque o Vite roda em paralelo com proxy; em produção, a ausência impede a subida para evitar deploy sem build.
-- **Cache em middleware ASGI puro (`src/oncall/frontend.py`):** sem `BaseHTTPMiddleware`, aplica `public, max-age=31536000, immutable` em `/assets/*` (somente 200, 206 e 304, nunca em 404) e `no-cache` nas respostas HTML do front (200 e 304), deixando `/api`, `/health` e `/docs` intocados.
+- **Cache em middleware ASGI puro (`src/oncall/frontend.py`):** sem `BaseHTTPMiddleware`, aplica `public, max-age=31536000, immutable` em `/assets/*` (somente 200, 206 e 304, nunca em 404) e `no-cache` no resto do front (200 e 304), deixando `/api`, `/health` e `/docs` intocados.
 - **500 genérico e Docker multi-stage:** `errors.py` trata `Exception` com `{"error": "Erro interno. Tente de novo."}` preservando o traceback no log do servidor, e o `Dockerfile` builda o front em `node:22-slim` antes de copiar só `frontend/dist` para a imagem Python final.

@@ -6,7 +6,6 @@ from oncall.domain.scenario import Round
 from oncall.main import create_app
 from oncall.schemas import RoundResult
 from oncall.services.scorer import RubricScorer
-from oncall.settings import Settings
 
 HTML = {"Accept": "text/html"}
 
@@ -68,26 +67,17 @@ def test_unknown_routes_are_json(client):
         assert r.json() == {"error": "Recurso não encontrado."}
 
 
-def test_unknown_api_route_stays_json_when_front_is_served_at_root(settings, tmp_path):
-    (tmp_path / "index.html").write_text("<html><body>front</body></html>")
-    app = create_app(
-        Settings(
-            database_url=settings.database_url,
-            scenarios_dir=settings.scenarios_dir,
-            frontend_dir=tmp_path,
-        )
-    )
-    with TestClient(app) as client:
-        # O front responde nas rotas dele, inclusive nas do React Router...
-        assert "front" in client.get("/play", headers=HTML).text
-        # ...mas `/api` nunca cai no index.html, mesmo para quem pede HTML.
-        r = client.get("/api/nope", headers=HTML)
-        assert r.status_code == 404
-        assert r.headers["content-type"].startswith("application/json")
-        assert r.json() == {"error": "Recurso não encontrado."}
-        # As rotas reais da API continuam valendo.
-        assert client.get("/api/scenarios", headers=HTML).json()[0]["id"] == "mini"
-        assert client.get("/health", headers=HTML).json() == {"status": "ok"}
+def test_unknown_api_route_stays_json_when_front_is_served_at_root(client):
+    # O front responde nas rotas dele, inclusive nas do React Router...
+    assert "front" in client.get("/play", headers=HTML).text
+    # ...mas `/api` nunca cai no index.html, mesmo para quem pede HTML.
+    r = client.get("/api/nope", headers=HTML)
+    assert r.status_code == 404
+    assert r.headers["content-type"].startswith("application/json")
+    assert r.json() == {"error": "Recurso não encontrado."}
+    # As rotas reais da API continuam valendo.
+    assert client.get("/api/scenarios", headers=HTML).json()[0]["id"] == "mini"
+    assert client.get("/health", headers=HTML).json() == {"status": "ok"}
 
 
 def test_unhandled_exception_returns_safe_500(settings):
