@@ -6,7 +6,7 @@ Jogo de plantão em que você investiga incidentes de produção, rodada a rodad
 
 ## Como se joga
 
-1. Escolha um cenário na tela inicial.
+1. Escolha um cenário na tela inicial. No `natal-2026` você também escolhe a linguagem da quest (grupo "Linguagem da quest"): **Python · FastAPI** (padrão), **Java · Spring Boot**, **TypeScript · NestJS**, **Go · net/http**, **C# · ASP.NET Core** e **PHP · Laravel**. A história, o grafo e a rubrica são os mesmos; só mudam os trechos de código, logs, configs e o glossário. As variantes ficam em `scenarios/natal-2026/stacks/<id>/` (veja o README do cenário).
 2. Em cada rodada, leia a narrativa e abra os artefatos disponíveis (dashboards, stacktraces, trechos de código, logs, mensagens de chat).
 3. Converse turno a turno com o time nas rodadas do cenário `natal-2026` (com cronômetro opcional no front; o modo linear de perguntas continua suportado pelo motor) até chegar ao desfecho e receber a pontuação por critério e a explicação do que realmente aconteceu.
 
