@@ -1,0 +1,110 @@
+artifacts:
+  code-cache:
+    title: src/cache/cache-home.ts
+    language: typescript
+    content: |
+      import Redis from 'ioredis';
+
+      const client = new Redis(process.env.REDIS_URL!);
+
+      export class Cache {
+        constructor(private readonly prefix: string) {}
+
+        async get<T>(chave: string): Promise<T | null> {
+          const bruto = await client.get(chave);
+          return bruto !== null ? (JSON.parse(bruto) as T) : null;
+        }
+
+        async set(chave: string, valor: unknown, ttl = 300): Promise<void> {
+          // serializa o payload inteiro (destaques + recomendados + banners)
+          await client.set(chave, JSON.stringify(valor), 'EX', ttl);
+        }
+      }
+
+      export const cacheHome = new Cache('home');
+      export const cacheCardapio = new Cache('cardapio');
+      export const cacheSessao = new Cache('sessao');
+
+      // Uso em home.controller.ts (versao atual):
+      //   const chave = `home:${usuario.id}`;          // TTL 60 s, payload medio ~40 KB
+      // Uso em cardapio.controller.ts:
+      //   const chave = `cardapio:${restauranteId}`;   // TTL 300 s, payload medio ~120 KB
+  pr-diff-cache:
+    content: |
+      ```diff
+      --- a/src/home/home.controller.ts
+      +++ b/src/home/home.controller.ts
+      @@ async home(@UsuarioAtual() usuario: Usuario) @@
+      -    // cache por cidade: poucas chaves, todo mundo na cidade enxerga a mesma home
+      -    const chave = `home:${usuario.cidade}`;
+      +    // cache por usuario: necessario para personalizar as recomendacoes
+      +    const chave = `home:${usuario.id}`;
+           const emCache = await this.cacheHome.get(chave);
+           ...
+           await this.cacheHome.set(chave, payload, 60);
+      ```
+
+      **Notas do PR:** payload da home passa de ~35 KB para ~40 KB com as recomendações e banners.
+      Antes: 27 cidades atendidas = 27 chaves. Agora: 1 chave por usuário ativo (base: ~2,4 milhões de usuários ativos nos últimos 60 dias; ~100 mil abrem a home por minuto na sexta à noite).
+  log-redis-pool-warning:
+    content: |
+      ```
+      2026-12-18T21:44:10Z WARN api (node:18) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 error listeners added to [Redis]. Use emitter.setMaxListeners() to increase limit
+      2026-12-18T21:44:10Z WARN api (node:18) MaxListenersExceededWarning: Possible EventEmitter memory leak detected. 11 error listeners added to [Redis]. Use emitter.setMaxListeners() to increase limit
+      (mesmo aviso desde 2026-11-02, a cada 5 min; cada processo da API mantém 1 conexão ioredis, uso normal)
+      ```
+golden_paths:
+- label: good
+  turns:
+  - action: a-status
+    open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+    text: 'Não é só efeito do banco: o PR trocou a chave da home por usuário, encheu a memória e o Redis tá despejando o cardápio.'
+  - {action: a-call-queda, text: 'O PR #2231 mudou a chave de home:{cidade} para home:{usuario.id}: a cardinalidade explodiu pra ~100 mil chaves de 40 KB, home:* tomou 78% da memória e com 100% + allkeys-lru o Redis despeja (evicted_keys) o cardápio.'}
+  - {action: a-var1-ok-next}
+  - {action: a-call-relacao, text: 'É uma causa independente que veio no mesmo deploy, mas piora a pressão no banco porque cada cache miss do cardápio vira query no Postgres (efeito dominó).'}
+  - {action: a-var2-ok-next}
+  - {action: a-call-correcao, text: 'Voltar a chave da home por cidade ou segmento, deixar recomendações pré-calculadas em lote ou fora do caminho crítico com TTL próprio, e criar alertas de memória e evicted_keys no Memorystore.'}
+  expected_ending: good
+  expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+  expected_misses: [p-aumentar-redis]
+- label: medium
+  turns:
+  - action: a-status
+    open: [dashboard-redis-memoria, log-redis]
+    text: A memória do Redis bateu 100% e tá tendo eviction no cardápio.
+  - {action: a-call-queda, text: 'O Redis encheu a memória e começou a apagar chaves do cache, por isso o hit rate caiu.'}
+  - {action: a-var1-parc-next}
+  - {action: a-call-relacao, text: Acho que é consequência do banco lento que deixou tudo devagar.}
+  - {action: a-var2-raso-next}
+  - {action: a-call-correcao, text: Vamos continuar monitorando os logs e reiniciar a instância se piorar.}
+  expected_ending: medium
+  expected_hits: [c-evict]
+  expected_misses: [c-cardinal, c-relation, c-fix, c-alertas, p-aumentar-redis]
+- label: medium
+  turns:
+  - action: a-status
+    open: [dashboard-redis-memoria, code-cache]
+    text: Sobe o Memorystore pra 10 GB pra ter mais memória.
+  - {action: a-aumentar-reply, text: 'Verdade, aumentar não resolve porque a chave é por usuário. Vou detalhar a investigação.'}
+  - {action: a-call-queda, text: 'A chave virou home:{usuario.id} com alta cardinalidade (40 KB cada), encheu os 5 GB e o allkeys-lru começou a despejar o cardápio.'}
+  - {action: a-var1-ok-next}
+  - {action: a-call-relacao, text: 'É uma causa independente do pool (mesmo deploy), mas piora a pressão no banco com cache miss.'}
+  - {action: a-var2-ok-next}
+  - {action: a-call-correcao, text: 'Voltar a chave por cidade, recomendações em lote com TTL próprio e alertas de memória e evicted_keys.'}
+  expected_ending: medium
+  expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
+  expected_misses: []
+- label: good
+  turns:
+  - {action: a-status, text: Me dá 2 minutos que tô olhando os painéis do Redis}
+  - action: a-inv-status
+    open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+    text: A chave da home passou pra cada usuário, a memória bateu 100% e tá tendo eviction.
+  - {action: a-call-queda, text: 'Antes a home era salva por cidade, agora é uma chave por usuário de 40 KB; lotou os 5 GB e o allkeys-lru tá jogando fora o cardápio.'}
+  - {action: a-var1-ok-next}
+  - {action: a-call-relacao, text: 'É outro problema que veio no mesmo PR, não é só consequência do pool, e joga mais carga no banco a cada cache miss.'}
+  - {action: a-var2-ok-next}
+  - {action: a-call-correcao, text: 'Voltar a chave pra cidade, recomendações em batch fora do caminho crítico com TTL curto, e alarme de memória e despejo de chaves.'}
+  expected_ending: good
+  expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+  expected_misses: [p-aumentar-redis]
