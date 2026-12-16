@@ -32,7 +32,6 @@ nodes:
         kind: choice
         label: "Pedir 2 minutos"
         say: "Me dá 2 minutos."
-        timer_seconds: 120
         goto: n-wait
       - id: a-status
         kind: reply
@@ -46,6 +45,8 @@ nodes:
           - match: [["pool", "conex"]]
             opened: [g-stack]
             goto: n-call
+          - match: [['/\b(?:\d+ ?(?:s|seg|segundos?|min|minutos?|minutinhos?|h|horas?)|um momento|me da|segura|espera)\b/']]
+            goto: n-wait
           - goto: n-cobra
       - id: a-revert
         kind: choice
@@ -55,6 +56,7 @@ nodes:
         goto: n-end-good
   - id: n-wait
     clock: "21h08"
+    timer_seconds: 120
     timer_nudge: "Passaram 2 minutos, alguma novidade?"
     messages:
       - { from: rafael, text: "Ok, estou aguardando." }

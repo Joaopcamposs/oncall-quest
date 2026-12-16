@@ -24,8 +24,9 @@ from oncall.schemas import (
     Summary,
     TranscriptEntry,
     TurnState,
+    TurnTimer,
 )
-from oncall.services.graph import GraphNavigator
+from oncall.services.graph import DurationParser, GraphNavigator
 from oncall.services.scorer import RubricScorer
 
 MAX_TURNS_PER_ROUND = 200
@@ -311,7 +312,26 @@ class GameService:
             except IntegrityError:
                 db.rollback()
                 raise RoundAlreadyAnsweredError(round_id) from None
-            return self._build_turn_state(round, updated_progress, opened, result)
+            stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
+            timer: TurnTimer | None = None
+            if (
+                not stayed_in_place
+                and updated_progress.current_node.timer_seconds is not None
+                and result is None
+            ):
+                nudge = updated_progress.current_node.timer_nudge
+                assert nudge is not None
+                player_text = (
+                    (text or "") if action.kind == ActionKind.REPLY else (action.say or "")
+                )
+                parsed = DurationParser.seconds_in(player_text)
+                timer = TurnTimer(
+                    seconds=parsed
+                    if parsed is not None
+                    else updated_progress.current_node.timer_seconds,
+                    nudge=nudge,
+                )
+            return self._build_turn_state(round, updated_progress, opened, result, timer)
 
     def get_summary(self, session_id: str) -> Summary:
         """Resumo das rodadas concluídas, na ordem do cenário; o máximo soma só elas."""
@@ -521,10 +541,13 @@ class GameService:
 
     @staticmethod
     def _build_turn_state(
-        round: Round, progress: _GraphProgress, opened: set[str], result: RoundResult | None
+        round: Round,
+        progress: _GraphProgress,
+        opened: set[str],
+        result: RoundResult | None,
+        timer: TurnTimer | None = None,
     ) -> TurnState:
         """Monta o `TurnState` público sem vazar rotas, nós não visitados nem `red_herring`."""
-        node_map = {n.id: n for n in round.nodes}
         artifacts = [
             PublicArtifact.from_artifact(a) for a in round.artifacts if a.id in progress.revealed
         ]
@@ -534,30 +557,24 @@ class GameService:
             avail = GraphNavigator.available_actions(
                 progress.current_node, opened, progress.visited
             )
-            actions = [GameService._to_public_action(a, node_map) for a in avail]
+            actions = [GameService._to_public_action(a) for a in avail]
         return TurnState(
             node_id=progress.current_node.id,
             clock=progress.clock,
             transcript=progress.transcript,
             artifacts=artifacts,
             actions=actions,
+            timer=timer,
             result=result,
         )
 
     @staticmethod
-    def _to_public_action(action: Action, node_map: dict[str, Node]) -> PublicAction:
+    def _to_public_action(action: Action) -> PublicAction:
         """Converte uma ação do cenário para a forma pública entregue ao cliente."""
-        nudge = (
-            node_map[action.goto].timer_nudge
-            if action.timer_seconds is not None and action.goto is not None
-            else None
-        )
         return PublicAction(
             id=action.id,
             kind=action.kind,
             label=action.label,
             prompt=action.prompt,
             max_chars=action.max_chars if action.kind == ActionKind.REPLY else None,
-            timer_seconds=action.timer_seconds,
-            timer_nudge=nudge,
         )

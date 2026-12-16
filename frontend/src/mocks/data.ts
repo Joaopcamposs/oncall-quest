@@ -107,6 +107,7 @@ export interface MockGraphNode {
   messages: Omit<TranscriptEntry, "seq" | "kind">[];
   revisit_messages?: Omit<TranscriptEntry, "seq" | "kind">[];
   reveal?: string[];
+  timer_seconds?: number;
   timer_nudge?: string;
   ending?: Ending;
   actions: (PublicAction & {
@@ -116,6 +117,19 @@ export interface MockGraphNode {
     routes?: { match?: string[]; requires_opened?: string[]; goto: string }[];
   })[];
 }
+
+const timeRequestPatterns = [
+  "/\\bme d(?:a|e)\\b/",
+  "/\\bpreciso de\\b/",
+  "/\\bsegur[ae]\\b/",
+  "/(?<!\\bnao )\\baguent[ae]\\b/",
+  "/(?<!\\bnao )\\besper[ae]\\b/",
+  "um instante",
+  "um momento",
+  "minutinho",
+  "/\\b\\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\\b/",
+  "/\\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\\b/",
+];
 
 export const mockGraphNodes: Record<string, MockGraphNode> = {
   "n-alerta": {
@@ -128,20 +142,18 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
     ],
     revisit_messages: [{ from: "rafael", text: "E então, o que descobriu?" }],
     actions: [
-      { id: "a-sentry", kind: "investigate", label: "Abrir o Sentry", prompt: null, max_chars: null, timer_seconds: null, timer_nudge: null, reveal: ["g-stacktrace-sentry", "g-code-home"] },
-      { id: "a-banco", kind: "investigate", label: "Olhar config do banco", prompt: null, max_chars: null, timer_seconds: null, timer_nudge: null, reveal: ["g-config-db"] },
-      { id: "a-tempo", kind: "choice", label: "Dizer ao Rafael que precisa de 2 minutos", prompt: null, max_chars: null, timer_seconds: 120, timer_nudge: "E aí, alguma novidade? O comercial está cobrando.", say: "Me dá 2 minutos que já te passo o status.", goto: "n-investigando" },
+      { id: "a-sentry", kind: "investigate", label: "Abrir o Sentry", prompt: null, max_chars: null, reveal: ["g-stacktrace-sentry", "g-code-home"] },
+      { id: "a-banco", kind: "investigate", label: "Olhar config do banco", prompt: null, max_chars: null, reveal: ["g-config-db"] },
       {
         id: "a-status",
         kind: "reply",
         label: "Responder ao Rafael",
         prompt: "O que você diz ao Rafael?",
         max_chars: 800,
-        timer_seconds: null,
-        timer_nudge: null,
         routes: [
           { match: ["max_connections", "max connections"], goto: "n-alt-maxconn" },
           { match: ["pool", "conex", "queuepool"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
+          { match: timeRequestPatterns, goto: "n-investigando" },
           { goto: "n-cobra-evidencia" },
         ],
       },
@@ -150,23 +162,23 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
   "n-investigando": {
     id: "n-investigando",
     clock: "21h09",
+    timer_seconds: 120,
     timer_nudge: "E aí, alguma novidade? O comercial está cobrando.",
-    messages: [{ from: "rafael", text: "Fechado, 2 minutos. Me avisa assim que tiver a causa." }],
+    messages: [{ from: "rafael", text: "Fechado, tô aqui na linha. Me avisa assim que tiver a causa." }],
     revisit_messages: [{ from: "rafael", text: "Continuo aguardando o status." }],
     actions: [
-      { id: "a-sentry", kind: "investigate", label: "Abrir o Sentry", prompt: null, max_chars: null, timer_seconds: null, timer_nudge: null, reveal: ["g-stacktrace-sentry", "g-code-home"] },
-      { id: "a-banco", kind: "investigate", label: "Olhar config do banco", prompt: null, max_chars: null, timer_seconds: null, timer_nudge: null, reveal: ["g-config-db"] },
+      { id: "a-sentry", kind: "investigate", label: "Abrir o Sentry", prompt: null, max_chars: null, reveal: ["g-stacktrace-sentry", "g-code-home"] },
+      { id: "a-banco", kind: "investigate", label: "Olhar config do banco", prompt: null, max_chars: null, reveal: ["g-config-db"] },
       {
         id: "a-status",
         kind: "reply",
         label: "Responder ao Rafael",
         prompt: "O que você diz ao Rafael?",
         max_chars: 800,
-        timer_seconds: null,
-        timer_nudge: null,
         routes: [
           { match: ["max_connections", "max connections"], goto: "n-alt-maxconn" },
           { match: ["pool", "conex", "queuepool"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
+          { match: timeRequestPatterns, goto: "n-investigando" },
           { goto: "n-cobra-evidencia" },
         ],
       },
@@ -178,20 +190,18 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
     messages: [{ from: "rafael", text: "Isso ainda está vago. Você já abriu o Sentry para confirmar o erro?" }],
     revisit_messages: [{ from: "rafael", text: "Preciso da evidência concreta do Sentry." }],
     actions: [
-      { id: "a-sentry", kind: "investigate", label: "Abrir o Sentry", prompt: null, max_chars: null, timer_seconds: null, timer_nudge: null, reveal: ["g-stacktrace-sentry", "g-code-home"] },
-      { id: "a-banco", kind: "investigate", label: "Olhar config do banco", prompt: null, max_chars: null, timer_seconds: null, timer_nudge: null, reveal: ["g-config-db"] },
-      { id: "a-tempo", kind: "choice", label: "Dizer ao Rafael que precisa de 2 minutos", prompt: null, max_chars: null, timer_seconds: 120, timer_nudge: "E aí, alguma novidade? O comercial está cobrando.", say: "Me dá 2 minutos que já te passo o status.", goto: "n-investigando" },
+      { id: "a-sentry", kind: "investigate", label: "Abrir o Sentry", prompt: null, max_chars: null, reveal: ["g-stacktrace-sentry", "g-code-home"] },
+      { id: "a-banco", kind: "investigate", label: "Olhar config do banco", prompt: null, max_chars: null, reveal: ["g-config-db"] },
       {
         id: "a-status",
         kind: "reply",
         label: "Responder ao Rafael",
         prompt: "O que você diz ao Rafael?",
         max_chars: 800,
-        timer_seconds: null,
-        timer_nudge: null,
         routes: [
           { match: ["max_connections", "max connections"], goto: "n-alt-maxconn" },
           { match: ["pool", "conex", "queuepool"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
+          { match: timeRequestPatterns, goto: "n-investigando" },
           { goto: "n-cobra-evidencia" },
         ],
       },

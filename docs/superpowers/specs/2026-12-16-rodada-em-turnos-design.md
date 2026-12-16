@@ -9,7 +9,7 @@ Hoje a rodada é um formulário: todos os artefatos aparecem de uma vez, três p
 ## Objetivos
 
 - Rodada como grafo: nós (situações) ligados por ações do jogador.
-- Informação liberada aos poucos: cada nó ou ação revela artefatos; não há mais tudo visível no início.
+- Conversa liberada aos poucos (e suporte a revelação gradual de artefatos no motor): no piloto (R1), todos os artefatos ficam visíveis no painel desde o início e o turno a turno acontece na conversa com o Rafael; `reveal` e `investigate` continuam disponíveis no motor para cenários futuros.
 - Conversa com o Rafael em texto livre, com reação escrita no YAML e escolhida por padrões (sem LLM).
 - Ramos fora do trilho com consequência própria (ex.: "aumentar `max_connections`" derruba o banco).
 - Desfechos diferentes no fim da rodada (bom, médio, ruim) e nota por rubrica, como hoje.
@@ -42,8 +42,8 @@ A usa "flags leves" sem conceito novo: as condições olham **artefatos abertos*
 
 - Opcional, ligado num interruptor do front ("Jogar com cronômetro"), guardado no `localStorage`.
 - Só no front, em JavaScript. O servidor não sabe dele, e ele não entra na nota.
-- Uma ação pode declarar `timer_seconds` (ex.: "Dizer ao Rafael que precisa de 2 minutos" = 120). Com o modo ligado, o front mostra a contagem.
-- Se o jogador der uma nova resposta (`reply` ou `choice`) antes de zerar, o cronômetro some; investigar (`investigate`) não cancela, porque é o que ele faz durante o tempo pedido. Se zerar sem nova resposta, aparece na conversa a cobrança do Rafael (`timer_nudge` do nó de destino), marcada como mensagem local, sem salvar.
+- O pedido de tempo é feito em texto livre na conversa com o Rafael (sem botão fixo): quando uma fala leva a um nó que declara `timer_seconds` (padrão entre 30 e 600 s) e `timer_nudge`, o `POST .../turns` devolve `timer: {seconds, nudge}`, lendo a duração do texto do jogador (ex.: "me dá 2 minutos", "segura 30 segundos") ou caindo no padrão do nó; o `GET .../turn` sempre devolve `timer: null`. Com o modo ligado, o front mostra a contagem.
+- Se o jogador der uma nova resposta (`reply` ou `choice`) antes de zerar, o cronômetro some; investigar (`investigate`) não cancela, porque é o que ele faz durante o tempo pedido. Se zerar sem nova resposta, aparece na conversa a cobrança do Rafael (`timer.nudge`), marcada como mensagem local, sem salvar.
 - Um cronômetro por vez. Sem pausa, sem bloqueio.
 
 ## Formato do YAML
@@ -256,9 +256,17 @@ Depois do piloto no ar e aprovado: converter as rodadas 2 a 6 na mesma receita.
 ## Decisão do dono (após a revisão)
 
 - **O Rafael puxa o diagnóstico em perguntas** (opção A). Em vez de um texto único com tudo, a call tem três perguntas curtas, cada uma ligada a uma parte da rubrica. Rejeitadas: canal de anotações separado (técnica longe da conversa) e nota como detalhe (premia respostas curtas).
+- **Artefatos todos visíveis desde o início** (pedido do dono após jogar o piloto): o turno a turno fica na conversa com o Rafael; `reveal` e `investigate` continuam no motor para cenários futuros.
+- **Recuperação volta para a call:** ao assumir o erro ou corrigir em um ramo fora do trilho (`n-alt-*`), a rodada não termina ali e retorna à call no ponto adequado (primeira pergunta ou seguinte), sem pular direto para `n-fim-bom` ou outro desfecho.
+- **Tropeço recuperado fecha em `medium`:** quem passou por qualquer `n-alt-*` e terminou a call bem vai para um desfecho `medium` de recuperação (ou para o `medium` vago se a call terminar vaga), nunca para `good`.
+- **Insistência encerra na hora:** insistir no erro em um ramo fora do trilho encerra a rodada imediatamente, mantendo o nível de desfecho de cada insistência (`bad` ou `medium`).
 
 ## Fica para quem constrói
 
 - Texto das falas e nomes exatos dos nós do piloto, seguindo `docs/STORY.md`.
 - Visual da conversa e da barra de ações, dentro dos tokens da marca.
 - Ordem dos itens no `transcript` quando uma ação gera fala do jogador e mensagens do nó novo (fala primeiro).
+
+## Próximos passos
+
+- Níveis de dificuldade com sugestões de texto para o jogador (pedido do dono).

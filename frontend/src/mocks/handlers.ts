@@ -1,7 +1,7 @@
 // Handlers MSW que simulam a API (docs/CONTRACT.md) com os cenários de exemplo; usados em `pnpm dev:mock` e nos testes.
 import { http, HttpResponse } from "msw";
 import { buildGraphOutcome, getGraphArtifact, mockGraphNodes, mockRounds, mockScenarioList, mockScenarios } from "./data";
-import type { PublicAction, RoundResult, TranscriptEntry, TurnRequest, TurnState } from "../types";
+import type { PublicAction, RoundResult, TranscriptEntry, TurnRequest, TurnState, TurnTimer } from "../types";
 
 interface MockGraphState {
   node_id: string;
@@ -46,7 +46,35 @@ function initGraphState(): MockGraphState {
   };
 }
 
-function toTurnState(g: MockGraphState): TurnState {
+const DURATION_WORDS: Record<string, number> = {
+  um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5,
+  dez: 10, quinze: 15, vinte: 20, trinta: 30, meio: 0.5, meia: 0.5,
+};
+const DURATION_UNITS: Record<string, number> = {
+  s: 1, seg: 1, segundo: 1, segundos: 1,
+  min: 60, minuto: 60, minutos: 60, minutinho: 60, minutinhos: 60,
+  h: 3600, hora: 3600, horas: 3600,
+};
+const DURATION_RE = /\b(?:(\d+)\s*|(um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia)\s+)(segundos?|seg|s|minutinhos?|minutos?|min|horas?|h)\b/;
+
+function parseDurationSeconds(text: string): number | null {
+  const normalized = text.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const m = DURATION_RE.exec(normalized);
+  if (!m) return null;
+  const amount = m[1] ? Number(m[1]) : (DURATION_WORDS[m[2]!] ?? 0);
+  const mult = DURATION_UNITS[m[3]!] ?? 0;
+  const seconds = Math.round(amount * mult);
+  return Math.max(30, Math.min(600, seconds));
+}
+
+function matchesAlternative(pattern: string, normalized: string): boolean {
+  if (pattern.length >= 2 && pattern.startsWith("/") && pattern.endsWith("/")) {
+    return new RegExp(pattern.slice(1, -1)).test(normalized);
+  }
+  return normalized.includes(pattern);
+}
+
+function toTurnState(g: MockGraphState, timer: TurnTimer | null = null): TurnState {
   const node = mockGraphNodes[g.node_id]!;
   const actions: PublicAction[] = node.actions.map((a) => ({
     id: a.id,
@@ -54,8 +82,6 @@ function toTurnState(g: MockGraphState): TurnState {
     label: a.label,
     prompt: a.prompt,
     max_chars: a.max_chars,
-    timer_seconds: a.timer_seconds,
-    timer_nudge: a.timer_nudge,
   }));
   const artifacts = g.revealed.flatMap((id) => {
     const a = getGraphArtifact(id);
@@ -67,6 +93,7 @@ function toTurnState(g: MockGraphState): TurnState {
     transcript: g.transcript,
     artifacts,
     actions,
+    timer,
     result: g.result,
   };
 }
@@ -203,7 +230,7 @@ export const handlers = [
       playerText = text;
       const normalized = text.normalize("NFKD").replace(/\p{Diacritic}/gu, "").toLowerCase();
       const matched = (action.routes ?? []).find((r) => {
-        const textOk = !r.match || r.match.some((m) => normalized.includes(m));
+        const textOk = !r.match || r.match.some((m) => matchesAlternative(m, normalized));
         const openedOk = !r.requires_opened || r.requires_opened.every((id) => s.opened.has(id));
         return textOk && openedOk;
       });
@@ -213,7 +240,9 @@ export const handlers = [
     s.graph.transcript.push({ seq: s.graph.transcript.length, kind: playerKind, from: "player", text: playerText });
 
     const dest = mockGraphNodes[nextNodeId]!;
-    if (nextNodeId !== s.graph.node_id || action.goto) {
+    const stayedInPlace = action.kind === "investigate" && !action.goto;
+    let timer: TurnTimer | null = null;
+    if (!stayedInPlace) {
       const alreadyVisited = s.graph.visited.has(nextNodeId);
       const msgs = alreadyVisited ? (dest.revisit_messages ?? []) : dest.messages;
       for (const m of msgs) {
@@ -225,6 +254,12 @@ export const handlers = [
       }
       if (dest.clock) s.graph.clock = dest.clock;
       s.graph.node_id = nextNodeId;
+      if (dest.timer_seconds !== undefined && !dest.ending) {
+        timer = {
+          seconds: parseDurationSeconds(playerText) ?? dest.timer_seconds,
+          nudge: dest.timer_nudge ?? "E aí, alguma novidade?",
+        };
+      }
     }
 
     if (dest.ending) {
@@ -234,7 +269,7 @@ export const handlers = [
       s.current_round_id = result.next_round_id;
     }
 
-    return HttpResponse.json(toTurnState(s.graph));
+    return HttpResponse.json(toTurnState(s.graph, timer));
   }),
   http.post("/api/sessions/:sid/artifacts/:aid/open", ({ params }) => {
     const s = sessions.get(params.sid as string);

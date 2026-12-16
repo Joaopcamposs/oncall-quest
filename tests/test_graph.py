@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-from oncall.services.graph import GraphNavigator
+import pytest
+
+from oncall.services.graph import DurationParser, GraphNavigator
 from oncall.services.scenario_loader import ScenarioLoader
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -50,3 +52,23 @@ def test_action_hidden_until_requires_opened():
     assert "a-revert" not in before
     after = [a.id for a in GraphNavigator.available_actions(node, {"g-code"}, {node.id})]
     assert "a-revert" in after
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("me da 2 minutos", 120),
+        ("dois minutos", 120),
+        ("30 segundos", 30),
+        ("5min", 300),
+        ("um minutinho", 60),
+        ("meio minuto", 30),
+        ("meio min", 30),
+        ("uma hora", 600),
+        ("meia hora", 600),
+        ("10 segundos", 30),
+        ("ok", None),
+    ],
+)
+def test_duration_parser(text: str, expected: int | None):
+    assert DurationParser.seconds_in(text) == expected

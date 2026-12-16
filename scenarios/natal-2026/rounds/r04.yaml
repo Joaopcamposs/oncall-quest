@@ -2,12 +2,13 @@ id: r04
 order: 4
 title: "O mistério do Redis"
 clock: "21h50"
+mode: graph
 narrative: |
   🟠 **21h50.** Quase meia hora de calma relativa. A flag `home_pra_voce` está desligada, o HPA está congelado em 19 pods, os workers seguem pausados e o 5xx caiu para perto de 1,5%.
 
   Mas há uma coisa que ninguém explicou: o **hit rate do Redis continua em 61%** (o normal é 93%), a latência do banco continua acima do esperado, e o cache do cardápio, que deveria absorver quase tudo, parece não funcionar.
 
-  Rafael, na call: *"Isso aqui é consequência do problema do banco? Ou é outra coisa? Preciso saber se vou ter que mexer nisso antes do pico da campanha."*
+  Investigue os artefatos do Redis no painel e responda ao Rafael na call.
 artifacts:
   - id: dashboard-redis-memoria
     type: dashboard
@@ -132,13 +133,591 @@ artifacts:
       (mesmo aviso desde 2026-11-02, a cada 5 min; pool do cliente Redis de cada pod tem 20 conexões, uso normal)
       ```
     red_herring: true
-questions:
-  - { id: q1, prompt: "Por que o hit rate do Redis caiu?", max_chars: 1500 }
-  - { id: q2, prompt: "Isso é causa ou consequência do problema no banco?", max_chars: 1500 }
-  - { id: q3, prompt: "Como você corrige?", max_chars: 1500 }
+start: n-alerta
+nodes:
+  - id: n-alerta
+    clock: "21h50"
+    reveal:
+      - dashboard-redis-memoria
+      - code-cache
+      - pr-diff-cache
+      - log-redis
+      - log-redis-pool-warning
+    messages:
+      - { from: camila, text: "#plantao: o 5xx caiu bem, mas ainda tem cliente reclamando de cardápio lento e sessão caindo do nada no login." }
+      - { from: bruno, text: "O pico da campanha de Natal entra às 22h — esse cache do cardápio vai aguentar ou vai abrir o bico?" }
+      - { from: rafael, text: "Olhando o Memorystore aqui: o **hit rate do Redis continua em 61%** (o normal é 93%), e o banco ainda tá com latência acima do normal. Isso tem a ver com o banco ou é outra coisa? Me diz o que você tá vendo nos dados." }
+    revisit_messages:
+      - { from: rafael, text: "E então, o que você encontrou nos dados do Redis?" }
+    actions:
+      - id: a-status
+        kind: reply
+        to: rafael
+        label: "Responder ao Rafael sobre o Redis"
+        prompt: "O que está acontecendo no Redis e se tem relação com o banco?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
+            goto: n-alt-aumentar-redis
+          - match:
+              - ['/^(?!.*(?:\bindependente\b|\bseparad[ao]\b|\ba parte\b|\bparalel[ao]\b|\bdois problemas\b|\bduas causas\b|\bmesmo (?:pr|deploy)\b|\bnem uma nem outra\b|\bnao (?:e|eh|foi) a causa raiz\b|\bnao causou tudo\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|descart\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:causa raiz (?:de tudo|do incidente|geral|principal|unica)|causa (?:de tudo|principal de tudo|unica)|problema (?:todo|inteiro|de tudo)|culpa (?:de tudo|do incidente todo)|tudo (?:comecou|veio|foi|aconteceu|caiu) (?:por causa d[eo]|no|pelo|do) redis|redis (?:causou|provocou|gerou|derrubou) (?:tudo|todo o incidente|o incidente todo|os 5xx|o 5xx|o pool|a api inteira)|foi (?:tudo|so) (?:o )?redis|tudo culpa do redis)\b)/']
+            goto: n-alt-redis-causa-raiz
+          - opened: [dashboard-redis-memoria]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - opened: [code-cache]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - opened: [pr-diff-cache]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - opened: [log-redis]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - match:
+              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
+            goto: n-investigando
+          - match:
+              - ['redis', 'memorystore', 'cache', 'memoria', 'hit rate', 'hit ratio', '61%', 'cardapio', 'chave', 'chaves', 'key', 'keys', 'evict', 'despej', 'expuls', 'allkeys', 'lru', 'banco', 'postgres', 'pool', '90%', '212/236', 'lento', 'latencia', 'deploy', 'pr', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'alerta']
+            goto: n-cobra-evidencia
+          - goto: n-rafael-confuso
+
+  - id: n-investigando
+    clock: "21h51"
+    timer_seconds: 120
+    timer_nudge: "O tempo que você pediu já passou. E aí, o que você achou nos dados do Redis?"
+    messages:
+      - { from: rafael, text: "Beleza, tô aqui na linha. Me chama assim que tiver a leitura do Redis." }
+    revisit_messages:
+      - { from: rafael, text: "Certo, mais um instante — vai olhando os gráficos e o código do cache." }
+    actions:
+      - id: a-inv-status
+        kind: reply
+        to: rafael
+        label: "Responder ao Rafael sobre o Redis"
+        prompt: "O que está acontecendo no Redis e se tem relação com o banco?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
+            goto: n-alt-aumentar-redis
+          - match:
+              - ['/^(?!.*(?:\bindependente\b|\bseparad[ao]\b|\ba parte\b|\bparalel[ao]\b|\bdois problemas\b|\bduas causas\b|\bmesmo (?:pr|deploy)\b|\bnem uma nem outra\b|\bnao (?:e|eh|foi) a causa raiz\b|\bnao causou tudo\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|descart\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:causa raiz (?:de tudo|do incidente|geral|principal|unica)|causa (?:de tudo|principal de tudo|unica)|problema (?:todo|inteiro|de tudo)|culpa (?:de tudo|do incidente todo)|tudo (?:comecou|veio|foi|aconteceu|caiu) (?:por causa d[eo]|no|pelo|do) redis|redis (?:causou|provocou|gerou|derrubou) (?:tudo|todo o incidente|o incidente todo|os 5xx|o 5xx|o pool|a api inteira)|foi (?:tudo|so) (?:o )?redis|tudo culpa do redis)\b)/']
+            goto: n-alt-redis-causa-raiz
+          - opened: [dashboard-redis-memoria]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - opened: [code-cache]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - opened: [pr-diff-cache]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - opened: [log-redis]
+            match:
+              - ['cardinal', 'keyspace', '/\b(?:chave|chaves|key|keys)\b/', '/home:\{?(?:usuario|user|id)/', 'home:*', 'por usuario', 'cada usuario', 'por cliente', 'cada cliente', 'por cidade', '40 kb', '40kb', '78%', '/\b100 ?%\b/', '5 gb', '5gb', '4.99', '4,99', '/\bevict\w*\b/', 'despej', 'expuls', 'allkeys', 'lru', 'maxmemory', 'memoria cheia', 'encheu', 'lotou', 'estourou', 'sem espaco', 'cardapio', 'sessao', '/pr ?#?2231/', '2231', '18h40', '18:40', 'consequencia', 'independente', 'causa propria', 'causa separada', 'outro problema', 'dois problemas', 'efeito domino', 'piora o banco', 'agrava', 'cache miss', 'misses', 'ttl', 'plat-77', 'hit rate', 'hit ratio', '61%']
+            goto: n-status-ok
+          - match:
+              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
+            goto: n-investigando
+          - match:
+              - ['redis', 'memorystore', 'cache', 'memoria', 'hit rate', 'hit ratio', '61%', 'cardapio', 'chave', 'chaves', 'key', 'keys', 'evict', 'despej', 'expuls', 'allkeys', 'lru', 'banco', 'postgres', 'pool', '90%', '212/236', 'lento', 'latencia', 'deploy', 'pr', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'alerta']
+            goto: n-cobra-evidencia
+          - goto: n-rafael-confuso
+
+  - id: n-cobra-evidencia
+    clock: "21h50"
+    messages:
+      - { from: rafael, text: "Espera — você já abriu os artefatos do Redis no painel (`dashboard-redis-memoria`, `code-cache`, `pr-diff-cache` ou `log-redis`) para embasar isso? Não quero chutar no escuro antes do pico das 22h. Confere os dados e me diz o que tá acontecendo." }
+    revisit_messages:
+      - { from: rafael, text: "Ainda preciso que você abra e confira os artefatos do Redis no painel antes de fecharmos diagnóstico." }
+    actions:
+      - id: a-ev-voltar
+        kind: choice
+        label: "Voltar para responder ao Rafael"
+        say: "Vou revisar os artefatos do Redis no painel e já te respondo."
+        goto: n-alerta
+
+  - id: n-rafael-confuso
+    clock: "21h50"
+    messages:
+      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso no meio da call. Abre os artefatos do Redis no painel e me explica por que o hit rate caiu e se tem a ver com o banco." }
+    revisit_messages:
+      - { from: rafael, text: "Ainda não ficou claro. O que você viu nos dados do Memorystore e do cache?" }
+    actions:
+      - id: a-conf-voltar
+        kind: choice
+        label: "Voltar e olhar os dados"
+        say: "Desculpa, deixa eu olhar os dados do Redis no painel e te responder direito."
+        goto: n-alerta
+
+  - id: n-alt-aumentar-redis
+    clock: "21h54"
+    messages:
+      - { from: rafael, text: "Se a gente só aumentar o Memorystore pra 10 GB ou 20 GB, ele vai encher de novo em minutos — são ~2,4 milhões de usuários ativos a 40 KB cada. O time de Plataforma já tá com a mão no botão de resize, mas isso só adia a queda do cardápio. Quer corrigir a estratégia olhando a chave de cache ou vai mandar subir a memória assim mesmo?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo: aumentar o Memorystore sem mudar a chave só adia o despejo. Você recua para corrigir a chave ou insiste em subir a memória?" }
+    actions:
+      - id: a-aumentar-reply
+        kind: reply
+        to: rafael
+        label: "Corrigir ou insistir no aumento do Redis"
+        prompt: "Você corrige o plano ou insiste em subir o Redis?"
+        max_chars: 800
+        routes:
+          - visited: [n-call-correcao]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|corrig\w* a chave)\b)/']
+            goto: n-call-correcao
+          - visited: [n-call-relacao]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-call-correcao
+          - visited: [n-status-ok]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-call-relacao
+          - opened: [dashboard-redis-memoria]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-status-ok
+          - opened: [code-cache]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-status-ok
+          - opened: [pr-diff-cache]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-status-ok
+          - opened: [log-redis]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-status-ok
+          - match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:insist\w*|so aumentar|aumenta assim mesmo|sobe assim mesmo)\b)[^.;!?:,]){0,200}?(?:\b(?:cidade|segmento|regiao|cardinal\w*|lote\w*|batch|pre ?-?comput\w*|pre ?-?calcul\w*|fora do caminho critico|ttl|voltar a chave|chave por usuario|home:\{?(?:cidade|usuario|user|id)|nao adianta|nao resolve|errei|recu\w*|tem razao|verdade|desculp\w*|olhar os dados|investigar|corrig\w* a chave)\b)/']
+            goto: n-cobra-evidencia
+          - goto: n-fim-aumentar-insiste
+
+  - id: n-fim-aumentar-insiste
+    clock: "21h59"
+    ending: bad
+    messages:
+      - { from: rafael, text: "Subimos o Redis e, como era previsível, ele voltou a bater 100% de memória em minutos durante o pico das 22h. Tive que puxar o time para reverter a chave da home às pressas." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Só aumentar o Redis não resolve o problema — apenas compra alguns minutos antes de encher de novo.** Com ~2,4 milhões de usuários ativos x ~40 KB por entrada (`home:{usuario.id}`), nenhuma instância razoável comporta o keyspace e o `allkeys-lru` segue despejando `cardapio:*` e `sessao:*`.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ❌ Aumentar o Redis ou aumentar o TTL só adia, ou piora (TTL maior significa mais chaves vivas).
+      next_narrative: |
+        O Memorystore ampliado encheu de novo em poucos minutos durante o pico das 22h, mantendo os despejos de `cardapio:*` até o time e o Rafael reverterem a chave da home para cidade manualmente. Com o cache normalizado e o hotfix de idempotência no ar às 22h40, os 5xx caem para **~0,5%** e os workers são retomados com cuidado. 🟢
+
+        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
+
+  - id: n-alt-redis-causa-raiz
+    clock: "21h53"
+    messages:
+      - { from: rafael, text: "Espera — você tá dizendo que o **Redis foi a causa raiz de tudo** desde as 21h07? Lembra da triagem: o PR #2231 também meteu um N+1 de 81 queries por request e segurou conexão no `servico_banners`. Quando desligamos a flag `home_pra_voce`, os 5xx despencaram de 26% pra 1,5% sem ninguém encostar no Redis. O Redis é mesmo a raiz de tudo ou é um segundo problema que agrava o banco?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo: o Redis não causou o N+1 nem o estouro do pool das 21h07. Você ajusta essa leitura ou mantém que o Redis causou tudo?" }
+    actions:
+      - id: a-causa-raiz-reply
+        kind: reply
+        to: rafael
+        label: "Esclarecer relação com a R1"
+        prompt: "O Redis causou tudo ou é um problema independente que agrava o banco?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
+            goto: n-alt-aumentar-redis
+          - visited: [n-call-relacao]
+            match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-call-correcao
+          - visited: [n-status-ok]
+            match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-call-relacao
+          - opened: [dashboard-redis-memoria]
+            match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-status-ok
+          - opened: [code-cache]
+            match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-status-ok
+          - opened: [pr-diff-cache]
+            match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-status-ok
+          - opened: [log-redis]
+            match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-status-ok
+          - match:
+              - ['independente', 'separad', 'a parte', 'paralel', 'dois problemas', 'duas causas', 'segundo problema', 'outra causa', 'outro problema', 'nao causou tudo', 'nao e a causa raiz', 'nao foi a causa raiz', 'mesmo deploy', 'mesmo pr', 'n+1', 'pool', 'tem razao', 'verdade', 'desculp']
+            goto: n-cobra-evidencia
+          - goto: n-fim-redis-causa-raiz
+
+  - id: n-fim-redis-causa-raiz
+    clock: "21h59"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Não dá pra fechar o incidente dizendo que o Redis causou o N+1 e o estouro do pool das 21h07 — são duas falhas distintas do mesmo PR. Vou pedir pro time voltar a chave da home pra cidade e anotamos essa separação pro post-mortem." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **O Redis não foi a causa raiz do incidente inteiro — ele é uma causa independente que veio no mesmo PR #2231.** Às 21h07, o estouro do pool veio do N+1 de 81 queries por request e da conexão retida durante a chamada HTTP externa a `servico_banners`. Confundir os dois esconde os aprendizados do banco e do cache.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** Desligar a flag `home_pra_voce` não mexeu na chave do cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Separar "causa independente" de "causa única" evita diagnóstico torto no post-mortem.
+        ❌ Culpar o Redis por tudo ignora o N+1 e a retenção de conexão da R1.
+      next_narrative: |
+        O time volta a chave da home para cidade, o hit rate sobe para ~90% em poucos minutos e as quedas de login param. 🟢
+
+        Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. Os workers são retomados com cuidado.
+
+        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
+
+  - id: n-status-ok
+    clock: "21h51"
+    messages:
+      - { from: rafael, text: "Certo, isso ajuda a situar o quadro. Primeira pergunta da call: **por que o hit rate do Redis caiu de 93% para 61%** e por que o cache do cardápio parou de segurar as requisições?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, voltando à primeira pergunta da call: **por que o hit rate do Redis caiu de 93% para 61%** e por que o cache do cardápio parou de segurar as requisições?" }
+    actions:
+      - id: a-call-queda
+        kind: reply
+        to: rafael
+        label: "Explicar por que o hit rate caiu"
+        prompt: "Por que o hit rate do Redis caiu?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
+            goto: n-alt-aumentar-redis
+          - match:
+              - ['/^(?!.*(?:\bindependente\b|\bseparad[ao]\b|\ba parte\b|\bparalel[ao]\b|\bdois problemas\b|\bduas causas\b|\bmesmo (?:pr|deploy)\b|\bnem uma nem outra\b|\bnao (?:e|eh|foi) a causa raiz\b|\bnao causou tudo\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|descart\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:causa raiz (?:de tudo|do incidente|geral|principal|unica)|causa (?:de tudo|principal de tudo|unica)|problema (?:todo|inteiro|de tudo)|culpa (?:de tudo|do incidente todo)|tudo (?:comecou|veio|foi|aconteceu|caiu) (?:por causa d[eo]|no|pelo|do) redis|redis (?:causou|provocou|gerou|derrubou) (?:tudo|todo o incidente|o incidente todo|os 5xx|o 5xx|o pool|a api inteira)|foi (?:tudo|so) (?:o )?redis|tudo culpa do redis)\b)/']
+            goto: n-alt-redis-causa-raiz
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcardinalidade\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+                - '/\b(?:uma|1) (?:chave |copia |home |versao |entrada )?(?:pra|para|por) (?:cada )?(?:usuario|user|pessoa|cliente)\b/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhome:\{?(?:usuario|user|id))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chaves?|cache|keys?) (?:por|de|pra|para|do|da) (?:cada )?(?:usuario|user|cliente)s?\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\buma chave por (?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:home|cache|pagina|tela|versao|payload|resposta)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:(?:de|por|pra|para|do) cada|por) (?:usuario|user|pessoa|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcada (?:usuario|user|pessoa|cliente)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:separad\w*|proprio|propria|sua (?:propria )?(?:chave|copia|home|versao)|(?:uma|1) (?:chave|copia|home|versao)|40 ?kb|tem (?:uma|1))\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:agora|passou|passa|virou|ficou|trocou|mudou)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bagora\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\b(?:por|pra|para|de) (?:cada )?(?:usuario|user|cliente)s?\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cidade|city)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:->|→|para|pra|virou|por)\s?(?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:milhoes|milhares|centenas|100 ?mil|98 ?mil) de (?:chaves|usuarios|keys)\b|\bmuitas chaves\b|\bchaves demais\b|\bchave individual\b|\bcache individual\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:explod|multiplic|cresc|inflou|inchou|explosao)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chaves|keys|keyspace)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhigh cardinality\b|\balta cardinalidade\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:guard|salv)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:home|cache|pagina|tela)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:cada|por) (?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bevict\w*|\bevicao\b|\bevicoes\b|\bdespej\w*|\bexpuls\w*|\ballkeys[- ]?lru\b|\blru\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:jog|descart|apag|remov|derrub|limp|perd|expurg|tir|elimin|delet|sobrescrev|varr)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chaves?|cache|cardapio|dados|itens|entradas|sessoes|keys?)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chaves?|cache|cardapio|keys?)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:sendo|foram|sao|estao sendo|estao) (?:apagad|removid|descartad|despejad|expulsad|jogad|perdid|sobrescrit)\w*)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:joga|jogando|jogou|jogar) fora\b|\bsumindo do cache\b|\bsaindo do cache\b)(?![^.!;]{0,40}\?)/'
+                - '/\bsem espaco\b[^.;!?:,]{0,40}?\b(?:evict|expuls|despej|descart|apag|jog|tir)\w*/'
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmemoria\b|\bcheio\b|\bcheia\b|\blotad\w*|\bencheu\b|\benchendo\b|\b100 ?%|\bmaxmemory\b|\bsem espaco\b|\b5 ?gb\b|\b98 ?%|\bestourou\b|\bno teto\b|\bacabou a memoria\b|\bsem memoria\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bevict\w*|\bdespej\w*|\ballkeys\b|\blru\b)(?![^.!;]{0,40}\?)/'
+            goto: n-var-queda-completo
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcardinalidade\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+                - '/\b(?:uma|1) (?:chave |copia |home |versao |entrada )?(?:pra|para|por) (?:cada )?(?:usuario|user|pessoa|cliente)\b/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhome:\{?(?:usuario|user|id))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chaves?|cache|keys?) (?:por|de|pra|para|do|da) (?:cada )?(?:usuario|user|cliente)s?\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\buma chave por (?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:home|cache|pagina|tela|versao|payload|resposta)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:(?:de|por|pra|para|do) cada|por) (?:usuario|user|pessoa|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:agora|passou|passa|virou|ficou|trocou|mudou)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhigh cardinality\b|\balta cardinalidade\b|\bmuitas chaves\b|\bchaves demais\b|\bchave individual\b|\bcache individual\b)(?![^.!;]{0,40}\?)/'
+            goto: n-var-queda-parcial
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bevict\w*|\bevicao\b|\bevicoes\b|\bdespej\w*|\bexpuls\w*|\ballkeys[- ]?lru\b|\blru\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:jog|descart|apag|remov|derrub|limp|perd|expurg|tir|elimin|delet|sobrescrev|varr)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chaves?|cache|cardapio|dados|itens|entradas|sessoes|keys?)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmemoria\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?(?:chei[ao]|lotad\w*|encheu|enchendo|100 ?%|98 ?%|5 ?gb|estourou|no teto|acabou)|\bmaxmemory\b|\b78 ?%\b|\b40 ?kb\b)(?![^.!;]{0,40}\?)/'
+            goto: n-var-queda-parcial
+          - goto: n-var-queda-raso
+
+  - id: n-var-queda-completo
+    clock: "21h52"
+    messages:
+      - { from: rafael, text: "Isso fecha a conta: trocar `home:{cidade}` por `home:{usuario.id}` explodiu a cardinalidade — `home:*` tomou 78% dos 5 GB — e o `allkeys-lru` começou a despejar o cache do cardápio (18 mil evictions por segundo)." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre cardinalidade e eviction. Vamos à segunda pergunta." }
+    actions:
+      - id: a-var1-ok-next
+        kind: choice
+        label: "Continuar a call"
+        say: "Certo, pode mandar a próxima pergunta."
+        goto: n-call-relacao
+
+  - id: n-var-queda-parcial
+    clock: "21h52"
+    messages:
+      - { from: rafael, text: "Faz sentido o que você levantou sobre o cache, só fica atento ao elo completo entre o formato da chave e os despejos em `cardapio:*`." }
+    revisit_messages:
+      - { from: rafael, text: "Certo. Vamos à segunda pergunta." }
+    actions:
+      - id: a-var1-parc-next
+        kind: choice
+        label: "Continuar a call"
+        say: "Certo, pode mandar a próxima pergunta."
+        goto: n-call-relacao
+
+  - id: n-var-queda-raso
+    clock: "21h52"
+    messages:
+      - { from: rafael, text: "Ficou meio por cima o mecanismo exato no Redis, mas vamos em frente para fechar o diagnóstico." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos à segunda pergunta." }
+    actions:
+      - id: a-var1-raso-next
+        kind: choice
+        label: "Continuar a call"
+        say: "Certo, pode mandar a próxima pergunta."
+        goto: n-call-relacao
+
+  - id: n-call-relacao
+    clock: "21h52"
+    messages:
+      - { from: rafael, text: "Segunda pergunta: **essa queda do Redis é causa ou consequência do problema do banco** que tivemos às 21h07?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando à segunda pergunta: **essa queda do Redis é causa ou consequência do problema do banco**?" }
+    actions:
+      - id: a-call-relacao
+        kind: reply
+        to: rafael
+        label: "Explicar relação com o banco"
+        prompt: "Isso é causa ou consequência do problema no banco?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
+            goto: n-alt-aumentar-redis
+          - match:
+              - ['/^(?!.*(?:\bindependente\b|\bseparad[ao]\b|\ba parte\b|\bparalel[ao]\b|\bdois problemas\b|\bduas causas\b|\bmesmo (?:pr|deploy)\b|\bnem uma nem outra\b|\bnao (?:e|eh|foi) a causa raiz\b|\bnao causou tudo\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|descart\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:causa raiz (?:de tudo|do incidente|geral|principal|unica)|causa (?:de tudo|principal de tudo|unica)|problema (?:todo|inteiro|de tudo)|culpa (?:de tudo|do incidente todo)|tudo (?:comecou|veio|foi|aconteceu|caiu) (?:por causa d[eo]|no|pelo|do) redis|redis (?:causou|provocou|gerou|derrubou) (?:tudo|todo o incidente|o incidente todo|os 5xx|o 5xx|o pool|a api inteira)|foi (?:tudo|so) (?:o )?redis|tudo culpa do redis)\b)/']
+            goto: n-alt-redis-causa-raiz
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bindependente\w*)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:outra|segunda|nova|propria|diferente|separada|distinta|isolada) causa\b|\bcausa (?:propria|diferente|separada|independente|distinta|a parte|nova|segunda|isolada)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:outro|segundo|novo|proprio|diferente|separado|distinto|isolado) problema\b|\bproblema (?:proprio|diferente|separado|distinto|a parte|novo|em paralelo|isolado)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdois problemas\b|\bduas causas\b|\bem paralelo\b|\bcoisas diferentes\b|\bproblemas distintos\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:e|eh|foi|seria) (?:so |apenas |somente |mera |uma )*consequencia\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:veio|vem|nasceu|decorre|depende|e culpa)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:pool|banco|conexoes?)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmesmo (?:deploy|pr)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnem uma nem outra\b|\bnenhuma das duas\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcausa raiz propria\b|\bnao e (?:so )?efeito\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:ambos|os dois|as duas)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}\b(?:causas|problemas)\b)(?![^.!;]{0,40}\?)/'
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpior\w*|\bagrav\w*|\bamplific\w*|\bdomino\b|\bbola de neve\b|\bciclo vicioso\b|\brealiment\w*|\bretroaliment\w*|\bcascata\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmais (?:pressao|queries|consultas|carga|leitura|leituras|trabalho|requisicoes|acessos|trafego)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:sofre|sofrer|sofrendo|sofrem)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\bmais\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcache miss\w*|\bmiss\b|\bmisses\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:vai|vao|bate|batem|cai|caem|vira|virou|vem) (?:todo |tudo )?(?:pro|para o|no|pra) banco\b|\bvira(?:m)? quer(?:y|ies)\b|\bjoga(?:m)? mais carga\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsobrecarreg\w*|\bpressiona\w*|\bpressao (?:no|pro|sobre o) banco\b|\bcontribui\w*|\baumenta\w* (?:a )?carga\b|\bgera(?:m)? mais (?:query|queries|consulta|consultas)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bstampede\b|\bthundering herd\b)(?![^.!;]{0,40}\?)/'
+            goto: n-var-relacao-completo
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bindependente\w*|\b(?:outra|segunda|nova|propria|diferente|separada|distinta|isolada) causa\b|\bcausa (?:propria|diferente|separada|independente|distinta|a parte|nova|segunda|isolada)\b|\b(?:outro|segundo|novo|proprio|diferente|separado|distinto|isolado) problema\b|\bproblema (?:proprio|diferente|separado|distinto|a parte|novo|em paralelo|isolado)\b|\bdois problemas\b|\bduas causas\b|\bem paralelo\b|\bcoisas diferentes\b|\bproblemas distintos\b|\bnao (?:e|eh|foi|seria) (?:so |apenas |somente |mera |uma )*consequencia\b|\bmesmo (?:deploy|pr)\b|\bnem uma nem outra\b)(?![^.!;]{0,40}\?)/'
+            goto: n-var-relacao-parcial
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpior\w*|\bagrav\w*|\bamplific\w*|\bdomino\b|\bbola de neve\b|\bciclo vicioso\b|\brealiment\w*|\bretroaliment\w*|\bcascata\b|\bmais (?:pressao|queries|consultas|carga|leitura|leituras|trabalho|requisicoes|acessos|trafego)\b|\bcache miss\w*|\bmiss\b|\bmisses\b|\bsobrecarreg\w*|\bpressiona\w*|\bpressao (?:no|pro|sobre o) banco\b|\bjoga(?:m)? mais carga\b|\bstampede\b|\bthundering herd\b)(?![^.!;]{0,40}\?)/'
+            goto: n-var-relacao-parcial
+          - goto: n-var-relacao-raso
+
+  - id: n-var-relacao-completo
+    clock: "21h53"
+    messages:
+      - { from: rafael, text: "Exato: são duas causas independentes que nasceram no mesmo PR #2231 — desligar a flag não mudou a chave do cache. Só que os dois se alimentam: cada miss de cardápio vira query no Postgres e mantém a latência alta." }
+    revisit_messages:
+      - { from: rafael, text: "Fechado sobre a relação entre cache e banco. Vamos fechar a correção e os alertas." }
+    actions:
+      - id: a-var2-ok-next
+        kind: choice
+        label: "Definir correção e alertas"
+        say: "Vamos fechar a correção e os alertas então."
+        goto: n-call-correcao
+
+  - id: n-var-relacao-parcial
+    clock: "21h53"
+    messages:
+      - { from: rafael, text: "Boa leitura — separar o que veio do pool do que veio do cache evita mexer no lugar errado enquanto o banco ainda sente os cache misses." }
+    revisit_messages:
+      - { from: rafael, text: "Certo. Vamos fechar a correção e os alertas." }
+    actions:
+      - id: a-var2-parc-next
+        kind: choice
+        label: "Definir correção e alertas"
+        say: "Vamos fechar a correção e os alertas então."
+        goto: n-call-correcao
+
+  - id: n-var-relacao-raso
+    clock: "21h53"
+    messages:
+      - { from: rafael, text: "Não fechou muito claro como os dois lados se relacionam, mas vamos direto para o que precisa ser feito antes das 22h." }
+    revisit_messages:
+      - { from: rafael, text: "Vamos direto para a correção antes das 22h." }
+    actions:
+      - id: a-var2-raso-next
+        kind: choice
+        label: "Definir correção e alertas"
+        say: "Vamos fechar a correção e os alertas então."
+        goto: n-call-correcao
+
+  - id: n-call-correcao
+    clock: "21h53"
+    messages:
+      - { from: bruno, text: "O relógio tá correndo pras 22h — a gente precisa saber se dá pra segurar o pico da campanha." }
+      - { from: rafael, text: "Última pergunta: **como você corrige isso de vez** no cache e o que falta configurar para não sermos pegos de surpresa de novo?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, valeu por ajustar a abordagem. Voltando à última pergunta: **como você corrige isso de vez** no cache e quais alertas configuramos?" }
+    actions:
+      - id: a-call-correcao
+        kind: reply
+        to: rafael
+        label: "Propor a correção"
+        prompt: "Como você corrige o cache e evita surpresa de novo?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
+            goto: n-alt-aumentar-redis
+          - visited: [n-alt-aumentar-redis]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b|\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b|\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b|\b(?:por|pra|para) (?:cidade|segmento|regiao)\b|\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b|\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b|\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b|\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)/']
+            goto: n-fim-recuperado
+          - visited: [n-alt-redis-causa-raiz]
+            match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b|\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b|\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b|\b(?:por|pra|para) (?:cidade|segmento|regiao)\b|\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b|\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b|\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b|\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)/']
+            goto: n-fim-recuperado
+          - match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b|\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b|\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b|\b(?:por|pra|para) (?:cidade|segmento|regiao)\b|\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b|\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b|\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b|\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)/']
+            goto: n-fim-bom
+          - goto: n-fim-vago
+
+  - id: n-fim-bom
+    clock: "21h58"
+    ending: good
+    messages:
+      - { from: rafael, text: "Fechado. Subindo a chave de volta para cidade e tirando as recomendações do caminho crítico, o Redis volta a respirar antes das 22h. Já pedi pro time colocar os alertas de memória e evictions também." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você conduziu o diagnóstico completo do Redis, separou as causas e atacou a cardinalidade da chave.** Voltar `home:{cidade}` devolve o espaço do Memorystore para `cardapio:*` e `sessao:*`, reduzindo a pressão no Postgres antes do pico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`. Dobrar o Redis não resolve: com 2,4 milhões de usuários ativos x 40 KB, a conta nunca fecha.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Quem separou "causa independente" de "consequência" evitou perder tempo mexendo em pool achando que o Redis ia melhorar.
+        ❌ Aumentar o Redis ou aumentar o TTL só adia, ou piora (TTL maior significa mais chaves vivas).
+      next_narrative: |
+        Você sobe a correção do cache (chave de volta para cidade) e o hit rate sobe para ~90% em poucos minutos. As quedas de login param. 🟢
+
+        Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. A noite parece sob controle. Os workers são retomados com cuidado.
+
+        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
+
+  - id: n-fim-recuperado
+    clock: "21h58"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Fechado: chave de volta pra cidade, recomendações fora do caminho crítico e alertas de memória e eviction no ar — valeu por ter ajustado a leitura no meio do caminho. O Redis volta a respirar antes das 22h." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você tropeçou no início da leitura, mas corrigiu o rumo e atacou a cardinalidade da chave.** Voltar `home:{cidade}` devolve o espaço do Memorystore para `cardapio:*` e `sessao:*`, reduzindo a pressão no Postgres antes do pico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Separar "causa independente" de "consequência" e atacar a cardinalidade resolve o gargalo real.
+        ❌ Aumentar o Redis só adia o esgotamento (~2,4 milhões de usuários x 40 KB), e culpar o Redis por tudo ignora o N+1 e o estouro do pool da R1.
+      next_narrative: |
+        Apesar do desvio inicial, o time ajusta a estratégia e sobe a correção do cache (chave de volta para cidade) antes do pico das 22h; o hit rate sobe para ~90% e as quedas de login param. 🟢
+
+        Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. A noite parece sob controle. Os workers são retomados com cuidado.
+
+        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
+
+  - id: n-fim-vago
+    clock: "21h58"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Essa proposta ficou vaga demais para segurar o pico das 22h. Vou puxar o time pra voltar a chave da home para cidade agora e encerramos essa etapa." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Você fechou a call sem uma correção concreta para a chave de alta cardinalidade.** Em vez de manter `home:{usuario.id}`, a saída imediata é devolver o cache da home para cidade ou segmento e tratar recomendações fora do caminho crítico.
+
+        **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
+
+        **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
+
+        **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
+
+        **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`.
+
+        **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
+
+        ✅ Voltar para baixa cardinalidade devolve o espaço do cardápio rapidamente.
+        ❌ Sem atacar a chave da home, o hit rate continua caindo e pressionando o Postgres.
+      next_narrative: |
+        Como o plano ficou aberto na call, o Rafael puxa o time para voltar a chave da home para cidade antes do pico das 22h; o hit rate sobe para ~90% e as quedas de login param. 🟢
+
+        Os 5xx caem para **~0,5%** após o hotfix de idempotência às 22h40. Os workers são retomados com cuidado.
+
+        **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
+
 rubric:
   - id: c-cardinal
-    question_id: "*"
+    action_id: "*"
     label: "Identificou a cardinalidade da chave (home:{usuario.id}: milhões de chaves de 40 KB)"
     kind: concept
     points: 3
@@ -149,33 +728,33 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chaves?|cache|keys?) (?:por|de|pra|para|do|da) (?:cada )?(?:usuario|user)s?\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\buma chave por (?:usuario|user)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:home|cache|pagina|tela|versao|payload|resposta)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:(?:de|por|pra|para|do) cada|por) (?:usuario|user|pessoa|cliente)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcada (?:usuario|user)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:separad\w*|proprio|propria|sua (?:propria )?(?:chave|copia|home|versao)|(?:uma|1) (?:chave|copia|home|versao)|40 ?kb))(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:agora|passou|passa|virou|ficou|trocou|mudou)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:usuario|user)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bagora\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\b(?:por|pra|para|de) (?:cada )?(?:usuario|user)s?\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cidade|city)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:->|→|para|pra|virou|por)\s?(?:usuario|user)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:milhoes|milhares|centenas|100 ?mil|98 ?mil) de (?:chaves|usuarios|keys)\b|\bmuitas chaves\b|\bchaves demais\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcada (?:usuario|user|pessoa|cliente)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:separad\w*|proprio|propria|sua (?:propria )?(?:chave|copia|home|versao)|(?:uma|1) (?:chave|copia|home|versao)|40 ?kb|tem (?:uma|1))\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:agora|passou|passa|virou|ficou|trocou|mudou)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bagora\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\b(?:por|pra|para|de) (?:cada )?(?:usuario|user|cliente)s?\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cidade|city)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:->|→|para|pra|virou|por)\s?(?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:milhoes|milhares|centenas|100 ?mil|98 ?mil) de (?:chaves|usuarios|keys)\b|\bmuitas chaves\b|\bchaves demais\b|\bchave individual\b|\bcache individual\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:explod|multiplic|cresc|inflou|inchou|explosao)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chaves|keys|keyspace)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhigh cardinality\b|\balta cardinalidade\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bguard\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:home|cache|pagina|tela)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\bcada (?:usuario|user)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:guard|salv)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:home|cache|pagina|tela)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:cada|por) (?:usuario|user|cliente)\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Excelente: trocar `home:{cidade}` (27 chaves) por `home:{usuario.id}` (~100 mil chaves de ~40 KB vivas ao mesmo tempo) multiplicou a cardinalidade por milhares e encheu os 5 GB."
     feedback_miss: "Faltou a causa raiz do cache: a chave passou de `home:{cidade}` (27 chaves) para `home:{usuario.id}`, com payload de ~40 KB. A cardinalidade explodiu e `home:*` ocupa 78% da memória."
   - id: c-evict
-    question_id: "*"
+    action_id: "*"
     label: "Memória cheia + allkeys-lru despeja o cache do cardápio (evictions)"
     kind: concept
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bevict\w*|\bevicao\b|\bevicoes\b|\bdespej\w*|\bexpuls\w*|\ballkeys[- ]?lru\b|\blru\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:jog|descart|apag|remov|derrub|limp|perd|expurg|tir|elimin|delet)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chaves?|cache|cardapio|dados|itens|entradas|sessoes|keys?)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chaves?|cache|cardapio|keys?)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:sendo|foram|sao|estao sendo|estao) (?:apagad|removid|descartad|despejad|expulsad|jogad|perdid)\w*)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:joga|jogando|jogou|jogar) fora\b)(?![^.!;]{0,40}\?)/'
-        - '/\bsem espaco\b[^.;!?:,]{0,40}?\b(?:evict|expuls|despej|descart|apag|jog)\w*/'
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmemoria\b|\bcheio\b|\bcheia\b|\blotad\w*|\bencheu\b|\benchendo\b|\b100 ?%|\bmaxmemory\b|\bsem espaco\b|\b5 ?gb\b|\b98 ?%|\bestourou\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:jog|descart|apag|remov|derrub|limp|perd|expurg|tir|elimin|delet|sobrescrev|varr)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chaves?|cache|cardapio|dados|itens|entradas|sessoes|keys?)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chaves?|cache|cardapio|keys?)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:sendo|foram|sao|estao sendo|estao) (?:apagad|removid|descartad|despejad|expulsad|jogad|perdid|sobrescrit)\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:joga|jogando|jogou|jogar) fora\b|\bsumindo do cache\b|\bsaindo do cache\b)(?![^.!;]{0,40}\?)/'
+        - '/\bsem espaco\b[^.;!?:,]{0,40}?\b(?:evict|expuls|despej|descart|apag|jog|tir)\w*/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmemoria\b|\bcheio\b|\bcheia\b|\blotad\w*|\bencheu\b|\benchendo\b|\b100 ?%|\bmaxmemory\b|\bsem espaco\b|\b5 ?gb\b|\b98 ?%|\bestourou\b|\bno teto\b|\bacabou a memoria\b|\bsem memoria\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bevict\w*|\bdespej\w*|\ballkeys\b|\blru\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Isso: com `maxmemory` atingido, o `allkeys-lru` passa a apagar chaves de qualquer prefixo, inclusive `cardapio:*` (de 1,1 GB para 0,4 GB), e o hit rate despenca."
     feedback_miss: "Faltou o mecanismo: memória em 100% + política `allkeys-lru` = o Redis despeja chaves valiosas (`cardapio:*`, `sessao:*`). Veja `evicted_keys` em 18.400/s."
   - id: c-relation
-    question_id: "*"
+    action_id: "*"
     label: "Relação: causa independente do pool, mas que piora a pressão no banco (efeito dominó)"
     kind: concept
     points: 2
@@ -183,10 +762,10 @@ rubric:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bindependente\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:outra|segunda|nova|propria|diferente|separada|distinta|isolada) causa\b|\bcausa (?:propria|diferente|separada|independente|distinta|a parte|nova|segunda|isolada)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:outro|segundo|novo|proprio|diferente|separado|distinto|isolado) problema\b|\bproblema (?:proprio|diferente|separado|distinto|a parte|novo|em paralelo|isolado)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdois problemas\b|\bem paralelo\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdois problemas\b|\bduas causas\b|\bem paralelo\b|\bcoisas diferentes\b|\bproblemas distintos\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:e|eh|foi|seria) (?:so |apenas |somente |mera |uma )*consequencia\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:veio|vem|nasceu|decorre|depende)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:pool|banco|conexoes?)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmesmo deploy\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:veio|vem|nasceu|decorre|depende|e culpa)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:pool|banco|conexoes?)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmesmo (?:deploy|pr)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnem uma nem outra\b|\bnenhuma das duas\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcausa raiz propria\b|\bnao e (?:so )?efeito\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:ambos|os dois|as duas)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}\b(?:causas|problemas)\b)(?![^.!;]{0,40}\?)/'
@@ -194,166 +773,180 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmais (?:pressao|queries|consultas|carga|leitura|leituras|trabalho|requisicoes|acessos|trafego)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:sofre|sofrer|sofrendo|sofrem)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\bmais\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcache miss\w*|\bmiss\b|\bmisses\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:vai|vao|bate|batem|cai|caem|vira|virou|vem) (?:todo |tudo )?(?:pro|para o|no|pra) banco\b|\bvira(?:m)? quer(?:y|ies)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsobrecarreg\w*|\bpressiona\w*|\bpressao (?:no|pro|sobre o) banco\b|\bcontribui\w*|\baumenta\w* (?:a )?carga\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:vai|vao|bate|batem|cai|caem|vira|virou|vem) (?:todo |tudo )?(?:pro|para o|no|pra) banco\b|\bvira(?:m)? quer(?:y|ies)\b|\bjoga(?:m)? mais carga\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsobrecarreg\w*|\bpressiona\w*|\bpressao (?:no|pro|sobre o) banco\b|\bcontribui\w*|\baumenta\w* (?:a )?carga\b|\bgera(?:m)? mais (?:query|queries|consulta|consultas)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bstampede\b|\bthundering herd\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa leitura: é uma **causa independente** (veio da chave por usuário, não do pool), mas **piora** o problema do banco: mais cache miss, mais queries, mais conexões ocupadas."
     feedback_miss: "Faltou a relação entre os dois problemas: o Redis não é consequência do pool. É uma causa independente (cardinalidade da chave) que agrava o banco: cada miss vira query."
   - id: c-fix
-    question_id: q3
+    action_id: a-call-correcao
     label: "Correção: voltar chave por cidade/segmento, TTL, recomendações por lote/fora do caminho crítico"
     kind: concept
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:chave|chaves|key|keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:cidade|city|segmento|segment|regiao|bairro|perfil|grupo)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cidade|city|segmento|segment|regiao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:chave|chaves|key|keys)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cache|home|guardar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cache|home|guardar|salvar|cachear|voltar|volta\w*|retornar|trocar|passar|mudar)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:por |pra |para |de )(?:cidade|city|segmento|segment|regiao|bairro)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:por|pra|para) (?:cidade|segmento|regiao)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bem lotes?\b|\bem batch(?:es)?\b|\bbatch\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bprecalcul\w*|\bjob noturno\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bfora do caminho critico\b|\bassincron\w*|\basync\b|\bem background\b|\bem segundo plano\b|\bfora da requisicao\b|\boutro endpoint\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cache|camada|chave|chaves) (?:a parte|separad\w*|distint\w*|propri\w*)\b|\bcache em duas camadas\b|\bcamada separada\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bttl\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:proprio|menor|curto|separad\w*|diferente|menores)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz\w*|diminu\w*|enxug\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\b(?:payload|tamanho|dados)\b|\bcompress\w*)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bbaixa cardinalidade\b|\bpoucas chaves\b|\bcompartilhad\w*|home:\{?cidade)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Correção certa: voltar a chave para cidade/segmento (poucas chaves, todo mundo compartilha) e tirar a personalização do cache da home (lote, TTL, recomendações fora do caminho crítico)."
     feedback_miss: "Faltou a correção: devolver a home a um cache de baixa cardinalidade (por cidade/segmento) e tratar as recomendações separadamente (pré-calculadas em lote, TTL próprio ou fora do caminho crítico)."
   - id: c-alertas
-    question_id: "*"
+    action_id: "*"
     label: "Alertas de memória e de evicted_keys no Redis"
     kind: concept
     points: 1
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\balert\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?\b(?:evict\w*|memoria|memory|used_memory|hit rate|hit ratio|redis|cache|memorystore|evicted_keys)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:evict\w*|memoria|hit rate|hit ratio|evicted_keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?\balert\w*)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\balert\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?\b(?:evict\w*|despej\w*|expuls\w*|memoria|memory|used_memory|hit rate|hit ratio|redis|cache|memorystore|evicted_keys)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:evict\w*|despej\w*|memoria|hit rate|hit ratio|evicted_keys)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?\balert\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\balarme\w*|\bplat-77\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmonitor\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:evict\w*|memoria|hit rate)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmonitor\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:evict\w*|despej\w*|memoria|hit rate)\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa: ninguém foi avisado do Redis em 100% porque o Memorystore só tinha alerta de disponibilidade e CPU. Alertar em memória > 80% e `evicted_keys` > 0 teria antecipado isso em horas."
     feedback_miss: "Faltou a ação de observabilidade: não havia alerta de memória nem de `evicted_keys` no Memorystore (só 'instância indisponível' e 'CPU > 90%')."
   - id: p-aumentar-redis
-    question_id: "*"
-    label: "Só aumentar o Redis"
     kind: penalty
+    label: "Só aumentar o Redis"
     points: -1
-    match:
-      - - '/^(?!.*(?:cidade|segmento|cardinal|lote|payload|caminho critico|precomput|pre-comput|compress|regiao)).*?(?<!nao )(?<!nao adianta )(?<!nao vale )(?<!nao basta )(?<!nao precisa )(?<!nao precisa de )(?<!nao vamos )(?<!nunca )(?<!evitar )(?<!sem )(?:aument|sub[ie]r|dobr|elev|escal|upgrade|ampli)\w*.{0,30}(?:redis|memorystore|memoria|instancia|maxmemory)(?![^.;!?]{0,40}\bnao (?:resolve|adianta|basta|vale|e a solucao))/'
+    requires_nodes_visited: [n-alt-aumentar-redis]
     feedback_hit: "Dobrar o Redis só adia o problema: com ~2,4 milhões de usuários ativos x 40 KB, nenhuma instância razoável comporta `home:{usuario.id}`."
     feedback_miss: "Você não ficou preso à solução fácil de só aumentar o Redis."
-outcome:
-  explanation: |
-    ## 🧩 O que realmente estava acontecendo
-
-    **O hit rate caiu por causa da chave nova.** O PR trocou `home:{cidade}` (27 chaves no total) por `home:{usuario.id}`: uma chave por usuário, ~40 KB cada. Na sexta à noite ~100 mil usuários abrem a home por minuto, e o TTL de 60 s mantém ~98 mil dessas chaves vivas ao mesmo tempo: **3,9 GB** de uma instância de 5 GB. É um problema de **cardinalidade**: poucos valores viraram milhões.
-
-    **Memória cheia + `allkeys-lru` = despejo do que importa.** Quando o Redis bate no `maxmemory`, a política `allkeys-lru` apaga chaves de **qualquer prefixo**. Ele passou a despejar `cardapio:*` (de 1,1 GB para 0,4 GB) e até `sessao:*`. `evicted_keys` em 18.400/s e hit rate em 61%.
-
-    **Causa ou consequência?** **Causa independente.** O pool de conexões e a chave por usuário saíram do mesmo PR, mas são mecanismos diferentes: desligar a flag não mexe na chave de cache. Porém os dois **se alimentam**: cada cache miss do cardápio vira query no banco, e é isso que mantém o banco acima do normal mesmo depois de estancado o pool. Efeito dominó.
-
-    **Correção:** voltar a chave da home para **cidade ou segmento** (poucas chaves, compartilhadas), e tratar a personalização à parte: recomendações pré-calculadas em lote, com TTL próprio, ou carregadas fora do caminho crítico da `/home`. Dobrar o Redis não resolve: com 2,4 milhões de usuários ativos x 40 KB, a conta nunca fecha.
-
-    **Observabilidade:** o Memorystore só tinha alerta de disponibilidade e CPU. Faltaram alertas de memória (> 80%) e de `evicted_keys` > 0.
-
-    ✅ Quem separou "causa independente" de "consequência" evitou perder tempo mexendo em pool achando que o Redis ia melhorar.
-    ❌ Aumentar o Redis ou aumentar o TTL só adia, ou piora (TTL maior significa mais chaves vivas).
-  next_narrative: |
-    Você sobe a correção do cache (chave de volta para cidade) e o hit rate sobe para ~90% em poucos minutos. As quedas de login param. 🟢
-
-    Os 5xx caem para **~0,5%**. A noite parece sob controle. Os workers são retomados com cuidado.
-
-    **23h10.** O Rafael pede o fechamento operacional: *"O que falta para eu dormir tranquilo?"* O backlog do Pub/Sub acumulou **~40 mil mensagens** durante a noite e o Suporte confirmou **63 pedidos com cobrança duplicada**. Hora de recuperar o que ficou para trás.
-golden_answers:
+golden_paths:
   - label: good
-    answers:
-      q1: "O PR trocou a chave do cache da home de home:{cidade} pra home:{usuario.id}. Cardinalidade explodiu: eram 27 chaves e agora sao ~100 mil chaves de 40KB, home:* ocupa 78% da memoria. Com a memoria em 100% e a politica allkeys-lru o redis comecou a despejar (evicted_keys 18 mil/s) as chaves do cardapio, e o hit rate caiu pra 61%."
-      q2: "E uma causa independente do pool de conexoes (veio da chave por usuario), mas piora o banco: cada miss do cardapio vira query, efeito domino."
-      q3: "Voltar a chave pra cidade ou segmento, e as recomendacoes pre-calculadas em lote ou fora do caminho critico com TTL proprio. Criar alerta de memoria e de evicted_keys no memorystore."
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+        text: "Não é só efeito do banco: o PR trocou a chave da home por usuário, encheu a memória e o Redis tá despejando o cardápio."
+      - action: a-call-queda
+        text: "O PR #2231 mudou a chave de home:{cidade} para home:{usuario.id}: a cardinalidade explodiu pra ~100 mil chaves de 40 KB, home:* tomou 78% da memória e com 100% + allkeys-lru o Redis despeja (evicted_keys) o cardápio."
+      - action: a-var1-ok-next
+      - action: a-call-relacao
+        text: "É uma causa independente que veio no mesmo deploy, mas piora a pressão no banco porque cada cache miss do cardápio vira query no Postgres (efeito dominó)."
+      - action: a-var2-ok-next
+      - action: a-call-correcao
+        text: "Voltar a chave da home por cidade ou segmento, deixar recomendações pré-calculadas em lote ou fora do caminho crítico com TTL próprio, e criar alertas de memória e evicted_keys no Memorystore."
+    expected_ending: good
     expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
     expected_misses: [p-aumentar-redis]
-    opened_artifacts: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+  - label: good
+    # pedido de tempo em texto livre antes de responder
+    turns:
+      - action: a-status
+        text: "Me dá 2 minutos que tô olhando os painéis do Redis"
+      - action: a-inv-status
+        open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+        text: "A chave da home passou pra cada usuário, a memória bateu 100% e tá tendo eviction."
+      - action: a-call-queda
+        text: "Antes a home era salva por cidade, agora é uma chave por usuário de 40 KB; lotou os 5 GB e o allkeys-lru tá jogando fora o cardápio."
+      - action: a-var1-ok-next
+      - action: a-call-relacao
+        text: "É outro problema que veio no mesmo PR, não é só consequência do pool, e joga mais carga no banco a cada cache miss."
+      - action: a-var2-ok-next
+      - action: a-call-correcao
+        text: "Voltar a chave pra cidade, recomendações em batch fora do caminho crítico com TTL curto, e alarme de memória e despejo de chaves."
+    expected_ending: good
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
+    expected_misses: [p-aumentar-redis]
   - label: medium
-    answers:
-      q1: "O redis encheu de memoria e ta apagando chaves do cache (eviction), por isso caiu o hit rate."
-      q2: "Acho que e consequencia do problema do banco, tudo ficou lento junto."
-      q3: "Subir o redis pra 10GB pra ter mais memoria."
-    expected_hits: [c-evict, p-aumentar-redis]
-    expected_misses: [c-cardinal, c-relation, c-fix, c-alertas]
-    opened_artifacts: [dashboard-redis-memoria, log-redis]
-  - label: bad
-    answers:
-      q1: "Foi o aviso de conexao do redis que aparece nos logs, o pool do cliente ta em 90%."
-      q2: "Consequencia do banco lento."
-      q3: "Reiniciar o redis."
+    # call rasa / solução vaga
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria, log-redis]
+        text: "A memória do Redis bateu 100% e tá tendo eviction no cardápio."
+      - action: a-call-queda
+        text: "O Redis encheu a memória e começou a apagar chaves do cache, por isso o hit rate caiu."
+      - action: a-var1-parc-next
+      - action: a-call-relacao
+        text: "Acho que é consequência do banco lento que deixou tudo devagar."
+      - action: a-var2-raso-next
+      - action: a-call-correcao
+        text: "Vamos continuar monitorando os logs e reiniciar a instância se piorar."
+    expected_ending: medium
+    expected_hits: [c-evict]
+    expected_misses: [c-cardinal, c-relation, c-fix, c-alertas, p-aumentar-redis]
+  - label: medium
+    # ramo: afirma que Redis é causa raiz de tudo (contradiz R1)
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria]
+        text: "O Redis é a causa raiz de tudo que aconteceu hoje, foi ele que derrubou o pool e gerou os 5xx."
+      - action: a-causa-raiz-reply
+        text: "Sim, o Redis causou todo o incidente desde as 18h40."
+    expected_ending: medium
     expected_hits: []
     expected_misses: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
-    opened_artifacts: [log-redis-pool-warning]
-  - label: good
-    # curta
-    answers:
-      q1: "A chave do cache agora é por usuário (40 KB cada). A memória encheu e o Redis está apagando o cardápio."
-      q2: "Causa própria, veio do mesmo deploy, e piora o banco."
-      q3: "Chave por cidade de novo, TTL próprio pras recomendações. Alerta de memória e de evicted_keys."
-    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
-    expected_misses: [p-aumentar-redis]
-    opened_artifacts: [dashboard-redis-memoria, code-cache]
-  - label: good
-    # explicada
-    answers:
-      q1: "O PR passou a guardar a home de cada usuário separada, 40 KB cada. O Redis encheu e começou a jogar fora o cardápio."
-      q2: "Nem uma nem outra: é um problema à parte que veio no mesmo deploy, e faz o banco sofrer mais."
-      q3: "Voltar a guardar a home por cidade e criar alerta de evictions."
-    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
-    expected_misses: [p-aumentar-redis]
-    opened_artifacts: [dashboard-redis-memoria, code-cache, pr-diff-cache]
-  - label: good
-    # tecnica com jargao em ingles
-    answers:
-      q1: "High cardinality key: home:{user_id} x payload de 40KB x ~100k usuários ativos explodiu o keyspace. Com o maxmemory atingido e a policy allkeys-lru, o Redis faz eviction de chaves quentes como cardapio:*, e o hit ratio cai de 93% pra 61%."
-      q2: "É uma root cause independente, não é downstream do pool. Mas gera cache stampede no Postgres: cada miss vira query, então amplifica o problema do banco (efeito cascata)."
-      q3: "Key por city/segment (baixa cardinalidade), recomendações pre-computadas em batch ou async com TTL próprio, e alertas em used_memory > 80% e evicted_keys > 0."
-    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
-    expected_misses: [p-aumentar-redis]
-    opened_artifacts: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
   - label: medium
-    # viu o despejo, errou o diagnostico
-    answers:
-      q1: "O Redis encheu de memória e começou a apagar chaves do cache, por isso o hit rate caiu."
-      q2: "É uma causa separada do problema do banco, mas acaba piorando porque o cache deixa de segurar as consultas."
-      q3: "Voltar a chave do cache da home pra cidade e deixar as recomendações num cache à parte."
-    expected_hits: [c-evict, c-relation, c-fix]
-    expected_misses: [c-cardinal, c-alertas, p-aumentar-redis]
-    opened_artifacts: [dashboard-redis-memoria, log-redis]
+    # ramo: propõe aumentar o Redis, depois corrige
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria, code-cache]
+        text: "Sobe o Memorystore pra 10 GB pra ter mais memória."
+      - action: a-aumentar-reply
+        text: "Verdade, aumentar não resolve porque a chave é por usuário. Vou detalhar a investigação."
+      - action: a-call-queda
+        text: "A chave virou home:{usuario.id} com alta cardinalidade (40 KB cada), encheu os 5 GB e o allkeys-lru começou a despejar o cardápio."
+      - action: a-var1-ok-next
+      - action: a-call-relacao
+        text: "É uma causa independente do pool (mesmo deploy), mas piora a pressão no banco com cache miss."
+      - action: a-var2-ok-next
+      - action: a-call-correcao
+        text: "Voltar a chave por cidade, recomendações em lote com TTL próprio e alertas de memória e evicted_keys."
+    expected_ending: medium
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
+    expected_misses: []
+  - label: medium
+    # tropeça em aumentar Redis na última pergunta da call, volta para a call e fecha bem
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+        text: "Não é só efeito do banco: o PR trocou a chave da home por usuário, encheu a memória e o Redis tá despejando o cardápio."
+      - action: a-call-queda
+        text: "A chave home:{usuario.id} explodiu a cardinalidade (78% da memória) e o allkeys-lru faz eviction de cardapio:*."
+      - action: a-var1-ok-next
+      - action: a-call-relacao
+        text: "É causa independente do pool, mas piora o banco via cache miss."
+      - action: a-var2-ok-next
+      - action: a-call-correcao
+        text: "Vamos aumentar a memória do Memorystore para 10 GB agora."
+      - action: a-aumentar-reply
+        text: "Verdade, aumentar não resolve; recuo do resize e vou corrigir a chave."
+      - action: a-call-correcao
+        text: "Voltar a chave da home para cidade ou segmento, recomendações em lote fora do caminho crítico com TTL próprio e alertas de memória e evicted_keys."
+    expected_ending: medium
+    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
+    expected_misses: []
   - label: bad
-    # repete a pergunta
-    answers:
-      q1: "O hit rate do Redis caiu porque o hit rate caiu."
-      q2: "É causa ou consequência do problema no banco."
-      q3: "Eu corrijo o problema."
-    expected_hits: []
-    expected_misses: [c-cardinal, c-evict, c-relation, c-fix, c-alertas, p-aumentar-redis]
-    opened_artifacts: [log-redis]
-  - label: bad
-    # nega o conceito certo
-    answers:
-      q1: "Não é problema de chave por usuário, e o Redis não está despejando nada: a memória está normal."
-      q2: "É só consequência do banco, não tem causa própria."
-      q3: "Não precisa mexer na chave nem criar alerta. Só aumentar o Redis pra 10 GB."
+    # ramo: insiste em só aumentar o Redis
+    turns:
+      - action: a-status
+        open: [dashboard-redis-memoria]
+        text: "Vamos aumentar o Redis para 10 GB."
+      - action: a-aumentar-reply
+        text: "Insisto, sobe a memória do Redis pra 20 GB que resolve."
+    expected_ending: bad
     expected_hits: [p-aumentar-redis]
     expected_misses: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
-    opened_artifacts: [log-redis]
   - label: good
-    # revisão: escrita antes de ver os padrões
-    answers:
-      q1: "O PR passou a guardar a home por usuário em vez de por cidade. São milhões de entradas de 40 KB cada. A memória encheu e o Redis começou a jogar fora as chaves menos usadas, inclusive o cardápio."
-      q2: "Não é consequência: é outro problema, do mesmo deploy. Mas piora o banco, porque o que não está no cache vira consulta."
-      q3: "Volto a guardar por cidade, com expiração de 5 minutos, e as recomendações são calculadas fora da requisição. Crio um alerta de memória do Redis e de despejo de chaves."
+    # cobra evidência antes de abrir artefato
+    turns:
+      - action: a-status
+        text: "A chave por usuário encheu a memória e tá despejando o cardápio."
+      - action: a-ev-voltar
+        open: [dashboard-redis-memoria, code-cache, pr-diff-cache, log-redis]
+      - action: a-status
+        text: "Confirmado no painel: chave home:{usuario.id} encheu os 5 GB e tá despejando o cardápio."
+      - action: a-call-queda
+        text: "Alta cardinalidade de home:{usuario.id} (78% da memória) encheu os 5 GB e o allkeys-lru faz eviction de cardapio:*."
+      - action: a-var1-ok-next
+      - action: a-call-relacao
+        text: "É uma causa independente do pool (mesmo deploy), mas piora o banco via cache miss."
+      - action: a-var2-ok-next
+      - action: a-call-correcao
+        text: "Voltar chave para cidade ou segmento, recomendações em lote fora do caminho crítico com TTL próprio, e alertas de memória e evicted_keys."
+    expected_ending: good
     expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
     expected_misses: [p-aumentar-redis]
-    opened_artifacts: []
-  - label: good
-    # revisão: escrita antes de ver os padrões
-    answers:
-      q1: "Antes a home era salva uma vez por cidade, agora é uma pra cada cliente. Encheu a memória e ele foi apagando o cardápio pra abrir espaço"
-      q2: "É um problema à parte, que veio no mesmo PR, e que joga mais carga no banco"
-      q3: "Voltar a chave por cidade e colocar expiração. Buscar as recomendações em outro endpoint. Monitorar memória e evictions com alarme"
-    expected_hits: [c-cardinal, c-evict, c-relation, c-fix, c-alertas]
-    expected_misses: [p-aumentar-redis]
-    opened_artifacts: []

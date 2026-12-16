@@ -168,7 +168,6 @@ class Action(StrictModel):
     reveal: list[str] = Field(default_factory=list)
     goto: str | None = None
     say: str | None = None
-    timer_seconds: int | None = None
     to: str | None = None
     prompt: str | None = None
     max_chars: int = 800
@@ -185,6 +184,7 @@ class Node(StrictModel):
     messages: list[NodeMessage] = Field(default_factory=list)
     revisit_messages: list[NodeMessage] = Field(default_factory=list)
     reveal: list[str] = Field(default_factory=list)
+    timer_seconds: int | None = None
     timer_nudge: str | None = None
     actions: list[Action] = Field(default_factory=list)
     ending: Ending | None = None

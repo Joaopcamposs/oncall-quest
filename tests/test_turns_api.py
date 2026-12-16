@@ -42,14 +42,15 @@ def test_turn_initial_state(client: TestClient):
     body = r.json()
     assert body["node_id"] == "n-start"
     assert body["clock"] == "21h07"
+    assert body["timer"] is None
     assert body["result"] is None
     assert [a["id"] for a in body["artifacts"]] == ["g-dash"]
     assert [a["id"] for a in body["actions"]] == ["a-sentry", "a-logs", "a-wait", "a-status"]
     assert [entry["kind"] for entry in body["transcript"]] == ["message", "message"]
     assert body["transcript"][0]["from"] == "pagerduty"
     wait_action = next(a for a in body["actions"] if a["id"] == "a-wait")
-    assert wait_action["timer_seconds"] == 120
-    assert wait_action["timer_nudge"] == "Passaram 2 minutos, alguma novidade?"
+    assert "timer_seconds" not in wait_action
+    assert "timer_nudge" not in wait_action
 
 
 def test_turn_state_never_leaks(client: TestClient):
@@ -249,3 +250,47 @@ def test_turn_log_with_unknown_node_returns_404(settings):
         )
         assert post_resp.status_code == 404
         assert post_resp.json() == {"error": "Sessão não encontrada."}
+
+
+def test_turn_timer_from_text(client: TestClient):
+    sid = start_graph(client)
+    resp = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "Segura 5min que estou checando"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["node_id"] == "n-wait"
+    assert body["timer"] == {
+        "seconds": 300,
+        "nudge": "Passaram 2 minutos, alguma novidade?",
+    }
+
+
+def test_turn_timer_default_when_no_duration(client: TestClient):
+    sid = start_graph(client)
+    resp = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "Me dá um momento"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["node_id"] == "n-wait"
+    assert body["timer"] == {
+        "seconds": 120,
+        "nudge": "Passaram 2 minutos, alguma novidade?",
+    }
+
+
+def test_get_turn_never_returns_timer(client: TestClient):
+    sid = start_graph(client)
+    post_resp = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "Segura 30 segundos"},
+    )
+    assert post_resp.status_code == 200
+    assert post_resp.json()["timer"] is not None
+
+    get_resp = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    assert get_resp.status_code == 200
+    assert get_resp.json()["timer"] is None
