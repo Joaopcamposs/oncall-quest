@@ -1,9 +1,64 @@
 """Regras puras de navegação e validação de rodadas em grafo (sem banco e sem HTTP)."""
 
+import re
 from collections import deque
 
 from oncall.domain.scenario import Action, ActionKind, Node, Round, Route
 from oncall.services.scorer import TextMatcher
+
+MIN_TIMER_SECONDS = 30
+MAX_TIMER_SECONDS = 600
+
+
+class DurationParser:
+    """Extrai duração em segundos a partir de pedidos de tempo em texto livre."""
+
+    _WORDS: dict[str, float] = {
+        "um": 1.0,
+        "uma": 1.0,
+        "dois": 2.0,
+        "duas": 2.0,
+        "tres": 3.0,
+        "quatro": 4.0,
+        "cinco": 5.0,
+        "dez": 10.0,
+        "quinze": 15.0,
+        "vinte": 20.0,
+        "trinta": 30.0,
+        "meio": 0.5,
+        "meia": 0.5,
+    }
+    _UNITS: dict[str, int] = {
+        "s": 1,
+        "seg": 1,
+        "segundo": 1,
+        "segundos": 1,
+        "min": 60,
+        "minuto": 60,
+        "minutos": 60,
+        "minutinho": 60,
+        "minutinhos": 60,
+        "h": 3600,
+        "hora": 3600,
+        "horas": 3600,
+    }
+    _PATTERN = re.compile(
+        r"\b(?:(?P<digits>\d+)\s*|(?P<word>um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia)\s+)"
+        r"(?P<unit>segundos?|seg|s|minutinhos?|minutos?|min|horas?|h)\b"
+    )
+
+    @staticmethod
+    def seconds_in(text: str) -> int | None:
+        """Lê a primeira duração do texto normalizado e limita entre 30 e 600 segundos."""
+        normalized = TextMatcher.normalize(text)
+        match = DurationParser._PATTERN.search(normalized)
+        if match is None:
+            return None
+        digits = match.group("digits")
+        amount = float(digits) if digits is not None else DurationParser._WORDS[match.group("word")]
+        multiplier = DurationParser._UNITS[match.group("unit")]
+        seconds = round(amount * multiplier)
+        return max(MIN_TIMER_SECONDS, min(MAX_TIMER_SECONDS, seconds))
 
 
 class GraphNavigator:
@@ -81,6 +136,15 @@ class GraphValidator:
                 if art not in artifact_ids:
                     errors.append(f"nó '{node.id}' revela artefato inexistente '{art}'")
             all_revealed.update(node.reveal)
+
+            if node.timer_seconds is not None:
+                if not (MIN_TIMER_SECONDS <= node.timer_seconds <= MAX_TIMER_SECONDS):
+                    errors.append(
+                        f"nó '{node.id}' tem timer_seconds={node.timer_seconds} fora do "
+                        f"intervalo {MIN_TIMER_SECONDS}..{MAX_TIMER_SECONDS}"
+                    )
+                if not node.timer_nudge or not node.timer_nudge.strip():
+                    errors.append(f"nó '{node.id}' com timer_seconds precisa de timer_nudge")
 
             if node.ending is not None:
                 if node.actions:

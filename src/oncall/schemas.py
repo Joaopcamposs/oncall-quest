@@ -249,8 +249,13 @@ class PublicAction(BaseModel):
     label: str
     prompt: str | None = None
     max_chars: int | None = None
-    timer_seconds: int | None = None
-    timer_nudge: str | None = None
+
+
+class TurnTimer(BaseModel):
+    """Cronômetro opcional disparado no frontend ao entrar num nó com `timer_seconds`."""
+
+    seconds: int
+    nudge: str
 
 
 class TurnState(BaseModel):
@@ -261,6 +266,7 @@ class TurnState(BaseModel):
     transcript: list[TranscriptEntry]
     artifacts: list[PublicArtifact]
     actions: list[PublicAction]
+    timer: TurnTimer | None = None
     result: RoundResult | None = None
 
 

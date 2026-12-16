@@ -211,3 +211,13 @@ def test_node_with_only_conditional_actions_fails(tmp_path):
     loader = broken(tmp_path, only_conditional, name="graph")
     with pytest.raises(ScenarioError, match="incondicional"):
         loader.load("graph")
+
+
+def test_node_timer_requires_nudge(tmp_path):
+    def drop_nudge(r: dict[str, Any]) -> None:
+        wait_node = next(n for n in r["nodes"] if n["id"] == "n-wait")
+        wait_node.pop("timer_nudge")
+
+    loader = broken(tmp_path, drop_nudge, name="graph")
+    with pytest.raises(ScenarioError, match="timer_nudge"):
+        loader.load("graph")
