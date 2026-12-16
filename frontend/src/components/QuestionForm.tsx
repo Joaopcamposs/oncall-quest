@@ -1,3 +1,4 @@
+// Formulário das perguntas da rodada, com contador de caracteres.
 import { useState } from "react";
 import type { Question } from "../types";
 import { Button } from "./Feedback";
@@ -8,6 +9,7 @@ interface Props {
   onSubmit: (answers: Record<string, string>) => void;
 }
 
+/** Só envia quando todas as perguntas têm resposta. */
 export function QuestionForm({ questions, submitting, onSubmit }: Props) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const allFilled = questions.every((q) => (answers[q.id] ?? "").trim().length > 0);

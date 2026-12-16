@@ -1,3 +1,4 @@
+// Drawer lateral com o glossário do cenário e busca sem acento.
 import { useEffect, useRef, useState } from "react";
 import type { GlossaryEntry } from "../types";
 import { Empty } from "./Feedback";
@@ -8,6 +9,7 @@ interface Props {
   entries: GlossaryEntry[];
 }
 
+/** Diálogo modal: foca a busca ao abrir e fecha com Esc. */
 export function GlossaryDrawer({ open, onClose, entries }: Props) {
   const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);

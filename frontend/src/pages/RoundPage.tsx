@@ -1,8 +1,9 @@
+// Rota /play: carrega a sessão, mostra a sala de guerra da rodada atual e depois o resultado.
 import { useCallback, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../api/client";
-import { clearSession, loadOpened, loadSession, saveOpened } from "../lib/storage";
+import { api, isSessionGone } from "../api/client";
+import { loadOpened, loadSession, saveOpened } from "../lib/storage";
 import type { Round, RoundResult } from "../types";
 import { Markdown } from "../components/Markdown";
 import { InvestigationPanel } from "../components/InvestigationPanel";
@@ -10,9 +11,11 @@ import { QuestionForm } from "../components/QuestionForm";
 import { GlossaryDrawer } from "../components/GlossaryDrawer";
 import { ResultView } from "../components/ResultView";
 import { Button, ErrorBox, Loading } from "../components/Feedback";
+import { SessionLost } from "../components/SessionLost";
 
+/** Sem sessão salva volta ao início. A sessão é lida uma vez: se for limpa por 404, a tela de recomeço continua. */
 export function RoundPage() {
-  const stored = loadSession();
+  const [stored] = useState(loadSession);
   if (!stored) return <Navigate to="/" replace />;
   return <RoundLoader sessionId={stored.sessionId} scenarioId={stored.scenarioId} />;
 }
@@ -26,13 +29,8 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
 
   if (session.isPending) return <Loading label="Carregando plantão…" />;
   if (session.isError) {
-    const gone = session.error instanceof ApiError && session.error.status === 404;
-    return (
-      <div className="mx-auto max-w-lg p-6">
-        <ErrorBox error={gone ? new Error("Sessão não encontrada. Ela pode ter expirado.") : session.error} onRetry={gone ? undefined : () => session.refetch()} />
-        <Button className="mx-4" variant="ghost" onClick={() => { clearSession(); navigate("/"); }}>Voltar ao início</Button>
-      </div>
-    );
+    if (isSessionGone(session.error)) return <SessionLost />;
+    return <ErrorBox error={session.error} onRetry={() => session.refetch()} />;
   }
 
   if (result) {
@@ -97,6 +95,7 @@ function RoundScreen({ sessionId, roundId, glossary, onResult }: ScreenProps) {
   );
 
   if (round.isPending) return <Loading label="Carregando rodada…" />;
+  if (isSessionGone(round.error) || isSessionGone(submit.error)) return <SessionLost />;
   if (round.isError) return <ErrorBox error={round.error} onRetry={() => round.refetch()} />;
   const r: Round = round.data;
 

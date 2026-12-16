@@ -1,3 +1,4 @@
+// Setup do Vitest: jest-dom, servidor MSW e limpeza de estado entre testes.
 import "@testing-library/jest-dom/vitest";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { cleanup } from "@testing-library/react";

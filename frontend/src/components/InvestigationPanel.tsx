@@ -1,3 +1,4 @@
+// Painel de investigação: lista de artefatos com filtro por tipo e visualização do selecionado.
 import { useMemo, useState } from "react";
 import type { Artifact, ArtifactType } from "../types";
 import { ARTIFACT_ICON, ARTIFACT_LABEL } from "../lib/format";
@@ -10,6 +11,7 @@ interface Props {
   onOpen: (artifactId: string) => void;
 }
 
+/** Abrir um artefato chama `onOpen` (que registra no backend uma vez só). */
 export function InvestigationPanel({ artifacts, opened, onOpen }: Props) {
   const [filter, setFilter] = useState<ArtifactType | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);

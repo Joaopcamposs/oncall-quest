@@ -1,9 +1,12 @@
+// Resultado de uma rodada: nota, critérios, explicação e gancho da próxima.
 import type { CriterionResult, Grade, RoundResult } from "../types";
 import { Markdown } from "./Markdown";
 import { Button } from "./Feedback";
 
+/** Cor do token por nota. */
 export const GRADE_COLOR: Record<Grade, string> = { S: "text-accent", A: "text-ok", B: "text-warn", C: "text-danger" };
 
+/** Selo com a letra da nota. */
 export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" | "md" }) {
   return (
     <span
@@ -15,6 +18,7 @@ export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" |
   );
 }
 
+/** Uma linha de critério: acerto, perda ou penalidade, com texto além da cor. */
 function CriterionRow({ c }: { c: CriterionResult }) {
   const penalty = c.kind === "penalty";
   const icon = penalty ? (c.hit ? "❌" : "⬜") : c.hit ? "✅" : "⬜";
@@ -34,6 +38,7 @@ function CriterionRow({ c }: { c: CriterionResult }) {
   );
 }
 
+/** Tela de resultado; `onNext` avança para a próxima rodada ou o resumo. */
 export function ResultView({ result, onNext, nextLabel }: { result: RoundResult; onNext: () => void; nextLabel?: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">

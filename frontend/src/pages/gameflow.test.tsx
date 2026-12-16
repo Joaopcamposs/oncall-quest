@@ -1,8 +1,10 @@
+// Fluxo completo do jogo contra a API simulada, incluindo partida perdida (404 de sessão).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "../mocks/server";
 import { renderApp } from "../test/render";
+import { saveOpened } from "../lib/storage";
 
 describe("fluxo do jogo", () => {
   it("lista cenários e inicia o plantão guardando a sessão", async () => {
@@ -13,7 +15,7 @@ describe("fluxo do jogo", () => {
   });
 
   it("mostra erro quando a lista de cenários falha", async () => {
-    server.use(http.get("/api/scenarios", () => HttpResponse.json({ detail: "boom" }, { status: 500 })));
+    server.use(http.get("/api/scenarios", () => HttpResponse.json({ error: "boom" }, { status: 500 })));
     renderApp("/");
     expect(await screen.findByRole("alert")).toHaveTextContent("boom");
   });
@@ -78,6 +80,54 @@ describe("fluxo do jogo", () => {
     expect(screen.getByText("Rodada 2: Estancar o sangramento")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Jogar de novo" }));
     expect(await screen.findByRole("heading", { name: "Plantão on-call" })).toBeInTheDocument();
+    expect(localStorage.getItem("oncall-quest:session")).toBeNull();
+  });
+
+  it("troca a logo e o tema pelo botão do cabeçalho", async () => {
+    renderApp("/");
+    const logo = await screen.findByRole("img", { name: "OnCall Quest" });
+    const darkSrc = logo.getAttribute("src");
+    await userEvent.click(screen.getByRole("button", { name: "Tema claro" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(screen.getByRole("img", { name: "OnCall Quest" }).getAttribute("src")).not.toBe(darkSrc);
+    document.documentElement.removeAttribute("data-theme");
+  });
+});
+
+describe("partida perdida (404 de sessão)", () => {
+  function seedGhostSession() {
+    localStorage.setItem("oncall-quest:session", JSON.stringify({ sessionId: "fantasma", scenarioId: "natal-2026" }));
+    saveOpened("fantasma", new Set(["stacktrace-sentry"]));
+  }
+
+  it("na rodada: limpa sessão e artefatos abertos e oferece recomeçar", async () => {
+    seedGhostSession();
+    renderApp("/play");
+    expect(await screen.findByRole("heading", { name: "Partida não encontrada" })).toBeInTheDocument();
+    expect(localStorage.getItem("oncall-quest:session")).toBeNull();
+    expect(localStorage.getItem("oncall-quest:opened:fantasma")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Recomeçar" }));
+    expect(await screen.findByRole("heading", { name: "Plantão on-call" })).toBeInTheDocument();
+    expect(screen.queryByText(/Você tem um plantão em andamento/)).not.toBeInTheDocument();
+  });
+
+  it("no resumo: mesma saída, sem laço de erro", async () => {
+    seedGhostSession();
+    renderApp("/summary");
+    expect(await screen.findByRole("heading", { name: "Partida não encontrada" })).toBeInTheDocument();
+    expect(localStorage.getItem("oncall-quest:session")).toBeNull();
+  });
+
+  it("ao enviar respostas: sessão que sumiu no meio da rodada cai na tela de recomeço", async () => {
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Iniciar plantão" }));
+    await screen.findByRole("heading", { name: "Triagem" });
+    server.use(
+      http.post("/api/sessions/:sid/rounds/:rid/answers", () => HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 })),
+    );
+    for (const ta of screen.getAllByRole("textbox")) await userEvent.type(ta, "pool");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar respostas" }));
+    expect(await screen.findByRole("heading", { name: "Partida não encontrada" })).toBeInTheDocument();
     expect(localStorage.getItem("oncall-quest:session")).toBeNull();
   });
 });
