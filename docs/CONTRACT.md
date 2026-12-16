@@ -158,6 +158,7 @@ Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto e
 | Variável | Padrão | Uso |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///data/oncall.db` | banco das partidas; em produção, Postgres (`postgresql://...`) |
+| `DB_SCHEMA` | `oncall` | schema das tabelas no Postgres, criado na subida se não existir; o SQLite ignora |
 | `SCENARIOS_DIR` | `scenarios` | pasta dos cenários |
 | `FRONTEND_DIR` | `frontend/dist` | build do front |
 | `CORS_ORIGINS` | vazio | origens extras, separadas por vírgula; vazio = mesma origem |

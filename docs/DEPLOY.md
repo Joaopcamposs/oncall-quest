@@ -1,13 +1,13 @@
 # Deploy no FastAPI Cloud
 
-Guia direto para colocar o OnCall Quest no ar no **FastAPI Cloud** com banco **Postgres no Neon**.
+Guia direto para colocar o OnCall Quest no ar no **FastAPI Cloud** com banco **Postgres no Supabase**.
 
 - Plano Hobby: US$ 0, até 180 horas de réplica por mês e até 3 réplicas; a app desliga quando ociosa, então a primeira requisição após ociosidade é mais lenta. Preços e limites podem mudar: consulte [fastapicloud.com/pricing](https://fastapicloud.com/pricing/).
-- Referências oficiais: [Frontend no FastAPI Cloud](https://fastapicloud.com/docs/builds-and-deployments/frontend/) e [Integração com Neon](https://fastapicloud.com/docs/integrations/neon-integration).
+- Referências oficiais: [Frontend no FastAPI Cloud](https://fastapicloud.com/docs/builds-and-deployments/frontend/) e [Conexão com o Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
 ## 1. Pré-requisitos
 
-- Conta no [FastAPI Cloud](https://fastapicloud.com/) e conta no [Neon](https://neon.tech/).
+- Conta no [FastAPI Cloud](https://fastapicloud.com/) e projeto no [Supabase](https://supabase.com/).
 - Ferramentas locais instaladas: `uv`, Python `3.14` (`.python-version`), Node `22` e `pnpm`.
 - Dependências Python sincronizadas na raiz do repositório:
 
@@ -34,20 +34,33 @@ make deploy
 
 Confira antes do upload que `frontend/dist/` existe (com `index.html` e `assets/`). O primeiro deploy cria a pasta `.fastapicloud/`, que fica fora do git.
 
-## 3. Conectar o banco (Neon)
+## 3. Conectar o banco (Supabase)
 
-No plano Hobby a app desliga quando ociosa e pode escalar até 3 réplicas: usar SQLite local perde partidas. Sem `DATABASE_URL`, a app sobe com SQLite efêmero — serve apenas para teste rápido.
+No plano Hobby a app desliga quando ociosa e pode escalar até 3 réplicas: com SQLite, as partidas se perdem. Sem `DATABASE_URL`, a app sobe com SQLite e serve apenas para teste rápido.
 
-Para conectar o Postgres no Neon pelo painel do FastAPI Cloud:
+A app guarda tudo no schema `oncall` (variável `DB_SCHEMA`), que ela mesma cria na subida. Nenhum outro schema do projeto é tocado.
 
-1. No painel do time: **Integrations** > **Connect** no **Neon**.
-2. Na app recém-criada: aba **Integrations** > **Connect Integration** > **Neon** > escolha **projeto**, **branch** e **banco**.
+1. No painel do Supabase, clique em **Connect** e copie a URL do **Transaction pooler** (porta `6543`). A conexão direta usa IPv6 e não serve bem a réplicas que sobem e descem.
+2. Troque `[YOUR-PASSWORD]` pela senha do banco. Se ela tiver caracteres como `@`, `#` ou `/`, codifique-os para URL (`@` vira `%40`).
+3. Salve como segredo. A CLI pede o valor sem mostrá-lo, e salvar já refaz o deploy:
 
-Isso cria automaticamente a variável secreta `DATABASE_URL` na aplicação; o redeploy pelo painel é opcional — se optar por não refazer o deploy na hora, confirme que houve um deploy depois de conectar (via painel ou `make deploy`) para a app passar a usar o Postgres. As tabelas são criadas na subida (`create_all`).
+```bash
+uv run fastapi cloud env set DATABASE_URL --secret
+```
+
+Formato da URL:
+
+```text
+postgresql://postgres.<projeto>:<senha>@<host-do-pooler>:6543/postgres
+```
+
+Outra opção é a [integração com o Supabase](https://fastapicloud.com/docs/integrations/supabase-integration) no painel do FastAPI Cloud, que cria a `DATABASE_URL` sozinha. Nesse caso o redeploy é opcional: confirme que houve um depois de conectar.
+
+Cada processo abre até 5 conexões com o pooler (`POOL_SIZE` + `MAX_OVERFLOW` em `src/oncall/db/database.py`), ou 15 com 3 réplicas.
 
 ### Variáveis de ambiente manuais
 
-As demais variáveis do contrato (`SCENARIOS_DIR`, `FRONTEND_DIR`, `CORS_ORIGINS`) não precisam ser definidas em produção (os padrões já atendem). Se precisar definir alguma variável manualmente:
+As demais variáveis do contrato (`DB_SCHEMA`, `SCENARIOS_DIR`, `FRONTEND_DIR`, `CORS_ORIGINS`) não precisam ser definidas em produção (os padrões já atendem). Se precisar definir alguma variável manualmente:
 
 ```bash
 uv run fastapi cloud env set NOME valor
@@ -74,7 +87,7 @@ Com a URL exibida ao final do `fastapi deploy` (ex.: `https://<sua-app>.fastapic
    ```bash
    curl -fsS https://<sua-app>.fastapicloud.dev/api/scenarios
    ```
-3. Abra `https://<sua-app>.fastapicloud.dev/` no navegador, inicie um cenário e jogue uma rodada completa para validar o front estático, a API e a persistência no Neon.
+3. Abra `https://<sua-app>.fastapicloud.dev/` no navegador, inicie um cenário e jogue uma rodada completa para validar o front estático, a API e a persistência no Supabase.
 
 Para acompanhar logs em tempo real ou recentes:
 
@@ -112,7 +125,7 @@ Depois lembre-se de voltar para a branch principal (`git switch main`). Se prefe
 ## 7. Problemas comuns
 
 - **Página abre em branco ou dá 404 na raiz `/`**: `frontend/dist/` não foi gerado antes do `uv run fastapi deploy`, ou foi ignorado. Rode `pnpm build` em `frontend/`, confirme que `frontend/dist/index.html` existe e confira o `.fastapicloudignore`.
-- **Partidas somem após alguns minutos**: `DATABASE_URL` não está configurada e a app caiu no SQLite efêmero. Conecte a integração do Neon no painel da app e confirme com `uv run fastapi cloud env list`.
-- **Erro na subida com `DATABASE_URL`**: verifique nos logs (`uv run fastapi cloud logs --no-follow`) se o banco/branch no Neon está ativo e se o cenário em `scenarios/` passou na validação.
+- **Partidas somem após alguns minutos**: `DATABASE_URL` não está configurada e a app caiu no SQLite efêmero. Salve a URL do Supabase (seção 3) e confirme com `uv run fastapi cloud env list`.
+- **Erro na subida com `DATABASE_URL`**: verifique nos logs (`uv run fastapi cloud logs --no-follow`) se o projeto no Supabase está ativo (no plano grátis ele pausa após inatividade), se a senha está codificada para URL e se o cenário em `scenarios/` passou na validação.
 - **Primeira requisição demora vários segundos**: comportamento esperado no plano Hobby quando a réplica acordou da ociosidade (cold start).
 - **Sessão não autorizada na CLI**: rode `uv run fastapi login` novamente.

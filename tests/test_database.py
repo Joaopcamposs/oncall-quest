@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from oncall.db.database import Database
 from oncall.db.tables import GameSession
 
@@ -28,7 +30,9 @@ def test_in_memory_database_is_shared_between_sessions():
         assert db.get(GameSession, "s1") is not None
 
 
-def test_postgres_url_uses_psycopg_driver():
-    # Não conecta: o engine é preguiçoso. Garante que o driver instalado atende `postgresql://`.
-    database = Database("postgresql://user:pass@localhost:5432/oncall")
+@pytest.mark.parametrize("scheme", ["postgresql", "postgres", "postgresql+asyncpg"])
+def test_postgres_url_uses_psycopg_driver(scheme):
+    # Não conecta: o engine é preguiçoso.
+    database = Database(f"{scheme}://user:pass@localhost:6543/postgres")
     assert database.engine.dialect.driver == "psycopg"
+    assert database.engine.url.password == "pass"

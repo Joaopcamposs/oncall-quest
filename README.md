@@ -47,7 +47,7 @@ make front-check  # lint, typecheck e testes do frontend
 
 ## Produção (FastAPI Cloud)
 
-Em produção, um único processo FastAPI serve a API em `/api` e o build estático do frontend em `/`, usando Postgres no Neon via `DATABASE_URL`. Após o login e configuração do banco descritos em [docs/DEPLOY.md](docs/DEPLOY.md), publique com:
+Em produção, um único processo FastAPI serve a API em `/api` e o build estático do frontend em `/`, usando Postgres no Supabase via `DATABASE_URL`, em schema próprio. Após o login e configuração do banco descritos em [docs/DEPLOY.md](docs/DEPLOY.md), publique com:
 
 ```bash
 make deploy
@@ -58,6 +58,7 @@ make deploy
 Todas as variáveis são opcionais (os valores padrão constam em [.env.example](.env.example)):
 
 - `DATABASE_URL`: conexão do banco (`sqlite:///data/oncall.db` por padrão; `postgresql://...` em produção).
+- `DB_SCHEMA`: schema das tabelas no Postgres (`oncall` por padrão; criado na subida; o SQLite ignora).
 - `SCENARIOS_DIR`: pasta dos cenários (`scenarios` por padrão).
 - `FRONTEND_DIR`: pasta do build estático do front (`frontend/dist` por padrão).
 - `CORS_ORIGINS`: origens extras liberadas no CORS, separadas por vírgula (vazio = mesma origem).

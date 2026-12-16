@@ -19,7 +19,7 @@ OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produç�
 - **Caminhos** de cenários e do front são relativos ao diretório de execução, nunca a `__file__`: o pacote pode estar instalado fora da raiz.
 - Sem código morto, sem `print`; log com `logging`.
 - Swagger: toda rota tem `summary`, `description` e `responses` de erro; o router tem `tags`.
-- **Banco:** SQLite local e Postgres em produção pela mesma `DATABASE_URL`, `create_all` sem migrações.
+- **Banco:** SQLite local e Postgres (Supabase) em produção pela mesma `DATABASE_URL`, `create_all` sem migrações. No Postgres tudo vive no schema `DB_SCHEMA` (padrão `oncall`): o banco é dividido com outros apps, então nunca crie nem altere nada fora dele. A conexão passa pelo pooler em modo transaction: sem prepared statements, sem `search_path` nem outro estado de sessão, e poucas conexões por processo (`POOL_SIZE` e `MAX_OVERFLOW`).
 - **Front** (`frontend/`): TypeScript estrito, só os tokens da marca (`docs/CONTRACT.md`), comentários em português, identificadores em inglês.
 - **Segredos:** `.env` nunca é commitado nem impresso. Nada de material de empresa, dado pessoal nem caminho da máquina no repo (é público).
 

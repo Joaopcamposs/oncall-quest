@@ -22,7 +22,7 @@ def create_app(settings: Settings | None = None, scorer: RubricScorer | None = N
     """
     settings = settings or Settings.from_env()
     scenarios = ScenarioLoader(settings.scenarios_dir).load_all()
-    database = Database(settings.database_url)
+    database = Database(settings.database_url, settings.db_schema)
     database.create_tables()
 
     app = FastAPI(title="OnCall Quest API", version=__version__)

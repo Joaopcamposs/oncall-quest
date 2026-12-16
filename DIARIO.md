@@ -38,3 +38,11 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Resposta não atravessa pergunta:** com `question_id: "*"`, o corretor unia as respostas com um espaço, e "CPU em 100%" + "fica tranquilo" pontuava como CPU tranquila. Agora une por ` . `.
 - **Teclado virtual:** o botão fixo e as abas escondiam o campo em foco quando a tela encolhia. O formulário escuta o `visualViewport` e traz o campo para a área livre.
 - **Rubrica testada com respostas escritas antes de ver os padrões:** as golden answers do próprio autor passam fácil; as de fora mostraram frases naturais que faltavam.
+
+## Postgres no Supabase, em schema próprio
+
+- **Supabase no lugar do Neon** (decisão do dono): o banco é dividido com outros apps dele, cada um no seu schema.
+- **`schema_translate_map` em vez de `search_path`:** o schema vai escrito em cada comando. `SET search_path` é estado de sessão e se perde no pooler em modo transaction, com risco de gravar no `public`.
+- **Pooler na porta 6543:** `prepare_threshold=None` no psycopg, porque o pooler não aceita prepared statements. Testado contra um PgBouncer em modo transaction.
+- **Até 5 conexões por processo:** com 3 réplicas são 15. É a conta da rodada 1 do jogo, agora a nosso favor.
+- **Trava na subida:** `pg_advisory_xact_lock` impede duas réplicas de criarem schema e tabelas ao mesmo tempo.
