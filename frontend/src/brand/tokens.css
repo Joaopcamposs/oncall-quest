@@ -1,0 +1,40 @@
+/* OnCall Quest — tokens de identidade visual. Nomes fixos pelo docs/CONTRACT.md.
+   Guia completo: docs/brand/brand.md. Escuro por padrão; claro via [data-theme="light"]. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap");
+
+:root {
+  color-scheme: dark;
+  --color-bg: #0a0f1c;
+  --color-surface: #111a2e;
+  --color-surface-2: #18233d;
+  --color-border: #2a3858;
+  --color-text: #e8ecf4;
+  --color-text-muted: #9da9c2;
+  --color-accent: #ffb020;
+  --color-accent-contrast: #1a1203;
+  --color-ok: #3ddc84;
+  --color-warn: #ffd166;
+  --color-danger: #ff6b6b;
+
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 10px;
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 176, 32, 0.04);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f7f5ef;
+  --color-surface: #ffffff;
+  --color-surface-2: #efebe1;
+  --color-border: #cfc9b8;
+  --color-text: #131a2b;
+  --color-text-muted: #4f596e;
+  --color-accent: #a65000;
+  --color-accent-contrast: #ffffff;
+  --color-ok: #0b7a3e;
+  --color-warn: #855400;
+  --color-danger: #c62828;
+
+  --shadow: 0 6px 20px rgba(19, 26, 43, 0.12), 0 0 0 1px rgba(19, 26, 43, 0.04);
+}
