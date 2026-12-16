@@ -23,7 +23,14 @@ ROUNDS = 5
 @pytest.fixture
 def file_client(tmp_path) -> Iterator[TestClient]:
     """Cliente sobre SQLite em arquivo; erro do servidor vira resposta 500, não exceção."""
-    settings = Settings(database_url=f"sqlite:///{tmp_path / 'oncall.db'}", scenarios_dir=FIXTURES)
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html></html>")
+    settings = Settings(
+        database_url=f"sqlite:///{tmp_path / 'oncall.db'}",
+        scenarios_dir=FIXTURES,
+        frontend_dir=dist,
+    )
     with TestClient(create_app(settings), raise_server_exceptions=False) as client:
         yield client
 

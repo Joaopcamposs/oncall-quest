@@ -13,9 +13,12 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
-def settings() -> Settings:
-    """Configuração de teste: cenário `mini` e SQLite em memória."""
-    return Settings(database_url="sqlite://", scenarios_dir=FIXTURES)
+def settings(tmp_path: Path) -> Settings:
+    """Configuração de teste: cenário `mini`, banco em memória e dist falso."""
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html><body>front</body></html>")
+    return Settings(database_url="sqlite://", scenarios_dir=FIXTURES, frontend_dir=dist)
 
 
 @pytest.fixture

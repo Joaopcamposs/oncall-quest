@@ -29,6 +29,7 @@ def test_cors_only_for_configured_origins(settings):
     allowed = Settings(
         database_url=settings.database_url,
         scenarios_dir=settings.scenarios_dir,
+        frontend_dir=settings.frontend_dir,
         cors_origins=("http://localhost:5173",),
     )
     with TestClient(create_app(allowed)) as client:
