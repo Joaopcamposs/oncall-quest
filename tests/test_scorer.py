@@ -145,3 +145,29 @@ def test_graph_result_uses_end_node_outcome():
     assert res.explanation == end_good.outcome.explanation
     assert res.next_narrative == end_good.outcome.next_narrative
     assert res.score == 8 and res.grade == Grade.S
+
+
+def test_pending_probes_order_cap_and_probe_action_id():
+    rnd = graph_round()
+    third = rnd.rubric[0].model_copy(
+        update={"id": "c-extra", "probe": "Terceira pergunta?", "match": [["xyz"]]}
+    )
+    rnd_three = rnd.model_copy(update={"rubric": [*rnd.rubric, third]})
+
+    pending = scorer.pending_probes(rnd_three, [], [])
+    assert [c.id for c in pending] == ["c-pool", "c-action"]
+
+    pending_after_pool = scorer.pending_probes(
+        rnd_three, [("a-status", "O pool está esgotado")], []
+    )
+    assert [c.id for c in pending_after_pool] == ["c-action", "c-extra"]
+
+    end_good = next(n for n in rnd.nodes if n.id == "n-end-good")
+    res = scorer.score_graph(
+        rnd,
+        [("probe:c-action", "Vamos reverter a feature.")],
+        set(),
+        {"n-start", "n-end-good"},
+        end_good,
+    )
+    assert "c-action" in hits(res)

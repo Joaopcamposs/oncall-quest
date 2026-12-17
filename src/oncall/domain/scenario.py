@@ -191,6 +191,8 @@ class Criterion(StrictModel):
     label: str
     kind: CriterionKind
     points: float
+    description: str | None = None
+    probe: str | None = None
     match: list[list[str]] = Field(default_factory=list)
     match_extra: list[list[list[str]]] = Field(default_factory=list)
     requires_artifacts_opened: list[str] = Field(default_factory=list)

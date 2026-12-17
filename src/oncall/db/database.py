@@ -73,6 +73,7 @@ class Database:
             self._ensure_column(
                 connection, "turnlog", "decided_by", "TEXT NOT NULL DEFAULT 'regex'"
             )
+            self._ensure_column(connection, "turnlog", "probe_ids", "TEXT")
 
     def _ensure_column(
         self, connection: Connection, table: str, column: str, ddl_type: str

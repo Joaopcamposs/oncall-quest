@@ -6,6 +6,8 @@ import unicodedata
 from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round, TermAlias
 from oncall.schemas import CriterionResult, Grade, RoundResult
 
+MAX_PROBES_PER_ROUND = 2
+
 
 class TextMatcher:
     """Normalização e casamento de padrões de texto para rubrica e rotas."""
@@ -131,12 +133,7 @@ class RubricScorer:
         terms: list[TermAlias] | None = None,
     ) -> RoundResult:
         """Pontua uma rodada em grafo usando as falas do jogador, artefatos e nós visitados."""
-        active_terms = terms or []
-        normalized_replies = [
-            (action_id, TextMatcher.canonicalize(TextMatcher.normalize(text), active_terms))
-            for action_id, text in replies
-        ]
-        everything = " . ".join(text for _, text in normalized_replies)
+        normalized_replies, everything = self._normalize_replies(replies, terms)
         hits = [
             self._hit_graph(c, normalized_replies, everything, opened_artifacts, visited_nodes)
             for c in round.rubric
@@ -148,6 +145,47 @@ class RubricScorer:
             explanation=end_node.outcome.explanation,
             next_narrative=end_node.outcome.next_narrative,
             ending=end_node.ending,
+        )
+
+    @staticmethod
+    def pending_probes(
+        round: Round, replies: list[tuple[str, str]], terms: list[TermAlias] | None = None
+    ) -> list[Criterion]:
+        """Devolve até `MAX_PROBES_PER_ROUND` critérios `concept` com `probe` não acertados."""
+        normalized_replies, everything = RubricScorer._normalize_replies(replies, terms)
+        pending: list[Criterion] = []
+        for criterion in round.rubric:
+            if criterion.kind != CriterionKind.CONCEPT or criterion.probe is None:
+                continue
+            text = RubricScorer._criterion_text(criterion, normalized_replies, everything)
+            if not TextMatcher.match_criterion(criterion, text):
+                pending.append(criterion)
+                if len(pending) >= MAX_PROBES_PER_ROUND:
+                    break
+        return pending
+
+    @staticmethod
+    def _normalize_replies(
+        replies: list[tuple[str, str]], terms: list[TermAlias] | None
+    ) -> tuple[list[tuple[str, str]], str]:
+        """Normaliza e canonicaliza as falas do jogador, juntando todas para busca global."""
+        active_terms = terms or []
+        normalized_replies = [
+            (action_id, TextMatcher.canonicalize(TextMatcher.normalize(text), active_terms))
+            for action_id, text in replies
+        ]
+        return normalized_replies, " . ".join(text for _, text in normalized_replies)
+
+    @staticmethod
+    def _criterion_text(
+        criterion: Criterion, normalized_replies: list[tuple[str, str]], everything: str
+    ) -> str:
+        """Seleciona o texto avaliado pelo critério, incluindo respostas `probe:<id>`."""
+        if criterion.action_id in (None, "*"):
+            return everything
+        probe_action = f"probe:{criterion.id}"
+        return " . ".join(
+            text for aid, text in normalized_replies if aid in (criterion.action_id, probe_action)
         )
 
     @staticmethod
@@ -220,11 +258,7 @@ class RubricScorer:
             nodes_ok = all(n in visited_nodes for n in criterion.requires_nodes_visited)
             return has_condition and artifacts_ok and nodes_ok
 
-        text = (
-            everything
-            if criterion.action_id in (None, "*")
-            else " . ".join(t for aid, t in normalized_replies if aid == criterion.action_id)
-        )
+        text = RubricScorer._criterion_text(criterion, normalized_replies, everything)
         if criterion.kind == CriterionKind.PENALTY and criterion.requires_nodes_visited:
             nodes_ok = all(n in visited_nodes for n in criterion.requires_nodes_visited)
             if not nodes_ok:

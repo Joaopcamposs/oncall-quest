@@ -407,3 +407,167 @@ def test_adds_stack_column_to_old_table(tmp_path: Path):
         row = session.get(GameSession, "s1")
         assert row is not None
         assert row.stack == "python"
+
+
+def _reach_good_ending_without_probes_hit(client: TestClient, sid: str) -> dict:
+    """Leva a partida ao fim bom de `graph` sem acertar `c-pool` nem `c-action`."""
+    client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    client.post(f"/api/sessions/{sid}/artifacts/g-code/open")
+    resp = client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-revert"})
+    assert resp.status_code == 200
+    return resp.json()
+
+
+def test_probe_asked_before_good_ending(client: TestClient):
+    sid = start_graph(client)
+    state = _reach_good_ending_without_probes_hit(client, sid)
+    assert state["node_id"] == "n-end-good"
+    assert state["probe"] == {
+        "criterion_id": "c-pool",
+        "question": "O que está acontecendo com as conexões?",
+    }
+    assert state["actions"] == []
+    assert state["result"] is None
+    assert state["transcript"][-1]["kind"] == "message"
+    assert state["transcript"][-1]["from"] == "rafael"
+    assert state["transcript"][-1]["text"] == "O que está acontecendo com as conexões?"
+    texts = [entry["text"] for entry in state["transcript"]]
+    assert "Perfeito, seguimos com o plano." not in texts
+
+
+def test_probe_answer_scores_and_ends(client: TestClient):
+    sid = start_graph(client)
+    _reach_good_ending_without_probes_hit(client, sid)
+
+    first = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe", "text": "O pool está esgotado."},
+    )
+    assert first.status_code == 200
+    first_body = first.json()
+    assert first_body["result"] is None
+    assert first_body["actions"] == []
+    assert first_body["probe"] == {
+        "criterion_id": "c-action",
+        "question": "Qual ação você propõe para resolver?",
+    }
+    assert first_body["transcript"][-2]["kind"] == "player"
+    assert first_body["transcript"][-2]["text"] == "O pool está esgotado."
+    assert first_body["transcript"][-1]["text"] == "Qual ação você propõe para resolver?"
+    assert "Perfeito, seguimos com o plano." not in [e["text"] for e in first_body["transcript"]]
+
+    second = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe", "text": "Nada mais a acrescentar."},
+    )
+    assert second.status_code == 200
+    second_body = second.json()
+    assert second_body["probe"] is None
+    assert second_body["actions"] == []
+    result = second_body["result"]
+    assert result is not None
+    assert result["ending"] == "good"
+    by_id = {c["id"]: c for c in result["criteria"]}
+    assert by_id["c-pool"]["hit"] is True
+    assert by_id["c-action"]["hit"] is False
+    assert second_body["transcript"][-2]["kind"] == "player"
+    assert second_body["transcript"][-2]["text"] == "Nada mais a acrescentar."
+    assert second_body["transcript"][-1]["kind"] == "message"
+    assert second_body["transcript"][-1]["text"] == "Perfeito, seguimos com o plano."
+
+
+def test_no_probe_when_all_hit_or_bad_ending(client: TestClient):
+    sid_good = start_graph(client)
+    client.post(f"/api/sessions/{sid_good}/rounds/r01/turns", json={"action_id": "a-sentry"})
+    client.post(f"/api/sessions/{sid_good}/artifacts/g-stack/open")
+    client.post(
+        f"/api/sessions/{sid_good}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "O pool está esgotado."},
+    )
+    good_end = client.post(
+        f"/api/sessions/{sid_good}/rounds/r01/turns",
+        json={"action_id": "a-plan", "text": "Vamos reverter a feature."},
+    )
+    assert good_end.status_code == 200
+    assert good_end.json()["probe"] is None
+    assert good_end.json()["result"] is not None
+    assert good_end.json()["result"]["ending"] == "good"
+
+    sid_bad = start_graph(client)
+    bad_end = client.post(
+        f"/api/sessions/{sid_bad}/rounds/r01/turns",
+        json={"action_id": "a-status", "text": "Vou aumentar max_connections"},
+    )
+    assert bad_end.status_code == 200
+    assert bad_end.json()["probe"] is None
+    assert bad_end.json()["result"] is not None
+    assert bad_end.json()["result"]["ending"] == "bad"
+
+
+def test_probe_action_validation(client: TestClient):
+    sid = start_graph(client)
+    no_probe = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe", "text": "Tentando responder sem pergunta."},
+    )
+    assert no_probe.status_code == 422
+    assert no_probe.json()["details"][0]["field"] == "body.action_id"
+
+    _reach_good_ending_without_probes_hit(client, sid)
+
+    normal_action = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "a-sentry"},
+    )
+    assert normal_action.status_code == 422
+    assert normal_action.json()["details"][0]["field"] == "body.action_id"
+
+    missing_text = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe"},
+    )
+    assert missing_text.status_code == 422
+    assert missing_text.json()["details"][0]["field"] == "body.text"
+
+    blank_text = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe", "text": "   "},
+    )
+    assert blank_text.status_code == 422
+    assert blank_text.json()["details"][0]["field"] == "body.text"
+
+    secret = "x" * 801
+    too_long = client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe", "text": secret},
+    )
+    assert too_long.status_code == 422
+    assert too_long.json()["details"][0]["field"] == "body.text"
+    assert secret not in too_long.text
+
+
+def test_probe_survives_reload(client: TestClient):
+    sid = start_graph(client)
+    _reach_good_ending_without_probes_hit(client, sid)
+
+    first_get = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    second_get = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    assert first_get.status_code == 200 and second_get.status_code == 200
+    assert first_get.json() == second_get.json()
+    assert first_get.json()["probe"] == {
+        "criterion_id": "c-pool",
+        "question": "O que está acontecendo com as conexões?",
+    }
+
+    client.post(
+        f"/api/sessions/{sid}/rounds/r01/turns",
+        json={"action_id": "probe", "text": "Não sei"},
+    )
+    after_first = client.get(f"/api/sessions/{sid}/rounds/r01/turn")
+    assert after_first.status_code == 200
+    assert after_first.json()["probe"] == {
+        "criterion_id": "c-action",
+        "question": "Qual ação você propõe para resolver?",
+    }
+    assert after_first.json()["transcript"][-2]["text"] == "Não sei"
+    assert after_first.json()["transcript"][-1]["text"] == "Qual ação você propõe para resolver?"

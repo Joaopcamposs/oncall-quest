@@ -117,6 +117,7 @@ rubric:
     label: "Identificou pool esgotado"
     kind: concept
     points: 4
+    probe: "O que está acontecendo com as conexões?"
     match:
       - ["pool", "queuepool"]
       - ["esgot", "cheio"]
@@ -127,6 +128,7 @@ rubric:
     label: "Propôs ação na causa"
     kind: concept
     points: 2
+    probe: "Qual ação você propõe para resolver?"
     match:
       - ["reverter", "feature", "pool"]
     feedback_hit: "Bom plano."

@@ -51,6 +51,7 @@ class TurnLog(SQLModel, table=True):
     text: str | None = None
     node_to: str
     decided_by: str = Field(default="regex")
+    probe_ids: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
 
 
