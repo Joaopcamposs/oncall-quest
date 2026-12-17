@@ -62,6 +62,7 @@ rubric:
   - id: c-pool
     question_id: q1          # em qual resposta procurar; use "*" para procurar em todas
     label: "Identificou esgotamento do pool de conexões"
+    description: "..."       # opcional (concept e penalty): conceito em linguagem neutra para o juiz LLM, sem copiar o feedback; se ausente, usa label
     kind: concept            # concept | evidence | penalty
     points: 2                # penalty usa pontos negativos
     match:                   # AND entre grupos, OR dentro de cada grupo
@@ -149,8 +150,10 @@ nodes:
         ...
 rubric:
   - id: c-pool
-    action_id: "*"           # id de uma ação ou "*" para buscar em todas as falas (reply e say de choice)
+    action_id: "*"           # id de uma ação ou "*" para buscar em todas as falas (reply, say de choice e probe:<id>)
     label: "Identificou esgotamento do pool de conexões"
+    description: "..."       # opcional (concept e penalty): conceito em linguagem neutra para o juiz LLM, sem copiar o feedback; se ausente, usa label
+    probe: "..."             # opcional (apenas concept): pergunta curta e neutra do Rafael feita antes do fim se o critério não acertou na regex e não entrega a resposta
     kind: concept            # concept | evidence | penalty
     points: 2
     match:
@@ -160,6 +163,7 @@ rubric:
   - id: p-maxconn
     kind: penalty
     label: "Mandou aumentar max_connections e derrubou o banco"
+    description: "..."       # opcional (concept e penalty): descrição neutra para o juiz LLM
     points: -2
     requires_nodes_visited: [n-alt-maxconn]   # para evidence ou penalty: acerta se todos os nós foram visitados
     feedback_hit: "..."
@@ -255,6 +259,7 @@ Gerais:
 - Ids de pergunta e de critério são únicos dentro da rodada; `id` e `order` de rodada são únicos no cenário.
 - `penalty` tem pontos negativos; `concept` e `evidence`, positivos.
 - `concept` e `penalty` exigem `match` (exceto `penalty` que use `requires_nodes_visited`); `evidence` exige `requires_artifacts_opened` ou `requires_nodes_visited`.
+- `probe` só é permitido em critérios `kind: concept` (erro na subida caso contrário).
 - Artefatos citados em `requires_artifacts_opened` existem na própria rodada.
 - `golden_answers` só cita perguntas, critérios e artefatos que existem na rodada.
 
@@ -300,7 +305,7 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `DELETE /sessions/{sid}/llm-key` | | `204`. Remove a chave da sessão |
 | `GET /sessions/{sid}/rounds/{rid}` | | rodada pública mesclada para a `stack` da sessão: `id,order,title,clock,mode,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. Em `mode: graph`, `questions` vem vazio e `artifacts` traz só os revelados até o momento. |
 | `GET /sessions/{sid}/rounds/{rid}/turn` | | `TurnState` (abaixo). Apenas para rodadas `mode: graph` (atual ou concluída). |
-| `POST /sessions/{sid}/rounds/{rid}/turns` | `{action_id, text?}` | `TurnState` atualizado após executar a ação. Quando o nó alcançado tem `ending`, conclui a rodada e devolve `result`. Apenas para rodadas `mode: graph`. |
+| `POST /sessions/{sid}/rounds/{rid}/turns` | `{action_id, text?}` | `TurnState` atualizado após executar a ação (ou responder `action_id: "probe"` com `text` até 800 caracteres quando `probe` estiver pendente). Quando o nó alcançado tem `ending` (e não há perguntas `probe` pendentes), conclui a rodada e devolve `result`. Apenas para rodadas `mode: graph`. |
 | `POST /sessions/{sid}/artifacts/{aid}/open` | | `204`. Registra que o jogador abriu o artefato. Em `mode: graph`, artefato ainda não revelado responde 404. |
 | `POST /sessions/{sid}/rounds/{rid}/answers` | `{answers:{q_id:text}}` | `RoundResult` (abaixo). Só uma submissão por rodada. Responde 409 em rodadas `mode: graph`. |
 | `GET /sessions/{sid}/summary` | | `{scenario_id, rounds: RoundResult[], total_score, total_max, grade}`: só as rodadas concluídas, na ordem do cenário; `total_max` soma apenas essas rodadas |
@@ -329,6 +334,7 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
     }
   ],
   "timer": null,
+  "probe": null,
   "llm_status": "off",
   "result": null
 }
@@ -337,6 +343,8 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - `transcript[].kind`: `"message"` (mensagem de personagem/sistema do nó), `"player"` (fala em `reply` ou `say` de `choice`) ou `"action"` (nota de ação `investigate`, com texto `"Você: <label>"`, ex.: `"Você: Abrir o Sentry"`).
 - Ordem ao executar uma ação que muda de nó: a entrada do jogador (`player` ou `action`) entra antes das mensagens do nó de destino. Em revisitas a um nó já visitado, entram apenas as `revisit_messages` (ou nada), sem repetir `messages`.
 - `timer` (`{"seconds": int, "nudge": str} | null`): só vem preenchido no `POST .../turns` quando o turno entra num nó que define `timer_seconds`; `seconds` vem da duração lida do texto do jogador (limitada entre 30 e 600 s) ou do `timer_seconds` do nó quando não há duração explícita, e `nudge` é o `timer_nudge` do nó. O `GET .../turn` sempre devolve `timer: null` (o cronômetro não é salvo).
+- `probe` (`{"criterion_id": str, "question": str} | null`): pergunta extra do Rafael antes de concluir uma rodada cujo desfecho não é `bad` (até 2 por rodada, na ordem da rubrica, para critérios `concept` com `probe` ainda não acertados pela regex). Quando `probe` está presente, `actions` vem vazio (`[]`), `result` permanece `null` e o front mostra apenas a caixa de resposta livre, enviando `POST .../turns` com `{"action_id": "probe", "text": "..."}` (`text` obrigatório, até 800 caracteres).
+- `TurnLog.decided_by`: além de `"regex"`, `"llm"`, `"stay"` e `"default"`, aceita `"probe"` para turnos de resposta às perguntas extras (gravados com `action_id = "probe:<criterion_id>"`, sem contar no limite de 200 turnos por rodada).
 - `llm_status` (`"off" | "ok" | "fallback" | "key_expired" | "key_invalid"`): sempre presente. Vale `"off"` quando a sessão não tem chave configurada; `"ok"` quando o turno usou o LLM; `"fallback"` quando o turno seguiu o fluxo determinístico após falha ou timeout do Gemini; `"key_expired"` quando a chave expirou; `"key_invalid"` quando a chave foi recusada/revogada pelo provedor.
 - Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
 
@@ -385,7 +393,7 @@ Todo erro da API tem o formato `{"error": "mensagem segura em português"}`. Err
 | 403 | rodada ainda não liberada |
 | 404 | cenário, sessão, rodada ou artefato inexistente (inclui artefato não revelado em `mode: graph` e sessão cuja `stack` foi removida do cenário) |
 | 409 | rodada já respondida/concluída (inclui `POST .../turns` após `ending`), turno duplicado em paralelo (`{"error": "Turno já registrado; recarregue a rodada."}`), ou rota incompatível com o `mode` da rodada (`.../answers` em `graph`, `.../turn(s)` em `linear`) |
-| 422 | corpo inválido, `stack` desconhecida/inválida (`body.stack` ou query `stack`), chave do Gemini inválida (`body.api_key`: `"Chave do Gemini inválida."`), pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
+| 422 | corpo inválido, `stack` desconhecida/inválida (`body.stack` ou query `stack`), chave do Gemini inválida (`body.api_key`: `"Chave do Gemini inválida."`), pergunta/ação desconhecida ou indisponível no nó atual (inclui ação normal com `probe` pendente ou `action_id: "probe"` sem `probe` pendente), `text` ausente em `reply` ou `probe`, resposta acima de `max_chars` (ou acima de 800 caracteres em `probe`) ou limite de 200 turnos por rodada excedido |
 | 502 | falha ou indisponibilidade do Gemini ao validar a chave (`{"error": "Não consegui falar com o Gemini agora. Tente de novo em instantes."}`) |
 | 503 | recurso de LLM indisponível neste servidor (`{"error": "LLM indisponível neste servidor."}`) |
 
@@ -397,14 +405,30 @@ O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva
 {
   "round_id": "r01", "score": 7, "max": 10, "grade": "A",
   "ending": "good",
-  "criteria": [{"id":"c-pool","label":"...","kind":"concept","points":2,"earned":2,"hit":true,"feedback":"..."}],
+  "judge": "off",
+  "criteria": [
+    {
+      "id": "c-pool",
+      "label": "...",
+      "kind": "concept",
+      "points": 2,
+      "earned": 2,
+      "hit": true,
+      "source": "regex",
+      "quote": null,
+      "feedback": "..."
+    }
+  ],
   "explanation": "markdown",
   "next_narrative": "markdown|null",
   "next_round_id": "r02|null"
 }
 ```
 
-`ending` vale `"good" | "medium" | "bad"` em rodadas `mode: graph` e `null` nas rodadas `linear`.
+- `ending`: `"good" | "medium" | "bad"` em rodadas `mode: graph` e `null` nas rodadas `linear`.
+- `judge`: `"off" | "ok" | "failed"`. Vale `"off"` sem chave/juiz ativo, `"ok"` quando o juiz LLM avaliou a rodada e `"failed"` quando o juiz falhou/expirou e permaneceu apenas a correção determinística.
+- `criteria[].source`: `"regex" | "llm" | null` (`null` quando não acertou).
+- `criteria[].quote`: `string | null` — trecho literal da fala do jogador que justifica o acerto quando `source` é `"llm"`; `null` nos demais casos.
 
 ### Corretor
 
@@ -425,6 +449,13 @@ class RubricScorer:
 ```
 
 Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto existir uma só implementação: a interface comum nasce junto com a segunda, quando soubermos o que um corretor com rede exige (latência, falha, custo).
+
+Quando há chave LLM configurada, o juiz LLM complementa a correção determinística ao fechar a rodada (`concept` não acertados e `penalty` não aplicadas pela regex, exceto penalidades que dependem apenas de `requires_nodes_visited`), recebendo `id`, `label` e `description` (ou `label`, se ausente; nunca `feedback_hit`/`feedback_miss`) e as falas do jogador numeradas. Regras de evidência:
+
+- Um veredito `hit` do juiz só é aceito se `quote`, após a mesma normalização do matching, tiver **12 caracteres ou mais** e estiver contida na fala indicada (`turn`), respeitando também `action_id` (incluindo `probe:<criterion_id>`) quando o critério o restringe. Vereditos sem evidência válida são descartados.
+- Penalidades apontadas pelo juiz continuam exigindo `requires_nodes_visited` quando configurado.
+- **O juiz nunca remove acerto nem penalidade já identificados pela regex.**
+- Em falha, timeout ou chave inválida, a rodada mantém a nota da regex com `judge: "failed"`.
 
 ## Cronômetro opcional no frontend
 
@@ -449,6 +480,7 @@ Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto e
 | `SCENARIOS_DIR` | `scenarios` | pasta dos cenários |
 | `FRONTEND_DIR` | `frontend/dist` | build do front |
 | `CORS_ORIGINS` | vazio | origens extras, separadas por vírgula; vazio = mesma origem |
+| `LLM_JUDGE_MODEL` | `gemini-3.8-flash` | modelo Gemini usado pelo juiz LLM na correção da rodada (raciocínio `low`) |
 
 Caminhos relativos partem da raiz do projeto, que é o diretório de execução.
 
