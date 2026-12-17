@@ -95,3 +95,14 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 
 - **Workflow manual no lugar da integração GitHub do FastAPI Cloud:** a integração automática do FastAPI Cloud não executa o build do frontend (`frontend/dist` é ignorado pelo git), fazendo a aplicação falhar na subida por ausência de `frontend/dist/assets`. A integração fica desconectada e o deploy oficial passa a ser o workflow `Deploy` (`.github/workflows/deploy.yml`, apenas `workflow_dispatch`), que builda o front com `pnpm`, valida `frontend/dist/assets` e publica com `uv run fastapi deploy` usando `FASTAPI_CLOUD_TOKEN` e `FASTAPI_CLOUD_APP_ID`.
 
+## Nota justa: LLM só como juiz (2026-12-17)
+
+- **Revisão da seção "Rafael com LLM":** o diretor LLM saiu dos turnos (PR #51). O roteiro do Rafael é 100% fixo e determinístico; o improviso deixava a conversa instável e a nota imprevisível.
+- **Regex ampliada antes de tudo:** frases reais de jogadores viraram fixture (`tests/fixtures/criteria_phrases.yaml`), e a nota sem LLM melhorou sozinha.
+- **Perguntas extras (`probe`):** antes de um desfecho que não seja `bad`, o Rafael faz até 2 perguntas sobre conceitos ainda não acertados; as respostas contam na nota, não contam no limite de 200 turnos e a mensagem do desfecho só aparece depois da última resposta.
+- **Juiz LLM só no fim da rodada:** roda se o jogador deu chave ou se o servidor tem `LLM_DEFAULT_API_KEY`; sem chave, vale a regex. O juiz decide conceitos e penalidades de texto; critérios de evidência (artefato aberto, nó visitado) seguem determinísticos.
+- **Acerto exige evidência:** cada acerto do juiz precisa citar um trecho literal da fala do jogador (comparação só com letras e números, mínimo de 10 caracteres). Citação inválida mantém o resultado da regex; "não acertou" do juiz vale como erro.
+- **Juiz assertivo e consistente:** temperatura 0, `description` em todo critério de conceito, conceito exige afirmação explícita (ausência de erro não conta), penalidade exige infração explícita (propor ação urgente não é certeza). Resultado: 0 de 48 divergências nos golden paths em duas rodadas seguidas.
+- **Relatório final da partida:** ao fechar a última rodada, o Gemini escreve um balanço (`headline`, pontos fortes, lacunas, conduta, o que estudar), gerado uma vez e salvo em `SessionReport`; sem chave ou com falha, sai o relatório por regras (penalidades aplicadas primeiro). Falha do LLM nunca derruba a jogada final.
+- **Deploy:** integração GitHub do FastAPI Cloud desligada; o coordenador dispara o workflow `Deploy` após cada merge na `main`.
+
