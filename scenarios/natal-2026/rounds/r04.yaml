@@ -816,6 +816,7 @@ rubric:
   - id: p-aumentar-redis
     kind: penalty
     label: "Só aumentar o Redis"
+    description: "Propôs apenas aumentar a memória ou capacidade do Redis sem atacar o uso excessivo de chaves."
     points: -1
     requires_nodes_visited: [n-alt-aumentar-redis]
     feedback_hit: "Dobrar o Redis só adia o problema: com ~2,4 milhões de usuários ativos x 40 KB, nenhuma instância razoável comporta `home:{usuario.id}`."

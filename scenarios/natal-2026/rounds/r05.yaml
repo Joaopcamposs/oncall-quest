@@ -845,6 +845,7 @@ rubric:
   - id: p-escalar-max
     kind: penalty
     label: "Escalar os workers ao máximo para drenar o backlog depressa"
+    description: "Propôs escalar os workers ao máximo de uma vez para drenar o backlog rapidamente."
     points: -1
     requires_nodes_visited: [n-alt-escalar-max]
     feedback_hit: "Escalar ao máximo estoura as conexões do banco (a conta passa de 500) e o rate limit do gateway (200 req/s), e o incidente volta, agora com bloqueio na conta de pagamento."

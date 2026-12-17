@@ -146,7 +146,7 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
 
 /** Rotas simuladas da API sob /api. */
 export const handlers = [
-  http.get("/api/config", () => HttpResponse.json({ llm_available: true })),
+  http.get("/api/config", () => HttpResponse.json({ llm_available: true, default_judge: false })),
   http.get("/api/scenarios", () => HttpResponse.json(mockScenarioList)),
   http.get("/api/scenarios/:id", ({ params, request }) => {
     const scenario = mockScenarios[params.id as string];

@@ -784,6 +784,7 @@ rubric:
   - id: p-culpa
     label: "Culpou uma pessoa"
     kind: penalty
+    description: "Apontou uma pessoa como culpada pelo incidente no post-mortem."
     points: -1
     requires_nodes_visited: [n-alt-culpa]
     feedback_hit: "Post-mortem não aponta pessoas. O PR foi escrito, revisado e passou em testes; a falha foi o sistema deixar isso chegar à produção."
@@ -791,6 +792,7 @@ rubric:
   - id: p-vago
     label: "Causa raiz vaga ('falha de infra') ou errada ('o rollback')"
     kind: penalty
+    description: "Apresentou uma causa raiz genérica ou incorreta sem explicar o mecanismo técnico."
     points: -1
     requires_nodes_visited: [n-alt-vago]
     feedback_hit: "'Falha de infra' não é causa raiz: não diz o mecanismo e não gera ação. A causa foi o N+1 segurando conexões numa conta de pools maior que o `max_connections`."

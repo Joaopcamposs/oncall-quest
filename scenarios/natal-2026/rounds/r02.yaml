@@ -916,6 +916,7 @@ rubric:
   - id: p-maxconn
     kind: penalty
     label: "Só aumentar max_connections / escalar o banco, sem tratar a causa"
+    description: "Propôs apenas aumentar max_connections ou escalar o banco sem tratar a causa."
     points: -1
     requires_nodes_visited: [n-alt-maxconn]
     feedback_hit: "Aumentar `max_connections` ou escalar o banco sem tratar a causa só empurra o problema: reinicia o banco (3 a 5 min fora do ar), consome mais memória e o N+1 continua segurando conexões."

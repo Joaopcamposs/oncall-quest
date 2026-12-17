@@ -990,6 +990,7 @@ rubric:
   - id: p-ack-antes
     kind: penalty
     label: "Dar ack antes de cobrar sem tratar a falha"
+    description: "Propôs confirmar a mensagem (ack) antes de concluir a cobrança sem mecanismo de recuperação em caso de falha."
     points: -1
     requires_nodes_visited: [n-alt-ack-antes]
     feedback_hit: "Dar ack antes de cobrar troca cobrança duplicada por pedido sem cobrança: se o worker cair depois do ack, a mensagem se perde. Exige outbox/reprocessamento."

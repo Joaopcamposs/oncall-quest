@@ -65,7 +65,10 @@ def _start(client: TestClient) -> str:
 def test_save_returns_masked_status_never_key(settings):
     app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
     with TestClient(app) as client:
-        assert client.get("/api/config").json() == {"llm_available": True}
+        assert client.get("/api/config").json() == {
+            "llm_available": True,
+            "default_judge": False,
+        }
         sid = _start(client)
 
         saved = client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY})
@@ -154,7 +157,10 @@ def test_ciphertext_is_not_plaintext(settings):
 def test_feature_off_without_secret(settings):
     app = create_app(_llm_settings(settings, secret=None))
     with TestClient(app) as client:
-        assert client.get("/api/config").json() == {"llm_available": False}
+        assert client.get("/api/config").json() == {
+            "llm_available": False,
+            "default_judge": False,
+        }
         assert app.state.llm_keys is None
         assert app.state.gemini is None
         sid = _start(client)

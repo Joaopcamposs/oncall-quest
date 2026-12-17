@@ -295,7 +295,7 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 
 | Método e rota | Corpo | Resposta |
 |---|---|---|
-| `GET /config` | | `{"llm_available": bool}` (indica se o servidor aceita chaves Gemini de jogadores) |
+| `GET /config` | | `{"llm_available": bool, "default_judge": bool}` (se aceita chave do jogador e se há chave padrão no servidor) |
 | `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count,stacks:[{id,label}]}]` (`stacks` na ordem de `order`) |
 | `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
 | `POST /sessions` | `{scenario_id, stack?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). Stack inválida/desconhecida responde 422 em `body.stack` |
@@ -352,11 +352,12 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 
 ```json
 {
-  "llm_available": true
+  "llm_available": true,
+  "default_judge": false
 }
 ```
 
-Quando `llm_available` é `false` (servidor sem `LLM_KEY_SECRET`), o cliente esconde a opção de LLM e as rotas `.../llm-key` respondem `503`.
+Quando `llm_available` é `false` (servidor sem `LLM_KEY_SECRET`), o cliente esconde o campo de chave do jogador e as rotas `.../llm-key` respondem `503`. Quando `default_judge` é `true` (servidor com `LLM_DEFAULT_API_KEY`), o cliente exibe na abertura da rodada o aviso de que as respostas são enviadas ao Google Gemini para a correção da nota.
 
 `LlmKeyStatus` (retornado por `POST` e `GET /api/sessions/{sid}/llm-key`):
 
@@ -448,12 +449,13 @@ class RubricScorer:
 
 Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto existir uma só implementação: a interface comum nasce junto com a segunda, quando soubermos o que um corretor com rede exige (latência, falha, custo).
 
-Quando há chave LLM configurada, o juiz LLM complementa a correção determinística ao fechar a rodada (`concept` não acertados e `penalty` não aplicadas pela regex, exceto penalidades que dependem apenas de `requires_nodes_visited`), recebendo `id`, `label` e `description` (ou `label`, se ausente; nunca `feedback_hit`/`feedback_miss`) e as falas do jogador numeradas. Regras de evidência:
+Quando há chave LLM disponível (a do jogador ou, na falta dela, `LLM_DEFAULT_API_KEY`), o juiz LLM decide cada critério de texto (`concept` e `penalty` com `match`/`match_extra`), recebendo a transcrição inteira da rodada (falas do jogador numeradas 1..n e mensagens dos personagens como contexto) e `id`, `kind`, `label` e `description` (ou `label`, se ausente; nunca `feedback_hit`/`feedback_miss`). Regras de evidência e decisão:
 
-- Um veredito `hit` do juiz só é aceito se `quote`, após a mesma normalização do matching, tiver **12 caracteres ou mais** e estiver contida na fala indicada (`turn`), respeitando também `action_id` (incluindo `probe:<criterion_id>`) quando o critério o restringe. Vereditos sem evidência válida são descartados.
+- Para cada critério de texto com veredito devolvido pelo juiz, o veredito **decide** (pode inclusive remover um acerto ou penalidade que a regex deu).
+- Um veredito `hit` do juiz só é aceito se `quote`, após a mesma normalização do matching, tiver **12 caracteres ou mais** e estiver contida na fala indicada (`turn`), respeitando também `action_id` (incluindo `probe:<criterion_id>`) quando o critério o restringe. Vereditos de acerto sem evidência válida viram erro (`hit: false`).
 - Penalidades apontadas pelo juiz continuam exigindo `requires_nodes_visited` quando configurado.
-- **O juiz nunca remove acerto nem penalidade já identificados pela regex.**
-- Em falha, timeout ou chave inválida, a rodada mantém a nota da regex com `judge: "failed"`.
+- Critérios de texto sem veredito retornado mantêm o resultado da regex; critérios `evidence` e penalidades que dependem apenas de `requires_nodes_visited` continuam determinísticos.
+- Em falha, timeout ou chave inválida, a rodada mantém a nota da regex com `judge: "failed"` (e a chave inválida do jogador é esquecida).
 
 ## Cronômetro opcional no frontend
 
@@ -478,6 +480,8 @@ Quando há chave LLM configurada, o juiz LLM complementa a correção determiní
 | `SCENARIOS_DIR` | `scenarios` | pasta dos cenários |
 | `FRONTEND_DIR` | `frontend/dist` | build do front |
 | `CORS_ORIGINS` | vazio | origens extras, separadas por vírgula; vazio = mesma origem |
+| `LLM_KEY_SECRET` | vazio | segredo para cifrar chaves Gemini dos jogadores; vazio desliga o envio de chave |
+| `LLM_DEFAULT_API_KEY` | vazio | chave Gemini padrão do servidor (opcional), usada pelo juiz quando não há chave do jogador |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | modelo Gemini usado pelo juiz LLM na correção da rodada |
 | `LLM_THINKING_LEVEL` | `low` | nível de raciocínio enviado ao Gemini (`minimal`, `low`, `medium`, `high`, `off`) |
 | `LLM_TIMEOUT_SECONDS` | `30.0` | timeout por chamada ao Gemini em segundos |

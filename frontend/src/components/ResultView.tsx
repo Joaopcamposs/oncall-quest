@@ -29,7 +29,8 @@ export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" |
 function CriterionRow({ c }: { c: CriterionResult }) {
   const penalty = c.kind === "penalty";
   const icon = penalty ? "❌" : c.hit ? "✅" : "⬜";
-  const status = penalty ? "penalidade aplicada" : c.hit ? "acertou" : "perdeu";
+  const interpreted = c.hit && c.source === "llm";
+  const status = penalty ? "penalidade aplicada" : interpreted ? "acertou (interpretado)" : c.hit ? "acertou" : "perdeu";
   const tone = penalty ? "border-danger bg-danger-soft" : c.hit ? "border-ok bg-ok-soft" : "border-line bg-surface";
   const points = penalty ? `${c.earned}` : `${c.earned > 0 ? "+" : ""}${c.earned}/${c.points}`;
   return (
@@ -39,6 +40,14 @@ function CriterionRow({ c }: { c: CriterionResult }) {
         <div className="min-w-0 flex-1">
           <p className="font-semibold"><InlineMarkdown>{c.label}</InlineMarkdown> <span className="sr-only">({status})</span></p>
           <p className="mt-0.5 text-sm text-muted"><InlineMarkdown>{c.feedback}</InlineMarkdown></p>
+          {interpreted && (
+            <p className="mt-1 text-xs text-muted">
+              <span className={penalty ? "font-semibold text-danger" : "font-semibold text-ok"}>
+                {penalty ? "penalidade (interpretado)" : "acertou (interpretado)"}
+              </span>
+              {c.quote ? <> — “{c.quote}”</> : null}
+            </p>
+          )}
         </div>
         <span className="font-code text-sm whitespace-nowrap">{points}</span>
       </div>
@@ -67,6 +76,11 @@ export function ResultView({ result, onNext, nextLabel }: { result: RoundResult;
           >
             {ENDING_BADGE[result.ending].label}
           </span>
+        )}
+        {result.judge === "failed" && (
+          <p role="status" className="rounded-token border border-warn bg-warn-soft px-3 py-1 text-xs text-warn">
+            Nota sem interpretação do LLM.
+          </p>
         )}
       </header>
 

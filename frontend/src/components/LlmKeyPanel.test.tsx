@@ -37,13 +37,23 @@ function renderPanel(sessionId = "sess-1") {
 }
 
 describe("LlmKeyPanel", () => {
-  it("hides panel when llm_available is false", async () => {
-    server.use(http.get("/api/config", () => HttpResponse.json({ llm_available: false })));
+  it("hides panel when llm_available and default_judge are false", async () => {
+    server.use(http.get("/api/config", () => HttpResponse.json({ llm_available: false, default_judge: false })));
     const { container } = renderPanel();
 
     await waitFor(() => {
       expect(container).toBeEmptyDOMElement();
     });
+    expect(screen.queryByLabelText(/Chave do Gemini/i)).not.toBeInTheDocument();
+  });
+
+  it("shows privacy notice when default_judge is true even with llm_available false", async () => {
+    server.use(http.get("/api/config", () => HttpResponse.json({ llm_available: false, default_judge: true })));
+    renderPanel();
+
+    expect(
+      await screen.findByText("Suas respostas são enviadas ao Google Gemini para a correção da nota."),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText(/Chave do Gemini/i)).not.toBeInTheDocument();
   });
 

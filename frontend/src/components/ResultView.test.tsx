@@ -76,4 +76,32 @@ describe("ResultView", () => {
     scrollTo.mockRestore();
     errors.mockRestore();
   });
+
+  it("mostra acertou (interpretado) com citação quando source é llm", () => {
+    const llmResult: RoundResult = {
+      ...result,
+      judge: "ok",
+      criteria: [
+        {
+          id: "1",
+          label: "Achou o pool",
+          kind: "concept",
+          points: 2,
+          earned: 2,
+          hit: true,
+          feedback: "Boa!",
+          source: "llm",
+          quote: "esta sobrecarregando o pool de conexoes",
+        },
+      ],
+    };
+    render(<ResultView result={llmResult} onNext={() => {}} />);
+    expect(screen.getByText("acertou (interpretado)")).toBeInTheDocument();
+    expect(screen.getByText(/“esta sobrecarregando o pool de conexoes”/)).toBeInTheDocument();
+  });
+
+  it("mostra aviso quando judge é failed", () => {
+    render(<ResultView result={{ ...result, judge: "failed" }} onNext={() => {}} />);
+    expect(screen.getByText(/nota sem interpretação do LLM/i)).toBeInTheDocument();
+  });
 });

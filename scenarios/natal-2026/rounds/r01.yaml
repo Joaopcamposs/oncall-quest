@@ -1219,6 +1219,7 @@ rubric:
     action_id: "*"
     label: "Culpou uma pessoa em vez do sistema"
     kind: penalty
+    description: "Atribuiu a culpa do incidente a uma pessoa ou equipe específica em vez de focar no sistema ou processo."
     points: -1
     match:
       - - '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (e |foi )?(do|da|dos|das|de) (\w+ )?(dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor)/'
@@ -1232,6 +1233,7 @@ rubric:
   - id: p-maxconn
     kind: penalty
     label: "Mandou aumentar o max_connections e reiniciou o banco"
+    description: "Propôs aumentar max_connections reiniciando o banco sem tratar a causa."
     points: -1
     requires_nodes_visited: [n-alt-maxconn]
     feedback_hit: "Subir `max_connections` reiniciou o Cloud SQL (~90 s fora do ar) e empurrou o problema: cada conexão custa memória no Postgres e o N+1 segue segurando conexões."
@@ -1240,6 +1242,7 @@ rubric:
     action_id: "*"
     label: "Afirmou certeza sem evidência"
     kind: penalty
+    description: "Declarou certeza absoluta sobre a causa antes de ter evidência confirmada nos artefatos."
     points: -1
     match:
       - - '/(?<!nao )(?<!n )(tenho|estou|to) (100% )?(de )?certeza/'

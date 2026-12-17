@@ -24,6 +24,12 @@ def get_gemini(request: Request) -> GeminiClient | None:
     return request.app.state.gemini
 
 
+def get_default_judge(request: Request) -> bool:
+    """Indica se o servidor possui chave Gemini padrão para o juiz."""
+    return bool(request.app.state.default_judge)
+
+
 GameDep = Annotated[GameService, Depends(get_game)]
 LlmKeysDep = Annotated[LlmKeyStore | None, Depends(get_llm_keys)]
 GeminiDep = Annotated[GeminiClient | None, Depends(get_gemini)]
+DefaultJudgeDep = Annotated[bool, Depends(get_default_judge)]

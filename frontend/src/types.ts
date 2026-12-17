@@ -7,8 +7,12 @@ export type ActionKind = "investigate" | "choice" | "reply";
 export type Ending = "good" | "medium" | "bad";
 export type TranscriptKind = "message" | "player" | "action";
 
+export type HitSource = "regex" | "llm";
+export type JudgeStatus = "off" | "ok" | "failed";
+
 export interface AppConfig {
   llm_available: boolean;
+  default_judge: boolean;
 }
 
 export interface LlmKeyStatus {
@@ -122,6 +126,8 @@ export interface CriterionResult {
   earned: number;
   hit: boolean;
   feedback: string;
+  source?: HitSource | null;
+  quote?: string | null;
 }
 
 export interface RoundResult {
@@ -130,6 +136,7 @@ export interface RoundResult {
   max: number;
   grade: Grade;
   ending?: Ending | null;
+  judge?: JudgeStatus;
   criteria: CriterionResult[];
   explanation: string;
   next_narrative: string | null;

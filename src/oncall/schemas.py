@@ -30,6 +30,21 @@ class Grade(StrEnum):
     C = "C"
 
 
+class HitSource(StrEnum):
+    """Origem de um acerto ou penalidade aplicada na rubrica."""
+
+    REGEX = "regex"
+    LLM = "llm"
+
+
+class JudgeStatus(StrEnum):
+    """Estado da avaliação pelo juiz LLM ao fechar uma rodada."""
+
+    OFF = "off"
+    OK = "ok"
+    FAILED = "failed"
+
+
 class HealthResponse(BaseModel):
     """Estado do serviço."""
 
@@ -85,6 +100,8 @@ class CriterionResult(BaseModel):
     earned: float
     hit: bool
     feedback: str
+    source: HitSource | None = None
+    quote: str | None = None
 
 
 class RoundResult(BaseModel):
@@ -95,6 +112,7 @@ class RoundResult(BaseModel):
     max: float
     grade: Grade
     ending: Ending | None = None
+    judge: JudgeStatus = JudgeStatus.OFF
     criteria: list[CriterionResult]
     explanation: str
     next_narrative: str | None = None
@@ -351,6 +369,7 @@ class ConfigResponse(BaseModel):
     """Configuração pública do servidor exposta ao cliente."""
 
     llm_available: bool
+    default_judge: bool = False
 
 
 class LlmKeyBody(BaseModel):
