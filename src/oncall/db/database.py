@@ -67,24 +67,29 @@ class Database:
                 connection.execute(select(func.pg_advisory_xact_lock(CREATE_TABLES_LOCK)))
                 connection.execute(CreateSchema(self.schema, if_not_exists=True))
             metadata.create_all(connection)
-            self._ensure_stack_column(connection)
+            self._ensure_column(
+                connection, "gamesession", "stack", "TEXT NOT NULL DEFAULT 'python'"
+            )
+            self._ensure_column(
+                connection, "gamesession", "llm_calls", "INTEGER NOT NULL DEFAULT 0"
+            )
+            self._ensure_column(connection, "turnlog", "messages_json", "TEXT")
+            self._ensure_column(
+                connection, "turnlog", "decided_by", "TEXT NOT NULL DEFAULT 'regex'"
+            )
 
-    def _ensure_stack_column(self, connection: Connection) -> None:
-        """Adiciona `gamesession.stack` de forma idempotente em bancos já existentes."""
+    def _ensure_column(
+        self, connection: Connection, table: str, column: str, ddl_type: str
+    ) -> None:
+        """Adiciona uma coluna de forma idempotente em bancos já existentes."""
         columns = {
-            col["name"]
-            for col in inspect(connection).get_columns("gamesession", schema=self.schema)
+            col["name"] for col in inspect(connection).get_columns(table, schema=self.schema)
         }
-        if "stack" in columns:
+        if column in columns:
             return
-        table_ref = (
-            f"{connection.dialect.identifier_preparer.quote(self.schema)}.gamesession"
-            if self.schema is not None
-            else "gamesession"
-        )
-        connection.execute(
-            text(f"ALTER TABLE {table_ref} ADD COLUMN stack TEXT NOT NULL DEFAULT 'python'")
-        )
+        preparer = connection.dialect.identifier_preparer
+        table_ref = f"{preparer.quote(self.schema)}.{table}" if self.schema is not None else table
+        connection.execute(text(f"ALTER TABLE {table_ref} ADD COLUMN {column} {ddl_type}"))
 
     def session(self) -> Session:
         """Abre uma sessão; quem chama é responsável por fechá-la (`with`)."""

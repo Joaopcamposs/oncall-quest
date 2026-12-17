@@ -16,6 +16,7 @@ from oncall.services.game import (
     RoundNotFoundError,
     ScenarioNotFoundError,
     SessionNotFoundError,
+    TurnConflictError,
     TurnLimitError,
     WrongRoundModeError,
 )
@@ -80,6 +81,11 @@ def register_error_handlers(app: FastAPI) -> None:
     async def wrong_round_mode(_: Request, exc: WrongRoundModeError) -> JSONResponse:
         """Rota incompatível com o modo (`linear` ou `graph`) da rodada."""
         return ErrorResponses.error_response(409, "Operação incompatível com o modo da rodada.")
+
+    @app.exception_handler(TurnConflictError)
+    async def turn_conflict(_: Request, exc: TurnConflictError) -> JSONResponse:
+        """Turno duplicado em paralelo."""
+        return ErrorResponses.error_response(409, "Turno já registrado; recarregue a rodada.")
 
     @app.exception_handler(InvalidStackError)
     async def invalid_stack(_: Request, exc: InvalidStackError) -> JSONResponse:

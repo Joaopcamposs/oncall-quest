@@ -9,7 +9,7 @@ from oncall.errors import register_error_handlers
 from oncall.frontend import FrontendCacheMiddleware
 from oncall.routers import api, health
 from oncall.services.game import GameService
-from oncall.services.llm import GeminiClient
+from oncall.services.llm import GeminiClient, RafaelDirector
 from oncall.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
 from oncall.services.scenario_loader import ScenarioLoader
 from oncall.services.scorer import RubricScorer
@@ -32,15 +32,28 @@ def create_app(
     database.create_tables()
 
     app = FastAPI(title="OnCall Quest API", version=__version__)
-    app.state.game = GameService(scenarios, database, scorer or RubricScorer())
     if settings.llm_key_secret:
-        app.state.llm_keys = LlmKeyStore(
+        llm_keys: LlmKeyStore | None = LlmKeyStore(
             database, settings.llm_key_secret, DEFAULT_LLM_KEY_TTL_SECONDS
         )
-        app.state.gemini = gemini or GeminiClient(settings.llm_model, settings.llm_timeout_seconds)
+        gemini_client: GeminiClient | None = gemini or GeminiClient(
+            settings.llm_model, settings.llm_timeout_seconds
+        )
+        director: RafaelDirector | None = RafaelDirector(gemini_client)
     else:
-        app.state.llm_keys = None
-        app.state.gemini = None
+        llm_keys = None
+        gemini_client = None
+        director = None
+    app.state.llm_keys = llm_keys
+    app.state.gemini = gemini_client
+    app.state.game = GameService(
+        scenarios,
+        database,
+        scorer or RubricScorer(),
+        director=director,
+        keys=llm_keys,
+        max_llm_calls=settings.llm_max_calls_per_session,
+    )
 
     register_error_handlers(app)
     app.add_middleware(FrontendCacheMiddleware)

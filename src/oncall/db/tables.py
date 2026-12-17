@@ -19,6 +19,7 @@ class GameSession(SQLModel, table=True):
     id: str = Field(primary_key=True)
     scenario_id: str
     stack: str = Field(default="python")
+    llm_calls: int = Field(default=0)
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -50,6 +51,8 @@ class TurnLog(SQLModel, table=True):
     action_id: str
     text: str | None = None
     node_to: str
+    messages_json: str | None = None
+    decided_by: str = Field(default="regex")
     created_at: datetime = Field(default_factory=utc_now)
 
 

@@ -85,6 +85,35 @@ class GraphNavigator:
         return True
 
     @staticmethod
+    def regex_route(
+        node: Node,
+        action: Action,
+        text: str | None,
+        opened: set[str],
+        visited: set[str],
+        terms: list[TermAlias] | None = None,
+    ) -> Route | None:
+        """Primeira rota não padrão casada por regex/condições, ou None se só a padrão casaria."""
+        if action.kind != ActionKind.REPLY or not action.routes:
+            return None
+        normalized = TextMatcher.canonicalize(TextMatcher.normalize(text or ""), terms or [])
+        for route in action.routes[:-1]:
+            if GraphNavigator._route_matches(route, normalized, opened, visited):
+                return route
+        return None
+
+    @staticmethod
+    def eligible_routes(action: Action, opened: set[str], visited: set[str]) -> list[Route]:
+        """Rotas não padrão cujas condições `opened`/`visited` passam no estado atual."""
+        if action.kind != ActionKind.REPLY or not action.routes:
+            return []
+        return [
+            route
+            for route in action.routes[:-1]
+            if set(route.opened) <= opened and set(route.visited) <= visited
+        ]
+
+    @staticmethod
     def next_node_id(
         node: Node,
         action: Action,

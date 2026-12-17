@@ -221,6 +221,7 @@ class Route(StrictModel):
     match: list[list[str]] = Field(default_factory=list)
     opened: list[str] = Field(default_factory=list)
     visited: list[str] = Field(default_factory=list)
+    intent: str | None = None
     goto: str
 
 
