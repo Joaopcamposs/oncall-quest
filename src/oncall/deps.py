@@ -5,6 +5,8 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from oncall.services.game import GameService
+from oncall.services.llm import GeminiClient
+from oncall.services.llm_keys import LlmKeyStore
 
 
 def get_game(request: Request) -> GameService:
@@ -12,4 +14,16 @@ def get_game(request: Request) -> GameService:
     return request.app.state.game
 
 
+def get_llm_keys(request: Request) -> LlmKeyStore | None:
+    """Entrega o cofre de chaves LLM da aplicação, ou None quando o recurso está desligado."""
+    return request.app.state.llm_keys
+
+
+def get_gemini(request: Request) -> GeminiClient | None:
+    """Entrega o cliente Gemini da aplicação, ou None quando o recurso está desligado."""
+    return request.app.state.gemini
+
+
 GameDep = Annotated[GameService, Depends(get_game)]
+LlmKeysDep = Annotated[LlmKeyStore | None, Depends(get_llm_keys)]
+GeminiDep = Annotated[GeminiClient | None, Depends(get_gemini)]
