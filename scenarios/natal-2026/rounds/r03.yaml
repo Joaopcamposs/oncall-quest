@@ -875,7 +875,7 @@ rubric:
     kind: concept
     points: 2
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bat[- ]?least[- ]?once\b|\b(?:pelo|ao) menos (?:uma|1) ?(?:vez|x)\b|\bexactly[- ]once\b|\bexatamente (?:uma|1) ?(?:vez|x)\b)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bat[- ]?least[- ]?once\b|\b(?:pelo|ao) menos (?:uma|1) ?(?:vez|x)\b|\bnao (?:e |eh |garante |tem )?(?:exactly[- ]once|exatamente (?:uma|1) ?(?:vez|x))\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\breentreg\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bredeliver\w*|\bre-?delivery\b|\breenvi\w*|\breenvia\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:mand|envi|entreg|process|dispar|publi|receb|cheg)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:de novo|novamente|outra vez|denovo|duas vezes|2 vezes|2x|mais de uma vez|varias vezes|repetid\w*))(?![^.!;]{0,40}\?)/'

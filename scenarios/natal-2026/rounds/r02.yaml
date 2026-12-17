@@ -845,7 +845,7 @@ rubric:
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
-        - '/\b(?<!nao )baix(?:o|ar|aria|amos|ando) (?:o |os )?(?:tamanho do )?(?:pool|pool_size|max_overflow)\b/'
+        - '/\b(?<!nao )baix(?:o|ar|aria|amos|ando) (?:o |os )?(?:tamanho do )?(?:pool|pool_size|max_overflow)\b(?![^.!;]{0,80}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:menor|reduzid|diminuid|por pod|por worker|por processo|calculad|ajustad|limitad))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexoes|pool) (?:por|de cada|do) (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bconexoes totais\b|\btotal de conexoes\b)(?![^.!;]{0,40}\?)/'
