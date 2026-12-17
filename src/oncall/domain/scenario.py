@@ -278,7 +278,8 @@ class GoldenTurn(StrictModel):
 class GoldenPath(StrictModel):
     """Caminho de referência em rodada em grafo, testado de ponta a ponta pela API."""
 
-    label: str = Field(min_length=1)
+    label: GoldenLabel
+    name: str | None = None
     turns: list[GoldenTurn]
     expected_ending: Ending
     expected_hits: list[str] = Field(default_factory=list)

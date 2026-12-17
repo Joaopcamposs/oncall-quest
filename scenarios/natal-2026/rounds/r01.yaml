@@ -1354,7 +1354,8 @@ golden_paths:
     expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
     expected_misses: [p-blame, p-maxconn, p-certeza]
 
-  - label: dono-sem-llm
+  - label: good
+    name: dono-sem-llm
     # transcript real do dono jogando sem LLM: nao volta a n-alerta e reconhece causa em n-status-ok-causa
     turns:
       - action: a-status

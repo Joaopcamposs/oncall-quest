@@ -146,7 +146,7 @@ def test_default_route_can_stay_on_same_node():
 def test_r01_dono_sem_llm_reaches_status_ok_causa_without_returning_to_alerta():
     scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
     r01 = scenario.rounds[0]
-    gp = next(g for g in r01.golden_paths if g.label == "dono-sem-llm")
+    gp = next(g for g in r01.golden_paths if g.name == "dono-sem-llm")
     nodes = {n.id: n for n in r01.nodes}
     assert r01.start is not None
     current = r01.start
