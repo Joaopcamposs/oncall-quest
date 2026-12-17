@@ -103,17 +103,6 @@ class GraphNavigator:
         return None
 
     @staticmethod
-    def eligible_routes(action: Action, opened: set[str], visited: set[str]) -> list[Route]:
-        """Rotas não padrão cujas condições `opened`/`visited` passam no estado atual."""
-        if action.kind != ActionKind.REPLY or not action.routes:
-            return []
-        return [
-            route
-            for route in action.routes[:-1]
-            if set(route.opened) <= opened and set(route.visited) <= visited
-        ]
-
-    @staticmethod
     def next_node_id(
         node: Node,
         action: Action,

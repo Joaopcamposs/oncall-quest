@@ -11,7 +11,7 @@ from oncall.errors import register_error_handlers
 from oncall.frontend import FrontendCacheMiddleware
 from oncall.routers import api, health
 from oncall.services.game import GameService
-from oncall.services.llm import GeminiClient, RafaelDirector
+from oncall.services.llm import GeminiClient
 from oncall.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
 from oncall.services.scenario_loader import ScenarioLoader
 from oncall.services.scorer import RubricScorer
@@ -50,20 +50,16 @@ def create_app(
             settings.llm_timeout_seconds,
             settings.llm_thinking_level,
         )
-        director: RafaelDirector | None = RafaelDirector(gemini_client)
     else:
         llm_keys = None
         gemini_client = None
-        director = None
     app.state.llm_keys = llm_keys
     app.state.gemini = gemini_client
     app.state.game = GameService(
         scenarios,
         database,
         scorer or RubricScorer(),
-        director=director,
         keys=llm_keys,
-        max_llm_calls=settings.llm_max_calls_per_session,
     )
 
     register_error_handlers(app)
