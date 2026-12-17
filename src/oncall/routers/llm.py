@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Response
 
-from oncall.deps import GeminiDep, LlmKeysDep
+from oncall.deps import DefaultJudgeDep, GeminiDep, LlmKeysDep
 from oncall.schemas import ApiDocs, ConfigResponse, LlmKeyBody, LlmKeyStatus
 from oncall.services.llm import LlmServerDisabledError
 
@@ -14,9 +14,12 @@ router = APIRouter(tags=["llm"])
     summary="Configuração pública do servidor",
     description="Informa se o servidor aceita chaves Gemini dos jogadores.",
 )
-def get_config(llm_keys: LlmKeysDep) -> ConfigResponse:
-    """Indica se o recurso de LLM está habilitado neste servidor."""
-    return ConfigResponse(llm_available=llm_keys is not None)
+def get_config(llm_keys: LlmKeysDep, default_judge: DefaultJudgeDep) -> ConfigResponse:
+    """Indica se o servidor aceita chaves do jogador e se tem chave padrão para o juiz."""
+    return ConfigResponse(
+        llm_available=llm_keys is not None,
+        default_judge=default_judge,
+    )
 
 
 @router.post(

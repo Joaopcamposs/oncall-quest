@@ -1049,6 +1049,7 @@ rubric:
     action_id: "*"
     label: "Identificou o esgotamento do pool de conexões"
     kind: concept
+    description: "Expressou que o pool de conexões da API com o Cloud SQL (QueuePool) esgotou ou está sem conexões livres."
     probe: "Olhando o erro no Sentry e o painel do banco, o que exatamente tá faltando pra API responder?"
     points: 2
     match:
@@ -1073,6 +1074,7 @@ rubric:
     action_id: "*"
     label: "Identificou o N+1 (muitas queries por requisição em /home)"
     kind: concept
+    description: "Identificou que o endpoint /home dispara um padrão N+1 (várias queries em laço por restaurante, ex.: ~81 queries)."
     probe: "No código novo de /home, quantas idas ao banco uma única requisição tá fazendo?"
     points: 2
     match:
@@ -1095,6 +1097,7 @@ rubric:
     action_id: "*"
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
+    description: "Relacionou o total de conexões abertas pelos pods e workers com o limite de 500 conexões do banco, mostrando que escalar estoura o teto (a conta exata, ex.: 14 × 4 × 20 = 1.120, é opcional)."
     probe: "Se a gente somar o que cada pod e worker abre de conexão, como fica essa conta em relação ao banco?"
     points: 2
     match:
@@ -1119,6 +1122,7 @@ rubric:
     action_id: "*"
     label: "Percebeu a conexão presa durante a chamada HTTP externa"
     kind: concept
+    description: "Notou que a sessão/conexão do banco fica retida durante toda a requisição, inclusive enquanto aguarda a chamada HTTP externa (ex.: servico_banners, ~800 ms)."
     probe: "Além das queries, tem algo segurando a conexão mais tempo do que devia?"
     points: 1
     match:
@@ -1139,6 +1143,7 @@ rubric:
     action_id: "*"
     label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
     kind: concept
+    description: "Observou que a CPU do banco está baixa ou normal (ex.: 38%), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento."
     probe: "E sobre a saúde da máquina do Postgres em si: o banco tá sofrendo de CPU ou disco?"
     points: 1
     match:
@@ -1160,6 +1165,7 @@ rubric:
     action_id: "*"
     label: "Comunicação ao Rafael honesta, com prazo para a próxima atualização"
     kind: concept
+    description: "Deu ao Rafael um prazo concreto para o próximo retorno (ex.: 'preciso de 2 minutos', 'te atualizo em 10 min', 'volto às 21h20') junto com o que está acontecendo ou sendo investigado, na mesma fala ou em falas próximas, sem afirmar certeza falsa."
     probe: "Pra eu alinhar com o Comercial aqui: em quanto tempo você me traz uma próxima atualização?"
     points: 1
     match:
@@ -1219,6 +1225,7 @@ rubric:
     action_id: "*"
     label: "Culpou uma pessoa em vez do sistema"
     kind: penalty
+    description: "Atribuiu a culpa do incidente a uma pessoa ou equipe específica em vez de focar no sistema ou processo."
     points: -1
     match:
       - - '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )culpa (e |foi )?(do|da|dos|das|de) (\w+ )?(dev|devs|desenvolvedor|desenvolvedora|time|equipe|colega|estagiario|programador|autor)/'
@@ -1232,6 +1239,7 @@ rubric:
   - id: p-maxconn
     kind: penalty
     label: "Mandou aumentar o max_connections e reiniciou o banco"
+    description: "Propôs aumentar max_connections reiniciando o banco sem tratar a causa."
     points: -1
     requires_nodes_visited: [n-alt-maxconn]
     feedback_hit: "Subir `max_connections` reiniciou o Cloud SQL (~90 s fora do ar) e empurrou o problema: cada conexão custa memória no Postgres e o N+1 segue segurando conexões."
@@ -1240,6 +1248,7 @@ rubric:
     action_id: "*"
     label: "Afirmou certeza sem evidência"
     kind: penalty
+    description: "Afirmou ter certeza da causa (ex.: 'tenho certeza', 'com certeza é', '100%', 'já está resolvido') sem evidência confirmada. Propor ação com urgência não conta."
     points: -1
     match:
       - - '/(?<!nao )(?<!n )(tenho|estou|to) (100% )?(de )?certeza/'

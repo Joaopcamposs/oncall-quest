@@ -64,7 +64,8 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 - `SCENARIOS_DIR`: pasta dos cenários (`scenarios` por padrão).
 - `FRONTEND_DIR`: pasta do build estático do front (`frontend/dist` por padrão).
 - `CORS_ORIGINS`: origens extras liberadas no CORS, separadas por vírgula (vazio = mesma origem).
-- `LLM_KEY_SECRET`: segredo do servidor para cifrar a chave Gemini dos jogadores (vazio desliga o recurso de LLM).
+- `LLM_KEY_SECRET`: segredo do servidor para cifrar a chave Gemini dos jogadores (vazio desliga o envio de chave pelo jogador).
+- `LLM_DEFAULT_API_KEY`: chave Gemini padrão do servidor (opcional), usada pelo juiz quando o jogador não informa a própria.
 - `LLM_MODEL`: modelo Gemini padrão (`gemini-3.5-flash-lite` por padrão).
 - `LLM_THINKING_LEVEL`: nível de raciocínio do Gemini (`low` por padrão; `off` desliga).
 - `LLM_TIMEOUT_SECONDS`: timeout por chamada ao Gemini em segundos (`30.0` por padrão).
@@ -73,9 +74,9 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 
 Por padrão, o jogo e a correção rodam de forma 100% determinística, com roteiro fixo do Rafael. Para habilitar a correção da nota ao fim de cada etapa com o Gemini usando a chave do próprio jogador:
 
-1. **Como ligar:** defina `LLM_KEY_SECRET` no ambiente (qualquer string secreta do servidor; sem ela o recurso fica oculto e `GET /api/config` retorna `llm_available: false`). Opcionalmente ajuste `LLM_MODEL` (`gemini-3.5-flash-lite`), `LLM_THINKING_LEVEL` (`low`) e `LLM_TIMEOUT_SECONDS` (`30.0`).
+1. **Como ligar:** defina `LLM_KEY_SECRET` (para aceitar chaves dos jogadores) e/ou `LLM_DEFAULT_API_KEY` (chave padrão do servidor) no ambiente. Sem `LLM_KEY_SECRET`, `GET /api/config` retorna `llm_available: false`; com `LLM_DEFAULT_API_KEY`, retorna `default_judge: true`. Opcionalmente ajuste `LLM_MODEL` (`gemini-3.5-flash-lite`), `LLM_THINKING_LEVEL` (`low`) e `LLM_TIMEOUT_SECONDS` (`30.0`).
 2. **O que o LLM faz:** avalia as falas da rodada ao final de cada etapa, sem alterar o roteiro nem as falas dos personagens durante os turnos.
-3. **Sem chave ou com falha:** sem `LLM_KEY_SECRET`, sem chave informada na partida ou diante de timeout/erro do Gemini, o jogo segue normalmente com a correção determinística por regex.
+3. **Sem chave ou com falha:** sem `LLM_DEFAULT_API_KEY` nem chave informada na partida, ou diante de timeout/erro do Gemini, o jogo segue normalmente com a correção determinística por regex.
 4. **Privacidade e prazo da chave:** a chave é enviada uma vez, cifrada no servidor (Fernet) com prazo de 2 horas ou até o fim da última rodada (o que vier antes), nunca é salva no navegador nem exibida em logs/respostas. No plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar seus produtos, com revisão humana; não envie dados pessoais ou de empresa.
 
 ## CI e proteção da `main`

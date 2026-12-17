@@ -29,6 +29,7 @@ export function LlmKeyPanel({ sessionId }: Props) {
   });
 
   const llmAvailable = configQuery.data?.llm_available === true;
+  const defaultJudge = configQuery.data?.default_judge === true;
 
   const keyQuery = useQuery({
     queryKey: ["llm-key", sessionId],
@@ -57,8 +58,16 @@ export function LlmKeyPanel({ sessionId }: Props) {
     },
   });
 
-  if (!llmAvailable) {
+  if (!llmAvailable && !defaultJudge) {
     return null;
+  }
+
+  if (!llmAvailable && defaultJudge) {
+    return (
+      <section aria-label="Privacidade do juiz LLM" className="rounded-token border border-line bg-surface p-3 text-xs text-muted">
+        Suas respostas são enviadas ao Google Gemini para a correção da nota.
+      </section>
+    );
   }
 
   const status = keyQuery.data;
@@ -126,6 +135,11 @@ export function LlmKeyPanel({ sessionId }: Props) {
           <p className="text-xs text-muted">
             A chave é usada só para corrigir a nota ao fim de cada etapa. No plano gratuito do Gemini, o Google pode usar o que for enviado para melhorar os produtos dele, com revisão humana; não escreva dados pessoais ou da empresa.
           </p>
+          {defaultJudge && (
+            <p className="text-xs text-muted">
+              Suas respostas são enviadas ao Google Gemini para a correção da nota.
+            </p>
+          )}
           {saveErrorMessage && (
             <p role="alert" className="rounded-token border border-danger bg-danger-soft px-2.5 py-1.5 text-xs text-danger">
               {saveErrorMessage}

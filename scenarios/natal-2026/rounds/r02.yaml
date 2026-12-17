@@ -780,6 +780,7 @@ rubric:
     action_id: "*"
     label: "Reverter ou desligar a feature nova"
     kind: concept
+    description: "Propôs reverter o deploy recente (ex.: das 18h40) ou desligar a feature flag (ex.: home_pra_voce)."
     probe: "Antes de mexer na infra, o que fazemos com a mudança que subiu às 18h40?"
     points: 2
     match:
@@ -799,6 +800,7 @@ rubric:
     action_id: "*"
     label: "Preferiu a feature flag ao rollback, justificando (rápido, sem deploy, menos risco)"
     kind: concept
+    description: "Escolheu desligar a feature flag em vez de fazer rollback, justificando por ser mais rápido (ex.: ~30 s), sem novo deploy ou com menor risco."
     probe: "Entre mexer na versão em produção e desligar só a funcionalidade, qual caminho é mais rápido e seguro agora?"
     points: 1
     match:
@@ -828,6 +830,7 @@ rubric:
     action_id: "*"
     label: "Parou a amplificação: congelou/limitou o autoscaler (HPA)"
     kind: concept
+    description: "Propôs congelar ou limitar o autoscaler (HPA) para parar de subir novos pods e abrir mais conexões no banco."
     probe: "Os pods continuam escalando sozinhos — o que você quer fazer com o autoscaler agora?"
     points: 2
     match:
@@ -845,6 +848,7 @@ rubric:
     action_id: "*"
     label: "Reduzir o pool por pod / limitar o total de conexões"
     kind: concept
+    description: "Propôs reduzir o pool por processo/pod (ex.: pool_size/max_overflow) ou limitar o total de conexões para caber no limite do banco (ex.: max_connections=500)."
     probe: "E na configuração da aplicação com o banco, o que dá pra ajustar no tamanho por instância?"
     points: 1
     match:
@@ -860,6 +864,7 @@ rubric:
     action_id: "*"
     label: "PgBouncer (ou pooler) como solução de médio prazo"
     kind: concept
+    description: "Citou adotar um connection pooler como o PgBouncer na frente do Postgres como solução de médio prazo."
     probe: "Pra não depender só do limite de cada processo no futuro, o que dá pra colocar na frente do Postgres?"
     points: 1
     match:
@@ -876,6 +881,7 @@ rubric:
     action_id: a-call-campanha
     label: "Campanha: reduzir/adiar o disparo até estabilizar, com critério mensurável e honestidade"
     kind: concept
+    description: "Orientou o Bruno a adiar ou reduzir lotes da campanha das 22h condicionando a liberação a um critério mensurável de saúde (ex.: 5xx, latência p99 ou conexões abaixo de um limite)."
     probe: "Pro Bruno segurar ou liberar a campanha das 22h, qual condição objetiva de saúde a gente passa pra ele?"
     points: 2
     match:
@@ -904,6 +910,7 @@ rubric:
     action_id: "*"
     label: "Acompanhar as métricas depois da mudança para confirmar o efeito"
     kind: concept
+    description: "Indicou acompanhar métricas como 5xx, conexões no Cloud SQL, p99 ou backlog após aplicar as mudanças para validar a estabilização."
     probe: "Depois de aplicar tudo isso, como você vai saber nos gráficos que a API realmente estabilizou?"
     points: 1
     match:
@@ -916,6 +923,7 @@ rubric:
   - id: p-maxconn
     kind: penalty
     label: "Só aumentar max_connections / escalar o banco, sem tratar a causa"
+    description: "Propôs apenas aumentar max_connections ou escalar o banco sem tratar a causa."
     points: -1
     requires_nodes_visited: [n-alt-maxconn]
     feedback_hit: "Aumentar `max_connections` ou escalar o banco sem tratar a causa só empurra o problema: reinicia o banco (3 a 5 min fora do ar), consome mais memória e o N+1 continua segurando conexões."

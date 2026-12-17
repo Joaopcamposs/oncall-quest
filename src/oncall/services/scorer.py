@@ -1,12 +1,16 @@
 """Corretor determinístico por rubrica: sem rede e sem LLM."""
 
+import logging
 import re
 import unicodedata
 
 from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round, TermAlias
-from oncall.schemas import CriterionResult, Grade, RoundResult
+from oncall.schemas import CriterionResult, Grade, HitSource, JudgeStatus, RoundResult
+from oncall.services.judge import JudgeVerdict
 
 MAX_PROBES_PER_ROUND = 2
+MIN_QUOTE_ALNUM_LENGTH = 10
+logger = logging.getLogger(__name__)
 
 
 class TextMatcher:
@@ -211,6 +215,8 @@ class RubricScorer:
                     earned=earned,
                     hit=hit,
                     feedback=criterion.feedback_hit if hit else criterion.feedback_miss,
+                    source=HitSource.REGEX if hit else None,
+                    quote=None,
                 )
             )
         score = max(total, 0.0)
@@ -267,3 +273,155 @@ class RubricScorer:
                 return TextMatcher.match_criterion(criterion, text)
             return True
         return TextMatcher.match_criterion(criterion, text)
+
+    @staticmethod
+    def is_text_criterion(criterion: Criterion) -> bool:
+        """Indica se o critério é avaliado sobre o texto do jogador (e não só evidência/nó)."""
+        if criterion.kind == CriterionKind.CONCEPT:
+            return True
+        if criterion.kind == CriterionKind.PENALTY:
+            return bool(criterion.match or criterion.match_extra)
+        return False
+
+    @staticmethod
+    def text_criteria(round: Round) -> list[Criterion]:
+        """Lista os critérios da rubrica elegíveis para avaliação pelo juiz LLM."""
+        return [c for c in round.rubric if RubricScorer.is_text_criterion(c)]
+
+    @staticmethod
+    def apply_verdicts(
+        result: RoundResult,
+        round: Round,
+        replies: list[tuple[str, str]],
+        visited_nodes: set[str],
+        verdicts: list[JudgeVerdict],
+    ) -> RoundResult:
+        """Aplica vereditos do juiz LLM sobre o resultado da regex, exigindo citação válida."""
+        verdict_map = {v.id: v for v in verdicts}
+        existing_map = {c.id: c for c in result.criteria}
+        updated_criteria: list[CriterionResult] = []
+        total = 0.0
+
+        for criterion in round.rubric:
+            prev = existing_map[criterion.id]
+            verdict = verdict_map.get(criterion.id)
+            if verdict is None or not RubricScorer.is_text_criterion(criterion):
+                updated_criteria.append(prev)
+                total += prev.earned
+                continue
+
+            if not verdict.hit:
+                hit = False
+                source: HitSource | None = None
+                quote: str | None = None
+            elif RubricScorer._is_valid_verdict_evidence(
+                criterion, verdict, replies, visited_nodes
+            ):
+                hit = True
+                source = HitSource.LLM
+                quote = verdict.quote.strip() if verdict.quote is not None else None
+            else:
+                updated_criteria.append(prev)
+                total += prev.earned
+                continue
+
+            earned = criterion.points if hit else 0.0
+            total += earned
+            updated_criteria.append(
+                CriterionResult(
+                    id=criterion.id,
+                    label=criterion.label,
+                    kind=criterion.kind,
+                    points=criterion.points,
+                    earned=earned,
+                    hit=hit,
+                    feedback=criterion.feedback_hit if hit else criterion.feedback_miss,
+                    source=source,
+                    quote=quote,
+                )
+            )
+
+        score = max(total, 0.0)
+        return RoundResult(
+            round_id=result.round_id,
+            score=score,
+            max=result.max,
+            grade=RubricScorer.grade_for(score, result.max),
+            ending=result.ending,
+            judge=JudgeStatus.OK,
+            criteria=updated_criteria,
+            explanation=result.explanation,
+            next_narrative=result.next_narrative,
+            next_round_id=result.next_round_id,
+        )
+
+    @staticmethod
+    def _alnum_only(text: str) -> str:
+        """Mantém apenas caracteres `[a-z0-9]` após normalizar acentos e caixa."""
+        return re.sub(r"[^a-z0-9]", "", TextMatcher.normalize(text))
+
+    @staticmethod
+    def _is_eligible_reply(criterion: Criterion, reply_action_id: str) -> bool:
+        """Indica se a fala pertence a uma ação aceita pelo critério."""
+        if criterion.action_id in (None, "*"):
+            return True
+        return reply_action_id in (criterion.action_id, f"probe:{criterion.id}")
+
+    @staticmethod
+    def _is_valid_verdict_evidence(
+        criterion: Criterion,
+        verdict: JudgeVerdict,
+        replies: list[tuple[str, str]],
+        visited_nodes: set[str],
+    ) -> bool:
+        """Confere citação alfanumérica >= 10 chars em fala elegível (`turn` ou fallback)."""
+        if criterion.kind == CriterionKind.PENALTY and criterion.requires_nodes_visited:
+            if not all(n in visited_nodes for n in criterion.requires_nodes_visited):
+                logger.info(
+                    "Veredito descartado: criterion_id=%s reason=nos_nao_visitados",
+                    criterion.id,
+                )
+                return False
+
+        if isinstance(verdict.turn, bool) or verdict.turn is None:
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=turn_invalido",
+                criterion.id,
+            )
+            return False
+        if verdict.turn < 1 or verdict.turn > len(replies):
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=turn_invalido",
+                criterion.id,
+            )
+            return False
+
+        alnum_quote = RubricScorer._alnum_only(verdict.quote or "")
+        if len(alnum_quote) < MIN_QUOTE_ALNUM_LENGTH:
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=citacao_nao_encontrada",
+                criterion.id,
+            )
+            return False
+
+        turn_index = verdict.turn - 1
+        turn_action_id, turn_text = replies[turn_index]
+        turn_eligible = RubricScorer._is_eligible_reply(criterion, turn_action_id)
+        if turn_eligible and alnum_quote in RubricScorer._alnum_only(turn_text):
+            return True
+
+        for idx, (action_id, reply_text) in enumerate(replies):
+            if idx == turn_index:
+                continue
+            if not RubricScorer._is_eligible_reply(criterion, action_id):
+                continue
+            if alnum_quote in RubricScorer._alnum_only(reply_text):
+                return True
+
+        reason = "acao_diferente" if not turn_eligible else "citacao_nao_encontrada"
+        logger.info(
+            "Veredito descartado: criterion_id=%s reason=%s",
+            criterion.id,
+            reason,
+        )
+        return False

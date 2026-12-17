@@ -35,6 +35,8 @@ class Settings:
     cors_origins: tuple[str, ...] = ()
     # Segredo do servidor para cifrar chaves Gemini dos jogadores; vazio desliga o recurso.
     llm_key_secret: str | None = None
+    # Chave Gemini padrão do servidor (opcional); usada quando o jogador não informa a própria.
+    llm_default_api_key: str | None = None
     # Modelo Gemini padrão usado pelo juiz na correção das rodadas.
     llm_model: str = DEFAULT_LLM_MODEL
     # Nível de raciocínio enviado ao Gemini (`minimal`, `low`, `medium`, `high`, `off`).
@@ -58,6 +60,7 @@ class Settings:
                 if origin.strip()
             ),
             llm_key_secret=os.getenv("LLM_KEY_SECRET") or None,
+            llm_default_api_key=os.getenv("LLM_DEFAULT_API_KEY") or None,
             llm_model=os.getenv("LLM_MODEL") or DEFAULT_LLM_MODEL,
             llm_thinking_level=(os.getenv("LLM_THINKING_LEVEL") or DEFAULT_LLM_THINKING_LEVEL)
             .strip()

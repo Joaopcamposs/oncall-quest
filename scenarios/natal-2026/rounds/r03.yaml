@@ -873,6 +873,7 @@ rubric:
     action_id: "*"
     label: "Entendeu que o Pub/Sub entrega pelo menos uma vez (reentrega mensagens)"
     kind: concept
+    description: "Explicou que o Pub/Sub tem entrega at-least-once (pelo menos uma vez) e pode reentregar a mesma mensagem."
     probe: "Por que a mesma mensagem de pedido acaba chegando mais de uma vez pro worker?"
     points: 2
     match:
@@ -890,6 +891,7 @@ rubric:
     action_id: "*"
     label: "O ack deadline (10 s) é menor que o tempo de processamento (~25 s)"
     kind: concept
+    description: "Apontou que o prazo de confirmação (ack deadline, ex.: 10 s) é menor que o tempo de processamento (ex.: ~25 s), disparando reentregas."
     probe: "Olhando o tempo de execução no log e a configuração da subscription, o que estoura antes de o worker terminar?"
     points: 2
     match:
@@ -913,6 +915,7 @@ rubric:
     action_id: "*"
     label: "Diagnosticou o worker como não idempotente (cobra sem verificar duplicata)"
     kind: concept
+    description: "Identificou que o worker de pagamento não é idempotente: chama o gateway sem Idempotency-Key nem checagem prévia se pedido_id já foi cobrado."
     probe: "Quando a mensagem chega repetida, o que o código do worker faz antes de chamar o gateway?"
     points: 2
     match:
@@ -938,6 +941,7 @@ rubric:
     action_id: "*"
     label: "Correção: idempotency key no gateway e/ou constraint única / tabela de dedup"
     kind: concept
+    description: "Propôs tornar a cobrança idempotente usando Idempotency-Key por pedido no gateway e/ou constraint única (deduplicação) por pedido_id na tabela cobrancas."
     probe: "No código do pagamento e no banco, como a gente garante que o mesmo pedido nunca seja cobrado duas vezes?"
     points: 2
     match:
@@ -957,6 +961,7 @@ rubric:
     action_id: "*"
     label: "Estender o ack deadline (modack), ack antes com outbox, ou DLQ"
     kind: concept
+    description: "Propôs ajustar ou estender o ack deadline (modifyAckDeadline), usar outbox ou configurar uma Dead Letter Queue (DLQ) na subscription."
     probe: "E na configuração da subscription e no tratamento das mensagens que falham, o que precisa mudar?"
     points: 1
     match:
@@ -973,6 +978,7 @@ rubric:
     action_id: "*"
     label: "Ação imediata: pausar/limitar os workers ou aumentar o deadline enquanto o banco está lento"
     kind: concept
+    description: "Sugeriu ação imediata para estancar novas cobranças duplas, como pausar/reduzir os workers ou aumentar o ack deadline enquanto o banco está lento."
     probe: "Enquanto o código novo não sobe, o que você quer fazer imediatamente com os workers que estão rodando?"
     points: 1
     match:
@@ -990,6 +996,7 @@ rubric:
   - id: p-ack-antes
     kind: penalty
     label: "Dar ack antes de cobrar sem tratar a falha"
+    description: "Propôs confirmar a mensagem (ack) antes de concluir a cobrança sem mecanismo de recuperação em caso de falha."
     points: -1
     requires_nodes_visited: [n-alt-ack-antes]
     feedback_hit: "Dar ack antes de cobrar troca cobrança duplicada por pedido sem cobrança: se o worker cair depois do ack, a mensagem se perde. Exige outbox/reprocessamento."

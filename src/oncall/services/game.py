@@ -29,6 +29,7 @@ from oncall.domain.scenario import (
 from oncall.schemas import (
     AnswersBody,
     DecidedBy,
+    JudgeStatus,
     PublicAction,
     PublicArtifact,
     PublicProbe,
@@ -42,9 +43,11 @@ from oncall.schemas import (
     TurnTimer,
 )
 from oncall.services.graph import DurationParser, GraphNavigator
+from oncall.services.llm import LlmKeyInvalidError, LlmUnavailableError
 from oncall.services.scorer import RubricScorer
 
 if TYPE_CHECKING:
+    from oncall.services.judge import RubricJudge
     from oncall.services.llm_keys import LlmKeyStore
 
 MAX_TURNS_PER_ROUND = 200
@@ -142,12 +145,16 @@ class GameService:
         database: Database,
         scorer: RubricScorer,
         keys: LlmKeyStore | None = None,
+        judge: RubricJudge | None = None,
+        default_api_key: str | None = None,
     ) -> None:
         """Recebe tudo pronto: nada é lido nem criado aqui."""
         self._scenarios = scenarios
         self._database = database
         self._scorer = scorer
         self._keys = keys
+        self._judge = judge
+        self._default_api_key = default_api_key
 
     def list_scenarios(self) -> list[Scenario]:
         """Cenários disponíveis (na stack padrão), na ordem em que foram carregados."""
@@ -289,7 +296,7 @@ class GameService:
     def take_turn(
         self, session_id: str, round_id: str, action_id: str, text: str | None
     ) -> TurnState:
-        """Executa um turno no grafo em transação única, decidindo por regex ou rota padrão."""
+        """Executa um turno no grafo, julgando com LLM fora da transação ao fechar a rodada."""
         with self._database.session() as db:
             scenario = self._scenario_of(db, session_id)
             results = self._results(db, session_id)
@@ -303,7 +310,7 @@ class GameService:
             opened = self._opened_artifacts(db, session_id)
             progress = self._reconstruct_graph(round, logs)
             is_last_round = self._next_round_id(scenario, round) is None
-            timer: TurnTimer | None = None
+            action: Action | None = None
 
             if progress.pending_probes:
                 log = self._build_probe_log(
@@ -365,7 +372,6 @@ class GameService:
                     probe_ids=probe_ids_json,
                 )
 
-            db.add(log)
             updated_logs = [*logs, log]
             updated_progress = self._reconstruct_graph(round, updated_logs)
             result: RoundResult | None = None
@@ -382,6 +388,13 @@ class GameService:
                     scenario.stack.terms,
                 )
                 result.next_round_id = self._next_round_id(scenario, round)
+
+        if result is not None:
+            result = self._run_judge(session_id, round, updated_progress, result)
+
+        with self._database.session() as db:
+            db.add(log)
+            if result is not None:
                 db.add(
                     StoredRoundResult(
                         session_id=session_id,
@@ -390,7 +403,6 @@ class GameService:
                         result_json=result.model_dump_json(),
                     )
                 )
-
             try:
                 db.commit()
             except IntegrityError:
@@ -400,7 +412,8 @@ class GameService:
         if result is not None and is_last_round and self._keys is not None:
             self._keys.forget(session_id)
 
-        if not progress.pending_probes and result is None and not updated_progress.pending_probes:
+        timer: TurnTimer | None = None
+        if action is not None and result is None and not updated_progress.pending_probes:
             stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
             if not stayed_in_place and updated_progress.current_node.timer_seconds is not None:
                 nudge = updated_progress.current_node.timer_nudge
@@ -416,6 +429,64 @@ class GameService:
                     nudge=nudge,
                 )
         return self._build_turn_state(round, updated_progress, opened, result, timer)
+
+    def _run_judge(
+        self,
+        session_id: str,
+        round: Round,
+        progress: _GraphProgress,
+        result: RoundResult,
+    ) -> RoundResult:
+        """Executa o juiz LLM fora da sessão do banco, mantendo a regex em falha ou ausência."""
+        if self._judge is None:
+            result.judge = JudgeStatus.OFF
+            return result
+
+        player_key: str | None = None
+        if self._keys is not None:
+            player_key, _expired = self._keys.check_key(session_id)
+
+        using_player_key = player_key is not None
+        api_key = player_key if player_key is not None else self._default_api_key
+        if api_key is None:
+            result.judge = JudgeStatus.OFF
+            return result
+
+        criteria = RubricScorer.text_criteria(round)
+        if not criteria:
+            result.judge = JudgeStatus.OK
+            return result
+
+        try:
+            verdicts = self._judge.judge(api_key, criteria, progress.transcript)
+        except LlmKeyInvalidError:
+            logger.warning(
+                "Chave Gemini recusada pelo provedor ao julgar rodada %s da sessão %s.",
+                round.id,
+                session_id,
+            )
+            if using_player_key and self._keys is not None:
+                self._keys.forget(session_id)
+            result.judge = JudgeStatus.FAILED
+            return result
+        except LlmUnavailableError:
+            logger.warning(
+                "Juiz LLM indisponível ao fechar rodada %s da sessão %s.",
+                round.id,
+                session_id,
+            )
+            result.judge = JudgeStatus.FAILED
+            return result
+
+        judged = self._scorer.apply_verdicts(
+            result,
+            round,
+            progress.replies,
+            progress.visited,
+            verdicts,
+        )
+        judged.judge = JudgeStatus.OK
+        return judged
 
     @staticmethod
     def _validate_free_text(text: str | None, max_chars: int) -> None:

@@ -624,6 +624,7 @@ rubric:
     action_id: "*"
     label: "Resumo e impacto com números"
     kind: concept
+    description: "Apresentou o impacto do incidente com números concretos (ex.: duração 3h18, pico de 26% de 5xx, 63 pedidos / R$ 4.318,60, 40.212 mensagens ou 412 chamados)."
     probe: "Pra diretoria entender o tamanho do estrago, quais são os números fechados de erro, cobrança dupla e duração?"
     points: 2
     match:
@@ -654,6 +655,7 @@ rubric:
     action_id: "*"
     label: "Linha do tempo com os marcos principais"
     kind: concept
+    description: "Listou ao menos três horários-chave da linha do tempo do incidente (ex.: deploy 18h40, primeiro erro 18h47, alerta 21h07, mitigação 21h13, normalização 22h05/23h40)."
     probe: "Quais foram os horários-chave da noite, desde o que disparou tudo até a normalização?"
     points: 1
     match:
@@ -664,6 +666,7 @@ rubric:
     action_id: "*"
     label: "Causa raiz correta: N+1 + conexão retida + soma dos pools acima do max_connections"
     kind: concept
+    description: "Explicou os três elementos da causa raiz: N+1, conexão retida na chamada HTTP externa e soma dos pools acima do limite do banco (ex.: max_connections=500)."
     probe: "Em uma frase técnica, quais peças juntas explicam por que o banco ficou sem saída às 21h07?"
     points: 2
     match:
@@ -710,6 +713,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (infra e detecção): ao menos 2 entre HPA cego ao banco, falta de alerta de latência/conexões, staging não representativo"
     kind: concept
+    description: "Citou pelo menos dois fatores de infra/detecção: HPA guiado só por CPU amplificando conexões, ausência de alerta de latência/conexões ou staging pequeno e não representativo."
     probe: "Do lado de infraestrutura, monitoramento e testes, o que deixou o problema crescer sem ninguém ver?"
     points: 1
     match:
@@ -720,6 +724,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (aplicação): ao menos 2 entre idempotência ausente, ack deadline menor que o processamento, cardinalidade da chave de cache"
     kind: concept
+    description: "Citou pelo menos dois fatores de aplicação: falta de idempotência no worker, ack deadline menor que o processamento ou alta cardinalidade da chave de cache por usuário."
     probe: "E dentro do código da aplicação e das filas, o que transformou a lentidão em cobrança dupla e perda de cache?"
     points: 1
     match:
@@ -730,6 +735,7 @@ rubric:
     action_id: "*"
     label: "Tom sem culpados (blameless): foco no processo/sistema"
     kind: concept
+    description: "Declarou explicitamente que o documento é sem culpados (blameless) ou que o foco é em falhas de sistema e processo, e não nas pessoas. Apenas não culpar ninguém não basta."
     probe: "Como o documento deve tratar o papel de quem escreveu e revisou o código que entrou em produção?"
     points: 1
     match:
@@ -759,6 +765,7 @@ rubric:
     action_id: a-call-acoes
     label: "Ações com dono e prazo"
     kind: concept
+    description: "Definiu responsáveis (times/donos) e prazos concretos para as ações do plano."
     probe: "Pra essas melhorias saírem do papel na semana que vem, o que falta definir além da tarefa em si?"
     points: 1
     match:
@@ -770,6 +777,7 @@ rubric:
     action_id: a-call-acoes
     label: "Ações técnicas essenciais: pool/pooler, idempotência, alertas e (teste de carga, canary/flag, DLQ, índice ou N+1)"
     kind: concept
+    description: "Incluiu no plano ações de pool/PgBouncer, idempotência, alertas e prevenção (teste de carga, canary/feature flag, DLQ ou correção do N+1)."
     probe: "Quais são as mudanças técnicas prioritárias que precisam entrar no plano de ação?"
     points: 1
     match:
@@ -784,6 +792,7 @@ rubric:
   - id: p-culpa
     label: "Culpou uma pessoa"
     kind: penalty
+    description: "Apontou uma pessoa como culpada pelo incidente no post-mortem."
     points: -1
     requires_nodes_visited: [n-alt-culpa]
     feedback_hit: "Post-mortem não aponta pessoas. O PR foi escrito, revisado e passou em testes; a falha foi o sistema deixar isso chegar à produção."
@@ -791,6 +800,7 @@ rubric:
   - id: p-vago
     label: "Causa raiz vaga ('falha de infra') ou errada ('o rollback')"
     kind: penalty
+    description: "Apresentou uma causa raiz genérica ou incorreta sem explicar o mecanismo técnico."
     points: -1
     requires_nodes_visited: [n-alt-vago]
     feedback_hit: "'Falha de infra' não é causa raiz: não diz o mecanismo e não gera ação. A causa foi o N+1 segurando conexões numa conta de pools maior que o `max_connections`."

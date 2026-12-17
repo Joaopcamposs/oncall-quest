@@ -11,6 +11,7 @@ from oncall.errors import register_error_handlers
 from oncall.frontend import FrontendCacheMiddleware
 from oncall.routers import api, health
 from oncall.services.game import GameService
+from oncall.services.judge import RubricJudge
 from oncall.services.llm import GeminiClient
 from oncall.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
 from oncall.services.scenario_loader import ScenarioLoader
@@ -41,25 +42,35 @@ def create_app(
     database.create_tables()
 
     app = FastAPI(title="OnCall Quest API", version=__version__)
-    if settings.llm_key_secret:
-        llm_keys: LlmKeyStore | None = LlmKeyStore(
-            database, settings.llm_key_secret, DEFAULT_LLM_KEY_TTL_SECONDS
+    llm_keys: LlmKeyStore | None = (
+        LlmKeyStore(database, settings.llm_key_secret, DEFAULT_LLM_KEY_TTL_SECONDS)
+        if settings.llm_key_secret
+        else None
+    )
+    has_llm = bool(settings.llm_key_secret or settings.llm_default_api_key)
+    gemini_client: GeminiClient | None = (
+        (
+            gemini
+            or GeminiClient(
+                settings.llm_model,
+                settings.llm_timeout_seconds,
+                settings.llm_thinking_level,
+            )
         )
-        gemini_client: GeminiClient | None = gemini or GeminiClient(
-            settings.llm_model,
-            settings.llm_timeout_seconds,
-            settings.llm_thinking_level,
-        )
-    else:
-        llm_keys = None
-        gemini_client = None
+        if has_llm
+        else None
+    )
+    judge = RubricJudge(gemini_client) if gemini_client is not None else None
     app.state.llm_keys = llm_keys
     app.state.gemini = gemini_client
+    app.state.default_judge = bool(settings.llm_default_api_key)
     app.state.game = GameService(
         scenarios,
         database,
         scorer or RubricScorer(),
         keys=llm_keys,
+        judge=judge,
+        default_api_key=settings.llm_default_api_key,
     )
 
     register_error_handlers(app)

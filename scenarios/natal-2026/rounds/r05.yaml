@@ -721,6 +721,7 @@ rubric:
     action_id: "*"
     label: "Drenar de forma controlada e gradual (não escalar workers ao máximo)"
     kind: concept
+    description: "Propôs drenar o backlog aumentando os workers de forma gradual e controlada (ex.: 4 -> 8 -> 12 pods), sem escalar ao máximo."
     probe: "Pra esvaziar essas 40 mil mensagens sem derrubar nada de novo, em que ritmo você quer subir os workers?"
     points: 2
     match:
@@ -737,6 +738,7 @@ rubric:
     action_id: "*"
     label: "Citou os limites: rate limit do gateway (200 req/s) e conexões do banco"
     kind: concept
+    description: "Considerou os dois gargalos que limitam a drenagem: o rate limit do gateway (ex.: 200 req/s) e as conexões disponíveis no banco (ex.: teto de 500)."
     probe: "Quais são os dois gargalos lá de fora e do banco que limitam o quanto a gente pode acelerar essa fila?"
     points: 1
     match:
@@ -754,6 +756,7 @@ rubric:
     action_id: "*"
     label: "Identificar por pedido_id / charge_id e conciliar com o relatório do gateway"
     kind: concept
+    description: "Indicou agrupar cobranças por pedido_id/charge_id e conciliar com o relatório de settlements do gateway PagFácil como fonte da verdade."
     probe: "Qual é a fonte confiável que a gente cruza pra fechar a lista exata de quem foi cobrado a mais?"
     points: 2
     match:
@@ -767,6 +770,7 @@ rubric:
     action_id: "*"
     label: "Reembolsar só o excedente (a cobrança duplicada), uma vez"
     kind: concept
+    description: "Especificou reembolsar apenas a cobrança excedente/duplicada de cada pedido afetado, garantindo que não haja estorno em dobro."
     probe: "Na hora de devolver o dinheiro pro cliente, quanto exatamente a gente estorna de cada pedido afetado?"
     points: 1
     match:
@@ -786,6 +790,7 @@ rubric:
     action_id: "*"
     label: "Não rodar UPDATE/DELETE manual em produção sem revisão, backup ou transação"
     kind: concept
+    description: "Declarou explicitamente ser contra rodar DELETE/UPDATE manual direto na tabela de produção (ou exigiu script revisado, backup/snapshot e transação). Apenas não mencionar SQL manual não basta."
     probe: "Sobre rodar comando direto na tabela de produção pra limpar os registros, qual é a sua posição?"
     points: 1
     match:
@@ -807,6 +812,7 @@ rubric:
     action_id: "*"
     label: "Comunicação proativa aos clientes afetados"
     kind: concept
+    description: "Propôs comunicar proativamente os clientes afetados pela cobrança duplicada sobre o ocorrido e o estorno."
     probe: "E com quem teve cobrança em dobro ou pedido preso, a gente espera reclamar ou faz alguma coisa?"
     points: 1
     match:
@@ -819,6 +825,7 @@ rubric:
     action_id: "*"
     label: "Suporte com macro/texto padrão e status interno ao Rafael e Comercial"
     kind: concept
+    description: "Definiu enviar texto padrão/macro para a Camila (Suporte) e status objetivo com números para o Rafael e o Comercial (Bruno)."
     probe: "Como você equipa a Camila no Suporte e o pessoal aqui de dentro pra responder todo mundo alinhado?"
     points: 1
     match:
@@ -830,6 +837,7 @@ rubric:
     action_id: "*"
     label: "Validar com consulta antes e depois (dry-run / conferência)"
     kind: concept
+    description: "Propôs validar o estorno com contagem/consulta antes, simulação (dry-run) e conferência depois (zero excedentes) batendo com o gateway."
     probe: "Antes e depois de rodar qualquer script de estorno, como você confere se os números bateram?"
     points: 1
     match:
@@ -845,6 +853,7 @@ rubric:
   - id: p-escalar-max
     kind: penalty
     label: "Escalar os workers ao máximo para drenar o backlog depressa"
+    description: "Propôs escalar os workers ao máximo de uma vez para drenar o backlog rapidamente."
     points: -1
     requires_nodes_visited: [n-alt-escalar-max]
     feedback_hit: "Escalar ao máximo estoura as conexões do banco (a conta passa de 500) e o rate limit do gateway (200 req/s), e o incidente volta, agora com bloqueio na conta de pagamento."
