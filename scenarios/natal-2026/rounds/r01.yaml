@@ -438,6 +438,26 @@ nodes:
             goto: n-alt-maxconn
           - opened: [stacktrace-sentry]
             match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [code-home]
+            match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [pr-diff-18h40]
+            match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [log-api]
+            match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [stacktrace-sentry]
+            match:
               - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
               - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
             goto: n-status-ok
@@ -504,6 +524,26 @@ nodes:
             goto: n-alt-maxconn
           - opened: [stacktrace-sentry]
             match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [code-home]
+            match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [pr-diff-18h40]
+            match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [log-api]
+            match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - opened: [stacktrace-sentry]
+            match:
               - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
               - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
             goto: n-status-ok
@@ -567,7 +607,7 @@ nodes:
     messages:
       - { from: rafael, text: "Ok, essa pista faz sentido com os dados. Mas o Comercial tá me cobrando: quando você me dá um próximo status? Preciso de um prazo." }
     revisit_messages:
-      - { from: rafael, text: "Faltou o prazo de novo. Em quantos minutos você me atualiza?" }
+      - { from: rafael, text: "Anotado. Mas o Comercial quer um número: em quantos minutos você me atualiza?" }
     actions:
       - id: a-prazo-reply
         kind: reply
@@ -580,9 +620,13 @@ nodes:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
             goto: n-alt-maxconn
           - match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
+              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
+            goto: n-status-ok-causa
+          - match:
               - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
             goto: n-status-ok
-          - goto: n-alerta
+          - goto: n-cobra-prazo
       - id: a-prazo-voltar
         kind: choice
         label: "Voltar para revisar mais dados"
@@ -729,6 +773,29 @@ nodes:
       - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando à call: o que mudou hoje no código para o pool estourar desse jeito?" }
     actions:
       - id: a-call-mudou
+        kind: reply
+        to: rafael
+        label: "Explicar o que mudou"
+        prompt: "O que mudou hoje no código?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes']
+              - ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', '800 ms', '800ms', 'get_db']
+            goto: n-var-mudou-completo
+          - match:
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes', 'presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'get_db', '/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'cache']
+            goto: n-var-mudou-parcial
+          - goto: n-var-mudou-raso
+
+  - id: n-status-ok-causa
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "Você já falou do N+1 que entrou hoje. Confirma pra call: o que exatamente mudou e por que isso estoura o pool?" }
+    revisit_messages:
+      - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando à call: você já falou do N+1 — confirma o que mudou e por que isso estoura o pool?" }
+    actions:
+      - id: a-call-mudou-causa
         kind: reply
         to: rafael
         label: "Explicar o que mudou"
@@ -1285,4 +1352,31 @@ golden_paths:
         text: "Desligar a feature flag home_pra_voce e congelar o HPA."
     expected_ending: good
     expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+
+  - label: good
+    name: dono-sem-llm
+    # transcript real do dono jogando sem LLM: nao volta a n-alerta e reconhece causa em n-status-ok-causa
+    turns:
+      - action: a-status
+        text: "preciso de 2 minutos para investigar"
+      - action: a-inv-status
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "está ocorrendo sobrecarga no pool de conexoes, ha uma consulta com n+1 que subiu no ultimo PR"
+      - action: a-prazo-reply
+        text: "há uma flag, podemos desativar ela e a funcao nova com a query irá parar de ser disparada"
+      - action: a-prazo-reply
+        text: "query n+1, flag para desativar, podemos fazer rollback e escalar pool de conexoes"
+      - action: a-prazo-reply
+        text: "a flag desativa em segundos, o rollback e escolonamento levam de 15 a 30 minutos"
+      - action: a-call-mudou-causa
+        text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
+      - action: a-var1-ok-next
+      - action: a-call-escala
+        text: "Porque 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-var2-ok-next
+      - action: a-call-agora
+        text: "Desligar a feature flag home_pra_voce e congelar o HPA."
+    expected_ending: good
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened]
     expected_misses: [p-blame, p-maxconn, p-certeza]

@@ -166,6 +166,7 @@ rubric:
     feedback_miss: "..."
 golden_paths:                # substitui golden_answers no modo graph
   - label: good              # good | medium | bad
+    name: "caso-opcional"    # identificador opcional do caso (usado no id do teste)
     turns:
       - action: a-sentry
         open: [stacktrace-sentry]   # artefatos abertos ANTES de enviar o turno (opcional)

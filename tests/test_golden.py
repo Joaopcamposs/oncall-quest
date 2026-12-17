@@ -24,7 +24,7 @@ CASES = [
 ]
 
 GRAPH_CASES = [
-    pytest.param(src, sc, rnd, gp, id=f"{sc.id}-{sc.stack.id}-{rnd.id}-{gp.label}")
+    pytest.param(src, sc, rnd, gp, id=f"{sc.id}-{sc.stack.id}-{rnd.id}-{gp.name or gp.label}")
     for src in SOURCES
     for stacks_map in ScenarioLoader(src).load_all().values()
     for sc in stacks_map.values()

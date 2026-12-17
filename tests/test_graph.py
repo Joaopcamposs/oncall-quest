@@ -4,7 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from oncall.services.graph import DurationParser, GraphNavigator
+from oncall.domain.scenario import (
+    Action,
+    ActionKind,
+    Ending,
+    Node,
+    Outcome,
+    Round,
+    RoundMode,
+    Route,
+)
+from oncall.services.graph import DurationParser, GraphNavigator, GraphValidator
 from oncall.services.scenario_loader import ScenarioLoader
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -72,3 +82,83 @@ def test_action_hidden_until_requires_opened():
 )
 def test_duration_parser(text: str, expected: int | None):
     assert DurationParser.seconds_in(text) == expected
+
+
+def _minimal_round(mid_default_goto: str) -> Round:
+    """Fixture mínima em grafo para validar profundidade de rota padrão."""
+    return Round(
+        id="r01",
+        order=1,
+        title="Teste",
+        clock="21h00",
+        mode=RoundMode.GRAPH,
+        narrative="Narrativa",
+        rubric=[],
+        start="n-start",
+        nodes=[
+            Node(
+                id="n-start",
+                actions=[
+                    Action(
+                        id="a-start",
+                        kind=ActionKind.REPLY,
+                        label="Responder",
+                        to="rafael",
+                        prompt="?",
+                        routes=[Route(goto="n-mid")],
+                    )
+                ],
+            ),
+            Node(
+                id="n-mid",
+                actions=[
+                    Action(
+                        id="a-mid",
+                        kind=ActionKind.REPLY,
+                        label="Continuar",
+                        to="rafael",
+                        prompt="?",
+                        routes=[
+                            Route(match=[["ok"]], goto="n-end"),
+                            Route(goto=mid_default_goto),
+                        ],
+                    )
+                ],
+            ),
+            Node(
+                id="n-end",
+                ending=Ending.GOOD,
+                outcome=Outcome(explanation="ok"),
+            ),
+        ],
+    )
+
+
+def test_default_route_cannot_go_to_shallower_node():
+    errors = GraphValidator.validate(_minimal_round("n-start"))
+    assert any("rota padrão" in e and "n-mid" in e and "n-start" in e for e in errors)
+
+
+def test_default_route_can_stay_on_same_node():
+    assert GraphValidator.validate(_minimal_round("n-mid")) == []
+
+
+def test_r01_dono_sem_llm_reaches_status_ok_causa_without_returning_to_alerta():
+    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
+    r01 = scenario.rounds[0]
+    gp = next(g for g in r01.golden_paths if g.name == "dono-sem-llm")
+    nodes = {n.id: n for n in r01.nodes}
+    assert r01.start is not None
+    current = r01.start
+    opened: set[str] = set()
+    visited = {current}
+    path = [current]
+    for turn in gp.turns:
+        opened.update(turn.open)
+        node = nodes[current]
+        action = next(a for a in node.actions if a.id == turn.action)
+        current = GraphNavigator.next_node_id(node, action, turn.text, opened, visited)
+        visited.add(current)
+        path.append(current)
+    assert "n-alerta" not in path[1:]
+    assert "n-status-ok-causa" in path

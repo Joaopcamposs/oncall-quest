@@ -222,17 +222,17 @@ class GraphValidator:
         return targets
 
     @staticmethod
-    def _reachable_from(start: str, adjacency: dict[str, set[str]]) -> set[str]:
-        """Alcance em largura (BFS) a partir de `start`."""
-        visited: set[str] = {start}
+    def _bfs_depths(start: str, adjacency: dict[str, set[str]]) -> dict[str, int]:
+        """Calcula a menor profundidade BFS de cada nó alcançável a partir de `start`."""
+        depths: dict[str, int] = {start: 0}
         queue: deque[str] = deque([start])
         while queue:
             current = queue.popleft()
             for nxt in adjacency.get(current, ()):
-                if nxt not in visited:
-                    visited.add(nxt)
+                if nxt not in depths:
+                    depths[nxt] = depths[current] + 1
                     queue.append(nxt)
-        return visited
+        return depths
 
     @staticmethod
     def _validate_action(action: Action, node_ids: set[str], artifact_ids: set[str]) -> list[str]:
@@ -301,10 +301,26 @@ class GraphValidator:
                     reverse[target].add(node.id)
 
         if round.start and round.start in node_map:
-            reachable = GraphValidator._reachable_from(round.start, forward)
+            depths = GraphValidator._bfs_depths(round.start, forward)
             for node in round.nodes:
-                if node.id not in reachable:
+                if node.id not in depths:
                     errors.append(f"nó '{node.id}' inalcançável a partir de start")
+                    continue
+                for action in node.actions:
+                    if action.kind != ActionKind.REPLY:
+                        continue
+                    for route in action.routes:
+                        if (
+                            not route.match
+                            and not route.opened
+                            and not route.visited
+                            and route.goto in depths
+                            and depths[route.goto] < depths[node.id]
+                        ):
+                            errors.append(
+                                f"rota padrão da ação '{action.id}' no nó '{node.id}' "
+                                f"volta para nó mais raso '{route.goto}'"
+                            )
 
         endings = [node.id for node in round.nodes if node.ending is not None]
         can_finish: set[str] = set(endings)
