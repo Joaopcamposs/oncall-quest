@@ -270,6 +270,25 @@ class TurnTimer(BaseModel):
     nudge: str
 
 
+class LlmStatus(StrEnum):
+    """Estado do uso do LLM no turno atual."""
+
+    OFF = "off"
+    OK = "ok"
+    FALLBACK = "fallback"
+    KEY_EXPIRED = "key_expired"
+    KEY_INVALID = "key_invalid"
+
+
+class DecidedBy(StrEnum):
+    """Origem da decisão de rota em um turno de grafo."""
+
+    REGEX = "regex"
+    LLM = "llm"
+    STAY = "stay"
+    DEFAULT = "default"
+
+
 class TurnState(BaseModel):
     """Estado atual reconstruído de uma rodada em grafo."""
 
@@ -279,6 +298,7 @@ class TurnState(BaseModel):
     artifacts: list[PublicArtifact]
     actions: list[PublicAction]
     timer: TurnTimer | None = None
+    llm_status: LlmStatus = LlmStatus.OFF
     result: RoundResult | None = None
 
 

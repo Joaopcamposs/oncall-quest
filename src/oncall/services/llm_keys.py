@@ -92,20 +92,25 @@ class LlmKeyStore:
 
     def get_key(self, session_id: str) -> str | None:
         """Decifra a chave ativa em memória; devolve None se ausente ou expirada."""
+        api_key, _expired = self.check_key(session_id)
+        return api_key
+
+    def check_key(self, session_id: str) -> tuple[str | None, bool]:
+        """Decifra a chave ativa; devolve `(chave, expirada)` e apaga se vencida."""
         with self._database.session() as db:
             row = db.get(SessionLlmKey, session_id)
             if row is None:
-                return None
+                return None, False
             if self._is_expired(row.expires_at):
                 db.delete(row)
                 db.commit()
-                return None
+                return None, True
             try:
-                return self._fernet.decrypt(row.ciphertext.encode("ascii")).decode("utf-8")
+                return self._fernet.decrypt(row.ciphertext.encode("ascii")).decode("utf-8"), False
             except InvalidToken:
                 db.delete(row)
                 db.commit()
-                return None
+                return None, True
 
     def forget(self, session_id: str) -> None:
         """Remove a chave da partida, se existir."""

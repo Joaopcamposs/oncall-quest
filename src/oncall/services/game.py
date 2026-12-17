@@ -3,18 +3,34 @@
 Os métodos levantam exceções próprias; quem as traduz em HTTP é `oncall.errors`.
 """
 
+from __future__ import annotations
+
+import json
 import logging
 import uuid
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
+from pydantic import TypeAdapter
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from oncall.db.database import Database
 from oncall.db.tables import GameSession, OpenedArtifact, StoredRoundResult, TurnLog
-from oncall.domain.scenario import Action, ActionKind, Node, Round, RoundMode, Scenario
+from oncall.domain.scenario import (
+    Action,
+    ActionKind,
+    Node,
+    NodeMessage,
+    Round,
+    RoundMode,
+    Route,
+    Scenario,
+)
 from oncall.schemas import (
     AnswersBody,
+    DecidedBy,
+    LlmStatus,
     PublicAction,
     PublicArtifact,
     PublicRound,
@@ -27,9 +43,21 @@ from oncall.schemas import (
     TurnTimer,
 )
 from oncall.services.graph import DurationParser, GraphNavigator
+from oncall.services.llm import (
+    VOICE_SENDERS,
+    LlmKeyInvalidError,
+    LlmUnavailableError,
+    RafaelDirector,
+)
 from oncall.services.scorer import RubricScorer
+from oncall.settings import DEFAULT_LLM_MAX_CALLS_PER_SESSION
+
+if TYPE_CHECKING:
+    from oncall.services.llm_keys import LlmKeyStore
 
 MAX_TURNS_PER_ROUND = 200
+MAX_CONSECUTIVE_STAYS = 2
+NODE_MESSAGE_LIST = TypeAdapter(list[NodeMessage])
 logger = logging.getLogger(__name__)
 
 
@@ -95,6 +123,10 @@ class TurnLimitError(Exception):
     """Número máximo de turnos na rodada excedido."""
 
 
+class TurnConflictError(Exception):
+    """Conflito de concorrência ao gravar um turno com `seq` já existente."""
+
+
 @dataclass
 class _GraphProgress:
     """Estado interno reconstruído do `TurnLog` de uma rodada em grafo."""
@@ -115,11 +147,17 @@ class GameService:
         scenarios: dict[str, dict[str, Scenario]],
         database: Database,
         scorer: RubricScorer,
+        director: RafaelDirector | None = None,
+        keys: LlmKeyStore | None = None,
+        max_llm_calls: int = DEFAULT_LLM_MAX_CALLS_PER_SESSION,
     ) -> None:
         """Recebe tudo pronto: nada é lido nem criado aqui."""
         self._scenarios = scenarios
         self._database = database
         self._scorer = scorer
+        self._director = director
+        self._keys = keys
+        self._max_llm_calls = max_llm_calls
 
     def list_scenarios(self) -> list[Scenario]:
         """Cenários disponíveis (na stack padrão), na ordem em que foram carregados."""
@@ -241,7 +279,9 @@ class GameService:
                 # Duas submissões simultâneas: a chave composta deixa passar só a primeira.
                 db.rollback()
                 raise RoundAlreadyAnsweredError(round_id) from None
-            return result
+        if result.next_round_id is None and self._keys is not None:
+            self._keys.forget(session_id)
+        return result
 
     def get_turn(self, session_id: str, round_id: str) -> TurnState:
         """Reconstrói e devolve o estado atual de uma rodada em grafo."""
@@ -254,13 +294,19 @@ class GameService:
             logs = self._turn_logs(db, session_id, round_id)
             opened = self._opened_artifacts(db, session_id)
         progress = self._reconstruct_graph(round, logs)
-        return self._build_turn_state(round, progress, opened, results.get(round_id))
+        llm_status = self._read_key_status(session_id)
+        return self._build_turn_state(
+            round, progress, opened, results.get(round_id), llm_status=llm_status
+        )
 
     def take_turn(
         self, session_id: str, round_id: str, action_id: str, text: str | None
     ) -> TurnState:
-        """Executa um turno no grafo, registra em `TurnLog` e devolve o novo estado."""
+        """Executa um turno no grafo em duas fases (sem segurar o banco durante o LLM)."""
         with self._database.session() as db:
+            session_row = db.get(GameSession, session_id)
+            if session_row is None:
+                raise SessionNotFoundError(session_id)
             scenario = self._scenario_of(db, session_id)
             results = self._results(db, session_id)
             round = self._accessible_round(scenario, set(results), round_id)
@@ -294,18 +340,51 @@ class GameService:
                     raise ActionNotAvailableError(
                         "body.text", f"Resposta acima de {action.max_chars} caracteres."
                     )
+            expected_seq = len(logs)
+            llm_calls_used = session_row.llm_calls
+            is_last_round = self._next_round_id(scenario, round) is None
 
-            target_id = GraphNavigator.next_node_id(
-                progress.current_node, action, text, opened, progress.visited, scenario.stack.terms
-            )
+        api_key, key_expired = (
+            self._keys.check_key(session_id)
+            if self._director is not None and self._keys is not None
+            else (None, False)
+        )
+        (
+            target_id,
+            decided_by,
+            is_stay,
+            messages_json,
+            llm_status,
+            llm_calls_delta,
+            should_forget_key,
+        ) = self._resolve_turn_phase2(
+            round=round,
+            scenario=scenario,
+            progress=progress,
+            logs=logs,
+            action=action,
+            text=text,
+            opened=opened,
+            api_key=api_key,
+            key_expired=key_expired,
+            llm_calls_used=llm_calls_used,
+        )
+
+        with self._database.session() as db:
+            if llm_calls_delta > 0:
+                session_row = db.get(GameSession, session_id)
+                if session_row is not None:
+                    session_row.llm_calls += llm_calls_delta
             log = TurnLog(
                 session_id=session_id,
                 round_id=round_id,
-                seq=len(logs),
+                seq=expected_seq,
                 node_from=progress.current_node.id,
                 action_id=action.id,
                 text=text if action.kind == ActionKind.REPLY else None,
                 node_to=target_id,
+                messages_json=messages_json,
+                decided_by=decided_by,
             )
             db.add(log)
 
@@ -335,27 +414,298 @@ class GameService:
                 db.commit()
             except IntegrityError:
                 db.rollback()
-                raise RoundAlreadyAnsweredError(round_id) from None
-            stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
-            timer: TurnTimer | None = None
-            if (
-                not stayed_in_place
-                and updated_progress.current_node.timer_seconds is not None
-                and result is None
-            ):
-                nudge = updated_progress.current_node.timer_nudge
-                assert nudge is not None
-                player_text = (
-                    (text or "") if action.kind == ActionKind.REPLY else (action.say or "")
+                raise TurnConflictError(round_id) from None
+
+        if (should_forget_key or (result is not None and is_last_round)) and self._keys is not None:
+            self._keys.forget(session_id)
+
+        stayed_in_place = (action.kind == ActionKind.INVESTIGATE and action.goto is None) or is_stay
+        timer: TurnTimer | None = None
+        if (
+            not stayed_in_place
+            and updated_progress.current_node.timer_seconds is not None
+            and result is None
+        ):
+            nudge = updated_progress.current_node.timer_nudge
+            assert nudge is not None
+            player_text = (text or "") if action.kind == ActionKind.REPLY else (action.say or "")
+            parsed = DurationParser.seconds_in(player_text)
+            timer = TurnTimer(
+                seconds=parsed
+                if parsed is not None
+                else updated_progress.current_node.timer_seconds,
+                nudge=nudge,
+            )
+        return self._build_turn_state(round, updated_progress, opened, result, timer, llm_status)
+
+    def _read_key_status(self, session_id: str) -> LlmStatus:
+        """Consulta o estado da chave LLM da sessão para `GET .../turn`."""
+        if self._director is None or self._keys is None:
+            return LlmStatus.OFF
+        api_key, key_expired = self._keys.check_key(session_id)
+        if key_expired:
+            return LlmStatus.KEY_EXPIRED
+        return LlmStatus.OK if api_key is not None else LlmStatus.OFF
+
+    def _resolve_turn_phase2(
+        self,
+        round: Round,
+        scenario: Scenario,
+        progress: _GraphProgress,
+        logs: list[TurnLog],
+        action: Action,
+        text: str | None,
+        opened: set[str],
+        api_key: str | None,
+        key_expired: bool,
+        llm_calls_used: int,
+    ) -> tuple[str, DecidedBy, bool, str | None, LlmStatus, int, bool]:
+        """Decide rota e gera falas fora da transação do banco."""
+        node_map = {n.id: n for n in round.nodes}
+        llm_calls_delta = 0
+        llm_status = LlmStatus.KEY_EXPIRED if key_expired else LlmStatus.OFF
+        should_forget_key = False
+        is_stay = False
+
+        if action.kind != ActionKind.REPLY:
+            target_id = GraphNavigator.next_node_id(
+                progress.current_node, action, text, opened, progress.visited, scenario.stack.terms
+            )
+            decided_by = DecidedBy.REGEX
+        else:
+            matched = GraphNavigator.regex_route(
+                progress.current_node, action, text, opened, progress.visited, scenario.stack.terms
+            )
+            if matched is not None:
+                target_id = matched.goto
+                decided_by = DecidedBy.REGEX
+            else:
+                default_target = action.routes[-1].goto
+                target_id = default_target
+                decided_by = DecidedBy.DEFAULT
+                if api_key is not None and self._director is not None:
+                    if llm_calls_used + llm_calls_delta >= self._max_llm_calls:
+                        llm_status = LlmStatus.FALLBACK
+                    else:
+                        eligible = GraphNavigator.eligible_routes(action, opened, progress.visited)
+                        previews = [self._route_preview(r, node_map) for r in eligible]
+                        allow_stay = (
+                            self._consecutive_stays(logs, progress.current_node.id)
+                            < MAX_CONSECUTIVE_STAYS
+                        )
+                        llm_calls_delta += 1
+                        try:
+                            choice = self._director.choose_route(
+                                api_key,
+                                progress.current_node,
+                                eligible,
+                                previews,
+                                text or "",
+                                allow_stay,
+                            )
+                        except LlmKeyInvalidError:
+                            llm_status = LlmStatus.KEY_INVALID
+                            should_forget_key = True
+                        except LlmUnavailableError:
+                            llm_status = LlmStatus.FALLBACK
+                        else:
+                            llm_status = LlmStatus.OK
+                            if choice == "stay":
+                                target_id = progress.current_node.id
+                                decided_by = DecidedBy.STAY
+                                is_stay = True
+                            elif isinstance(choice, int):
+                                target_id = eligible[choice].goto
+                                decided_by = DecidedBy.LLM
+
+        if api_key is None or self._director is None:
+            return (
+                target_id,
+                decided_by,
+                is_stay,
+                None,
+                llm_status,
+                llm_calls_delta,
+                should_forget_key,
+            )
+
+        if llm_status in (LlmStatus.FALLBACK, LlmStatus.KEY_INVALID, LlmStatus.KEY_EXPIRED):
+            return (
+                target_id,
+                decided_by,
+                is_stay,
+                None,
+                llm_status,
+                llm_calls_delta,
+                should_forget_key,
+            )
+
+        target_node = node_map[target_id]
+        if target_node.ending is not None:
+            return (
+                target_id,
+                decided_by,
+                is_stay,
+                None,
+                LlmStatus.OK,
+                llm_calls_delta,
+                should_forget_key,
+            )
+
+        if action.kind == ActionKind.INVESTIGATE and action.goto is None:
+            return (
+                target_id,
+                decided_by,
+                is_stay,
+                None,
+                LlmStatus.OK,
+                llm_calls_delta,
+                should_forget_key,
+            )
+
+        if is_stay:
+            if llm_calls_used + llm_calls_delta >= self._max_llm_calls:
+                return (
+                    action.routes[-1].goto,
+                    DecidedBy.DEFAULT,
+                    False,
+                    None,
+                    LlmStatus.FALLBACK,
+                    llm_calls_delta,
+                    should_forget_key,
                 )
-                parsed = DurationParser.seconds_in(player_text)
-                timer = TurnTimer(
-                    seconds=parsed
-                    if parsed is not None
-                    else updated_progress.current_node.timer_seconds,
-                    nudge=nudge,
+            llm_calls_delta += 1
+            try:
+                generated = self._director.improvise(
+                    api_key, progress.current_node, text or "", progress.transcript
                 )
-            return self._build_turn_state(round, updated_progress, opened, result, timer)
+            except LlmKeyInvalidError:
+                return (
+                    action.routes[-1].goto,
+                    DecidedBy.DEFAULT,
+                    False,
+                    None,
+                    LlmStatus.KEY_INVALID,
+                    llm_calls_delta,
+                    True,
+                )
+            except LlmUnavailableError:
+                return (
+                    action.routes[-1].goto,
+                    DecidedBy.DEFAULT,
+                    False,
+                    None,
+                    LlmStatus.FALLBACK,
+                    llm_calls_delta,
+                    False,
+                )
+            return (
+                target_id,
+                decided_by,
+                True,
+                self._serialize_messages(generated),
+                LlmStatus.OK,
+                llm_calls_delta,
+                False,
+            )
+
+        first_visit = target_id not in progress.visited
+        canonical_msgs = target_node.messages if first_visit else target_node.revisit_messages
+        if not canonical_msgs or not any(m.sender in VOICE_SENDERS for m in canonical_msgs):
+            return (
+                target_id,
+                decided_by,
+                False,
+                None,
+                LlmStatus.OK,
+                llm_calls_delta,
+                should_forget_key,
+            )
+
+        if llm_calls_used + llm_calls_delta >= self._max_llm_calls:
+            return (
+                target_id,
+                decided_by,
+                False,
+                None,
+                LlmStatus.FALLBACK,
+                llm_calls_delta,
+                should_forget_key,
+            )
+
+        player_utterance = (
+            text
+            if action.kind == ActionKind.REPLY
+            else (action.say if action.kind == ActionKind.CHOICE else None)
+        )
+        llm_calls_delta += 1
+        try:
+            generated = self._director.voice(
+                api_key, canonical_msgs, player_utterance, progress.transcript
+            )
+        except LlmKeyInvalidError:
+            return (
+                target_id,
+                decided_by,
+                False,
+                None,
+                LlmStatus.KEY_INVALID,
+                llm_calls_delta,
+                True,
+            )
+        except LlmUnavailableError:
+            return (
+                target_id,
+                decided_by,
+                False,
+                None,
+                LlmStatus.FALLBACK,
+                llm_calls_delta,
+                False,
+            )
+        return (
+            target_id,
+            decided_by,
+            False,
+            self._serialize_messages(generated),
+            LlmStatus.OK,
+            llm_calls_delta,
+            False,
+        )
+
+    @staticmethod
+    def _route_preview(route: Route, node_map: dict[str, Node]) -> str:
+        """Descrição curta da rota para o classificador: `intent` ou 1ª fala do destino."""
+        if route.intent:
+            return route.intent
+        target = node_map.get(route.goto)
+        if target is None:
+            return route.goto
+        for msg in target.messages:
+            if msg.sender in VOICE_SENDERS:
+                return f"{msg.sender}: {msg.text}"
+        return target.messages[0].text if target.messages else route.goto
+
+    @staticmethod
+    def _consecutive_stays(logs: list[TurnLog], node_id: str) -> int:
+        """Conta quantos `stay` seguidos já ocorreram no nó atual."""
+        count = 0
+        for log in reversed(logs):
+            if log.decided_by == DecidedBy.STAY and log.node_from == node_id:
+                count += 1
+            else:
+                break
+        return count
+
+    @staticmethod
+    def _serialize_messages(messages: list[NodeMessage]) -> str:
+        """Serializa falas geradas para persistir em `TurnLog.messages_json`."""
+        return json.dumps([m.model_dump(by_alias=True) for m in messages], ensure_ascii=False)
+
+    @staticmethod
+    def _deserialize_messages(raw: str) -> list[NodeMessage]:
+        """Reconstrói `list[NodeMessage]` a partir de `TurnLog.messages_json`."""
+        return NODE_MESSAGE_LIST.validate_json(raw)
 
     def get_summary(self, session_id: str) -> Summary:
         """Resumo das rodadas concluídas, na ordem do cenário; o máximo soma só elas."""
@@ -531,7 +881,10 @@ class GameService:
                 )
                 replies.append((action.id, reply_text))
 
-            stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
+            is_stay = log.decided_by == DecidedBy.STAY
+            stayed_in_place = (
+                action.kind == ActionKind.INVESTIGATE and action.goto is None
+            ) or is_stay
             target_node = node_map.get(log.node_to)
             if target_node is None:
                 logger.warning(
@@ -543,13 +896,29 @@ class GameService:
                 )
                 raise SessionNotFoundError(log.session_id)
             current_node = target_node
-            if not stayed_in_place:
+            if is_stay:
+                if log.messages_json is not None:
+                    for msg in GameService._deserialize_messages(log.messages_json):
+                        transcript.append(
+                            TranscriptEntry(
+                                seq=len(transcript),
+                                kind="message",
+                                sender=msg.sender,
+                                text=msg.text,
+                            )
+                        )
+            elif not stayed_in_place:
                 first_visit = current_node.id not in visited
                 visited.add(current_node.id)
                 revealed.update(current_node.reveal)
                 if current_node.clock is not None:
                     clock = current_node.clock
-                node_msgs = current_node.messages if first_visit else current_node.revisit_messages
+                if log.messages_json is not None:
+                    node_msgs = GameService._deserialize_messages(log.messages_json)
+                else:
+                    node_msgs = (
+                        current_node.messages if first_visit else current_node.revisit_messages
+                    )
                 for msg in node_msgs:
                     transcript.append(
                         TranscriptEntry(
@@ -576,6 +945,7 @@ class GameService:
         opened: set[str],
         result: RoundResult | None,
         timer: TurnTimer | None = None,
+        llm_status: LlmStatus = LlmStatus.OFF,
     ) -> TurnState:
         """Monta o `TurnState` público sem vazar rotas, nós não visitados nem `red_herring`."""
         artifacts = [
@@ -595,6 +965,7 @@ class GameService:
             artifacts=artifacts,
             actions=actions,
             timer=timer,
+            llm_status=llm_status,
             result=result,
         )
 
