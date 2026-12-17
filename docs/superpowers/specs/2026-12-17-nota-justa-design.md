@@ -3,6 +3,37 @@
 Status: rascunho para aprovação do dono (2026-12-17). Complementa
 `2026-12-17-rafael-llm-design.md`.
 
+## Revisão do dono (2026-12-17): LLM só como juiz
+
+Esta revisão substitui o que conflitar com as seções abaixo.
+
+- O roteiro do Rafael volta a ser 100% fixo. O LLM sai dos turnos: sem classificar rota, sem
+  voz, sem improviso. As perguntas extras (seção 3) usam só o texto fixo do `probe`.
+- O LLM vira **só o juiz da nota**, uma chamada ao fechar cada rodada. Ele recebe o histórico
+  inteiro da rodada (falas dos personagens e do jogador, numeradas) e **decide** cada critério de
+  texto (`concept` e `penalty` com `match`). Pode inclusive tirar um acerto que a regex deu.
+  - Acerto dado pelo juiz continua exigindo citação válida de uma fala do jogador (regra de
+    evidência da seção 2). Veredito de acerto sem citação válida vira erro.
+  - Critério que o juiz não devolver mantém o resultado da regex.
+  - Critérios `evidence` e penalidades só por `requires_nodes_visited` continuam determinísticos.
+- O juiz só roda quando há chave:
+  - a do jogador, se ele informou;
+  - senão, a padrão do servidor (`LLM_DEFAULT_API_KEY`, configurada pelo dono).
+
+  Sem nenhuma das duas, ou se o juiz falhar, vale a correção da regex (`judge: "off"` ou
+  `"failed"`).
+- Modelo do juiz: `LLM_MODEL`, padrão `gemini-3.5-flash-lite`, raciocínio `LLM_THINKING_LEVEL`
+  (padrão `low`). `LLM_JUDGE_MODEL` deixa de existir.
+- Saem também:
+  - `TurnState.llm_status`;
+  - `TurnLog.messages_json`;
+  - `GameSession.llm_calls`;
+  - `LLM_MAX_CALLS_PER_SESSION`.
+
+  O limite é natural: no máximo uma chamada por rodada.
+- Com a chave padrão em uso, a tela avisa que as respostas vão para o Google Gemini para
+  correção. No plano grátis, o Google pode usá-las para melhorar os modelos.
+
 ## Por que
 
 No teste do dono, a r01 terminou com **desfecho bom e 3/10**. Ele acertou o essencial com outras
