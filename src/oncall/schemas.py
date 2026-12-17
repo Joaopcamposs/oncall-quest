@@ -339,7 +339,7 @@ class ConfigResponse(BaseModel):
 class LlmKeyBody(BaseModel):
     """Chave da API do Gemini enviada pelo jogador para a partida."""
 
-    api_key: str
+    api_key: str = Field(min_length=1, max_length=200)
 
 
 class LlmKeyStatus(BaseModel):

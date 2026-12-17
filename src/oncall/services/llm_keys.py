@@ -4,7 +4,7 @@ import base64
 import hashlib
 from datetime import UTC, datetime, timedelta
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 from oncall.db.database import Database
 from oncall.db.tables import GameSession, SessionLlmKey, utc_now
@@ -78,6 +78,12 @@ class LlmKeyStore:
                 db.delete(row)
                 db.commit()
                 return LlmKeyStatus(enabled=False)
+            try:
+                self._fernet.decrypt(row.ciphertext.encode("ascii"))
+            except InvalidToken:
+                db.delete(row)
+                db.commit()
+                return LlmKeyStatus(enabled=False)
             return LlmKeyStatus(
                 enabled=True,
                 masked=row.masked,
@@ -94,7 +100,12 @@ class LlmKeyStore:
                 db.delete(row)
                 db.commit()
                 return None
-            return self._fernet.decrypt(row.ciphertext.encode("ascii")).decode("utf-8")
+            try:
+                return self._fernet.decrypt(row.ciphertext.encode("ascii")).decode("utf-8")
+            except InvalidToken:
+                db.delete(row)
+                db.commit()
+                return None
 
     def forget(self, session_id: str) -> None:
         """Remove a chave da partida, se existir."""

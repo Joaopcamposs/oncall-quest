@@ -6,7 +6,7 @@ from google.genai import errors as genai_errors
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 
-KEY_ERROR_CODES = (400, 401, 403)
+KEY_AUTH_CODES = (401, 403)
 
 
 class LlmKeyInvalidError(Exception):
@@ -42,9 +42,7 @@ class GeminiClient:
                 config=types.GenerateContentConfig(max_output_tokens=1),
             )
         except genai_errors.APIError as exc:
-            if exc.code in KEY_ERROR_CODES:
-                raise LlmKeyInvalidError("Chave do Gemini inválida.") from None
-            raise LlmUnavailableError("LLM indisponível no momento.") from exc
+            raise self._translate_api_error(exc) from None
         except (httpx.HTTPError, TimeoutError, OSError) as exc:
             raise LlmUnavailableError("LLM indisponível no momento.") from exc
 
@@ -72,9 +70,7 @@ class GeminiClient:
                 ),
             )
         except genai_errors.APIError as exc:
-            if exc.code in KEY_ERROR_CODES:
-                raise LlmKeyInvalidError("Chave do Gemini inválida.") from None
-            raise LlmUnavailableError("LLM indisponível no momento.") from exc
+            raise self._translate_api_error(exc) from None
         except (httpx.HTTPError, TimeoutError, OSError) as exc:
             raise LlmUnavailableError("LLM indisponível no momento.") from exc
 
@@ -87,3 +83,29 @@ class GeminiClient:
             except (ValidationError, ValueError, TypeError) as exc:
                 raise LlmUnavailableError("Resposta do LLM fora do formato esperado.") from exc
         raise LlmUnavailableError("Resposta vazia do LLM.")
+
+    @staticmethod
+    def _translate_api_error(exc: genai_errors.APIError) -> Exception:
+        """Diferencia erro de chave (401/403 ou 400 de chave) de falha de serviço/requisição."""
+        if GeminiClient._is_key_error(exc):
+            return LlmKeyInvalidError("Chave do Gemini inválida.")
+        return LlmUnavailableError("LLM indisponível no momento.")
+
+    @staticmethod
+    def _is_key_error(exc: genai_errors.APIError) -> bool:
+        """Indica se o `APIError` significa chave inválida/revogada e não erro genérico."""
+        if exc.code in KEY_AUTH_CODES:
+            return True
+        if exc.code != 400:
+            return False
+        if exc.status == "API_KEY_INVALID":
+            return True
+        if isinstance(exc.message, str) and "api key" in exc.message.lower():
+            return True
+        if isinstance(exc.details, dict):
+            nested = exc.details.get("error")
+            nested_details = nested.get("details", []) if isinstance(nested, dict) else []
+            for item in [*exc.details.get("details", []), *nested_details]:
+                if isinstance(item, dict) and item.get("reason") == "API_KEY_INVALID":
+                    return True
+        return False

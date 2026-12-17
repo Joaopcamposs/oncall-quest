@@ -5,12 +5,13 @@ import os
 
 import pytest
 from fastapi.testclient import TestClient
+from google.genai import errors as genai_errors
 from pydantic import BaseModel
 
 from oncall.db.database import Database
 from oncall.db.tables import GameSession, SessionLlmKey
 from oncall.main import create_app
-from oncall.services.llm import GeminiClient, LlmKeyInvalidError
+from oncall.services.llm import GeminiClient, LlmKeyInvalidError, LlmUnavailableError
 from oncall.services.llm_keys import LlmKeyStore
 from oncall.settings import Settings
 
@@ -189,6 +190,90 @@ def test_store_requires_existing_session():
     status = store.save("s1", VALID_KEY)
     assert status.enabled is True
     assert store.get_key("s1") == VALID_KEY
+
+
+def test_secret_rotation_drops_unreadable_key():
+    database = Database("sqlite://")
+    database.create_tables()
+    with database.session() as db:
+        db.add(GameSession(id="s1", scenario_id="mini"))
+        db.commit()
+
+    old_store = LlmKeyStore(database, "segredo-antigo", ttl_seconds=60)
+    old_store.save("s1", VALID_KEY)
+
+    new_store = LlmKeyStore(database, "segredo-novo", ttl_seconds=60)
+    assert new_store.status("s1").enabled is False
+    with database.session() as db:
+        assert db.get(SessionLlmKey, "s1") is None
+
+    old_store.save("s1", VALID_KEY)
+    assert new_store.get_key("s1") is None
+    with database.session() as db:
+        assert db.get(SessionLlmKey, "s1") is None
+
+
+def test_key_over_200_chars_is_422_without_echo(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        sid = _start(client)
+        too_long = "AIza" + ("x" * 197)
+        assert len(too_long) == 201
+        r = client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": too_long})
+        assert r.status_code == 422
+        assert r.json()["details"][0]["field"] == "body.api_key"
+        assert too_long not in r.text
+
+
+@pytest.mark.parametrize(
+    ("code", "payload", "expected"),
+    [
+        (401, {"error": {"code": 401, "message": "Unauthorized"}}, LlmKeyInvalidError),
+        (403, {"error": {"code": 403, "message": "Permission denied"}}, LlmKeyInvalidError),
+        (
+            400,
+            {
+                "error": {
+                    "code": 400,
+                    "message": "API key not valid.",
+                    "status": "INVALID_ARGUMENT",
+                    "details": [{"reason": "API_KEY_INVALID"}],
+                }
+            },
+            LlmKeyInvalidError,
+        ),
+        (
+            400,
+            {"error": {"code": 400, "message": "Invalid API key passed.", "status": "INVALID"}},
+            LlmKeyInvalidError,
+        ),
+        (
+            400,
+            {
+                "error": {
+                    "code": 400,
+                    "message": "Invalid JSON payload received.",
+                    "status": "INVALID_ARGUMENT",
+                }
+            },
+            LlmUnavailableError,
+        ),
+    ],
+)
+def test_gemini_api_error_classification(monkeypatch, code, payload, expected):
+    exc = genai_errors.APIError(code, payload)
+
+    class BrokenModels:
+        def generate_content(self, model: str, contents: str, config: object) -> object:
+            raise exc
+
+    class BrokenGenaiClient:
+        models = BrokenModels()
+
+    client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=1.0)
+    monkeypatch.setattr(client, "_build_client", lambda api_key: BrokenGenaiClient())
+    with pytest.raises(expected):
+        client.validate_key(VALID_KEY)
 
 
 @pytest.mark.integration
