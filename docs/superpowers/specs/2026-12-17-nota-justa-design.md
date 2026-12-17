@@ -129,6 +129,23 @@ Pedido do dono: uma solução completa.
 - Contrato: `TurnState` ganha `probe: {criterion_id, question} | null`. Quando presente, o front
   mostra só a caixa de resposta. O payload do turno usa `action_id = "probe"`.
 
+### 4. Relatório final da partida (decisão do dono, 2026-12-17)
+
+Ao concluir a última etapa, o jogo gera um relatório do desempenho e o mostra na tela de resumo.
+
+- **Com chave** (a do jogador ou a padrão): uma chamada ao LLM escreve a análise a partir dos
+  resultados de cada etapa (critérios, acertos, citações, desfecho) e das falas do jogador.
+- **Sem chave, ou se o LLM falhar:** relatório montado por regras a partir dos mesmos
+  resultados.
+- **Conteúdo:**
+  - manchete curta;
+  - pontos fortes;
+  - lacunas;
+  - conduta no incidente (comunicação, prazos, cautela, cultura sem culpa);
+  - o que estudar.
+- **Limites:** o relatório não muda notas e não cita nada que não esteja nos dados enviados.
+- É gerado uma vez e guardado, então recarregar o resumo não chama o LLM de novo.
+
 ## Fora do escopo
 
 Feedback personalizado escrito pelo LLM por critério (ideia para depois); mudar os pontos da
