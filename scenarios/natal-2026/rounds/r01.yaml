@@ -1051,12 +1051,12 @@ rubric:
     kind: concept
     points: 2
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:pool|queue ?pool|connection pool|pool de conex\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?(?:esgot|cheio|cheia|lotad|estour|acab|satur|exaust|exhaust|starv|limite|time ?out|sem conex|ocupad|no talo|bate|encheu|zerou|insuficien|apertad|curto|pequen))(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:pool|queue ?pool|connection pool|pool de conex\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?(?:esgot|cheio|cheia|lotad|estour|acab|satur|sobrecarreg|exaust|exhaust|starv|limite|time ?out|sem conex|ocupad|no talo|bate|encheu|zerou|insuficien|apertad|curto|pequen))(?![^.!;]{0,40}\?)/'
         - '/\bfalt(?:ou|a|am|aram|ando) conex(?:ao|oes)\b/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:problema|erro|erros|gargalo|falha|causa)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:pool|queue ?pool)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:e|eh|foi|seria|esta no|esta em) (?:o |um |no |na |do |de )?(?:pool|queue ?pool)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bqueue ?pool\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:esgot|estour|acab|encheu|satur|exaust|zerou|lotou|lotaram|bateu|atingiu|chegou)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:pool|conexoes|conexao|limite de conexoes|max_?connections))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:esgot|estour|acab|encheu|satur|sobrecarreg|exaust|zerou|lotou|lotaram|bateu|atingiu|chegou)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:pool|conexoes|conexao|limite de conexoes|max_?connections))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:conex\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:esgotad|acab|lotad|estourad|no limite|saturad|ocupad|cheias|zerad|insuficien|exced|bateu|no talo|em falta))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:too many (?:clients|connections)|toomanyconnections)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:sem conexao(?:oes)? (?:livre|livres|disponivel|disponiveis))(?![^.!;]{0,40}\?)/'
@@ -1095,7 +1095,7 @@ rubric:
     kind: concept
     points: 2
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b\d+ ?[x*×] ?\d+)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b\d+\s*(?:pods?|workers?|replicas?|processos?)?\s*(?:x|[*×]|vezes)\s*\d+)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b1[.,]? ?120\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmultiplic\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:soma|somando|somar|somat\w*|total) (?:d[eao]s? )?(?:todos? )?(?:os |as )?(?:pods?|workers?|pools?|conexoes|processos|replicas))(?![^.!;]{0,40}\?)/'
@@ -1188,6 +1188,7 @@ rubric:
         - '/(?:^|[.;!?])(?:(?!\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)[^.;!?]){0,250}?(?:(?<=^)|(?<=[.;!?:,])|\bmas\b|\bporem\b)\s*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\bpreciso (?:validar|confirmar|checar|verificar)\b(?![^.;!?]{0,200}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)/'
         - '/\bfalta (?:validar|confirmar)/'
         - '/\bnao (?:validei|confirmei|tenho como afirmar|posso afirmar)/'
+        - '/(?:^|[.;!?])(?![^.;!?]{0,250}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)(?:(?!\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)[^.;!?]){0,250}?\b(?:pool|conex\w*|banco|postgres|cloud sql|n ?\+ ?1|quer(?:y|ies)|consultas?|5xx|erros?|timeout|latencia|p99|cache|redis|pub/?sub|backlog|deploy|feature|feat|hpa|pods?|workers?|diagnostic\w*|causa|gargalo|problema|incidente|status|situacao|metricas?)\b(?![^.;!?]{0,200}\b(?:(?<!nao )(?<!nao tenho )(?<!sem )certeza|100% certo|garanto|sem duvida)\b)(?![^.!;]{0,80}\?)/'
       - - '/\b\d+ ?(?:min|minutos?|h|horas?)\b/'
         - 'proxima atualizacao'
         - 'te atualizo'

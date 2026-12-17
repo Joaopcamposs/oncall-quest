@@ -1,0 +1,298 @@
+r01:
+  c-pool:
+    hit:
+      - "esta sobrecarregando o pool de conexoes, preciso de 2 minutos para diagnosticar tudo"
+      - "o pool ta lotado e batendo no limite, nao tem conexao livre"
+      - "as conexoes do banco saturaram e o pool esta cheio"
+    miss:
+      - "nao acho que o pool de conexoes esteja lotado ainda"
+      - "sera que o pool de conexoes ja esgotou?"
+  c-n1:
+    hit:
+      - "foi adicionado uma feat, flageada, que passar por consultas N+1"
+      - "a home ta fazendo um loop de queries, 1 consulta pra cada restaurante"
+      - "subiu uma feat nova que dispara dezenas de selects por requisicao"
+    miss:
+      - "nao parece ser problema de N+1 na home"
+      - "quantas queries a home faz por restaurante?"
+  c-math:
+    hit:
+      - "tem 14 pods vezes 20 conexoes e o banco so aguenta 500"
+      - "se multiplicar o pool de cada worker pelos pods passa facil de 500 no max_connections"
+      - "somando todos os pods com 80 conexoes cada, estoura o limite de 500 do postgres"
+    miss:
+      - "nao fiz a conta de quantos pods vezes conexoes da no total"
+      - "quantas conexoes cada pod pode abrir ate bater 500?"
+  c-hold:
+    hit:
+      - "a requisicao segura a conexao com o banco aberta enquanto espera o servico de banners"
+      - "a sessao do banco fica presa durante a chamada HTTP externa e nao libera pro pool"
+      - "o worker trava a conexao do postgres esperando a API externa responder"
+    miss:
+      - "a conexao nao fica presa durante a chamada externa"
+      - "a chamada HTTP externa segura a conexao do banco?"
+  c-cpu:
+    hit:
+      - "a cpu do postgres ta baixa em 38%, o gargalo nao e processamento e sim conexao"
+      - "o banco ta folgado de cpu, nao ta sobrecarregado de processamento"
+      - "nao falta cpu no cloud sql, ta sobrando recurso la"
+    miss:
+      - "a cpu do banco ta alta e faltando processamento"
+      - "a cpu do cloud sql esta baixa mesmo?"
+  c-comms:
+    hit:
+      - "esta sobrecarregando o pool de conexoes, preciso de 2 minutos para diagnosticar tudo"
+      - "o pool de conexoes saturou e esta dando timeout no banco, te atualizo em 5 minutos"
+      - "estou investigando o erro 5xx no banco, volto com novo status daqui a 10 min"
+    miss:
+      - "ja tenho 100% de certeza da causa raiz, te atualizo em 10 minutos"
+      - "em quantos minutos voce precisa de uma atualizacao?"
+
+r02:
+  c-reverter:
+    hit:
+      - "vou desligar a feature flag da home pra voce agora"
+      - "precisamos fazer rollback do deploy das 18h40 imediatamente"
+      - "desativa a feat nova pelo toggle pra estancar o 5xx"
+    miss:
+      - "nao devemos desligar a feature flag nem fazer rollback agora"
+      - "vale a pena fazer rollback ou desligar a flag?"
+  c-flag:
+    hit:
+      - "prefiro desligar a flag em vez de rollback porque e instantaneo e sem novo deploy"
+      - "usar o toggle tem menos risco e resolve em segundos sem precisar publicar outra versao"
+    miss:
+      - "nao vou usar feature flag, melhor fazer rollback completo"
+      - "por que a flag seria mais rapida que o rollback?"
+  c-hpa:
+    hit:
+      - "precisa travar o HPA para parar de subir mais pods e ampliar o problema"
+      - "congela o autoscaler em 6 replicas e limita o maxReplicas"
+    miss:
+      - "nao vamos mexer no HPA nem limitar os pods agora"
+      - "devo congelar o autoscaler ou deixar escalar?"
+  c-pool:
+    hit:
+      - "baixar o pool_size e max_overflow por pod para limitar o total de conexoes no banco"
+      - "tem que diminuir o tamanho do pool de cada worker pra caber no max_connections"
+    miss:
+      - "nao precisa reduzir o pool por pod agora"
+      - "quanto devemos baixar o pool_size por pod?"
+  c-pgbouncer:
+    hit:
+      - "a medio prazo precisamos colocar um pgbouncer na frente do postgres pra multiplexar"
+      - "um connection pooler entre a api e o banco resolve esse limite de conexoes"
+    miss:
+      - "nao precisamos de pgbouncer nem pooler nessa arquitetura"
+      - "pgbouncer ajuda a reduzir conexoes no banco?"
+  c-campanha:
+    hit:
+      - "melhor segurar a campanha e so disparar quando o 5xx cair abaixo de 1% e o p99 normalizar"
+      - "vamos adiar o envio ou fazer em lotes menores ate as metricas de erro voltarem ao normal"
+    miss:
+      - "pode disparar a campanha inteira agora mesmo sem esperar"
+      - "quando podemos liberar a campanha com seguranca?"
+  c-metrics:
+    hit:
+      - "depois de desligar a flag, vou monitorar o painel pra ver se o 5xx e o p99 caem"
+      - "acompanhar as metricas no dashboard apos a mudanca para confirmar que as conexoes baixaram"
+    miss:
+      - "nao precisa olhar as metricas depois da mudanca"
+      - "quais metricas devemos acompanhar depois?"
+
+r03:
+  c-atleast:
+    hit:
+      - "o pub/sub garante at-least-once e reentrega a mesma mensagem mais de uma vez"
+      - "a fila ta mandando a mesma mensagem de novo e duplicando o processamento"
+    miss:
+      - "o pub/sub garante entrega exatamente uma vez, nunca reentrega"
+      - "o pub/sub pode reentregar a mesma mensagem?"
+  c-ackdeadline:
+    hit:
+      - "o ack deadline ta em 10 segundos e o worker demora 25s pra processar, entao vence antes"
+      - "o prazo de confirmacao de 10s e menor que o tempo que a cobranca leva para terminar"
+    miss:
+      - "o ack deadline nao e menor que o tempo de processamento"
+      - "qual e o ack deadline da subscription?"
+  c-naoidemp:
+    hit:
+      - "o worker nao e idempotente e cobra o cartao sem checar se o pedido ja foi pago"
+      - "falta idempotencia no consumidor, nao existe verificacao de duplicata antes de cobrar"
+    miss:
+      - "o worker ja e idempotente e verifica duplicata antes de cobrar"
+      - "o worker verifica se o pedido ja foi cobrado?"
+  c-fix-idemp:
+    hit:
+      - "enviar uma idempotency key por pedido para o gateway e criar constraint unica no banco"
+      - "adicionar tabela de dedup ou checar se o pedido ja foi cobrado antes de chamar o gateway"
+    miss:
+      - "nao precisamos de idempotency key nem constraint unica"
+      - "como implementamos idempotency key no gateway?"
+  c-deadline-dlq:
+    hit:
+      - "configurar modack para estender o ack deadline e colocar uma dlq para mensagens que falham"
+      - "usar tabela outbox para dar ack antes ou aumentar o prazo de confirmacao e limitar tentativas"
+    miss:
+      - "nao devemos mexer no ack deadline nem criar dlq"
+      - "devemos configurar dlq ou usar outbox?"
+  c-imediato:
+    hit:
+      - "agora de imediato vou pausar os workers para estancar as cobrancas duplicadas"
+      - "subir o ack deadline para 60s e reduzir os workers pra zero ate o banco normalizar"
+    miss:
+      - "nao vou pausar os workers nem aumentar o deadline agora"
+      - "e melhor pausar os workers ou aumentar o deadline?"
+
+r04:
+  c-cardinal:
+    hit:
+      - "a chave do cache mudou para home:{usuario.id}, gerando milhoes de chaves de alta cardinalidade"
+      - "ta salvando uma copia da home pra cada usuario no redis e isso explodiu a quantidade de keys"
+    miss:
+      - "nao e problema de cardinalidade da chave por usuario"
+      - "a chave do cache e por cidade ou por usuario?"
+  c-evict:
+    hit:
+      - "o redis encheu os 5gb e o allkeys-lru ta despejando as chaves do cardapio por eviction"
+      - "sem espaco na memoria do cache, as chaves antigas estao sendo expulsas"
+    miss:
+      - "a memoria do redis nao esta cheia e nao ha evictions"
+      - "o allkeys-lru esta despejando o cache do cardapio?"
+  c-relation:
+    hit:
+      - "e outra causa independente do pool, mas os cache misses jogam mais carga e agravam o banco"
+      - "sao dois problemas distintos em paralelo que geram um efeito domino e pressionam mais o postgres"
+    miss:
+      - "o redis cheio foi apenas consequencia do pool e nao piora o banco"
+      - "o problema do redis tem relacao com o pool de conexoes?"
+  c-fix:
+    hit:
+      - "voltar a chave do cache por cidade ou segmento e calcular recomendacoes em lote fora do caminho critico"
+      - "separar em cache por regiao e rodar as recomendacoes em background com ttl proprio"
+    miss:
+      - "nao vamos voltar a chave por cidade nem tirar do caminho critico"
+      - "devemos voltar a chave por cidade ou usar batch?"
+  c-alertas:
+    hit:
+      - "criar alerta de memoria usada, evicted_keys e queda de hit rate no redis"
+      - "configurar alarme para monitorar evictions e uso de memoria no memorystore"
+    miss:
+      - "nao precisamos de alertas de memoria ou evicted_keys no redis"
+      - "ja existe alerta de memoria no memorystore?"
+
+r05:
+  c-drain-controlado:
+    hit:
+      - "drenar o backlog de forma gradual, subindo os workers aos poucos de 4 para 8 e depois 12"
+      - "nao escalar os workers ao maximo de uma vez, ir em passos pequenos com vazao controlada"
+    miss:
+      - "vou escalar os workers ao maximo de uma vez para zerar a fila rapido"
+      - "podemos escalar os workers de forma gradual?"
+  c-drain-limites:
+    hit:
+      - "respeitar o rate limit de 200 req/s do gateway e o limite de conexoes livres no banco"
+      - "cuidado para nao tomar 429 na pagfacil nem estourar as 500 conexoes do postgres"
+    miss:
+      - "nao tem problema estourar o rate limit nem as conexoes do banco"
+      - "qual o rate limit do gateway e quantas conexoes temos livres?"
+  c-reconciliar:
+    hit:
+      - "agrupar por pedido_id e conciliar os pagamentos com o relatorio do gateway pagfacil"
+      - "cruzar o extrato da operadora usando charge_id para achar quem teve duas cobrancas"
+    miss:
+      - "nao precisa conciliar por pedido_id com o relatorio do gateway"
+      - "como fazemos para conciliar com o relatorio do gateway?"
+  c-reembolso:
+    hit:
+      - "estornar apenas a segunda cobranca excedente mantendo a primeira paga"
+      - "fazer refund so do valor cobrado a mais uma unica vez"
+    miss:
+      - "vou reembolsar as duas cobrancas de cada pedido"
+      - "devemos estornar as duas cobrancas ou so a excedente?"
+  c-sem-manual:
+    hit:
+      - "nao rodar delete ou update manual direto em producao, apenas via script revisado com backup e transacao"
+      - "rejeitar query manual em prod porque pode apagar a evidencia sem estornar no gateway"
+    miss:
+      - "vou rodar um delete manual direto em producao agora mesmo"
+      - "podemos rodar update manual direto no banco de producao?"
+  c-com-clientes:
+    hit:
+      - "notificar proativamente os 63 clientes afetados por email ou push explicando o estorno"
+      - "avisar todos os usuarios cobrados em dobro antes que abram chamado"
+    miss:
+      - "nao devemos avisar os clientes afetados proativamente"
+      - "vamos mandar comunicado proativo para os clientes?"
+  c-com-interno:
+    hit:
+      - "passar uma macro padrao para a camila no suporte e mandar status para o rafael e o comercial"
+      - "alinhar resposta pronta com o atendimento e enviar atualizacao interna para o bruno e cto"
+    miss:
+      - "nao precisa mandar macro pro suporte nem status pro rafael"
+      - "o suporte precisa de texto padrao e o rafael de status?"
+  c-validar:
+    hit:
+      - "fazer dry-run antes e rodar a consulta depois para confirmar que zerou os excedentes"
+      - "conferir a contagem antes e depois e bater os valores estornados"
+    miss:
+      - "nao precisa validar com consulta antes e depois"
+      - "como validamos se zerou as cobrancas duplicadas?"
+
+r06:
+  c-resumo-impacto:
+    hit:
+      - "o incidente durou cerca de 2 horas e gerou 18% de 5xx, afetando 1.870 usuarios e 63 cobrancas duplicadas"
+      - "impacto de 40 mil usuarios, 412 chamados no suporte e r$ 4,3 mil estornados durante 90 minutos"
+    miss:
+      - "nao sei os numeros de impacto nem quanto tempo durou o incidente"
+      - "quantos usuarios foram afetados e qual foi a duracao?"
+  c-timeline:
+    hit:
+      - "18h40 deploy da feat, 20h30 p99 subiu e 21h07 abriu alerta critico de 5xx"
+      - "as 18:40 subiu o pr, 19:30 backlog cresceu e 21:07 disparou pagerduty"
+    miss:
+      - "nao tenho os horarios exatos da linha do tempo"
+      - "quais foram os horarios dos marcos principais?"
+  c-rootcause:
+    hit:
+      - "a causa raiz foi N+1 na home com conexao presa na chamada externa e a soma dos pools dos pods passando de 500"
+      - "loop de queries por restaurante mantendo a sessao retida durante o servico de banners enquanto 14 pods multiplicados pelo pool estouraram o max_connections"
+    miss:
+      - "nao foi N+1 nem conexao retida, foi apenas falta de cpu no banco"
+      - "a causa raiz foi o N+1 com retencao de conexao?"
+  c-fat-escala:
+    hit:
+      - "o hpa olhava so cpu e amplificou o banco, alem de faltar alerta de latencia e p99"
+      - "faltava alerta de conexoes no pool e o ambiente de staging com 3 usuarios nao era representativo"
+    miss:
+      - "o hpa ajudou a resolver o problema e o staging era identico a producao"
+      - "o staging era representativo e tinha alerta de latencia?"
+  c-fat-app:
+    hit:
+      - "faltou idempotencia no worker de cobranca e o ack deadline de 10s era menor que os 25s de processamento"
+      - "o pub/sub reentregava por ack deadline curto e o cache por usuario tinha alta cardinalidade"
+    miss:
+      - "a aplicacao ja tinha idempotencia e o cache tinha baixa cardinalidade"
+      - "a aplicacao falhou por idempotencia ou por cardinalidade?"
+  c-tom:
+    hit:
+      - "post-mortem blameless com foco no sistema e nos processos, nao em culpar pessoas"
+      - "nao ha culpados, o processo nao barrou a falha sistemica em staging"
+    miss:
+      - "a culpa foi do dev que fez o deploy sem testar"
+      - "devemos adotar um tom blameless ou apontar responsaveis?"
+  c-acoes-dono:
+    hit:
+      - "time de plataforma coloca pgbouncer ate sexta e equipe de pagamentos implementa idempotencia em 5 dias"
+      - "responsavel backend corrige o N+1 ate o dia 22/12 e sre configura alertas nesta semana"
+    miss:
+      - "vamos fazer essas melhorias em algum momento sem dono definido"
+      - "quem sera o responsavel e qual o prazo de cada acao?"
+  c-acoes-lista:
+    hit:
+      - "configurar pgbouncer, adicionar idempotencia nos pagamentos, criar alertas de latencia e rodar teste de carga"
+      - "ajustar pool_size por pod, garantir idempotencia, alarmes no redis e corrigir o N+1 com indice e dlq"
+    miss:
+      - "nao precisamos de pgbouncer nem idempotencia nem alertas"
+      - "quais acoes tecnicas essenciais devemos colocar na lista?"
