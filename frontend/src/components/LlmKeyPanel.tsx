@@ -90,7 +90,7 @@ export function LlmKeyPanel({ sessionId }: Props) {
               {expiryLabel ? <span className="text-muted"> · expira às {expiryLabel}</span> : null}
             </p>
             <p className="text-xs text-muted">
-              No plano gratuito do Gemini, o Google pode usar o que for enviado para melhorar os produtos dele, com revisão humana; não escreva dados pessoais ou da empresa.
+              A chave é usada só para corrigir a nota ao fim de cada etapa. No plano gratuito do Gemini, o Google pode usar o que for enviado para melhorar os produtos dele, com revisão humana; não escreva dados pessoais ou da empresa.
             </p>
           </div>
           <Button
@@ -124,7 +124,7 @@ export function LlmKeyPanel({ sessionId }: Props) {
             </Button>
           </div>
           <p className="text-xs text-muted">
-            No plano gratuito do Gemini, o Google pode usar o que for enviado para melhorar os produtos dele, com revisão humana; não escreva dados pessoais ou da empresa.
+            A chave é usada só para corrigir a nota ao fim de cada etapa. No plano gratuito do Gemini, o Google pode usar o que for enviado para melhorar os produtos dele, com revisão humana; não escreva dados pessoais ou da empresa.
           </p>
           {saveErrorMessage && (
             <p role="alert" className="rounded-token border border-danger bg-danger-soft px-2.5 py-1.5 text-xs text-danger">

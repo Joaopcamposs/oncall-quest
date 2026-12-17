@@ -71,10 +71,6 @@ class Database:
                 connection, "gamesession", "stack", "TEXT NOT NULL DEFAULT 'python'"
             )
             self._ensure_column(
-                connection, "gamesession", "llm_calls", "INTEGER NOT NULL DEFAULT 0"
-            )
-            self._ensure_column(connection, "turnlog", "messages_json", "TEXT")
-            self._ensure_column(
                 connection, "turnlog", "decided_by", "TEXT NOT NULL DEFAULT 'regex'"
             )
 

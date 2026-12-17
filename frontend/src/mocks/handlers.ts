@@ -96,7 +96,6 @@ function toTurnState(g: MockGraphState, timer: TurnTimer | null = null): TurnSta
     artifacts,
     actions,
     timer,
-    llm_status: "off",
     result: g.result,
   };
 }

@@ -366,7 +366,8 @@ def test_generate_json_uses_minimal_thinking(monkeypatch):
     class RecordingClient:
         models = RecordingModels()
 
-    from oncall.services.llm import RouteChoice
+    class DummyChoice(BaseModel):
+        choice: str
 
     client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=1.0)
     monkeypatch.setattr(client, "_build_client", lambda api_key: RecordingClient())
@@ -374,7 +375,7 @@ def test_generate_json_uses_minimal_thinking(monkeypatch):
         api_key=VALID_KEY,
         system="sys",
         prompt="usr",
-        schema=RouteChoice,
+        schema=DummyChoice,
         max_output_tokens=100,
     )
 
@@ -387,7 +388,8 @@ def test_generate_json_uses_minimal_thinking(monkeypatch):
 def test_generate_json_respects_thinking_level_and_off(monkeypatch):
     from google.genai import types
 
-    from oncall.services.llm import RouteChoice
+    class DummyChoice(BaseModel):
+        choice: str
 
     captured_configs: list[types.GenerateContentConfig] = []
 
@@ -413,7 +415,7 @@ def test_generate_json_respects_thinking_level_and_off(monkeypatch):
     )
     monkeypatch.setattr(low_client, "_build_client", lambda api_key: RecordingClient())
     low_client.generate_json(
-        api_key=VALID_KEY, system="sys", prompt="usr", schema=RouteChoice, max_output_tokens=100
+        api_key=VALID_KEY, system="sys", prompt="usr", schema=DummyChoice, max_output_tokens=100
     )
 
     off_client = GeminiClient(
@@ -421,7 +423,7 @@ def test_generate_json_respects_thinking_level_and_off(monkeypatch):
     )
     monkeypatch.setattr(off_client, "_build_client", lambda api_key: RecordingClient())
     off_client.generate_json(
-        api_key=VALID_KEY, system="sys", prompt="usr", schema=RouteChoice, max_output_tokens=100
+        api_key=VALID_KEY, system="sys", prompt="usr", schema=DummyChoice, max_output_tokens=100
     )
 
     assert captured_configs[0].thinking_config is not None
@@ -432,7 +434,8 @@ def test_generate_json_respects_thinking_level_and_off(monkeypatch):
 def test_generate_json_retries_without_thinking_on_400_and_remembers(monkeypatch):
     from google.genai import types
 
-    from oncall.services.llm import RouteChoice
+    class DummyChoice(BaseModel):
+        choice: str
 
     captured_configs: list[types.GenerateContentConfig] = []
 
@@ -468,14 +471,14 @@ def test_generate_json_retries_without_thinking_on_400_and_remembers(monkeypatch
     monkeypatch.setattr(client, "_build_client", lambda api_key: FakeClient())
 
     first = client.generate_json(
-        api_key=VALID_KEY, system="sys", prompt="usr", schema=RouteChoice, max_output_tokens=100
+        api_key=VALID_KEY, system="sys", prompt="usr", schema=DummyChoice, max_output_tokens=100
     )
     second = client.generate_json(
-        api_key=VALID_KEY, system="sys", prompt="usr", schema=RouteChoice, max_output_tokens=100
+        api_key=VALID_KEY, system="sys", prompt="usr", schema=DummyChoice, max_output_tokens=100
     )
 
-    assert isinstance(first, RouteChoice)
-    assert isinstance(second, RouteChoice)
+    assert isinstance(first, DummyChoice)
+    assert isinstance(second, DummyChoice)
     # 1a chamada tentou com thinking_config, falhou 400 e repetiu sem; 2a já foi sem.
     assert len(captured_configs) == 3
     assert captured_configs[0].thinking_config is not None
@@ -486,7 +489,8 @@ def test_generate_json_retries_without_thinking_on_400_and_remembers(monkeypatch
 def test_generate_json_does_not_retry_non_thinking_400(monkeypatch):
     from google.genai import types
 
-    from oncall.services.llm import RouteChoice
+    class DummyChoice(BaseModel):
+        choice: str
 
     calls = 0
 
@@ -518,7 +522,7 @@ def test_generate_json_does_not_retry_non_thinking_400(monkeypatch):
 
     with pytest.raises(LlmUnavailableError):
         client.generate_json(
-            api_key=VALID_KEY, system="sys", prompt="usr", schema=RouteChoice, max_output_tokens=100
+            api_key=VALID_KEY, system="sys", prompt="usr", schema=DummyChoice, max_output_tokens=100
         )
     assert calls == 1
 

@@ -6,7 +6,6 @@ export type RoundMode = "linear" | "graph";
 export type ActionKind = "investigate" | "choice" | "reply";
 export type Ending = "good" | "medium" | "bad";
 export type TranscriptKind = "message" | "player" | "action";
-export type LlmStatus = "off" | "ok" | "fallback" | "key_expired" | "key_invalid";
 
 export interface AppConfig {
   llm_available: boolean;
@@ -101,7 +100,6 @@ export interface TurnState {
   artifacts: Artifact[];
   actions: PublicAction[];
   timer: TurnTimer | null;
-  llm_status: LlmStatus;
   result: RoundResult | null;
 }
 

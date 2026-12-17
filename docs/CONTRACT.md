@@ -335,7 +335,6 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
   ],
   "timer": null,
   "probe": null,
-  "llm_status": "off",
   "result": null
 }
 ```
@@ -344,8 +343,7 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - Ordem ao executar uma ação que muda de nó: a entrada do jogador (`player` ou `action`) entra antes das mensagens do nó de destino. Em revisitas a um nó já visitado, entram apenas as `revisit_messages` (ou nada), sem repetir `messages`.
 - `timer` (`{"seconds": int, "nudge": str} | null`): só vem preenchido no `POST .../turns` quando o turno entra num nó que define `timer_seconds`; `seconds` vem da duração lida do texto do jogador (limitada entre 30 e 600 s) ou do `timer_seconds` do nó quando não há duração explícita, e `nudge` é o `timer_nudge` do nó. O `GET .../turn` sempre devolve `timer: null` (o cronômetro não é salvo).
 - `probe` (`{"criterion_id": str, "question": str} | null`): pergunta extra do Rafael antes de concluir uma rodada cujo desfecho não é `bad` (até 2 por rodada, na ordem da rubrica, para critérios `concept` com `probe` ainda não acertados pela regex). Quando `probe` está presente, `actions` vem vazio (`[]`), `result` permanece `null` e o front mostra apenas a caixa de resposta livre, enviando `POST .../turns` com `{"action_id": "probe", "text": "..."}` (`text` obrigatório, até 800 caracteres).
-- `TurnLog.decided_by`: além de `"regex"`, `"llm"`, `"stay"` e `"default"`, aceita `"probe"` para turnos de resposta às perguntas extras (gravados com `action_id = "probe:<criterion_id>"`, sem contar no limite de 200 turnos por rodada).
-- `llm_status` (`"off" | "ok" | "fallback" | "key_expired" | "key_invalid"`): sempre presente. Vale `"off"` quando a sessão não tem chave configurada; `"ok"` quando o turno usou o LLM; `"fallback"` quando o turno seguiu o fluxo determinístico após falha ou timeout do Gemini; `"key_expired"` quando a chave expirou; `"key_invalid"` quando a chave foi recusada/revogada pelo provedor.
+- `TurnLog.decided_by`: `"regex"`, `"default"` ou `"probe"` (turnos de resposta às perguntas extras, gravados com `action_id = "probe:<criterion_id>"`, sem contar no limite de 200 turnos por rodada).
 - Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
 
 ### Configuração e chave LLM do jogador (`LlmKeyStatus`)
@@ -480,7 +478,9 @@ Quando há chave LLM configurada, o juiz LLM complementa a correção determiní
 | `SCENARIOS_DIR` | `scenarios` | pasta dos cenários |
 | `FRONTEND_DIR` | `frontend/dist` | build do front |
 | `CORS_ORIGINS` | vazio | origens extras, separadas por vírgula; vazio = mesma origem |
-| `LLM_JUDGE_MODEL` | `gemini-3.8-flash` | modelo Gemini usado pelo juiz LLM na correção da rodada (raciocínio `low`) |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | modelo Gemini usado pelo juiz LLM na correção da rodada |
+| `LLM_THINKING_LEVEL` | `low` | nível de raciocínio enviado ao Gemini (`minimal`, `low`, `medium`, `high`, `off`) |
+| `LLM_TIMEOUT_SECONDS` | `30.0` | timeout por chamada ao Gemini em segundos |
 
 Caminhos relativos partem da raiz do projeto, que é o diretório de execução.
 

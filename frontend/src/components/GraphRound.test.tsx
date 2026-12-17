@@ -1,10 +1,8 @@
 // Testes da tela da rodada em turnos (grafo), cronômetro opcional e preservação da rodada linear.
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, vi } from "vitest";
-import { http, HttpResponse } from "msw";
 import { saveTimerEnabled } from "../lib/storage";
-import { server } from "../mocks/server";
 import { renderApp } from "../test/render";
 
 /** Inicia o cenário piloto em turnos pela tela inicial. */
@@ -249,116 +247,5 @@ describe("GraphRound optional timer", () => {
     expect(await screen.findByRole("switch", { name: /Jogar com cronômetro/i })).toHaveAttribute("aria-checked", "true");
     expect(await screen.findByText(/Fechado, tô aqui na linha/)).toBeInTheDocument();
     expect(screen.queryByText(/E aí, alguma novidade/)).not.toBeInTheDocument();
-  });
-
-  it("shows discreet notice for fallback, key_expired and key_invalid, and nothing for off/ok", async () => {
-    await startGraphRound();
-    await screen.findByRole("button", { name: "Responder ao Rafael" });
-
-    // off: sem aviso
-    expect(screen.queryByText(/O Rafael está sem o LLM agora/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/nova chave/i)).not.toBeInTheDocument();
-
-    // fallback
-    const baseTranscript = [
-      { seq: 0, kind: "message", from: "pagerduty", text: "CRÍTICO" },
-      { seq: 1, kind: "message", from: "rafael", text: "Preciso de um status." },
-    ];
-    server.use(
-      http.post("/api/sessions/:sid/rounds/:rid/turns", () =>
-        HttpResponse.json({
-          node_id: "n-alerta",
-          clock: "21h07",
-          transcript: [...baseTranscript, { seq: 2, kind: "player", from: "player", text: "Talvez rede" }],
-          artifacts: [],
-          actions: [{ id: "a-status", kind: "reply", label: "Responder ao Rafael", prompt: "O que você diz ao Rafael?", max_chars: 800 }],
-          timer: null,
-          llm_status: "fallback",
-          result: null,
-        }),
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
-    await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "Talvez rede");
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    expect(await screen.findByText("O Rafael está sem o LLM agora; seguindo o roteiro.")).toBeInTheDocument();
-
-    // key_expired
-    server.use(
-      http.post("/api/sessions/:sid/rounds/:rid/turns", () =>
-        HttpResponse.json({
-          node_id: "n-alerta",
-          clock: "21h07",
-          transcript: [
-            ...baseTranscript,
-            { seq: 2, kind: "player", from: "player", text: "Talvez rede" },
-            { seq: 3, kind: "player", from: "player", text: "Talvez rede 2" },
-          ],
-          artifacts: [],
-          actions: [{ id: "a-status", kind: "reply", label: "Responder ao Rafael", prompt: "O que você diz ao Rafael?", max_chars: 800 }],
-          timer: null,
-          llm_status: "key_expired",
-          result: null,
-        }),
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
-    await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "Talvez rede 2");
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    expect(await screen.findByText(/expirou.*nova chave/i)).toBeInTheDocument();
-
-    // key_invalid
-    server.use(
-      http.post("/api/sessions/:sid/rounds/:rid/turns", () =>
-        HttpResponse.json({
-          node_id: "n-alerta",
-          clock: "21h07",
-          transcript: [
-            ...baseTranscript,
-            { seq: 2, kind: "player", from: "player", text: "Talvez rede" },
-            { seq: 3, kind: "player", from: "player", text: "Talvez rede 2" },
-            { seq: 4, kind: "player", from: "player", text: "Talvez rede 3" },
-          ],
-          artifacts: [],
-          actions: [{ id: "a-status", kind: "reply", label: "Responder ao Rafael", prompt: "O que você diz ao Rafael?", max_chars: 800 }],
-          timer: null,
-          llm_status: "key_invalid",
-          result: null,
-        }),
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
-    await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "Talvez rede 3");
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    expect(await screen.findByText(/recusada.*nova chave/i)).toBeInTheDocument();
-
-    // ok: sem aviso
-    server.use(
-      http.post("/api/sessions/:sid/rounds/:rid/turns", () =>
-        HttpResponse.json({
-          node_id: "n-alerta",
-          clock: "21h07",
-          transcript: [
-            ...baseTranscript,
-            { seq: 2, kind: "player", from: "player", text: "Talvez rede" },
-            { seq: 3, kind: "player", from: "player", text: "Talvez rede 2" },
-            { seq: 4, kind: "player", from: "player", text: "Talvez rede 3" },
-            { seq: 5, kind: "player", from: "player", text: "Talvez rede 4" },
-          ],
-          artifacts: [],
-          actions: [{ id: "a-status", kind: "reply", label: "Responder ao Rafael", prompt: "O que você diz ao Rafael?", max_chars: 800 }],
-          timer: null,
-          llm_status: "ok",
-          result: null,
-        }),
-      ),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
-    await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "Talvez rede 4");
-    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
-    await waitFor(() => {
-      expect(screen.queryByText(/O Rafael está sem o LLM agora/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/nova chave/i)).not.toBeInTheDocument();
-    });
   });
 });

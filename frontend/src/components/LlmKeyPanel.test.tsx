@@ -66,6 +66,7 @@ describe("LlmKeyPanel", () => {
     const input = await screen.findByLabelText(/Chave do Gemini/i);
     expect(input).toHaveAttribute("type", "password");
     expect(input).toHaveAttribute("autocomplete", "off");
+    expect(screen.getByText(/A chave é usada só para corrigir a nota ao fim de cada etapa\./i)).toBeInTheDocument();
     expect(screen.getByText(/plano gratuito do Gemini/i)).toBeInTheDocument();
 
     const secret = "AIzaSyTestSecretKey1239xQ";
