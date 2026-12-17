@@ -1,4 +1,4 @@
-"""Tabelas do SQLModel: cinco tabelas, usadas direto pelo serviço (sem camada de repositório)."""
+"""Tabelas do SQLModel: seis tabelas, usadas direto pelo serviço (sem camada de repositório)."""
 
 from datetime import UTC, datetime
 
@@ -62,3 +62,11 @@ class SessionLlmKey(SQLModel, table=True):
     ciphertext: str
     masked: str
     expires_at: datetime
+
+
+class SessionReport(SQLModel, table=True):
+    """Relatório final da partida, gerado uma vez ao fechar a última rodada."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    report_json: str
+    created_at: datetime = Field(default_factory=utc_now)

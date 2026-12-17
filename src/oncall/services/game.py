@@ -15,7 +15,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from oncall.db.database import Database
-from oncall.db.tables import GameSession, OpenedArtifact, StoredRoundResult, TurnLog
+from oncall.db.tables import (
+    GameSession,
+    OpenedArtifact,
+    SessionReport,
+    StoredRoundResult,
+    TurnLog,
+)
 from oncall.domain.scenario import (
     Action,
     ActionKind,
@@ -30,6 +36,7 @@ from oncall.schemas import (
     AnswersBody,
     DecidedBy,
     JudgeStatus,
+    PlayerReport,
     PublicAction,
     PublicArtifact,
     PublicProbe,
@@ -44,6 +51,7 @@ from oncall.schemas import (
 )
 from oncall.services.graph import DurationParser, GraphNavigator
 from oncall.services.llm import LlmKeyInvalidError, LlmUnavailableError
+from oncall.services.report import ReportRules, ReportWriter
 from oncall.services.scorer import RubricScorer
 
 if TYPE_CHECKING:
@@ -147,6 +155,7 @@ class GameService:
         keys: LlmKeyStore | None = None,
         judge: RubricJudge | None = None,
         default_api_key: str | None = None,
+        report_writer: ReportWriter | None = None,
     ) -> None:
         """Recebe tudo pronto: nada é lido nem criado aqui."""
         self._scenarios = scenarios
@@ -155,6 +164,7 @@ class GameService:
         self._keys = keys
         self._judge = judge
         self._default_api_key = default_api_key
+        self._report_writer = report_writer
 
     def list_scenarios(self) -> list[Scenario]:
         """Cenários disponíveis (na stack padrão), na ordem em que foram carregados."""
@@ -248,9 +258,12 @@ class GameService:
         self, session_id: str, round_id: str, answers: dict[str, str]
     ) -> RoundResult:
         """Corrige e guarda as respostas de uma rodada linear. Uma submissão por rodada."""
+        prior_results: dict[str, RoundResult] = {}
+        prior_replies: dict[str, list[str]] = {}
         with self._database.session() as db:
             scenario = self._scenario_of(db, session_id)
-            done = set(self._results(db, session_id))
+            prior_results = self._results(db, session_id)
+            done = set(prior_results)
             round = self._find_round(scenario, round_id)
             self._accessible_round(scenario, done, round_id)
             if round.mode != RoundMode.LINEAR:
@@ -262,6 +275,24 @@ class GameService:
             opened = self._opened_artifacts(db, session_id)
             result = self._scorer.score(round, answers, opened)
             result.next_round_id = self._next_round_id(scenario, round)
+            if result.next_round_id is None:
+                prior_replies = self._collect_replies(db, session_id)
+
+        report: PlayerReport | None = None
+        if result.next_round_id is None:
+            all_results_map = {**prior_results, round_id: result}
+            ordered_results = [
+                all_results_map[r.id] for r in scenario.rounds if r.id in all_results_map
+            ]
+            replies_by_round = {
+                **prior_replies,
+                round_id: [text for text in answers.values() if text.strip()],
+            }
+            report = self._build_final_report(
+                session_id, scenario, ordered_results, replies_by_round
+            )
+
+        with self._database.session() as db:
             db.add(
                 StoredRoundResult(
                     session_id=session_id,
@@ -270,6 +301,13 @@ class GameService:
                     result_json=result.model_dump_json(),
                 )
             )
+            if report is not None:
+                db.add(
+                    SessionReport(
+                        session_id=session_id,
+                        report_json=report.model_dump_json(),
+                    )
+                )
             try:
                 db.commit()
             except IntegrityError:
@@ -310,6 +348,8 @@ class GameService:
             opened = self._opened_artifacts(db, session_id)
             progress = self._reconstruct_graph(round, logs)
             is_last_round = self._next_round_id(scenario, round) is None
+            prior_results = dict(results) if is_last_round else {}
+            prior_replies = self._collect_replies(db, session_id) if is_last_round else {}
             action: Action | None = None
 
             if progress.pending_probes:
@@ -389,8 +429,21 @@ class GameService:
                 )
                 result.next_round_id = self._next_round_id(scenario, round)
 
+        report: PlayerReport | None = None
         if result is not None:
             result = self._run_judge(session_id, round, updated_progress, result)
+            if is_last_round:
+                all_results_map = {**prior_results, round_id: result}
+                ordered_results = [
+                    all_results_map[r.id] for r in scenario.rounds if r.id in all_results_map
+                ]
+                replies_by_round = {
+                    **prior_replies,
+                    round_id: [text for _, text in updated_progress.replies if text.strip()],
+                }
+                report = self._build_final_report(
+                    session_id, scenario, ordered_results, replies_by_round
+                )
 
         with self._database.session() as db:
             db.add(log)
@@ -401,6 +454,13 @@ class GameService:
                         round_id=round_id,
                         answers_json="{}",
                         result_json=result.model_dump_json(),
+                    )
+                )
+            if report is not None:
+                db.add(
+                    SessionReport(
+                        session_id=session_id,
+                        report_json=report.model_dump_json(),
                     )
                 )
             try:
@@ -430,6 +490,15 @@ class GameService:
                 )
         return self._build_turn_state(round, updated_progress, opened, result, timer)
 
+    def _resolve_api_key(self, session_id: str) -> tuple[str | None, bool]:
+        """Escolhe a chave Gemini da partida (jogador antes da padrão) e se veio do jogador."""
+        player_key: str | None = None
+        if self._keys is not None:
+            player_key, _expired = self._keys.check_key(session_id)
+        using_player_key = player_key is not None
+        api_key = player_key if player_key is not None else self._default_api_key
+        return api_key, using_player_key
+
     def _run_judge(
         self,
         session_id: str,
@@ -442,12 +511,7 @@ class GameService:
             result.judge = JudgeStatus.OFF
             return result
 
-        player_key: str | None = None
-        if self._keys is not None:
-            player_key, _expired = self._keys.check_key(session_id)
-
-        using_player_key = player_key is not None
-        api_key = player_key if player_key is not None else self._default_api_key
+        api_key, using_player_key = self._resolve_api_key(session_id)
         if api_key is None:
             result.judge = JudgeStatus.OFF
             return result
@@ -487,6 +551,58 @@ class GameService:
         )
         judged.judge = JudgeStatus.OK
         return judged
+
+    def _build_final_report(
+        self,
+        session_id: str,
+        scenario: Scenario,
+        results: list[RoundResult],
+        replies_by_round: dict[str, list[str]],
+    ) -> PlayerReport:
+        """Gera o relatório final fora do banco, caindo em regras se sem chave ou falha."""
+        if self._report_writer is None:
+            return ReportRules.build(results)
+        api_key, using_player_key = self._resolve_api_key(session_id)
+        if api_key is None:
+            return ReportRules.build(results)
+        try:
+            return self._report_writer.write(api_key, scenario, results, replies_by_round)
+        except LlmKeyInvalidError:
+            logger.warning(
+                "Chave Gemini recusada pelo provedor ao gerar relatório da sessão %s.",
+                session_id,
+            )
+            if using_player_key and self._keys is not None:
+                self._keys.forget(session_id)
+            return ReportRules.build(results)
+        except LlmUnavailableError:
+            logger.warning(
+                "LLM indisponível ao gerar relatório final da sessão %s.",
+                session_id,
+            )
+            return ReportRules.build(results)
+
+    @staticmethod
+    def _collect_replies(db: Session, session_id: str) -> dict[str, list[str]]:
+        """Coleta as falas do jogador por rodada a partir dos turnos e respostas salvos."""
+        by_round: dict[str, list[str]] = {}
+        logs = db.exec(
+            select(TurnLog).where(col(TurnLog.session_id) == session_id).order_by(col(TurnLog.seq))
+        ).all()
+        for entry in logs:
+            if entry.text is not None and entry.text.strip():
+                by_round.setdefault(entry.round_id, []).append(entry.text)
+        rows = db.exec(
+            select(StoredRoundResult).where(col(StoredRoundResult.session_id) == session_id)
+        ).all()
+        for row in rows:
+            if row.round_id in by_round or row.answers_json == "{}":
+                continue
+            answers = AnswersBody.model_validate_json(row.answers_json).answers
+            texts = [text for text in answers.values() if text.strip()]
+            if texts:
+                by_round[row.round_id] = texts
+        return by_round
 
     @staticmethod
     def _validate_free_text(text: str | None, max_chars: int) -> None:
@@ -572,15 +688,22 @@ class GameService:
         with self._database.session() as db:
             scenario = self._scenario_of(db, session_id)
             results = self._results(db, session_id)
+            report_row = db.get(SessionReport, session_id)
         rounds = [results[r.id] for r in scenario.rounds if r.id in results]
         total = sum(r.score for r in rounds)
         total_max = sum(r.max for r in rounds)
+        report = (
+            PlayerReport.model_validate_json(report_row.report_json)
+            if report_row is not None
+            else None
+        )
         return Summary(
             scenario_id=scenario.id,
             rounds=rounds,
             total_score=total,
             total_max=total_max,
             grade=RubricScorer.grade_for(total, total_max),
+            report=report,
         )
 
     def _scenario_of(self, db: Session, session_id: str) -> Scenario:

@@ -355,6 +355,24 @@ class AnswersBody(BaseModel):
     answers: dict[str, str]
 
 
+class ReportSource(StrEnum):
+    """Origem do relatório final da partida."""
+
+    LLM = "llm"
+    RULES = "rules"
+
+
+class PlayerReport(BaseModel):
+    """Relatório final de desempenho do jogador ao concluir a partida."""
+
+    source: ReportSource
+    headline: str
+    strengths: list[str]
+    gaps: list[str]
+    conduct: list[str]
+    study: list[str]
+
+
 class Summary(BaseModel):
     """Resumo da partida: só as rodadas concluídas, na ordem do cenário."""
 
@@ -363,6 +381,7 @@ class Summary(BaseModel):
     total_score: float
     total_max: float
     grade: Grade
+    report: PlayerReport | None = None
 
 
 class ConfigResponse(BaseModel):
