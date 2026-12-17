@@ -33,7 +33,7 @@ OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produç�
 
 ## Decisões
 
-- **Sem `Protocol` no corretor:** só há uma implementação (`RubricScorer`); o ponto de troca é a injeção em `create_app`. A interface nasce com o juiz LLM, que terá necessidades próprias (latência, falha, custo).
+- **Sem `Protocol` no corretor:** só há uma implementação (`RubricScorer`); o juiz LLM (`RubricJudge`) também segue sem `Protocol` — `RubricScorer.apply_verdicts` aplica os veredictos e o juiz é injetado em `create_app`.
 - **Front em Vite + React + TS com build** (decisão do dono): a regra "front sem build" do ai-engineer-lab não vale aqui.
 - **Python 3.14:** aceito pelo FastAPI Cloud e por todas as dependências.
 - **Layout na raiz** (`pyproject.toml`, `src/`, `tests/`): o FastAPI Cloud espera o projeto na raiz.
