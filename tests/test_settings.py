@@ -14,6 +14,7 @@ VARIABLES = (
     "CORS_ORIGINS",
     "LLM_KEY_SECRET",
     "LLM_MODEL",
+    "LLM_THINKING_LEVEL",
     "LLM_TIMEOUT_SECONDS",
     "LLM_MAX_CALLS_PER_SESSION",
 )
@@ -35,7 +36,8 @@ def test_defaults_follow_the_contract():
     assert settings.frontend_dir == Path("frontend/dist")
     assert settings.cors_origins == ()
     assert settings.llm_key_secret is None
-    assert settings.llm_model == "gemini-3.8-flash"
+    assert settings.llm_model == "gemini-3.5-flash-lite"
+    assert settings.llm_thinking_level == "minimal"
     assert settings.llm_timeout_seconds == 15.0
     assert settings.llm_max_calls_per_session == 150
 
@@ -48,6 +50,7 @@ def test_reads_environment(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", " http://a.test , ,http://b.test ")
     monkeypatch.setenv("LLM_KEY_SECRET", "segredo-qualquer")
     monkeypatch.setenv("LLM_MODEL", "gemini-custom")
+    monkeypatch.setenv("LLM_THINKING_LEVEL", "LOW")
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "3.5")
     monkeypatch.setenv("LLM_MAX_CALLS_PER_SESSION", "42")
     settings = Settings.from_env()
@@ -58,6 +61,7 @@ def test_reads_environment(monkeypatch):
     assert settings.cors_origins == ("http://a.test", "http://b.test")
     assert settings.llm_key_secret == "segredo-qualquer"
     assert settings.llm_model == "gemini-custom"
+    assert settings.llm_thinking_level == "low"
     assert settings.llm_timeout_seconds == 3.5
     assert settings.llm_max_calls_per_session == 42
 

@@ -13,6 +13,8 @@ from oncall.services.llm import (
     LlmUnavailableError,
     RafaelDirector,
     RouteChoice,
+    VoiceMessage,
+    VoiceResponse,
 )
 
 
@@ -270,3 +272,25 @@ def test_voice_and_improvise_include_narrative_and_objective_without_rubric() ->
         combined = f"{call.system}\n{call.prompt}".lower()
         assert "rubric" not in combined
         assert "expected_hits" not in combined
+
+
+def test_voice_prompt_asks_to_react_to_player_detail_without_copying() -> None:
+    client = RecordingGeminiClient(
+        [
+            VoiceResponse(
+                messages=[VoiceMessage(sender="rafael", text="Boa pista do pool, olhei os logs.")],
+            )
+        ]
+    )
+    director = RafaelDirector(client)  # type: ignore[arg-type]
+    director.voice(
+        api_key="AIza-fake",
+        messages=[NodeMessage(sender="rafael", text="Olhei os logs do checkout.")],
+        player_text="O pool do banco parece esgotado.",
+        recent=[],
+    )
+
+    system = client.calls[0].system.lower()
+    assert "detalhe concreto" in system
+    assert "parafraseando" in system
+    assert "sem copiar" in system

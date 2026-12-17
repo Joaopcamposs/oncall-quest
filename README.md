@@ -65,7 +65,8 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 - `FRONTEND_DIR`: pasta do build estático do front (`frontend/dist` por padrão).
 - `CORS_ORIGINS`: origens extras liberadas no CORS, separadas por vírgula (vazio = mesma origem).
 - `LLM_KEY_SECRET`: segredo do servidor para cifrar a chave Gemini dos jogadores (vazio desliga o recurso de LLM).
-- `LLM_MODEL`: modelo Gemini padrão (`gemini-3.8-flash` por padrão).
+- `LLM_MODEL`: modelo Gemini padrão (`gemini-3.5-flash-lite` por padrão).
+- `LLM_THINKING_LEVEL`: nível de raciocínio do Gemini (`minimal` por padrão; `off` desliga).
 - `LLM_TIMEOUT_SECONDS`: timeout por chamada ao Gemini em segundos (`15.0` por padrão).
 - `LLM_MAX_CALLS_PER_SESSION`: limite de chamadas ao Gemini por partida (`150` por padrão).
 
@@ -73,7 +74,7 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 
 Por padrão, o jogo roda de forma 100% determinística. Para habilitar falas personalizadas e interpretação de texto livre com o Gemini usando a chave do próprio jogador:
 
-1. **Como ligar:** defina `LLM_KEY_SECRET` no ambiente (qualquer string secreta do servidor; sem ela o recurso fica oculto e `GET /api/config` retorna `llm_available: false`). Opcionalmente ajuste `LLM_MODEL` (`gemini-3.8-flash`), `LLM_TIMEOUT_SECONDS` (`15.0`) e `LLM_MAX_CALLS_PER_SESSION` (`150`).
+1. **Como ligar:** defina `LLM_KEY_SECRET` no ambiente (qualquer string secreta do servidor; sem ela o recurso fica oculto e `GET /api/config` retorna `llm_available: false`). Opcionalmente ajuste `LLM_MODEL` (`gemini-3.5-flash-lite`), `LLM_THINKING_LEVEL` (`minimal`), `LLM_TIMEOUT_SECONDS` (`15.0`) e `LLM_MAX_CALLS_PER_SESSION` (`150`).
 2. **O que o LLM faz:** dá voz aos personagens (`rafael`, `camila` e `bruno`) reagindo ao texto do jogador sem alterar os fatos do roteiro; quando nenhuma rota por regex casa, o classificador escolhe entre as rotas elegíveis do nó; e pode improvisar até 2 turnos seguidos por nó (`stay`) para responder algo lateral antes de retomar o objetivo.
 3. **O que o LLM não faz:** não inventa finais, não muda o rumo da história, não revela gabarito e não dá nota — a rubrica continua determinística (a rota escolhida pelo LLM conta normalmente nos nós visitados). Mensagens de sistema (`pagerduty`), nós de fim (`ending`) e explicações da nota (`outcome`) continuam fixos.
 4. **Sem chave ou com falha:** sem `LLM_KEY_SECRET`, sem chave informada na partida ou diante de timeout/erro do Gemini, o jogo funciona exatamente como sempre (regex + rota padrão + falas fixas).

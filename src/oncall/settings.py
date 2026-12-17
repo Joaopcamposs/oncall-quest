@@ -10,7 +10,8 @@ DEFAULT_DATABASE_URL = "sqlite:///data/oncall.db"
 DEFAULT_DB_SCHEMA = "oncall"
 DEFAULT_SCENARIOS_DIR = "scenarios"
 DEFAULT_FRONTEND_DIR = "frontend/dist"
-DEFAULT_LLM_MODEL = "gemini-3.8-flash"
+DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_LLM_THINKING_LEVEL = "minimal"
 DEFAULT_LLM_TIMEOUT_SECONDS = 15.0
 DEFAULT_LLM_MAX_CALLS_PER_SESSION = 150
 
@@ -37,6 +38,8 @@ class Settings:
     llm_key_secret: str | None = None
     # Modelo Gemini padrão usado nas chamadas do diretor.
     llm_model: str = DEFAULT_LLM_MODEL
+    # Nível de raciocínio enviado ao Gemini (`minimal`, `low`, `medium`, `high`, `off`).
+    llm_thinking_level: str = DEFAULT_LLM_THINKING_LEVEL
     # Tempo máximo por chamada ao Gemini em segundos.
     llm_timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS
     # Teto de chamadas ao Gemini por partida para conter custo na chave do jogador.
@@ -60,6 +63,9 @@ class Settings:
             ),
             llm_key_secret=os.getenv("LLM_KEY_SECRET") or None,
             llm_model=os.getenv("LLM_MODEL") or DEFAULT_LLM_MODEL,
+            llm_thinking_level=(os.getenv("LLM_THINKING_LEVEL") or DEFAULT_LLM_THINKING_LEVEL)
+            .strip()
+            .lower(),
             llm_timeout_seconds=(
                 float(timeout_raw) if timeout_raw else DEFAULT_LLM_TIMEOUT_SECONDS
             ),
