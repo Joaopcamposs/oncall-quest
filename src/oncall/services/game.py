@@ -512,7 +512,7 @@ class GameService:
                             llm_status = LlmStatus.OK
                             if choice == "stay":
                                 target_id = progress.current_node.id
-                                decided_by = DecidedBy.LLM
+                                decided_by = DecidedBy.STAY
                                 is_stay = True
                             elif isinstance(choice, int):
                                 target_id = eligible[choice].goto
@@ -691,11 +691,7 @@ class GameService:
         """Conta quantos `stay` seguidos já ocorreram no nó atual."""
         count = 0
         for log in reversed(logs):
-            if (
-                log.decided_by == DecidedBy.LLM
-                and log.node_to == log.node_from
-                and log.node_from == node_id
-            ):
+            if log.decided_by == DecidedBy.STAY and log.node_from == node_id:
                 count += 1
             else:
                 break
@@ -885,7 +881,7 @@ class GameService:
                 )
                 replies.append((action.id, reply_text))
 
-            is_stay = log.decided_by == DecidedBy.LLM and log.node_to == log.node_from
+            is_stay = log.decided_by == DecidedBy.STAY
             stayed_in_place = (
                 action.kind == ActionKind.INVESTIGATE and action.goto is None
             ) or is_stay

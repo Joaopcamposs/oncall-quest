@@ -285,6 +285,7 @@ class DecidedBy(StrEnum):
 
     REGEX = "regex"
     LLM = "llm"
+    STAY = "stay"
     DEFAULT = "default"
 
 

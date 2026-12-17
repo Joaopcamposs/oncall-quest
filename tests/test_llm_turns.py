@@ -451,3 +451,130 @@ def test_ending_skips_voice_and_last_round_forgets_key(settings: Settings) -> No
         assert r2.status_code == 200
         assert r2.json()["result"] is not None
         assert client.get(f"/api/sessions/{sid}/llm-key").json()["enabled"] is False
+
+
+def test_self_loop_route_is_revisit_not_stay(settings: Settings, tmp_path) -> None:
+    """Rota com `goto` para o próprio nó usa `revisit_messages` na voz e não conta como `stay`."""
+    scenarios_dir = tmp_path / "scenarios"
+    round_dir = scenarios_dir / "loop" / "rounds"
+    round_dir.mkdir(parents=True)
+    (scenarios_dir / "loop" / "scenario.yaml").write_text(
+        "id: loop\n"
+        "title: Loop\n"
+        "summary: Teste de self-loop\n"
+        "difficulty: facil\n"
+        "estimated_minutes: 5\n"
+        "characters:\n"
+        "  - { id: rafael, name: Rafael, role: Tech Lead }\n",
+        encoding="utf-8",
+    )
+    (round_dir / "r01.yaml").write_text(
+        "id: r01\n"
+        "order: 1\n"
+        "title: Loop\n"
+        'clock: "21h00"\n'
+        "mode: graph\n"
+        "narrative: Teste.\n"
+        "start: n-start\n"
+        "nodes:\n"
+        "  - id: n-start\n"
+        "    messages:\n"
+        '      - { from: rafael, text: "O que houve?" }\n'
+        "    revisit_messages:\n"
+        '      - { from: rafael, text: "Fala de revisita canônica." }\n'
+        "    actions:\n"
+        "      - id: a-reply\n"
+        "        kind: reply\n"
+        '        label: "Responder"\n'
+        "        to: rafael\n"
+        '        prompt: "Diga algo"\n'
+        "        routes:\n"
+        '          - match: [["voltar"]]\n'
+        "            goto: n-start\n"
+        "          - goto: n-end\n"
+        "  - id: n-end\n"
+        "    ending: good\n"
+        "    messages:\n"
+        '      - { from: rafael, text: "Fim." }\n'
+        "    outcome:\n"
+        '      explanation: "Fim."\n'
+        "rubric:\n"
+        "  - id: c-end\n"
+        "    action_id: a-reply\n"
+        '    label: "Respondeu"\n'
+        "    kind: concept\n"
+        "    points: 1\n"
+        '    match: [["finalizar"]]\n'
+        "golden_paths:\n"
+        "  - label: good\n"
+        "    turns:\n"
+        "      - action: a-reply\n"
+        '        text: "finalizar"\n'
+        "    expected_ending: good\n",
+        encoding="utf-8",
+    )
+
+    choices = iter(["0", "stay", "stay", "stay"])
+    voice_prompts: list[str] = []
+
+    def handler(_system: str, prompt: str, schema: type[BaseModel]) -> BaseModel:
+        if schema is RouteChoice:
+            return RouteChoice(choice=next(choices))
+        voice_prompts.append(prompt)
+        if "Fala de revisita canônica." in prompt:
+            return VoiceResponse(
+                messages=[VoiceMessage(sender="rafael", text="Revisita pela voz.")]
+            )
+        return VoiceResponse(messages=[VoiceMessage(sender="rafael", text="Improviso normal.")])
+
+    loop_settings = Settings(
+        database_url="sqlite://",
+        scenarios_dir=scenarios_dir,
+        frontend_dir=settings.frontend_dir,
+        llm_key_secret="segredo-de-teste",
+    )
+    app = create_app(loop_settings, gemini=ScriptedGeminiClient(handler))
+    with TestClient(app) as client:
+        r_sess = client.post("/api/sessions", json={"scenario_id": "loop"})
+        assert r_sess.status_code == 201
+        sid = r_sess.json()["session_id"]
+        assert (
+            client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY}).status_code
+            == 200
+        )
+
+        # Turno 0: classificador escolhe rota 0 (goto: n-start) -> revisita pela voz, decided_by=llm
+        r0 = client.post(
+            f"/api/sessions/{sid}/rounds/r01/turns",
+            json={"action_id": "a-reply", "text": "sem match"},
+        )
+        assert r0.status_code == 200
+        assert r0.json()["node_id"] == "n-start"
+        assert r0.json()["transcript"][-1]["text"] == "Revisita pela voz."
+        assert any("Fala de revisita canônica." in p for p in voice_prompts)
+        with app.state.game._database.session() as db:
+            log0 = db.get(TurnLog, (sid, "r01", 0))
+            assert log0 is not None
+            assert log0.decided_by == "llm"
+
+        # Turnos 1 e 2: 2 stays seguidos ainda são permitidos
+        for seq in (1, 2):
+            r_stay = client.post(
+                f"/api/sessions/{sid}/rounds/r01/turns",
+                json={"action_id": "a-reply", "text": "pergunta lateral"},
+            )
+            assert r_stay.status_code == 200
+            assert r_stay.json()["node_id"] == "n-start"
+            assert r_stay.json()["transcript"][-1]["text"] == "Improviso normal."
+            with app.state.game._database.session() as db:
+                log_stay = db.get(TurnLog, (sid, "r01", seq))
+                assert log_stay is not None
+                assert log_stay.decided_by == "stay"
+
+        # Turno 3: 3º stay é bloqueado (allow_stay=False) -> vai para n-end
+        r3 = client.post(
+            f"/api/sessions/{sid}/rounds/r01/turns",
+            json={"action_id": "a-reply", "text": "mais um stay"},
+        )
+        assert r3.status_code == 200
+        assert r3.json()["node_id"] == "n-end"

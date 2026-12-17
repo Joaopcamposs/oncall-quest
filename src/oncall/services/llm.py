@@ -182,10 +182,11 @@ class RafaelDirector:
                 "sem avançar a conversa."
             )
         options_block = "\n".join(options_lines)
+        safe_text = self._sanitize_player_text(player_text)
         prompt = (
             f"Contexto atual do nó:\n{node_context or '(sem falas)'}\n\n"
             f"Opções válidas de choice:\n{options_block}\n\n"
-            f"<texto_do_jogador>\n{player_text}\n</texto_do_jogador>"
+            f"<texto_do_jogador>\n{safe_text}\n</texto_do_jogador>"
         )
 
         parsed = self._client.generate_json(
@@ -241,7 +242,7 @@ class RafaelDirector:
             f"{idx}. sender={msg.sender}: {msg.text}" for idx, msg in enumerate(char_messages)
         )
         player_block = (
-            f"\n\n<texto_do_jogador>\n{player_text}\n</texto_do_jogador>"
+            f"\n\n<texto_do_jogador>\n{self._sanitize_player_text(player_text)}\n</texto_do_jogador>"
             if player_text is not None
             else ""
         )
@@ -297,10 +298,11 @@ class RafaelDirector:
         )
         node_context = "\n".join(f"{m.sender}: {m.text}" for m in node.messages)
         recent_block = self._format_recent(recent)
+        safe_text = self._sanitize_player_text(player_text)
         prompt = (
             f"Contexto do nó atual:\n{node_context or '(sem falas)'}\n\n"
             f"Histórico recente:\n{recent_block}\n\n"
-            f"<texto_do_jogador>\n{player_text}\n</texto_do_jogador>"
+            f"<texto_do_jogador>\n{safe_text}\n</texto_do_jogador>"
         )
 
         parsed = self._client.generate_json(
@@ -317,6 +319,11 @@ class RafaelDirector:
         if gen.sender != main_sender or not text or len(text) > MAX_VOICE_TEXT_CHARS:
             raise LlmUnavailableError("Resposta de improviso inválida.")
         return [NodeMessage(sender=main_sender, text=text)]
+
+    @staticmethod
+    def _sanitize_player_text(text: str) -> str:
+        """Neutraliza delimitadores XML/HTML no texto do jogador para evitar escape do bloco."""
+        return text.replace("<", "‹").replace(">", "›")
 
     @staticmethod
     def _format_recent(recent: list[TranscriptEntry]) -> str:
