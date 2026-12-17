@@ -1,6 +1,6 @@
 # Rafael com LLM (Gemini, chave do jogador): desenho
 
-Status: rascunho para aprovação do dono (2026-12-17).
+Status: aprovado pelo dono (2026-12-17).
 
 ## Intenção
 
@@ -37,7 +37,8 @@ Ele não inventa finais, não muda o rumo da história, não entrega gabarito e 
 
 - O LLM revela o gabarito, a rubrica ou o que o jogador "deveria" ter dito.
 - O jogador consegue usar o app como chat genérico com a chave dele (fora do contexto do jogo).
-- A mesma partida dá notas diferentes conforme o humor do modelo.
+- A nota varia por motivo que não seja a interpretação da frase do jogador (a interpretação do LLM
+  conta, por decisão do dono; nada mais do modelo entra na nota).
 - A chave aparece em log, em resposta da API, em URL ou no armazenamento do navegador.
 - Uma falha do Gemini quebra a partida.
 
@@ -50,7 +51,7 @@ Ele não inventa finais, não muda o rumo da história, não entrega gabarito e 
   o transcript a partir dos logs e das mensagens fixas do YAML (`messages` na 1ª visita,
   `revisit_messages` depois).
 - `RubricScorer` é determinístico (regex sobre o texto do jogador, `action_id`,
-  `requires_nodes_visited`). Continua igual.
+  `requires_nodes_visited`). O código continua igual, mas passa a ver os nós que o LLM escolheu.
 - Overlays por stack trocam o texto das mensagens; o LLM recebe sempre o texto já com o overlay.
 
 ## Abordagens consideradas
@@ -189,6 +190,13 @@ chave e avisa o jogador.
 
 Texto exato dos prompts, formato das `intent`, estilo do aviso no front, posição do campo da chave,
 detalhes do SDK.
+
+## Nota (decisão do dono)
+
+A rota escolhida pelo LLM **conta na nota**: os nós visitados por decisão do LLM valem para
+`requires_nodes_visited` e `action_id` como qualquer outro. Assim o jogador não é punido por algo que
+a história aceitou. A regex da rubrica sobre o texto continua igual. Aceita-se que, raramente, a
+mesma frase tenha nota diferente entre partidas por causa da interpretação.
 
 ## Decisões do coordenador (corrija se discordar)
 
