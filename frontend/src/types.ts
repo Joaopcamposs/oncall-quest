@@ -143,6 +143,19 @@ export interface RoundResult {
   next_round_id: string | null;
 }
 
+/** Origem do relatório final da partida. */
+export type ReportSource = "llm" | "rules";
+
+/** Relatório final de desempenho do jogador ao concluir a partida. */
+export interface PlayerReport {
+  source: ReportSource;
+  headline: string;
+  strengths: string[];
+  gaps: string[];
+  conduct: string[];
+  study: string[];
+}
+
 /** Resumo da partida: só as rodadas concluídas, na ordem do cenário. */
 export interface Summary {
   scenario_id: string;
@@ -150,4 +163,5 @@ export interface Summary {
   total_score: number;
   total_max: number;
   grade: Grade;
+  report?: PlayerReport | null;
 }

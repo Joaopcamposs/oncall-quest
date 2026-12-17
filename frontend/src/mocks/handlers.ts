@@ -419,6 +419,16 @@ export const handlers = [
       rounds: s.completed,
       total_score, total_max,
       grade: pct >= 0.9 ? "S" : pct >= 0.75 ? "A" : pct >= 0.55 ? "B" : "C",
+      report: s.current_round_id === null
+        ? {
+          source: "rules",
+          headline: "Plantão simulado concluído.",
+          strengths: ["Investigação inicial concluída"],
+          gaps: [],
+          conduct: [],
+          study: [],
+        }
+        : null,
     });
   }),
 ];

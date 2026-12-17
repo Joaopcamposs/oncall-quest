@@ -14,6 +14,7 @@ from oncall.services.game import GameService
 from oncall.services.judge import RubricJudge
 from oncall.services.llm import GeminiClient
 from oncall.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
+from oncall.services.report import ReportWriter
 from oncall.services.scenario_loader import ScenarioLoader
 from oncall.services.scorer import RubricScorer
 from oncall.settings import Settings
@@ -61,6 +62,7 @@ def create_app(
         else None
     )
     judge = RubricJudge(gemini_client) if gemini_client is not None else None
+    report_writer = ReportWriter(gemini_client) if gemini_client is not None else None
     app.state.llm_keys = llm_keys
     app.state.gemini = gemini_client
     app.state.default_judge = bool(settings.llm_default_api_key)
@@ -71,6 +73,7 @@ def create_app(
         keys=llm_keys,
         judge=judge,
         default_api_key=settings.llm_default_api_key,
+        report_writer=report_writer,
     )
 
     register_error_handlers(app)

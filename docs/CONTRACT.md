@@ -308,7 +308,7 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `POST /sessions/{sid}/rounds/{rid}/turns` | `{action_id, text?}` | `TurnState` atualizado após executar a ação (ou responder `action_id: "probe"` com `text` até 800 caracteres quando `probe` estiver pendente). Quando o nó alcançado tem `ending` (e não há perguntas `probe` pendentes), conclui a rodada e devolve `result`. Apenas para rodadas `mode: graph`. |
 | `POST /sessions/{sid}/artifacts/{aid}/open` | | `204`. Registra que o jogador abriu o artefato. Em `mode: graph`, artefato ainda não revelado responde 404. |
 | `POST /sessions/{sid}/rounds/{rid}/answers` | `{answers:{q_id:text}}` | `RoundResult` (abaixo). Só uma submissão por rodada. Responde 409 em rodadas `mode: graph`. |
-| `GET /sessions/{sid}/summary` | | `{scenario_id, rounds: RoundResult[], total_score, total_max, grade}`: só as rodadas concluídas, na ordem do cenário; `total_max` soma apenas essas rodadas |
+| `GET /sessions/{sid}/summary` | | `{scenario_id, rounds: RoundResult[], total_score, total_max, grade, report}`: só as rodadas concluídas, na ordem do cenário; `total_max` soma apenas essas rodadas; `report` (`PlayerReport \| null`) é `null` até a última rodada ser concluída |
 
 Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 
@@ -345,6 +345,25 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - `probe` (`{"criterion_id": str, "question": str} | null`): pergunta extra do Rafael antes de concluir uma rodada cujo desfecho não é `bad` (até 2 por rodada, na ordem da rubrica, para critérios `concept` com `probe` ainda não acertados pela regex). Quando `probe` está presente, `actions` vem vazio (`[]`), `result` permanece `null` e o front mostra apenas a caixa de resposta livre, enviando `POST .../turns` com `{"action_id": "probe", "text": "..."}` (`text` obrigatório, até 800 caracteres).
 - `TurnLog.decided_by`: `"regex"`, `"default"` ou `"probe"` (turnos de resposta às perguntas extras, gravados com `action_id = "probe:<criterion_id>"`, sem contar no limite de 200 turnos por rodada).
 - Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
+
+### Relatório final (`PlayerReport` e `ReportSource`)
+
+Ao concluir a última rodada, a API gera e persiste uma única vez `Summary.report`:
+
+```json
+{
+  "source": "llm",
+  "headline": "Você conduziu o plantão com boa técnica.",
+  "strengths": ["Identificou o esgotamento do pool."],
+  "gaps": ["Faltou detalhar o rollback."],
+  "conduct": ["Comunicou prazos com clareza."],
+  "study": ["Ajuste de pool_size e max_overflow."]
+}
+```
+
+- `ReportSource`: `"llm"` (gerado pelo Gemini usando a chave do jogador ou a padrão) ou `"rules"` (gerado de forma determinística pelas regras quando não há chave ou quando o LLM falha).
+- Limites: no máximo 5 itens por lista (`strengths`, `gaps`, `conduct`, `study`) e até 300 caracteres por texto.
+- Enquanto a partida não conclui a última rodada, `Summary.report` é `null`. Recarregar `/summary` lê o relatório salvo sem chamar o LLM novamente.
 
 ### Configuração e chave LLM do jogador (`LlmKeyStatus`)
 

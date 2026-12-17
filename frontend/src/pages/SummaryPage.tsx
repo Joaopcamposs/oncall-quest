@@ -71,6 +71,39 @@ export function SummaryPage() {
         )}
       </section>
 
+      {s.report && (
+        <section aria-label="Relatório do plantão" className="space-y-4 rounded-token border border-line bg-surface p-4 md:p-6">
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold">Relatório do plantão</h2>
+            <p className="text-sm text-ink">{s.report.headline}</p>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {[
+              { title: "Pontos fortes", items: s.report.strengths },
+              { title: "Lacunas", items: s.report.gaps },
+              { title: "Conduta no incidente", items: s.report.conduct },
+              { title: "O que estudar", items: s.report.study },
+            ]
+              .filter((sec) => sec.items.length > 0)
+              .map((sec) => (
+                <div key={sec.title} className="space-y-2 rounded-token border border-line/60 bg-bg/50 p-3">
+                  <h3 className="text-sm font-semibold">{sec.title}</h3>
+                  <ul className="list-disc space-y-1 pl-4 text-sm text-muted">
+                    {sec.items.map((item, idx) => (
+                      <li key={`${sec.title}-${idx}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+          </div>
+
+          {s.report.source === "rules" && (
+            <p className="text-xs text-muted">Relatório gerado sem LLM</p>
+          )}
+        </section>
+      )}
+
       <div className="flex justify-center">
         <Button onClick={() => { clearSession(); navigate("/"); }}>Jogar de novo</Button>
       </div>
