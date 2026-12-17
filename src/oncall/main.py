@@ -9,16 +9,22 @@ from oncall.errors import register_error_handlers
 from oncall.frontend import FrontendCacheMiddleware
 from oncall.routers import api, health
 from oncall.services.game import GameService
+from oncall.services.llm import GeminiClient
+from oncall.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
 from oncall.services.scenario_loader import ScenarioLoader
 from oncall.services.scorer import RubricScorer
 from oncall.settings import Settings
 
 
-def create_app(settings: Settings | None = None, scorer: RubricScorer | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    scorer: RubricScorer | None = None,
+    gemini: GeminiClient | None = None,
+) -> FastAPI:
     """Monta a aplicação; sem argumentos, lê o ambiente. Cenário inválido impede a subida.
 
     Nos testes, passe `Settings` apontando para os cenários de teste e um banco em memória.
-    `scorer` é o ponto de troca do corretor (hoje só existe o `RubricScorer`).
+    `scorer` e `gemini` são os pontos de troca para injeção em testes.
     """
     settings = settings or Settings.from_env()
     scenarios = ScenarioLoader(settings.scenarios_dir).load_all()
@@ -27,6 +33,14 @@ def create_app(settings: Settings | None = None, scorer: RubricScorer | None = N
 
     app = FastAPI(title="OnCall Quest API", version=__version__)
     app.state.game = GameService(scenarios, database, scorer or RubricScorer())
+    if settings.llm_key_secret:
+        app.state.llm_keys = LlmKeyStore(
+            database, settings.llm_key_secret, DEFAULT_LLM_KEY_TTL_SECONDS
+        )
+        app.state.gemini = gemini or GeminiClient(settings.llm_model, settings.llm_timeout_seconds)
+    else:
+        app.state.llm_keys = None
+        app.state.gemini = None
 
     register_error_handlers(app)
     app.add_middleware(FrontendCacheMiddleware)
@@ -34,7 +48,7 @@ def create_app(settings: Settings | None = None, scorer: RubricScorer | None = N
         app.add_middleware(
             CORSMiddleware,
             allow_origins=list(settings.cors_origins),
-            allow_methods=["GET", "POST"],
+            allow_methods=["GET", "POST", "DELETE"],
             allow_headers=["Content-Type"],
         )
     app.include_router(health.router)

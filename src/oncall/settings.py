@@ -10,6 +10,9 @@ DEFAULT_DATABASE_URL = "sqlite:///data/oncall.db"
 DEFAULT_DB_SCHEMA = "oncall"
 DEFAULT_SCENARIOS_DIR = "scenarios"
 DEFAULT_FRONTEND_DIR = "frontend/dist"
+DEFAULT_LLM_MODEL = "gemini-3.8-flash"
+DEFAULT_LLM_TIMEOUT_SECONDS = 6.0
+DEFAULT_LLM_MAX_CALLS_PER_SESSION = 150
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,11 +33,21 @@ class Settings:
     frontend_dir: Path = Path(DEFAULT_FRONTEND_DIR)
     # Origens extras liberadas no CORS (vazio = mesma origem apenas).
     cors_origins: tuple[str, ...] = ()
+    # Segredo do servidor para cifrar chaves Gemini dos jogadores; vazio desliga o recurso.
+    llm_key_secret: str | None = None
+    # Modelo Gemini padrão usado nas chamadas do diretor.
+    llm_model: str = DEFAULT_LLM_MODEL
+    # Tempo máximo por chamada ao Gemini em segundos.
+    llm_timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS
+    # Teto de chamadas ao Gemini por partida para conter custo na chave do jogador.
+    llm_max_calls_per_session: int = DEFAULT_LLM_MAX_CALLS_PER_SESSION
 
     @classmethod
     def from_env(cls) -> Settings:
         """Carrega o `.env` do diretório de execução (se existir) e monta a configuração."""
         load_dotenv(find_dotenv(usecwd=True))
+        timeout_raw = os.getenv("LLM_TIMEOUT_SECONDS")
+        max_calls_raw = os.getenv("LLM_MAX_CALLS_PER_SESSION")
         return cls(
             database_url=os.getenv("DATABASE_URL") or DEFAULT_DATABASE_URL,
             db_schema=os.getenv("DB_SCHEMA") or DEFAULT_DB_SCHEMA,
@@ -44,5 +57,13 @@ class Settings:
                 origin.strip()
                 for origin in os.getenv("CORS_ORIGINS", "").split(",")
                 if origin.strip()
+            ),
+            llm_key_secret=os.getenv("LLM_KEY_SECRET") or None,
+            llm_model=os.getenv("LLM_MODEL") or DEFAULT_LLM_MODEL,
+            llm_timeout_seconds=(
+                float(timeout_raw) if timeout_raw else DEFAULT_LLM_TIMEOUT_SECONDS
+            ),
+            llm_max_calls_per_session=(
+                int(max_calls_raw) if max_calls_raw else DEFAULT_LLM_MAX_CALLS_PER_SESSION
             ),
         )

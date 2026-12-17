@@ -1,0 +1,200 @@
+"""Testes da chave LLM do jogador (cifragem, prazo, mascaramento, rotas e sigilo)."""
+
+import logging
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+
+from oncall.db.database import Database
+from oncall.db.tables import GameSession, SessionLlmKey
+from oncall.main import create_app
+from oncall.services.llm import GeminiClient, LlmKeyInvalidError
+from oncall.services.llm_keys import LlmKeyStore
+from oncall.settings import Settings
+
+VALID_KEY = "AIza-valida"
+INVALID_KEY = "AIza-invalida-segredo"
+
+
+class FakeGeminiClient(GeminiClient):
+    """Cliente falso do Gemini: aceita apenas `VALID_KEY`, sem rede."""
+
+    def __init__(self) -> None:
+        """Inicializa o cliente falso sem contato com a rede."""
+        super().__init__(model="gemini-fake", timeout_seconds=1.0)
+
+    def validate_key(self, api_key: str) -> None:
+        """Aceita somente a chave de teste válida."""
+        if api_key != VALID_KEY:
+            raise LlmKeyInvalidError("Chave do Gemini inválida.")
+
+    def generate_json(
+        self,
+        api_key: str,
+        system: str,
+        prompt: str,
+        schema: type[BaseModel],
+        max_output_tokens: int,
+    ) -> BaseModel:
+        """Não usado na Task 2."""
+        raise NotImplementedError
+
+
+def _llm_settings(base: Settings, secret: str | None = "segredo-de-teste") -> Settings:
+    """Copia as settings de fixture ligando (ou desligando) `llm_key_secret`."""
+    return Settings(
+        database_url=base.database_url,
+        db_schema=base.db_schema,
+        scenarios_dir=base.scenarios_dir,
+        frontend_dir=base.frontend_dir,
+        cors_origins=base.cors_origins,
+        llm_key_secret=secret,
+    )
+
+
+def _start(client: TestClient) -> str:
+    """Abre uma partida no cenário `mini`."""
+    response = client.post("/api/sessions", json={"scenario_id": "mini"})
+    assert response.status_code == 201
+    return response.json()["session_id"]
+
+
+def test_save_returns_masked_status_never_key(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        assert client.get("/api/config").json() == {"llm_available": True}
+        sid = _start(client)
+
+        saved = client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY})
+        assert saved.status_code == 200
+        body = saved.json()
+        assert body["enabled"] is True
+        assert body["masked"] == "AIza…ida"
+        assert body["expires_at"] is not None
+        assert VALID_KEY not in saved.text
+
+        fetched = client.get(f"/api/sessions/{sid}/llm-key")
+        assert fetched.status_code == 200
+        assert fetched.json() == body
+        assert VALID_KEY not in fetched.text
+
+
+def test_invalid_key_is_422_without_echo(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        sid = _start(client)
+        r = client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": INVALID_KEY})
+        assert r.status_code == 422
+        body = r.json()
+        assert body["error"] == "Requisição inválida."
+        assert body["details"] == [
+            {"field": "body.api_key", "message": "Chave do Gemini inválida."}
+        ]
+        assert INVALID_KEY not in r.text
+
+
+def test_key_never_logged(settings, caplog):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with caplog.at_level(logging.DEBUG):
+        with TestClient(app) as client:
+            sid = _start(client)
+            client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY})
+            client.get(f"/api/sessions/{sid}/llm-key")
+            client.delete(f"/api/sessions/{sid}/llm-key")
+            client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": INVALID_KEY})
+    assert VALID_KEY not in caplog.text
+    assert INVALID_KEY not in caplog.text
+
+
+def test_forget_deletes(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        sid = _start(client)
+        client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY})
+        deleted = client.delete(f"/api/sessions/{sid}/llm-key")
+        assert deleted.status_code == 204
+        status = client.get(f"/api/sessions/{sid}/llm-key")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": False, "masked": None, "expires_at": None}
+
+
+def test_expired_key_is_gone(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        sid = _start(client)
+        database: Database = app.state.game._database
+        expired_store = LlmKeyStore(database, "segredo-de-teste", ttl_seconds=0)
+        expired_store.save(sid, VALID_KEY)
+
+        assert expired_store.get_key(sid) is None
+        status = client.get(f"/api/sessions/{sid}/llm-key")
+        assert status.status_code == 200
+        assert status.json() == {"enabled": False, "masked": None, "expires_at": None}
+
+
+def test_ciphertext_is_not_plaintext(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        sid = _start(client)
+        r = client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY})
+        assert r.status_code == 200
+
+        database: Database = app.state.game._database
+        with database.session() as db:
+            row = db.get(SessionLlmKey, sid)
+            assert row is not None
+            assert VALID_KEY not in row.ciphertext
+            assert row.masked == "AIza…ida"
+        assert app.state.llm_keys.get_key(sid) == VALID_KEY
+
+
+def test_feature_off_without_secret(settings):
+    app = create_app(_llm_settings(settings, secret=None))
+    with TestClient(app) as client:
+        assert client.get("/api/config").json() == {"llm_available": False}
+        assert app.state.llm_keys is None
+        assert app.state.gemini is None
+        sid = _start(client)
+
+        for response in (
+            client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY}),
+            client.get(f"/api/sessions/{sid}/llm-key"),
+            client.delete(f"/api/sessions/{sid}/llm-key"),
+        ):
+            assert response.status_code == 503
+            assert response.json() == {"error": "LLM indisponível neste servidor."}
+
+
+def test_unknown_session_returns_404(settings):
+    app = create_app(_llm_settings(settings), gemini=FakeGeminiClient())
+    with TestClient(app) as client:
+        for response in (
+            client.post("/api/sessions/nope/llm-key", json={"api_key": VALID_KEY}),
+            client.get("/api/sessions/nope/llm-key"),
+            client.delete("/api/sessions/nope/llm-key"),
+        ):
+            assert response.status_code == 404
+            assert response.json() == {"error": "Sessão não encontrada."}
+
+
+def test_store_requires_existing_session():
+    database = Database("sqlite://")
+    database.create_tables()
+    with database.session() as db:
+        db.add(GameSession(id="s1", scenario_id="mini"))
+        db.commit()
+    store = LlmKeyStore(database, "segredo", ttl_seconds=60)
+    status = store.save("s1", VALID_KEY)
+    assert status.enabled is True
+    assert store.get_key("s1") == VALID_KEY
+
+
+@pytest.mark.integration
+def test_real_key_validates():
+    api_key = os.getenv("GEMINI_TEST_KEY")
+    if not api_key:
+        pytest.skip("GEMINI_TEST_KEY ausente")
+    client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=10.0)
+    client.validate_key(api_key)

@@ -64,6 +64,10 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 - `SCENARIOS_DIR`: pasta dos cenários (`scenarios` por padrão).
 - `FRONTEND_DIR`: pasta do build estático do front (`frontend/dist` por padrão).
 - `CORS_ORIGINS`: origens extras liberadas no CORS, separadas por vírgula (vazio = mesma origem).
+- `LLM_KEY_SECRET`: segredo do servidor para cifrar a chave Gemini dos jogadores (vazio desliga o recurso de LLM).
+- `LLM_MODEL`: modelo Gemini padrão (`gemini-3.8-flash` por padrão).
+- `LLM_TIMEOUT_SECONDS`: timeout por chamada ao Gemini em segundos (`6.0` por padrão).
+- `LLM_MAX_CALLS_PER_SESSION`: limite de chamadas ao Gemini por partida (`150` por padrão).
 
 ## CI e proteção da `main`
 

@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter, HTTPException
 
-from oncall.routers import scenarios, sessions
+from oncall.routers import llm, scenarios, sessions
 
 router = APIRouter(prefix="/api")
+router.include_router(llm.router)
 router.include_router(scenarios.router)
 router.include_router(sessions.router)
 

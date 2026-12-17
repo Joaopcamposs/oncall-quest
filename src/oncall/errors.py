@@ -19,6 +19,7 @@ from oncall.services.game import (
     TurnLimitError,
     WrongRoundModeError,
 )
+from oncall.services.llm import LlmKeyInvalidError, LlmUnavailableError
 
 
 class ErrorResponses:
@@ -115,6 +116,20 @@ def register_error_handlers(app: FastAPI) -> None:
             details=[FieldError(field="body", message="Limite de 200 turnos por rodada excedido.")],
         )
         return JSONResponse(status_code=422, content=body.model_dump())
+
+    @app.exception_handler(LlmKeyInvalidError)
+    async def llm_key_invalid(_: Request, exc: LlmKeyInvalidError) -> JSONResponse:
+        """Chave Gemini recusada: aponta o campo sem ecoar o valor enviado."""
+        body = ErrorResponse(
+            error="Requisição inválida.",
+            details=[FieldError(field="body.api_key", message="Chave do Gemini inválida.")],
+        )
+        return JSONResponse(status_code=422, content=body.model_dump())
+
+    @app.exception_handler(LlmUnavailableError)
+    async def llm_unavailable(_: Request, exc: LlmUnavailableError) -> JSONResponse:
+        """LLM desligado no servidor ou indisponível no momento."""
+        return ErrorResponses.error_response(503, "LLM indisponível neste servidor.")
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

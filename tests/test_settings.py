@@ -6,7 +6,17 @@ import pytest
 
 from oncall.settings import Settings
 
-VARIABLES = ("DATABASE_URL", "DB_SCHEMA", "SCENARIOS_DIR", "FRONTEND_DIR", "CORS_ORIGINS")
+VARIABLES = (
+    "DATABASE_URL",
+    "DB_SCHEMA",
+    "SCENARIOS_DIR",
+    "FRONTEND_DIR",
+    "CORS_ORIGINS",
+    "LLM_KEY_SECRET",
+    "LLM_MODEL",
+    "LLM_TIMEOUT_SECONDS",
+    "LLM_MAX_CALLS_PER_SESSION",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -24,6 +34,10 @@ def test_defaults_follow_the_contract():
     assert settings.scenarios_dir == Path("scenarios")
     assert settings.frontend_dir == Path("frontend/dist")
     assert settings.cors_origins == ()
+    assert settings.llm_key_secret is None
+    assert settings.llm_model == "gemini-3.8-flash"
+    assert settings.llm_timeout_seconds == 6.0
+    assert settings.llm_max_calls_per_session == 150
 
 
 def test_reads_environment(monkeypatch):
@@ -32,12 +46,20 @@ def test_reads_environment(monkeypatch):
     monkeypatch.setenv("SCENARIOS_DIR", "/conteudo")
     monkeypatch.setenv("FRONTEND_DIR", "build")
     monkeypatch.setenv("CORS_ORIGINS", " http://a.test , ,http://b.test ")
+    monkeypatch.setenv("LLM_KEY_SECRET", "segredo-qualquer")
+    monkeypatch.setenv("LLM_MODEL", "gemini-custom")
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "3.5")
+    monkeypatch.setenv("LLM_MAX_CALLS_PER_SESSION", "42")
     settings = Settings.from_env()
     assert settings.database_url == "postgresql://u:p@host/db"
     assert settings.db_schema == "outro"
     assert settings.scenarios_dir == Path("/conteudo")
     assert settings.frontend_dir == Path("build")
     assert settings.cors_origins == ("http://a.test", "http://b.test")
+    assert settings.llm_key_secret == "segredo-qualquer"
+    assert settings.llm_model == "gemini-custom"
+    assert settings.llm_timeout_seconds == 3.5
+    assert settings.llm_max_calls_per_session == 42
 
 
 def test_empty_variable_falls_back_to_default(monkeypatch):

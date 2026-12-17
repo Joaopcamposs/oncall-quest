@@ -1,4 +1,4 @@
-"""Tabelas do SQLModel: quatro tabelas, usadas direto pelo serviço (sem camada de repositório)."""
+"""Tabelas do SQLModel: cinco tabelas, usadas direto pelo serviço (sem camada de repositório)."""
 
 from datetime import UTC, datetime
 
@@ -51,3 +51,12 @@ class TurnLog(SQLModel, table=True):
     text: str | None = None
     node_to: str
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class SessionLlmKey(SQLModel, table=True):
+    """Chave Gemini do jogador guardada cifrada por partida, com prazo curto."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    ciphertext: str
+    masked: str
+    expires_at: datetime

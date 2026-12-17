@@ -58,6 +58,7 @@ ERROR_DESCRIPTIONS: dict[int, str] = {
         "Corpo inválido, pergunta ou ação desconhecida, resposta acima de `max_chars` "
         "ou limite de turnos excedido."
     ),
+    503: "Recurso de LLM indisponível neste servidor.",
 }
 
 
@@ -327,3 +328,23 @@ class Summary(BaseModel):
     total_score: float
     total_max: float
     grade: Grade
+
+
+class ConfigResponse(BaseModel):
+    """Configuração pública do servidor exposta ao cliente."""
+
+    llm_available: bool
+
+
+class LlmKeyBody(BaseModel):
+    """Chave da API do Gemini enviada pelo jogador para a partida."""
+
+    api_key: str
+
+
+class LlmKeyStatus(BaseModel):
+    """Estado da chave LLM na partida; nunca expõe a chave completa."""
+
+    enabled: bool
+    masked: str | None = None
+    expires_at: str | None = None
