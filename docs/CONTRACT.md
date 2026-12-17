@@ -131,6 +131,7 @@ nodes:
         requires_visited: [] # opcional: ação só aparece se estes nós foram visitados
         routes:              # avaliadas na ordem; a primeira que casar vence
           - match: [["max_connections", "max connections"], ["aument", "sub", "dobr"]]
+            intent: "Sugerir aumentar max_connections no banco"   # opcional (str): descrição da intenção para o classificador LLM
             goto: n-alt-maxconn
           - match: [["pool", "conex"]]
             opened: [stacktrace-sentry]   # opcional: exige artefatos abertos
@@ -288,10 +289,14 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 
 | Método e rota | Corpo | Resposta |
 |---|---|---|
+| `GET /config` | | `{"llm_available": bool}` (indica se o servidor aceita chaves Gemini de jogadores) |
 | `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count,stacks:[{id,label}]}]` (`stacks` na ordem de `order`) |
 | `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
 | `POST /sessions` | `{scenario_id, stack?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). Stack inválida/desconhecida responde 422 em `body.stack` |
 | `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max}` |
+| `POST /sessions/{sid}/llm-key` | `{api_key}` | `200` `LlmKeyStatus` (abaixo). Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. `422` em `body.api_key` se inválida; `503` se LLM indisponível no servidor |
+| `GET /sessions/{sid}/llm-key` | | `LlmKeyStatus` da sessão (nunca devolve a chave) |
+| `DELETE /sessions/{sid}/llm-key` | | `204`. Remove a chave da sessão |
 | `GET /sessions/{sid}/rounds/{rid}` | | rodada pública mesclada para a `stack` da sessão: `id,order,title,clock,mode,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. Em `mode: graph`, `questions` vem vazio e `artifacts` traz só os revelados até o momento. |
 | `GET /sessions/{sid}/rounds/{rid}/turn` | | `TurnState` (abaixo). Apenas para rodadas `mode: graph` (atual ou concluída). |
 | `POST /sessions/{sid}/rounds/{rid}/turns` | `{action_id, text?}` | `TurnState` atualizado após executar a ação. Quando o nó alcançado tem `ending`, conclui a rodada e devolve `result`. Apenas para rodadas `mode: graph`. |
@@ -323,6 +328,7 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
     }
   ],
   "timer": null,
+  "llm_status": "off",
   "result": null
 }
 ```
@@ -330,7 +336,44 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - `transcript[].kind`: `"message"` (mensagem de personagem/sistema do nó), `"player"` (fala em `reply` ou `say` de `choice`) ou `"action"` (nota de ação `investigate`, com texto `"Você: <label>"`, ex.: `"Você: Abrir o Sentry"`).
 - Ordem ao executar uma ação que muda de nó: a entrada do jogador (`player` ou `action`) entra antes das mensagens do nó de destino. Em revisitas a um nó já visitado, entram apenas as `revisit_messages` (ou nada), sem repetir `messages`.
 - `timer` (`{"seconds": int, "nudge": str} | null`): só vem preenchido no `POST .../turns` quando o turno entra num nó que define `timer_seconds`; `seconds` vem da duração lida do texto do jogador (limitada entre 30 e 600 s) ou do `timer_seconds` do nó quando não há duração explícita, e `nudge` é o `timer_nudge` do nó. O `GET .../turn` sempre devolve `timer: null` (o cronômetro não é salvo).
+- `llm_status` (`"off" | "ok" | "fallback" | "key_expired" | "key_invalid"`): sempre presente. Vale `"off"` quando a sessão não tem chave configurada; `"ok"` quando o turno usou o LLM; `"fallback"` quando o turno seguiu o fluxo determinístico após falha ou timeout do Gemini; `"key_expired"` quando a chave expirou; `"key_invalid"` quando a chave foi recusada/revogada pelo provedor.
 - Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
+
+### Configuração e chave LLM do jogador (`LlmKeyStatus`)
+
+`GET /api/config`:
+
+```json
+{
+  "llm_available": true
+}
+```
+
+Quando `llm_available` é `false` (servidor sem `LLM_KEY_SECRET`), o cliente esconde a opção de LLM e as rotas `.../llm-key` respondem `503`.
+
+`LlmKeyStatus` (retornado por `POST` e `GET /api/sessions/{sid}/llm-key`):
+
+```json
+{
+  "enabled": true,
+  "masked": "AIza…9xQ",
+  "expires_at": "2026-12-17T15:37:45Z"
+}
+```
+
+Quando não há chave ativa na sessão:
+
+```json
+{
+  "enabled": false,
+  "masked": null,
+  "expires_at": null
+}
+```
+
+- `masked`: 4 primeiros caracteres + `"…"` + 3 últimos (`null` quando `enabled` é `false`). A chave completa nunca é devolvida, logada ou gravada no navegador.
+- `expires_at`: timestamp ISO-8601 em UTC (`null` quando `enabled` é `false`). A chave expira em 2 horas (7200 s) ou ao fim da última rodada, o que vier antes.
+- **Nota de privacidade:** no plano gratuito da API do Gemini, o Google pode usar o conteúdo enviado (prompts e falas da conversa) para melhorar seus produtos, inclusive com revisão humana. O cliente deve exibir esse aviso antes do envio da chave para que o jogador não insira dados pessoais ou informações reais de empresa.
 
 ### Erros
 
@@ -340,8 +383,9 @@ Todo erro da API tem o formato `{"error": "mensagem segura em português"}`. Err
 |---|---|
 | 403 | rodada ainda não liberada |
 | 404 | cenário, sessão, rodada ou artefato inexistente (inclui artefato não revelado em `mode: graph` e sessão cuja `stack` foi removida do cenário) |
-| 409 | rodada já respondida/concluída (inclui `POST .../turns` após `ending`), ou rota incompatível com o `mode` da rodada (`.../answers` em `graph`, `.../turn(s)` em `linear`) |
-| 422 | corpo inválido, `stack` desconhecida/inválida (`body.stack` ou query `stack`), pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
+| 409 | rodada já respondida/concluída (inclui `POST .../turns` após `ending`), turno duplicado em paralelo (`{"error": "Turno já registrado; recarregue a rodada."}`), ou rota incompatível com o `mode` da rodada (`.../answers` em `graph`, `.../turn(s)` em `linear`) |
+| 422 | corpo inválido, `stack` desconhecida/inválida (`body.stack` ou query `stack`), chave do Gemini inválida (`body.api_key`: `"Chave do Gemini inválida."`), pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
+| 503 | recurso de LLM indisponível neste servidor (`{"error": "LLM indisponível neste servidor."}`) |
 
 O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva e oferece recomeçar.
 
