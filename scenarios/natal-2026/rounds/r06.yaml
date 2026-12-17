@@ -463,7 +463,10 @@ nodes:
             goto: n-call-fatores
           - visited: [n-call-causa]
             goto: n-call-causa
-          - goto: n-abertura
+          - match:
+              - ['/\b(?:blameless|processo|sistema|sem culpad\w*|nao culp\w*|tem razao|concordo|desculp\w*|reformul\w*|foco no|aprendizado|cultura)\b/']
+            goto: n-abertura
+          - goto: n-alt-culpa
 
   - id: n-fim-bom
     clock: "Sábado, 9h20"
