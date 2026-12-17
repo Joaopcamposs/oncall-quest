@@ -190,3 +190,6 @@ def test_last_round_forgets_key(settings: Settings) -> None:
         assert r2.status_code == 200
         assert r2.json()["result"] is not None
         assert client.get(f"/api/sessions/{sid}/llm-key").json()["enabled"] is False
+        summary = client.get(f"/api/sessions/{sid}/summary")
+        assert summary.status_code == 200
+        assert summary.json()["report"]["source"] == "rules"

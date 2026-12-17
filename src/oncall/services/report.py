@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from oncall.domain.scenario import CriterionKind, Scenario
 from oncall.schemas import Grade, PlayerReport, ReportSource, RoundResult
 from oncall.services.judge import RubricJudge
-from oncall.services.llm import GeminiClient
+from oncall.services.llm import GeminiClient, LlmUnavailableError
 from oncall.services.scorer import RubricScorer
 
 REPORT_MAX_OUTPUT_TOKENS = 2000
@@ -143,7 +143,8 @@ class ReportWriter:
             max_output_tokens=REPORT_MAX_OUTPUT_TOKENS,
             temperature=REPORT_TEMPERATURE,
         )
-        assert isinstance(response, ReportPayload)
+        if not isinstance(response, ReportPayload):
+            raise LlmUnavailableError("Resposta do LLM fora do formato esperado.")
         return ReportRules.clamp(
             PlayerReport(
                 source=ReportSource.LLM,
