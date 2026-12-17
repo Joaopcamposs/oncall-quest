@@ -1,7 +1,7 @@
 // Handlers MSW que simulam a API (docs/CONTRACT.md) com os cenários de exemplo; usados em `pnpm dev:mock` e nos testes.
 import { http, HttpResponse } from "msw";
 import { buildGraphOutcome, getGraphArtifact, mockGraphNodes, mockRounds, mockScenarioList, mockScenarios } from "./data";
-import type { PublicAction, RoundResult, TranscriptEntry, TurnRequest, TurnState, TurnTimer } from "../types";
+import type { LlmKeyStatus, PublicAction, RoundResult, TranscriptEntry, TurnRequest, TurnState, TurnTimer } from "../types";
 
 interface MockGraphState {
   node_id: string;
@@ -19,6 +19,7 @@ interface MockSession {
   completed: RoundResult[];
   opened: Set<string>;
   graph?: MockGraphState;
+  llmKey?: LlmKeyStatus;
 }
 const sessions = new Map<string, MockSession>();
 let counter = 0;
@@ -95,6 +96,7 @@ function toTurnState(g: MockGraphState, timer: TurnTimer | null = null): TurnSta
     artifacts,
     actions,
     timer,
+    llm_status: "off",
     result: g.result,
   };
 }
@@ -137,6 +139,7 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
 
 /** Rotas simuladas da API sob /api. */
 export const handlers = [
+  http.get("/api/config", () => HttpResponse.json({ llm_available: true })),
   http.get("/api/scenarios", () => HttpResponse.json(mockScenarioList)),
   http.get("/api/scenarios/:id", ({ params, request }) => {
     const scenario = mockScenarios[params.id as string];
@@ -194,6 +197,37 @@ export const handlers = [
       total_score: s.completed.reduce((a, r) => a + r.score, 0),
       total_max: s.completed.reduce((a, r) => a + r.max, 0),
     });
+  }),
+  http.get("/api/sessions/:sid/llm-key", ({ params }) => {
+    const s = sessions.get(params.sid as string);
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    return HttpResponse.json(s.llmKey ?? { enabled: false, masked: null, expires_at: null });
+  }),
+  http.post("/api/sessions/:sid/llm-key", async ({ params, request }) => {
+    const s = sessions.get(params.sid as string);
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    const { api_key } = (await request.json()) as { api_key?: string };
+    const trimmed = (api_key ?? "").trim();
+    if (!trimmed) {
+      return HttpResponse.json(
+        { error: "Chave inválida", details: [{ field: "body.api_key", message: "chave inválida" }] },
+        { status: 422 },
+      );
+    }
+    const masked = trimmed.length >= 7 ? `${trimmed.slice(0, 4)}…${trimmed.slice(-3)}` : "****";
+    const status: LlmKeyStatus = {
+      enabled: true,
+      masked,
+      expires_at: new Date(Date.now() + 7200_000).toISOString(),
+    };
+    s.llmKey = status;
+    return HttpResponse.json(status);
+  }),
+  http.delete("/api/sessions/:sid/llm-key", ({ params }) => {
+    const s = sessions.get(params.sid as string);
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    s.llmKey = undefined;
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/sessions/:sid/rounds/:rid", ({ params }) => {
     const s = sessions.get(params.sid as string);

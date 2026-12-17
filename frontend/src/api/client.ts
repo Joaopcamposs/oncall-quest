@@ -1,5 +1,17 @@
 // Cliente tipado da API (prefixo /api). Erros viram ApiError com a mensagem do campo `error`.
-import type { Round, RoundResult, ScenarioDetail, ScenarioListItem, SessionCreated, SessionState, Summary, TurnRequest, TurnState } from "../types";
+import type {
+  AppConfig,
+  LlmKeyStatus,
+  Round,
+  RoundResult,
+  ScenarioDetail,
+  ScenarioListItem,
+  SessionCreated,
+  SessionState,
+  Summary,
+  TurnRequest,
+  TurnState,
+} from "../types";
 
 /** Erro HTTP da API; `status` 0 significa falha de rede. */
 export class ApiError extends Error {
@@ -41,6 +53,7 @@ export function isSessionGone(error: unknown): boolean {
 
 /** Chamadas da API, uma por rota do contrato. */
 export const api = {
+  getConfig: () => request<AppConfig>("/config"),
   listScenarios: () => request<ScenarioListItem[]>("/scenarios"),
   getScenario: (id: string, stack?: string) =>
     request<ScenarioDetail>(stack ? `/scenarios/${id}?stack=${encodeURIComponent(stack)}` : `/scenarios/${id}`),
@@ -50,6 +63,14 @@ export const api = {
       body: JSON.stringify(stack ? { scenario_id, stack } : { scenario_id }),
     }),
   getSession: (sid: string) => request<SessionState>(`/sessions/${sid}`),
+  getLlmKeyStatus: (sid: string) => request<LlmKeyStatus>(`/sessions/${sid}/llm-key`),
+  setLlmKey: (sid: string, api_key: string) =>
+    request<LlmKeyStatus>(`/sessions/${sid}/llm-key`, {
+      method: "POST",
+      body: JSON.stringify({ api_key }),
+    }),
+  deleteLlmKey: (sid: string) =>
+    request<void>(`/sessions/${sid}/llm-key`, { method: "DELETE" }),
   getRound: (sid: string, rid: string) => request<Round>(`/sessions/${sid}/rounds/${rid}`),
   openArtifact: (sid: string, aid: string) =>
     request<void>(`/sessions/${sid}/artifacts/${aid}/open`, { method: "POST" }),

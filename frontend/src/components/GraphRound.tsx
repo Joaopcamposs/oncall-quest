@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, isSessionGone } from "../api/client";
 import { useArtifactOpens } from "../lib/artifactOpens";
 import { formatTimer, useTimerEnabled, useTurnTimer } from "../lib/timer";
-import type { Character, GlossaryEntry, Round, TurnState } from "../types";
+import type { Character, GlossaryEntry, LlmStatus, Round, TurnState } from "../types";
 import { ActionBar } from "./ActionBar";
 import { Button, ErrorBox, Loading } from "./Feedback";
 import { GlossaryDrawer } from "./GlossaryDrawer";
 import { InvestigationPanel } from "./InvestigationPanel";
+import { LlmKeyPanel } from "./LlmKeyPanel";
 import { InlineMarkdown, Markdown } from "./Markdown";
 import { ResultView } from "./ResultView";
 import { SessionLost } from "./SessionLost";
@@ -30,6 +31,20 @@ type GraphTab = "chat" | "investigate";
 interface LocalNudge {
   afterSeq: number;
   text: string;
+}
+
+/** Aviso discreto para estados de falha/expiração do LLM; silencioso em `off` e `ok`. */
+function llmStatusNotice(status: LlmStatus): string | null {
+  if (status === "fallback") {
+    return "O Rafael está sem o LLM agora; seguindo o roteiro.";
+  }
+  if (status === "key_expired") {
+    return "Sua chave do Gemini expirou; seguindo o roteiro. Informe uma nova chave para reativar o LLM.";
+  }
+  if (status === "key_invalid") {
+    return "Sua chave do Gemini foi recusada ou revogada; seguindo o roteiro. Informe uma nova chave para reativar o LLM.";
+  }
+  return null;
 }
 
 /** Sala de guerra em turnos: transcrição + ações à esquerda e artefatos revelados à direita. */
@@ -66,6 +81,9 @@ export function GraphRound({ sessionId, round, stackLabel, glossary, characters,
     },
     onSuccess: (nextState: TurnState) => {
       qc.setQueryData(["turn", sessionId, round.id], nextState);
+      if (nextState.llm_status === "key_expired" || nextState.llm_status === "key_invalid") {
+        void qc.invalidateQueries({ queryKey: ["llm-key", sessionId] });
+      }
       if (nextState.result) {
         cancelTimer();
         setActiveTimer(null);
@@ -116,6 +134,7 @@ export function GraphRound({ sessionId, round, stackLabel, glossary, characters,
 
   const conflict = takeTurn.error instanceof ApiError && takeTurn.error.status === 409;
   const unopenCount = turn.artifacts.filter((a) => !opened.has(a.id)).length;
+  const llmNotice = llmStatusNotice(turn.llm_status);
 
   function handleAction(actionId: string, text?: string) {
     const action = turn.actions.find((a) => a.id === actionId);
@@ -192,6 +211,7 @@ export function GraphRound({ sessionId, round, stackLabel, glossary, characters,
           className={`flex min-h-0 flex-1 flex-col gap-4 ${tab === "chat" ? "" : "max-lg:hidden"}`}
         >
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto lg:pr-2">
+            <LlmKeyPanel sessionId={sessionId} />
             {round.narrative.trim() && (
               <section aria-label="Abertura" className="rounded-token border border-line bg-surface p-3.5 text-sm">
                 <Markdown>{round.narrative}</Markdown>
@@ -199,6 +219,12 @@ export function GraphRound({ sessionId, round, stackLabel, glossary, characters,
             )}
             <Transcript entries={entries} characters={characters} />
           </div>
+
+          {llmNotice && (
+            <p role="status" className="rounded-token border border-warn bg-warn-soft px-3 py-2 text-xs text-muted">
+              {llmNotice}
+            </p>
+          )}
 
           {turn.result ? (
             <div className="flex justify-end rounded-token border border-accent bg-surface p-3.5">
