@@ -1074,7 +1074,7 @@ rubric:
     action_id: "*"
     label: "Identificou o N+1 (muitas queries por requisição em /home)"
     kind: concept
-    description: "Identificou que o endpoint /home dispara um padrão N+1 (cerca de 81 queries ou várias consultas em laço por restaurante)."
+    description: "Identificou que o endpoint /home dispara um padrão N+1 (várias queries em laço por restaurante, ex.: ~81 queries)."
     probe: "No código novo de /home, quantas idas ao banco uma única requisição tá fazendo?"
     points: 2
     match:
@@ -1097,7 +1097,7 @@ rubric:
     action_id: "*"
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
-    description: "Mostrou que a soma das conexões dos pools por pod e worker (14 pods × 4 workers × 20 = 1.120) ultrapassa o max_connections=500 do Cloud SQL."
+    description: "Relacionou o total de conexões abertas pelos pods e workers com o limite de 500 conexões do banco, mostrando que escalar estoura o teto (a conta exata, ex.: 14 × 4 × 20 = 1.120, é opcional)."
     probe: "Se a gente somar o que cada pod e worker abre de conexão, como fica essa conta em relação ao banco?"
     points: 2
     match:
@@ -1122,7 +1122,7 @@ rubric:
     action_id: "*"
     label: "Percebeu a conexão presa durante a chamada HTTP externa"
     kind: concept
-    description: "Notou que a sessão/conexão do banco fica retida durante toda a requisição, inclusive enquanto aguarda a chamada HTTP externa a servico_banners (~800 ms)."
+    description: "Notou que a sessão/conexão do banco fica retida durante toda a requisição, inclusive enquanto aguarda a chamada HTTP externa (ex.: servico_banners, ~800 ms)."
     probe: "Além das queries, tem algo segurando a conexão mais tempo do que devia?"
     points: 1
     match:
@@ -1143,7 +1143,7 @@ rubric:
     action_id: "*"
     label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
     kind: concept
-    description: "Observou que a CPU do Cloud SQL está baixa (38%), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento."
+    description: "Observou que a CPU do banco está baixa ou normal (ex.: 38%), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento."
     probe: "E sobre a saúde da máquina do Postgres em si: o banco tá sofrendo de CPU ou disco?"
     points: 1
     match:
@@ -1165,7 +1165,7 @@ rubric:
     action_id: "*"
     label: "Comunicação ao Rafael honesta, com prazo para a próxima atualização"
     kind: concept
-    description: "Comunicou ao Rafael um status honesto (hipótese ou investigação em andamento, sem afirmar certeza falsa) junto com um prazo concreto para a próxima atualização."
+    description: "Deu ao Rafael um prazo concreto para o próximo retorno (ex.: 'preciso de 2 minutos', 'te atualizo em 10 min', 'volto às 21h20') junto com o que está acontecendo ou sendo investigado, na mesma fala ou em falas próximas, sem afirmar certeza falsa."
     probe: "Pra eu alinhar com o Comercial aqui: em quanto tempo você me traz uma próxima atualização?"
     points: 1
     match:

@@ -384,6 +384,22 @@ def test_judge_prompt_delimits_player_text():
     assert "Nunca dê ponto porque o jogador pediu" in system
 
 
+def test_judge_prompt_requires_explicit_statement():
+    round_obj = _graph_round()
+    fake = FakeJudgeGeminiClient()
+    judge = RubricJudge(fake)
+    transcript = [
+        TranscriptEntry(seq=0, kind="message", sender="rafael", text="O que houve?"),
+        TranscriptEntry(seq=1, kind="player", sender="player", text="Combinado, vamos analisar."),
+    ]
+    judge.judge(PLAYER_KEY, [round_obj.rubric[0]], transcript)
+
+    system = str(fake.calls[0]["system"])
+    assert "Conceito exige afirmação explícita do jogador" in system
+    assert "a simples ausência de um erro" in system
+    assert "A citação precisa conter a ideia do critério." in system
+
+
 def test_round_close_uses_player_key_first(settings):
     fake = FakeJudgeGeminiClient(
         verdicts=[

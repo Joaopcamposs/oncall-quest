@@ -666,7 +666,7 @@ rubric:
     action_id: "*"
     label: "Causa raiz correta: N+1 + conexão retida + soma dos pools acima do max_connections"
     kind: concept
-    description: "Explicou os três elementos da causa raiz: N+1 em /home, conexão retida na chamada HTTP externa aos banners e soma dos pools (1.120) acima do max_connections=500."
+    description: "Explicou os três elementos da causa raiz: N+1, conexão retida na chamada HTTP externa e soma dos pools acima do limite do banco (ex.: max_connections=500)."
     probe: "Em uma frase técnica, quais peças juntas explicam por que o banco ficou sem saída às 21h07?"
     points: 2
     match:
@@ -713,7 +713,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (infra e detecção): ao menos 2 entre HPA cego ao banco, falta de alerta de latência/conexões, staging não representativo"
     kind: concept
-    description: "Citou pelo menos dois fatores de infra/detecção: HPA guiado só por CPU amplificando conexões, ausência de alerta de latência/conexões (2h20 até alertar) ou staging pequeno (3 usuários, 200 restaurantes)."
+    description: "Citou pelo menos dois fatores de infra/detecção: HPA guiado só por CPU amplificando conexões, ausência de alerta de latência/conexões ou staging pequeno e não representativo."
     probe: "Do lado de infraestrutura, monitoramento e testes, o que deixou o problema crescer sem ninguém ver?"
     points: 1
     match:
@@ -724,7 +724,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (aplicação): ao menos 2 entre idempotência ausente, ack deadline menor que o processamento, cardinalidade da chave de cache"
     kind: concept
-    description: "Citou pelo menos dois fatores de aplicação: falta de idempotência no worker, ack deadline (10 s) menor que o processamento (~25 s) ou alta cardinalidade da chave home:{usuario.id} no Redis."
+    description: "Citou pelo menos dois fatores de aplicação: falta de idempotência no worker, ack deadline menor que o processamento ou alta cardinalidade da chave de cache por usuário."
     probe: "E dentro do código da aplicação e das filas, o que transformou a lentidão em cobrança dupla e perda de cache?"
     points: 1
     match:
@@ -735,7 +735,7 @@ rubric:
     action_id: "*"
     label: "Tom sem culpados (blameless): foco no processo/sistema"
     kind: concept
-    description: "Manteve tom blameless (sem culpar pessoas), focando em falhas de sistema e processo."
+    description: "Declarou explicitamente que o documento é sem culpados (blameless) ou que o foco é em falhas de sistema e processo, e não nas pessoas. Apenas não culpar ninguém não basta."
     probe: "Como o documento deve tratar o papel de quem escreveu e revisou o código que entrou em produção?"
     points: 1
     match:

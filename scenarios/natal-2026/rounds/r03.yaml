@@ -873,7 +873,7 @@ rubric:
     action_id: "*"
     label: "Entendeu que o Pub/Sub entrega pelo menos uma vez (reentrega mensagens)"
     kind: concept
-    description: "Explicou que o Pub/Sub tem entrega at-least-once (pelo menos uma vez) e pode reentregar a mesma mensagem (ex.: msg-8841)."
+    description: "Explicou que o Pub/Sub tem entrega at-least-once (pelo menos uma vez) e pode reentregar a mesma mensagem."
     probe: "Por que a mesma mensagem de pedido acaba chegando mais de uma vez pro worker?"
     points: 2
     match:
@@ -891,7 +891,7 @@ rubric:
     action_id: "*"
     label: "O ack deadline (10 s) é menor que o tempo de processamento (~25 s)"
     kind: concept
-    description: "Apontou que o ackDeadlineSeconds de 10 s vence antes de o worker terminar o processamento (~25 s), disparando reentregas."
+    description: "Apontou que o prazo de confirmação (ack deadline, ex.: 10 s) é menor que o tempo de processamento (ex.: ~25 s), disparando reentregas."
     probe: "Olhando o tempo de execução no log e a configuração da subscription, o que estoura antes de o worker terminar?"
     points: 2
     match:
@@ -978,7 +978,7 @@ rubric:
     action_id: "*"
     label: "Ação imediata: pausar/limitar os workers ou aumentar o deadline enquanto o banco está lento"
     kind: concept
-    description: "Sugeriu ação imediata para estancar novas cobranças duplas, como pausar/reduzir os workers ou subir o ack deadline acima de 25 s."
+    description: "Sugeriu ação imediata para estancar novas cobranças duplas, como pausar/reduzir os workers ou aumentar o ack deadline enquanto o banco está lento."
     probe: "Enquanto o código novo não sobe, o que você quer fazer imediatamente com os workers que estão rodando?"
     points: 1
     match:

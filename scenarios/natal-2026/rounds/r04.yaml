@@ -720,7 +720,7 @@ rubric:
     action_id: "*"
     label: "Identificou a cardinalidade da chave (home:{usuario.id}: milhões de chaves de 40 KB)"
     kind: concept
-    description: "Identificou que mudar a chave de cache para home:{usuario.id} (~40 KB por usuário) explodiu a cardinalidade e lotou os 5 GB do Redis."
+    description: "Identificou que mudar a chave de cache para por usuário (ex.: home:{usuario.id}) explodiu a cardinalidade e lotou a memória do Redis (ex.: 5 GB)."
     probe: "O que mudou no formato do que a gente grava no Redis que fez a memória lotar tão rápido?"
     points: 3
     match:
@@ -744,7 +744,7 @@ rubric:
     action_id: "*"
     label: "Memória cheia + allkeys-lru despeja o cache do cardápio (evictions)"
     kind: concept
-    description: "Explicou que o Redis em 100% de memória com política allkeys-lru está expulsando (evictions) chaves importantes como cardapio:*."
+    description: "Explicou que o Redis com memória cheia e política LRU (allkeys-lru) está expulsando (evictions) chaves importantes do cache (ex.: cardapio:*)."
     probe: "Com os 5 GB lotados, o que a política do Redis tá fazendo com os outros dados guardados lá?"
     points: 2
     match:

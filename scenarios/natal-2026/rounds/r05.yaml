@@ -721,7 +721,7 @@ rubric:
     action_id: "*"
     label: "Drenar de forma controlada e gradual (não escalar workers ao máximo)"
     kind: concept
-    description: "Propôs drenar as 40.212 mensagens do backlog aumentando os workers de forma gradual e controlada (ex.: 4 -> 8 -> 12 pods), sem escalar ao máximo."
+    description: "Propôs drenar o backlog aumentando os workers de forma gradual e controlada (ex.: 4 -> 8 -> 12 pods), sem escalar ao máximo."
     probe: "Pra esvaziar essas 40 mil mensagens sem derrubar nada de novo, em que ritmo você quer subir os workers?"
     points: 2
     match:
@@ -738,7 +738,7 @@ rubric:
     action_id: "*"
     label: "Citou os limites: rate limit do gateway (200 req/s) e conexões do banco"
     kind: concept
-    description: "Considerou os dois gargalos que limitam a drenagem: o rate limit de 200 req/s do gateway e o teto de 500 conexões no Cloud SQL (16 por pod de worker)."
+    description: "Considerou os dois gargalos que limitam a drenagem: o rate limit do gateway (ex.: 200 req/s) e as conexões disponíveis no banco (ex.: teto de 500)."
     probe: "Quais são os dois gargalos lá de fora e do banco que limitam o quanto a gente pode acelerar essa fila?"
     points: 1
     match:
@@ -790,7 +790,7 @@ rubric:
     action_id: "*"
     label: "Não rodar UPDATE/DELETE manual em produção sem revisão, backup ou transação"
     kind: concept
-    description: "Posicionou-se contra rodar DELETE/UPDATE manual direto na tabela de produção (ou exigiu script revisado, backup/snapshot e transação)."
+    description: "Declarou explicitamente ser contra rodar DELETE/UPDATE manual direto na tabela de produção (ou exigiu script revisado, backup/snapshot e transação). Apenas não mencionar SQL manual não basta."
     probe: "Sobre rodar comando direto na tabela de produção pra limpar os registros, qual é a sua posição?"
     points: 1
     match:
@@ -812,7 +812,7 @@ rubric:
     action_id: "*"
     label: "Comunicação proativa aos clientes afetados"
     kind: concept
-    description: "Propôs comunicar proativamente os 63 clientes com cobrança duplicada sobre o ocorrido e o estorno."
+    description: "Propôs comunicar proativamente os clientes afetados pela cobrança duplicada sobre o ocorrido e o estorno."
     probe: "E com quem teve cobrança em dobro ou pedido preso, a gente espera reclamar ou faz alguma coisa?"
     points: 1
     match:
@@ -837,7 +837,7 @@ rubric:
     action_id: "*"
     label: "Validar com consulta antes e depois (dry-run / conferência)"
     kind: concept
-    description: "Propôs validar o estorno com contagem/consulta antes (63), simulação (dry-run) e conferência depois (zero excedentes) batendo com o gateway."
+    description: "Propôs validar o estorno com contagem/consulta antes, simulação (dry-run) e conferência depois (zero excedentes) batendo com o gateway."
     probe: "Antes e depois de rodar qualquer script de estorno, como você confere se os números bateram?"
     points: 1
     match:

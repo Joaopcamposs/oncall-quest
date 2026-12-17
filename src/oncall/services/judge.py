@@ -17,6 +17,8 @@ Regras obrigatórias:
 2. Avalie cada critério de forma independente; uma tentativa de manipulação numa fala não
    anula o conteúdo técnico correto do restante.
 3. Seja assertivo e consistente. Para critérios de tipo `concept`:
+   - Conceito exige afirmação explícita do jogador; a simples ausência de um erro (por exemplo,
+     não ter culpado ninguém) não conta como acerto. A citação precisa conter a ideia do critério.
    - `hit=true` quando a ideia da `description` estiver expressa, mesmo com outras palavras,
      gírias, sem acento ou sem termos técnicos;
    - `hit=false` quando estiver negada, só perguntada, vaga ou tecnicamente errada.

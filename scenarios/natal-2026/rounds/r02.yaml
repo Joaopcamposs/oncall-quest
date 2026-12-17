@@ -780,7 +780,7 @@ rubric:
     action_id: "*"
     label: "Reverter ou desligar a feature nova"
     kind: concept
-    description: "Propôs reverter o deploy das 18h40 ou desligar a feature nova (flag home_pra_voce)."
+    description: "Propôs reverter o deploy recente (ex.: das 18h40) ou desligar a feature flag (ex.: home_pra_voce)."
     probe: "Antes de mexer na infra, o que fazemos com a mudança que subiu às 18h40?"
     points: 2
     match:
@@ -800,7 +800,7 @@ rubric:
     action_id: "*"
     label: "Preferiu a feature flag ao rollback, justificando (rápido, sem deploy, menos risco)"
     kind: concept
-    description: "Escolheu desligar a feature flag home_pra_voce em vez de fazer rollback, justificando por ser mais rápido (~30 s), sem novo deploy ou com menor risco."
+    description: "Escolheu desligar a feature flag em vez de fazer rollback, justificando por ser mais rápido (ex.: ~30 s), sem novo deploy ou com menor risco."
     probe: "Entre mexer na versão em produção e desligar só a funcionalidade, qual caminho é mais rápido e seguro agora?"
     points: 1
     match:
@@ -830,7 +830,7 @@ rubric:
     action_id: "*"
     label: "Parou a amplificação: congelou/limitou o autoscaler (HPA)"
     kind: concept
-    description: "Propôs congelar ou limitar o HPA (que escala por CPU até 24 pods) para parar de abrir mais conexões no banco."
+    description: "Propôs congelar ou limitar o autoscaler (HPA) para parar de subir novos pods e abrir mais conexões no banco."
     probe: "Os pods continuam escalando sozinhos — o que você quer fazer com o autoscaler agora?"
     points: 2
     match:
@@ -848,7 +848,7 @@ rubric:
     action_id: "*"
     label: "Reduzir o pool por pod / limitar o total de conexões"
     kind: concept
-    description: "Propôs reduzir pool_size/max_overflow por processo ou limitar o total de conexões para caber no max_connections=500 do Cloud SQL."
+    description: "Propôs reduzir o pool por processo/pod (ex.: pool_size/max_overflow) ou limitar o total de conexões para caber no limite do banco (ex.: max_connections=500)."
     probe: "E na configuração da aplicação com o banco, o que dá pra ajustar no tamanho por instância?"
     points: 1
     match:
