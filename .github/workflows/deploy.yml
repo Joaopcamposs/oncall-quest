@@ -1,0 +1,55 @@
+# Deploy manual (front + backend) para o FastAPI Cloud.
+# Disparado manualmente via workflow_dispatch (Actions ou `gh workflow run deploy.yml`).
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Evita dois deploys simultâneos sem cancelar o que já está em andamento.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # A versão do pnpm vem do campo packageManager do frontend/package.json.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      # Mesmo comando dos alvos `front-install` e `front-build` do Makefile.
+      - name: Instalar dependências e gerar build do frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # Garante que o build estático do frontend existe antes de publicar.
+      - name: Verificar build do frontend
+        run: |
+          if [ ! -d frontend/dist/assets ]; then
+            echo "Erro: frontend/dist/assets não existe." >&2
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+
+      - name: Publicar no FastAPI Cloud
+        env:
+          FASTAPI_CLOUD_TOKEN: ${{ secrets.FASTAPI_CLOUD_TOKEN }}
+          FASTAPI_CLOUD_APP_ID: ${{ secrets.FASTAPI_CLOUD_APP_ID }}
+        run: uv run fastapi deploy

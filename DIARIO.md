@@ -91,3 +91,7 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Neutralização de `<` e `>`:** o texto do jogador tem `<` e `>` trocados por `‹` e `›` antes de ser delimitado em `<texto_do_jogador>`, evitando fechamento prematuro da tag no prompt.
 - **`take_turn` em duas fases:** lê cenário, logs e chave e fecha a sessão do banco antes de chamar o Gemini, abrindo nova transação só para gravar o `TurnLog` com o `seq` esperado (retornando 409 em conflito), sem segurar conexão do pool durante a chamada externa.
 
+## Deploy manual pelo GitHub Actions (2026-12-17)
+
+- **Workflow manual no lugar da integração GitHub do FastAPI Cloud:** a integração automática do FastAPI Cloud não executa o build do frontend (`frontend/dist` é ignorado pelo git), fazendo a aplicação falhar na subida por ausência de `frontend/dist/assets`. A integração fica desconectada e o deploy oficial passa a ser o workflow `Deploy` (`.github/workflows/deploy.yml`, apenas `workflow_dispatch`), que builda o front com `pnpm`, valida `frontend/dist/assets` e publica com `uv run fastapi deploy` usando `FASTAPI_CLOUD_TOKEN` e `FASTAPI_CLOUD_APP_ID`.
+
