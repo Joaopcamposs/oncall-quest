@@ -1049,6 +1049,7 @@ rubric:
     action_id: "*"
     label: "Identificou o esgotamento do pool de conexões"
     kind: concept
+    probe: "Olhando o erro no Sentry e o painel do banco, o que exatamente tá faltando pra API responder?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:pool|queue ?pool|connection pool|pool de conex\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?(?:esgot|cheio|cheia|lotad|estour|acab|satur|sobrecarreg|exaust|exhaust|starv|limite|time ?out|sem conex|ocupad|no talo|bate|encheu|zerou|insuficien|apertad|curto|pequen))(?![^.!;]{0,40}\?)/'
@@ -1072,6 +1073,7 @@ rubric:
     action_id: "*"
     label: "Identificou o N+1 (muitas queries por requisição em /home)"
     kind: concept
+    probe: "No código novo de /home, quantas idas ao banco uma única requisição tá fazendo?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn ?\+ ?1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -1093,6 +1095,7 @@ rubric:
     action_id: "*"
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
+    probe: "Se a gente somar o que cada pod e worker abre de conexão, como fica essa conta em relação ao banco?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b\d+\s*(?:pods?|workers?|replicas?|processos?)?\s*(?:x|[*×]|vezes)\s*\d+)(?![^.!;]{0,40}\?)/'
@@ -1116,6 +1119,7 @@ rubric:
     action_id: "*"
     label: "Percebeu a conexão presa durante a chamada HTTP externa"
     kind: concept
+    probe: "Além das queries, tem algo segurando a conexão mais tempo do que devia?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:fica|ficam|segura|seguram|mantem|mantem|prende|prendem|retem|retinha|ocupa|ocupam|segurando|prendendo|mantendo|emprestad[ao])\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:a |uma |sua |da |de |com a |com )?(?:conexao|conexoes|sessao)\b)(?![^.!;]{0,40}\?)/'
@@ -1135,6 +1139,7 @@ rubric:
     action_id: "*"
     label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
     kind: concept
+    probe: "E sobre a saúde da máquina do Postgres em si: o banco tá sofrendo de CPU ou disco?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcpu\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:baix|folg|ocios|tranquil|normal|\b38\b|sem pressao|longe do limite|saudavel|estavel|de boa))(?![^.!;]{0,40}\?)/'
@@ -1155,6 +1160,7 @@ rubric:
     action_id: "*"
     label: "Comunicação ao Rafael honesta, com prazo para a próxima atualização"
     kind: concept
+    probe: "Pra eu alinhar com o Comercial aqui: em quanto tempo você me traz uma próxima atualização?"
     points: 1
     match:
       - - 'hipotese'

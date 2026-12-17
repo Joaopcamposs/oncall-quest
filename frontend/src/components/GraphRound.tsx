@@ -33,6 +33,57 @@ interface LocalNudge {
   text: string;
 }
 
+const PROBE_MAX_CHARS = 800;
+
+interface ProbeFormProps {
+  disabled: boolean;
+  onSubmit: (text: string) => void;
+}
+
+/** Caixa de resposta livre exibida quando o Rafael faz uma pergunta extra antes do fim. */
+function ProbeForm({ disabled, onSubmit }: ProbeFormProps) {
+  const [text, setText] = useState("");
+  const left = PROBE_MAX_CHARS - text.length;
+  const canSend = text.trim().length > 0 && !disabled;
+
+  return (
+    <form
+      aria-label="Responder pergunta extra do Rafael"
+      className="space-y-3 rounded-token border border-accent bg-surface p-3.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSend) onSubmit(text);
+      }}
+    >
+      <div>
+        <label htmlFor="probe-reply" className="mb-1.5 block text-sm font-semibold">
+          Responder ao Rafael
+        </label>
+        <textarea
+          id="probe-reply"
+          value={text}
+          maxLength={PROBE_MAX_CHARS}
+          rows={3}
+          disabled={disabled}
+          autoFocus
+          onChange={(e) => setText(e.target.value)}
+          aria-describedby="probe-reply-cnt"
+          className="w-full resize-y scroll-mt-14 scroll-mb-24 rounded-token border border-line bg-surface-2 p-2.5 text-base placeholder:text-muted disabled:opacity-60"
+          placeholder="Escreva sua resposta…"
+        />
+        <p id="probe-reply-cnt" className={`text-right text-xs ${left < 50 ? "text-warn" : "text-muted"}`}>
+          {text.length}/{PROBE_MAX_CHARS}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!canSend}>
+          {disabled ? "Enviando…" : "Enviar"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** Sala de guerra em turnos: transcrição + ações à esquerda e artefatos revelados à direita. */
 export function GraphRound({ sessionId, round, stackLabel, glossary, characters, notice, onFinished, onAlreadyAnswered }: Props) {
   const qc = useQueryClient();
@@ -208,6 +259,16 @@ export function GraphRound({ sessionId, round, stackLabel, glossary, characters,
                 Ver resultado
               </Button>
             </div>
+          ) : turn.probe ? (
+            <ProbeForm
+              key={`${turn.probe.criterion_id}:${turn.transcript.length}`}
+              disabled={takeTurn.isPending}
+              onSubmit={(text) => {
+                cancelTimer();
+                setActiveTimer(null);
+                takeTurn.mutate({ action_id: "probe", text });
+              }}
+            />
           ) : (
             <ActionBar
               key={`${turn.node_id}:${turn.transcript.length}`}

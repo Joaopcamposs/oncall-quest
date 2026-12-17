@@ -780,6 +780,7 @@ rubric:
     action_id: "*"
     label: "Reverter ou desligar a feature nova"
     kind: concept
+    probe: "Antes de mexer na infra, o que fazemos com a mudança que subiu às 18h40?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:rollback|roll back)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -798,6 +799,7 @@ rubric:
     action_id: "*"
     label: "Preferiu a feature flag ao rollback, justificando (rápido, sem deploy, menos risco)"
     kind: concept
+    probe: "Entre mexer na versão em produção e desligar só a funcionalidade, qual caminho é mais rápido e seguro agora?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bflag\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -826,6 +828,7 @@ rubric:
     action_id: "*"
     label: "Parou a amplificação: congelou/limitou o autoscaler (HPA)"
     kind: concept
+    probe: "Os pods continuam escalando sozinhos — o que você quer fazer com o autoscaler agora?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|horizontal pod autoscaler)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|teto|reduz|deslig|segur|impe)\w*)(?![^.!;]{0,40}\?)/'
@@ -842,6 +845,7 @@ rubric:
     action_id: "*"
     label: "Reduzir o pool por pod / limitar o total de conexões"
     kind: concept
+    probe: "E na configuração da aplicação com o banco, o que dá pra ajustar no tamanho por instância?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
@@ -856,6 +860,7 @@ rubric:
     action_id: "*"
     label: "PgBouncer (ou pooler) como solução de médio prazo"
     kind: concept
+    probe: "Pra não depender só do limite de cada processo no futuro, o que dá pra colocar na frente do Postgres?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpg ?bouncer\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -871,6 +876,7 @@ rubric:
     action_id: a-call-campanha
     label: "Campanha: reduzir/adiar o disparo até estabilizar, com critério mensurável e honestidade"
     kind: concept
+    probe: "Pro Bruno segurar ou liberar a campanha das 22h, qual condição objetiva de saúde a gente passa pra ele?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b)(?![^.!;]{0,40}\?)/'
@@ -898,6 +904,7 @@ rubric:
     action_id: "*"
     label: "Acompanhar as métricas depois da mudança para confirmar o efeito"
     kind: concept
+    probe: "Depois de aplicar tudo isso, como você vai saber nos gráficos que a API realmente estabilizou?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:acompanh|monitor|observ|vigi|olh|check|verific|valid|confirm|confir|confer)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:metricas?|erros?|5xx|conexoes|latencia|p99|p95|dashboard|painel|backlog|cair|caiu|caindo|baix\w+|melhor(?:a|ou|ar|am|ando|e)\w*|numeros|graficos?|taxa|efeito|resultado))(?![^.!;]{0,40}\?)/'

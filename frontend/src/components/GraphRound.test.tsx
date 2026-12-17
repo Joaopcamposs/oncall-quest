@@ -88,6 +88,33 @@ describe("GraphRound", () => {
     expect(screen.getByRole("heading", { name: "Diagnóstico certeiro" })).toBeInTheDocument();
   });
 
+  it("answers probe with free text", async () => {
+    await startGraphRound();
+    await screen.findByRole("button", { name: "Abrir o Sentry" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Abrir o Sentry" }));
+    const artifactList = await screen.findByRole("list", { name: "Artefatos" });
+    await userEvent.click(await within(artifactList).findByRole("button", { name: /Sentry/ }));
+    expect(await screen.findByText("1 de 4 artefatos abertos")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Responder ao Rafael" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /O que você diz ao Rafael/ }), "Deu timeout no banco");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText(/Além do timeout no Sentry, o que exatamente está esgotando\?/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "O que você faz?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver resultado" })).not.toBeInTheDocument();
+
+    const probeInput = screen.getByRole("textbox", { name: "Responder ao Rafael" });
+    expect(probeInput).toHaveAttribute("maxLength", "800");
+    await userEvent.type(probeInput, "O pool de conexões esgotou");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar" }));
+
+    expect(await screen.findByText(/Faz total sentido\. Vamos segurar o HPA e atacar o pool\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ver resultado" }));
+    expect(await screen.findByLabelText("Nota S")).toBeInTheDocument();
+  });
+
   it("linear round still uses question form", async () => {
     renderApp("/");
     const buttons = await screen.findAllByRole("button", { name: "Iniciar plantão" });

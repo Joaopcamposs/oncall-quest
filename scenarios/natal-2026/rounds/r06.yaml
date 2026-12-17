@@ -624,6 +624,7 @@ rubric:
     action_id: "*"
     label: "Resumo e impacto com números"
     kind: concept
+    probe: "Pra diretoria entender o tamanho do estrago, quais são os números fechados de erro, cobrança dupla e duração?"
     points: 2
     match:
       - - '/\b(?:26|18|14) ?%/'
@@ -653,6 +654,7 @@ rubric:
     action_id: "*"
     label: "Linha do tempo com os marcos principais"
     kind: concept
+    probe: "Quais foram os horários-chave da noite, desde o que disparou tudo até a normalização?"
     points: 1
     match:
       - - '/(?:.*?\b\d{1,2} ?(?:h ?\d{2}|:\d{2})\b){3}/'
@@ -662,6 +664,7 @@ rubric:
     action_id: "*"
     label: "Causa raiz correta: N+1 + conexão retida + soma dos pools acima do max_connections"
     kind: concept
+    probe: "Em uma frase técnica, quais peças juntas explicam por que o banco ficou sem saída às 21h07?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn ?\+ ?1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -707,6 +710,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (infra e detecção): ao menos 2 entre HPA cego ao banco, falta de alerta de latência/conexões, staging não representativo"
     kind: concept
+    probe: "Do lado de infraestrutura, monitoramento e testes, o que deixou o problema crescer sem ninguém ver?"
     points: 1
     match:
       - - '/^(?!.*\?$)(?=(.*(?:(?:hpa|autoscal\w*|autoescal\w*|escala automatica|escalonamento automatico)\b[^.;!?:,]{0,100}\b(?:cpu|cego|cega|amplific\w*|pior\w*|banco|conex\w*|gargalo|agrav\w*|nao olha\w*|sem olhar)\b|(?:cego|cega|amplific\w*|piorou|agravou)\w*\b[^.;!?:,]{0,60}\b(?:hpa|autoscal\w*|escala automatica)|\b(?:liga|ligar|ligou|sobe|subiu|cria\w*|escala\w*|escalou) mais (?:copias|pods|servidores|replicas|instancias)\b[^.;!?:,]{0,80}\b(?:cpu|conex\w*|pior\w*|banco|so olha)))?)(?=(.*(?:\b(?:alert|alarm)\w*\b[^.;!?:,]{0,60}\b(?:latencia|p99|p95|conex\w*|pool|slo|lentidao|saturac\w*)|\b(?:latencia|p99|p95|conexoes|pool|lentidao)\b[^.;!?:,]{0,60}\b(?:alert|alarm)\w*|\b(?:so|apenas) (?:havia|tinha|tinhamos|existia) alert\w*|\balerta (?:so )?(?:de|para|pra|em) 5xx|\b2 ?h ?20\b|\bduas horas e vinte\b|\bmonitoring gap\b|\bgap de (?:monitoramento|observabilidade)\b|\bfalta de (?:monitoramento|observabilidade)\b))?)(?=(.*(?:\b(?:staging|homolog\w*|ambiente de (?:teste|testes|homologacao|stage))\b[^.;!?:,]{0,120}\b(?:representativ\w*|volume|pouc\w*|pequen\w*|3 usuarios|200 restaurantes|2 ?mil|carga|dados|realista|parecid\w*|producao|diferente|fora da realidade)|(?:nao representativ\w*|pequen\w*|sem carga|sem dados)\b[^.;!?:,]{0,60}\b(?:staging|homolog\w*|ambiente de testes?)))?)(?(1)(?(2)|(?(3)|(?!)))|(?(2)(?(3)|(?!))|(?!)))/'
@@ -716,6 +720,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (aplicação): ao menos 2 entre idempotência ausente, ack deadline menor que o processamento, cardinalidade da chave de cache"
     kind: concept
+    probe: "E dentro do código da aplicação e das filas, o que transformou a lentidão em cobrança dupla e perda de cache?"
     points: 1
     match:
       - - '/^(?!.*\?$)(?=(.*(?:\b(?:sem|falt(?:a|ou|am|ava|avam|ando)\w*|ausencia|nao (?:ha|tem|tinha|e|era))[^.;!?:,]{0,25}\bidempot\w*|\bidempot\w* (?:ausente|faltou|inexistente)\b|\bsem (?:chave|idempotency)|\b(?:nao|sem) (?:impedi[ar]|evita[rv]?|checa[rv]?|verifica[rv]?|conferi[rv]?)\w*\b[^.;!?:,]{0,40}\b(?:duas vezes|duplic\w*|mesmo pedido|repeti\w*|de novo)|\bcobrar (?:duas vezes|em dobro) (?:o )?mesmo pedido))?)(?=(.*(?:\back[ _-]?deadline\b|\back ?deadline ?seconds\b|\bprazo (?:de|do|para) (?:ack|confirmacao)\b|\btempo de ack\b|\bdeadline (?:de|do) (?:ack|confirmacao)\b|\b(?:10|dez) ?(?:s|seg\w*)\b[^.;!?:,]{0,80}\b25\b|\bat[- ]?least[- ]?once\b|\breentreg\w*|\bredeliver\w*|\breenvi\w*))?)(?=(.*(?:(?<!baixa )\bcardinalidade\b|\bchave (?:por|de cada) usuario\b|\bhome:\{?(?:usuario|user)|\bcache por usuario\b|\bversao por usuario\b|\b(?:home|cache) de cada usuario\b|\bchave do cache\b|\bencheu o redis\b|\bredis (?:encheu|cheio|lot\w*)\b|\bevict\w*|\bdespej\w*\b|\bhigh cardinality\b))?)(?(1)(?(2)|(?(3)|(?!)))|(?(2)(?(3)|(?!))|(?!)))/'
@@ -725,6 +730,7 @@ rubric:
     action_id: "*"
     label: "Tom sem culpados (blameless): foco no processo/sistema"
     kind: concept
+    probe: "Como o documento deve tratar o papel de quem escreveu e revisou o código que entrou em produção?"
     points: 1
     match:
       - - '/\bblameless\b(?![^.!;]{0,120}\?)/'
@@ -753,6 +759,7 @@ rubric:
     action_id: a-call-acoes
     label: "Ações com dono e prazo"
     kind: concept
+    probe: "Pra essas melhorias saírem do papel na semana que vem, o que falta definir além da tarefa em si?"
     points: 1
     match:
       - - '/(?:\b(?:dono|donos|responsavel|responsaveis|owner|owners)\b|\bresp\.?\b|@\w+|\b(?:time|equipe|squad|area)\s+(?:de |do |da )?(?:plataforma|backend|back-end|sre|dados|infra\w*|pagamentos?|payments?|platform|devops|descoberta|produto)\b|\((?:time |equipe )?(?:backend|back-end|plataforma|platform|pagamentos?|payments?|sre|dados|infra\w*|devops|descoberta)\b|\b(?:backend|back-end|plataforma|platform|pagamentos?|payments?|sre|devops|descoberta)\b\s*[:|,)\-]|\b(?:backend|back-end|plataforma|platform|pagamentos|payments|sre|devops|descoberta)\b[^.;]{0,80}?(?:\b(?!(?:18|19)/12\b)\d{1,2}/\d{1,2}\b|\bate (?:o dia )?\d|\bprazos?\b(?! (?:de|do|para) (?:ack|confirmacao|confirmar))|\b(?:semana|dias|janeiro|segunda|terca|quarta|quinta|sexta|sabado|domingo|sprint)\b))(?![^.!;]{0,120}\?)/'
@@ -763,6 +770,7 @@ rubric:
     action_id: a-call-acoes
     label: "Ações técnicas essenciais: pool/pooler, idempotência, alertas e (teste de carga, canary/flag, DLQ, índice ou N+1)"
     kind: concept
+    probe: "Quais são as mudanças técnicas prioritárias que precisam entrar no plano de ação?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpg ?bouncer\b|\bpooler\b|\bpool_size\b|\btamanho do pool\b|\bconnection pool(?:er|ing)\b)(?![^.!;]{0,40}\?)/'

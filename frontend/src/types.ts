@@ -88,6 +88,11 @@ export interface PublicAction {
   max_chars: number | null;
 }
 
+export interface PublicProbe {
+  criterion_id: string;
+  question: string;
+}
+
 export interface TurnTimer {
   seconds: number;
   nudge: string;
@@ -99,6 +104,7 @@ export interface TurnState {
   transcript: TranscriptEntry[];
   artifacts: Artifact[];
   actions: PublicAction[];
+  probe: PublicProbe | null;
   timer: TurnTimer | null;
   result: RoundResult | null;
 }

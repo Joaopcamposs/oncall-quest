@@ -873,6 +873,7 @@ rubric:
     action_id: "*"
     label: "Entendeu que o Pub/Sub entrega pelo menos uma vez (reentrega mensagens)"
     kind: concept
+    probe: "Por que a mesma mensagem de pedido acaba chegando mais de uma vez pro worker?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bat[- ]?least[- ]?once\b|\b(?:pelo|ao) menos (?:uma|1) ?(?:vez|x)\b|\bnao (?:e |eh |garante |tem )?(?:exactly[- ]once|exatamente (?:uma|1) ?(?:vez|x))\b)(?![^.!;]{0,40}\?)/'
@@ -889,6 +890,7 @@ rubric:
     action_id: "*"
     label: "O ack deadline (10 s) é menor que o tempo de processamento (~25 s)"
     kind: concept
+    probe: "Olhando o tempo de execução no log e a configuração da subscription, o que estoura antes de o worker terminar?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\back[ _-]?deadline\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -911,6 +913,7 @@ rubric:
     action_id: "*"
     label: "Diagnosticou o worker como não idempotente (cobra sem verificar duplicata)"
     kind: concept
+    probe: "Quando a mensagem chega repetida, o que o código do worker faz antes de chamar o gateway?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:e|eh|era|foi|esta|ta|tem|possui|garante|usa|tinha|faz|havia)\b(?! (?:so |apenas )?(?:falta|ausencia|problema|questao|culpa))(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\bidempot\w*)(?![^.!;]{0,40}\?)/'
@@ -935,6 +938,7 @@ rubric:
     action_id: "*"
     label: "Correção: idempotency key no gateway e/ou constraint única / tabela de dedup"
     kind: concept
+    probe: "No código do pagamento e no banco, como a gente garante que o mesmo pedido nunca seja cobrado duas vezes?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bidempot\w*)(?![^.!;]{0,40}\?)/'
@@ -953,6 +957,7 @@ rubric:
     action_id: "*"
     label: "Estender o ack deadline (modack), ack antes com outbox, ou DLQ"
     kind: concept
+    probe: "E na configuração da subscription e no tratamento das mensagens que falham, o que precisa mudar?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmodack\b|\bmodify_?ack\w*|\bmodifyackdeadline\b)(?![^.!;]{0,40}\?)/'
@@ -968,6 +973,7 @@ rubric:
     action_id: "*"
     label: "Ação imediata: pausar/limitar os workers ou aumentar o deadline enquanto o banco está lento"
     kind: concept
+    probe: "Enquanto o código novo não sobe, o que você quer fazer imediatamente com os workers que estão rodando?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpaus\w*|\bpause\b|\bsuspend\w*|\binterromp\w*|\binterromper\b)(?![^.!;]{0,40}\?)/'
