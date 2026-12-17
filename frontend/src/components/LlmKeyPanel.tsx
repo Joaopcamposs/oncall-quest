@@ -41,6 +41,8 @@ export function LlmKeyPanel({ sessionId }: Props) {
     mutationFn: (key: string) => api.setLlmKey(sessionId, key),
     onSuccess: (status: LlmKeyStatus) => {
       qc.setQueryData(["llm-key", sessionId], status);
+      // Limpa state.variables da mutation para não reter a chave em memória após o envio.
+      saveKey.reset();
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 503) {

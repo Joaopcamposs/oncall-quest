@@ -69,6 +69,16 @@ Todas as variáveis são opcionais (os valores padrão constam em [.env.example]
 - `LLM_TIMEOUT_SECONDS`: timeout por chamada ao Gemini em segundos (`6.0` por padrão).
 - `LLM_MAX_CALLS_PER_SESSION`: limite de chamadas ao Gemini por partida (`150` por padrão).
 
+## Rafael com LLM (opcional)
+
+Por padrão, o jogo roda de forma 100% determinística. Para habilitar falas personalizadas e interpretação de texto livre com o Gemini usando a chave do próprio jogador:
+
+1. **Como ligar:** defina `LLM_KEY_SECRET` no ambiente (qualquer string secreta do servidor; sem ela o recurso fica oculto e `GET /api/config` retorna `llm_available: false`). Opcionalmente ajuste `LLM_MODEL` (`gemini-3.8-flash`), `LLM_TIMEOUT_SECONDS` (`6.0`) e `LLM_MAX_CALLS_PER_SESSION` (`150`).
+2. **O que o LLM faz:** dá voz aos personagens (`rafael`, `camila` e `bruno`) reagindo ao texto do jogador sem alterar os fatos do roteiro; quando nenhuma rota por regex casa, o classificador escolhe entre as rotas elegíveis do nó; e pode improvisar até 2 turnos seguidos por nó (`stay`) para responder algo lateral antes de retomar o objetivo.
+3. **O que o LLM não faz:** não inventa finais, não muda o rumo da história, não revela gabarito e não dá nota — a rubrica continua determinística (a rota escolhida pelo LLM conta normalmente nos nós visitados). Mensagens de sistema (`pagerduty`), nós de fim (`ending`) e explicações da nota (`outcome`) continuam fixos.
+4. **Sem chave ou com falha:** sem `LLM_KEY_SECRET`, sem chave informada na partida ou diante de timeout/erro do Gemini, o jogo funciona exatamente como sempre (regex + rota padrão + falas fixas).
+5. **Privacidade e prazo da chave:** a chave é enviada uma vez, cifrada no servidor (Fernet) com prazo de 2 horas ou até o fim da última rodada (o que vier antes), nunca é salva no navegador nem exibida em logs/respostas. No plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar seus produtos, com revisão humana; não envie dados pessoais ou de empresa.
+
 ## CI e proteção da `main`
 
 - Workflows em `.github/workflows/`: `checks` (backend), `frontend` (lint, tipos, testes e build) e `docker` (builda a imagem, sobe o Compose e verifica `/health` e `/`).

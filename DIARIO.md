@@ -81,3 +81,13 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Base neutralizada:** a regex do número do pool aceita `=`, `(` ou `:` (`pool_size=10`, `SetMaxOpenConns(40)`, `maximum-pool-size: 40`), para a mesma rubrica corrigir todas as linguagens.
 - **Processo:** workers em Sonnet com checklist pré-extraído da base, um por stack, para gastar menos tokens.
 
+## Rafael com LLM (2026-12-17)
+
+- **Opção B com improviso limitado:** em vez de só reescrever falas (A) ou abrir conversa livre com juiz LLM (C), o diretor dá voz aos personagens (`rafael`, `camila`, `bruno`), classifica intenções quando a regex cairia na rota padrão e permite até 2 improvisos seguidos por nó (`stay`) antes de seguir o fluxo determinístico.
+- **Rota do LLM conta na nota:** os nós alcançados por decisão do classificador entram em `requires_nodes_visited` e `action_id` normalmente, para o jogador não ser penalizado por uma interpretação aceita pela história.
+- **Regex sempre vence:** o classificador só é chamado se nenhuma rota com `match`/`opened`/`visited` casar; mensagens de sistema (`pagerduty`), finais (`ending`) e `outcome` nunca passam pelo LLM.
+- **Chave cifrada com prazo:** a chave Gemini do jogador é validada na entrada, cifrada com Fernet derivado de `LLM_KEY_SECRET`, expira em 7200 s (2 h) ou ao fim da última rodada, e nunca volta em resposta, log ou armazenamento do navegador.
+- **`DecidedBy.STAY` separado de self-loops:** distinguir `stay` de auto-laços (`regex`/`llm` com `node_to == node_from`) garante que o improviso reconstrua só `messages_json` sem disparar `revisit_messages`.
+- **Neutralização de `<` e `>`:** o texto do jogador tem `<` e `>` trocados por `‹` e `›` antes de ser delimitado em `<texto_do_jogador>`, evitando fechamento prematuro da tag no prompt.
+- **`take_turn` em duas fases:** lê cenário, logs e chave e fecha a sessão do banco antes de chamar o Gemini, abrindo nova transação só para gravar o `TurnLog` com o `seq` esperado (retornando 409 em conflito), sem segurar conexão do pool durante a chamada externa.
+

@@ -1,5 +1,5 @@
 // Testes do painel da chave do Gemini (LlmKeyPanel): visibilidade, envio, limpeza, privacidade e remoção.
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, type UseMutationResult } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -7,7 +7,27 @@ import { vi } from "vitest";
 import { server } from "../mocks/server";
 import { LlmKeyPanel } from "./LlmKeyPanel";
 
+let saveMutation: UseMutationResult<unknown, unknown, unknown, unknown> | null = null;
+let mutationCallIndex = 0;
+
+vi.mock("@tanstack/react-query", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-query")>();
+  return {
+    ...actual,
+    useMutation: ((options: Parameters<typeof actual.useMutation>[0], qc?: Parameters<typeof actual.useMutation>[1]) => {
+      const result = actual.useMutation(options, qc);
+      if (mutationCallIndex % 2 === 0) {
+        saveMutation = result as UseMutationResult<unknown, unknown, unknown, unknown>;
+      }
+      mutationCallIndex += 1;
+      return result;
+    }) as typeof actual.useMutation,
+  };
+});
+
 function renderPanel(sessionId = "sess-1") {
+  mutationCallIndex = 0;
+  saveMutation = null;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -48,11 +68,16 @@ describe("LlmKeyPanel", () => {
     expect(input).toHaveAttribute("autocomplete", "off");
     expect(screen.getByText(/plano gratuito do Gemini/i)).toBeInTheDocument();
 
-    await userEvent.type(input, "AIzaSyTestSecretKey1239xQ");
+    const secret = "AIzaSyTestSecretKey1239xQ";
+    await userEvent.type(input, secret);
     await userEvent.click(screen.getByRole("button", { name: "Usar minha chave" }));
 
     expect(await screen.findByText(/AIza…9xQ/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Chave do Gemini/i)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(saveMutation?.variables).toBeUndefined();
+      expect(saveMutation?.status).toBe("idle");
+    });
   });
 
   it("never writes key to localStorage or sessionStorage", async () => {

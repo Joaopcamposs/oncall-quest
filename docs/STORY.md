@@ -138,3 +138,7 @@ Rubrica: resumo e impacto com números (+2); linha do tempo (+1); causa raiz em 
 ## Tom
 
 PT-BR, narrado em segunda pessoa, direto, com emojis moderados (🚨 🟡 🔴 🟢 🧩 🏆). Sem dicas dentro das perguntas. Explicações pós-resposta usam o estilo "O que realmente estava acontecendo", com acertos (✅) e ajustes (❌).
+
+### Voz dos personagens com LLM
+
+Quando o jogador informa uma chave do Gemini na partida, `rafael`, `camila` e `bruno` ganham voz gerada pelo LLM: reagem ao que o jogador acabou de escrever mantendo o tom de plantão e exatamente os mesmos fatos do roteiro, sem antecipar respostas nem alterar a rubrica. Mensagens de sistema (`pagerduty`), desfechos finais (`ending`) e explicações da nota (`outcome`) permanecem sempre fixos.
