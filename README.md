@@ -49,11 +49,11 @@ make front-check  # lint, typecheck e testes do frontend
 
 ## Produção (FastAPI Cloud)
 
-Em produção, um único processo FastAPI serve a API em `/api` e o build estático do frontend em `/`, usando Postgres no Supabase via `DATABASE_URL`, em schema próprio. Após o login e configuração do banco descritos em [docs/DEPLOY.md](docs/DEPLOY.md), publique com:
+Em produção, um único processo FastAPI serve a API em `/api` e o build estático do frontend em `/`, usando Postgres no Supabase via `DATABASE_URL`, em schema próprio. Após o login e configuração do banco descritos em [docs/DEPLOY.md](docs/DEPLOY.md), o deploy oficial é feito pelo workflow manual **Deploy** (`.github/workflows/deploy.yml`, via GitHub Actions ou `gh workflow run deploy.yml`), que gera `frontend/dist` antes de publicar.
 
-```bash
-make deploy
-```
+- **Segredos no GitHub:** criados pelo dono uma única vez com `uv run fastapi cloud setup-ci --secrets-only` (`FASTAPI_CLOUD_TOKEN` e `FASTAPI_CLOUD_APP_ID`).
+- **Integração GitHub do FastAPI Cloud:** mantida desconectada, pois não executa o build do frontend (`frontend/dist` é ignorado pelo git).
+- **Alternativa local:** `make deploy` (gera o build do frontend e executa `uv run fastapi deploy`).
 
 ## Variáveis de ambiente
 

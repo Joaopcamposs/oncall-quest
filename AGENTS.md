@@ -43,7 +43,7 @@ OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produç�
 ## Fluxo de trabalho
 
 - Antes de dar uma tarefa como pronta: `make check` (ruff + ty) limpo, testes relacionados passando e o fluxo exercitado de verdade (`make run`, ou `make up`: a imagem Docker tem uma cópia de `src/` e do build do front).
-- Comandos do front: `make front-install`, `make front` (Vite dev), `make front-check` (lint, typecheck e testes), `make front-build` e `make deploy` (builda o front antes de rodar `uv run fastapi deploy`).
+- Comandos do front: `make front-install`, `make front` (Vite dev), `make front-check` (lint, typecheck e testes), `make front-build` e `make deploy` (alternativa local que builda o front antes de rodar `uv run fastapi deploy`); o deploy oficial é o workflow manual `Deploy` (`gh workflow run deploy.yml`), disparado pelo coordenador depois de cada merge na `main` (aprovação permanente do dono).
 - CI e proteção da `main`: checks obrigatórios `checks` e `frontend` (sem force push; o admin pode subir hotfix direto na `main`, sem CI); o job `docker` roda em todo PR mas não é obrigatório.
 - **Conventional Commits** em português e no imperativo curto (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`). Commits com o e-mail noreply do GitHub.
 - Um PR por tarefa, com descrição clara e CI verde.
