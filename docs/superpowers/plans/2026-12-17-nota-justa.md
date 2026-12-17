@@ -305,7 +305,50 @@ Ajustes:
   `make front-check`.
 - [ ] Commit `feat: juiz LLM decide a nota com evidência` e PR.
 
-### Tarefa 7: docs e jogada real
+### Tarefa 7: relatório final da partida
+
+**Interfaces produzidas:**
+- `schemas.py`:
+  - `class ReportSource(StrEnum)`: `LLM="llm"`, `RULES="rules"`;
+  - `class PlayerReport(BaseModel)`: `source: ReportSource`, `headline: str`,
+    `strengths: list[str]`, `gaps: list[str]`, `conduct: list[str]`, `study: list[str]`;
+  - `Summary.report: PlayerReport | None` (`None` enquanto a partida não terminou).
+- Tabela `SessionReport(session_id: str PK FK, report_json: str, created_at)`.
+- `services/report.py`:
+  - `class ReportWriter(client: GeminiClient)`, método
+    `write(api_key: str, scenario: Scenario, results: list[RoundResult], replies_by_round: dict[str, list[str]]) -> PlayerReport`
+    (saída estruturada, `source="llm"`);
+  - `ReportRules.build(results: list[RoundResult]) -> PlayerReport` (`@staticmethod`,
+    `source="rules"`). Regras:
+    - manchete pela nota final;
+    - `strengths` com os `label` dos `concept` acertados;
+    - `gaps` com os `label` dos `concept` perdidos;
+    - `conduct` com as penalidades aplicadas e evitadas;
+    - `study` vazio.
+
+**Comportamento:**
+- No turno que fecha a última rodada, depois do juiz e **antes** de esquecer a chave do jogador,
+  gerar o relatório fora da sessão do banco e gravar em `SessionReport`.
+- Usar a chave do jogador; senão, a padrão; senão, `ReportRules`. Falha do LLM também cai em
+  `ReportRules`.
+- Limites: no máximo 5 itens por lista e 300 caracteres por item, cortando o excedente.
+- O prompt nunca leva `feedback_*` e delimita as falas do jogador com `<`/`>` neutralizados.
+- `GET /summary` devolve `report` lido da tabela.
+
+- [ ] Testes:
+  - `test_rules_report_from_results`;
+  - `test_last_round_stores_llm_report` (escritor falso);
+  - `test_report_falls_back_to_rules_on_failure`;
+  - `test_report_without_key_uses_rules`;
+  - `test_summary_report_null_until_finished`;
+  - `test_report_generated_once`: recarregar o resumo não chama o cliente de novo;
+  - `test_report_lists_truncated`.
+- [ ] Front: a tela de resumo mostra o relatório, com as seções como listas. Com
+  `source="rules"`, mostra o rodapé discreto "Relatório gerado sem LLM". Teste Vitest.
+- [ ] Contrato (`Summary.report`), README, `make check`, `make front-check` e testes tocados.
+- [ ] Commit `feat: relatório final da partida com LLM e fallback por regras` e PR.
+
+### Tarefa 8: docs e jogada real
 
 - [ ] `DIARIO.md`: decisões do LLM só como juiz, da evidência e das perguntas extras.
 - [ ] O coordenador sobe local e joga com e sem chave, e o dono testa antes do merge.
