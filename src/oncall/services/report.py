@@ -60,7 +60,8 @@ class ReportRules:
 
         strengths: list[str] = []
         gaps: list[str] = []
-        conduct: list[str] = []
+        penalties_applied: list[str] = []
+        penalties_avoided: list[str] = []
 
         for result in results:
             for criterion in result.criteria:
@@ -69,10 +70,16 @@ class ReportRules:
                     if criterion.label not in target:
                         target.append(criterion.label)
                 elif criterion.kind == CriterionKind.PENALTY:
-                    prefix = "Penalidade aplicada: " if criterion.hit else "Evitou penalidade: "
-                    entry = f"{prefix}{criterion.label}"
-                    if entry not in conduct:
-                        conduct.append(entry)
+                    if criterion.hit:
+                        entry = f"Penalidade aplicada: {criterion.label}"
+                        if entry not in penalties_applied:
+                            penalties_applied.append(entry)
+                    else:
+                        entry = f"Evitou penalidade: {criterion.label}"
+                        if entry not in penalties_avoided:
+                            penalties_avoided.append(entry)
+
+        conduct = [*penalties_applied, *penalties_avoided]
 
         return ReportRules.clamp(
             PlayerReport(
