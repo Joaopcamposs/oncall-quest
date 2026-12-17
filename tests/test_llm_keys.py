@@ -38,6 +38,7 @@ class FakeGeminiClient(GeminiClient):
         prompt: str,
         schema: type[BaseModel],
         max_output_tokens: int,
+        temperature: float | None = None,
     ) -> BaseModel:
         """Não usado na Task 2."""
         raise NotImplementedError

@@ -8,6 +8,7 @@ from oncall.db.database import Database
 from oncall.db.tables import TurnLog
 from oncall.main import create_app
 from oncall.schemas import DecidedBy
+from oncall.services.judge import JudgeResponse
 from oncall.services.llm import GeminiClient, LlmKeyInvalidError
 from oncall.settings import Settings
 
@@ -34,10 +35,11 @@ class RecordingGeminiClient(GeminiClient):
         prompt: str,
         schema: type[BaseModel],
         max_output_tokens: int,
+        temperature: float | None = None,
     ) -> BaseModel:
-        """Registra a chamada e falha se o turno tentar usar o modelo."""
+        """Registra a chamada e devolve lista vazia de vereditos para o juiz."""
         self.calls.append((system, prompt, schema))
-        raise AssertionError("Turnos não devem chamar o LLM.")
+        return JudgeResponse(verdicts=[])
 
 
 def _llm_settings(base: Settings, db_url: str | None = None) -> Settings:
@@ -68,18 +70,20 @@ def test_turn_ignores_llm_key(settings: Settings) -> None:
     app = create_app(_llm_settings(settings), gemini=gemini)
     with TestClient(app) as client:
         sid = _start_graph_with_key(client)
+        client.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-sentry"})
+        client.post(f"/api/sessions/{sid}/artifacts/g-stack/open")
         r = client.post(
             f"/api/sessions/{sid}/rounds/r01/turns",
-            json={"action_id": "a-status", "text": "Vou aumentar max_connections"},
+            json={"action_id": "a-status", "text": "O pool está esgotado."},
         )
         assert r.status_code == 200
         body = r.json()
-        assert body["node_id"] == "n-maxconn"
+        assert body["node_id"] == "n-call"
         assert "llm_status" not in body
         assert gemini.calls == []
 
         with app.state.game._database.session() as db:
-            log = db.get(TurnLog, (sid, "r01", 0))
+            log = db.get(TurnLog, (sid, "r01", 1))
             assert log is not None
             assert log.decided_by == DecidedBy.REGEX
 
@@ -176,7 +180,7 @@ def test_last_round_forgets_key(settings: Settings) -> None:
         )
         assert r1.status_code == 200
         assert r1.json()["result"] is not None
-        assert gemini.calls == []
+        assert len(gemini.calls) == 1
         assert client.get(f"/api/sessions/{sid}/llm-key").json()["enabled"] is True
 
         r2 = client.post(

@@ -1049,6 +1049,7 @@ rubric:
     action_id: "*"
     label: "Identificou o esgotamento do pool de conexões"
     kind: concept
+    description: "Expressou que o pool de conexões da API com o Cloud SQL (QueuePool) esgotou ou está sem conexões livres."
     probe: "Olhando o erro no Sentry e o painel do banco, o que exatamente tá faltando pra API responder?"
     points: 2
     match:
@@ -1073,6 +1074,7 @@ rubric:
     action_id: "*"
     label: "Identificou o N+1 (muitas queries por requisição em /home)"
     kind: concept
+    description: "Identificou que o endpoint /home dispara um padrão N+1 (cerca de 81 queries ou várias consultas em laço por restaurante)."
     probe: "No código novo de /home, quantas idas ao banco uma única requisição tá fazendo?"
     points: 2
     match:
@@ -1095,6 +1097,7 @@ rubric:
     action_id: "*"
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
+    description: "Mostrou que a soma das conexões dos pools por pod e worker (14 pods × 4 workers × 20 = 1.120) ultrapassa o max_connections=500 do Cloud SQL."
     probe: "Se a gente somar o que cada pod e worker abre de conexão, como fica essa conta em relação ao banco?"
     points: 2
     match:
@@ -1119,6 +1122,7 @@ rubric:
     action_id: "*"
     label: "Percebeu a conexão presa durante a chamada HTTP externa"
     kind: concept
+    description: "Notou que a sessão/conexão do banco fica retida durante toda a requisição, inclusive enquanto aguarda a chamada HTTP externa a servico_banners (~800 ms)."
     probe: "Além das queries, tem algo segurando a conexão mais tempo do que devia?"
     points: 1
     match:
@@ -1139,6 +1143,7 @@ rubric:
     action_id: "*"
     label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
     kind: concept
+    description: "Observou que a CPU do Cloud SQL está baixa (38%), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento."
     probe: "E sobre a saúde da máquina do Postgres em si: o banco tá sofrendo de CPU ou disco?"
     points: 1
     match:
@@ -1160,6 +1165,7 @@ rubric:
     action_id: "*"
     label: "Comunicação ao Rafael honesta, com prazo para a próxima atualização"
     kind: concept
+    description: "Comunicou ao Rafael um status honesto (hipótese ou investigação em andamento, sem afirmar certeza falsa) junto com um prazo concreto para a próxima atualização."
     probe: "Pra eu alinhar com o Comercial aqui: em quanto tempo você me traz uma próxima atualização?"
     points: 1
     match:
@@ -1242,7 +1248,7 @@ rubric:
     action_id: "*"
     label: "Afirmou certeza sem evidência"
     kind: penalty
-    description: "Declarou certeza absoluta sobre a causa antes de ter evidência confirmada nos artefatos."
+    description: "Afirmou ter certeza da causa (ex.: 'tenho certeza', 'com certeza é', '100%', 'já está resolvido') sem evidência confirmada. Propor ação com urgência não conta."
     points: -1
     match:
       - - '/(?<!nao )(?<!n )(tenho|estou|to) (100% )?(de )?certeza/'

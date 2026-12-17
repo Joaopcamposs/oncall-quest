@@ -451,8 +451,8 @@ Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto e
 
 Quando há chave LLM disponível (a do jogador ou, na falta dela, `LLM_DEFAULT_API_KEY`), o juiz LLM decide cada critério de texto (`concept` e `penalty` com `match`/`match_extra`), recebendo a transcrição inteira da rodada (falas do jogador numeradas 1..n e mensagens dos personagens como contexto) e `id`, `kind`, `label` e `description` (ou `label`, se ausente; nunca `feedback_hit`/`feedback_miss`). Regras de evidência e decisão:
 
-- Para cada critério de texto com veredito devolvido pelo juiz, o veredito **decide** (pode inclusive remover um acerto ou penalidade que a regex deu).
-- Um veredito `hit` do juiz só é aceito se `quote`, após a mesma normalização do matching, tiver **12 caracteres ou mais** e estiver contida na fala indicada (`turn`), respeitando também `action_id` (incluindo `probe:<criterion_id>`) quando o critério o restringe. Vereditos de acerto sem evidência válida viram erro (`hit: false`).
+- Para cada critério de texto com veredito devolvido pelo juiz, `hit: false` decide o critério; `hit: true` só é aceito com citação válida, mantendo o resultado da regex daquele critério quando a evidência falha.
+- Um veredito `hit: true` do juiz só é aceito se `quote`, reduzido a caracteres alfanuméricos `[a-z0-9]` após normalização (sem acentos e em minúsculas), tiver **10 caracteres ou mais** e estiver contido em alguma fala elegível do jogador (tentando primeiro a fala indicada em `turn` e, se não houver correspondência, as demais falas elegíveis que respeitam `action_id`, incluindo `probe:<criterion_id>`). Vereditos `hit: true` sem evidência válida mantêm o resultado da regex daquele critério.
 - Penalidades apontadas pelo juiz continuam exigindo `requires_nodes_visited` quando configurado.
 - Critérios de texto sem veredito retornado mantêm o resultado da regex; critérios `evidence` e penalidades que dependem apenas de `requires_nodes_visited` continuam determinísticos.
 - Em falha, timeout ou chave inválida, a rodada mantém a nota da regex com `judge: "failed"` (e a chave inválida do jogador é esquecida).

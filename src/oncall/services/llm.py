@@ -67,6 +67,7 @@ class GeminiClient:
         prompt: str,
         schema: type[BaseModel],
         max_output_tokens: int,
+        temperature: float | None = None,
     ) -> BaseModel:
         """Gera saída JSON validada pelo `schema` Pydantic, usando a chave do jogador."""
         if not api_key or not api_key.strip():
@@ -82,6 +83,7 @@ class GeminiClient:
                     schema=schema,
                     max_output_tokens=max_output_tokens,
                     include_thinking=use_thinking,
+                    temperature=temperature,
                 ),
             )
         except genai_errors.APIError as exc:
@@ -101,6 +103,7 @@ class GeminiClient:
                             schema=schema,
                             max_output_tokens=max_output_tokens,
                             include_thinking=False,
+                            temperature=temperature,
                         ),
                     )
                 except genai_errors.APIError as retry_exc:
@@ -154,6 +157,7 @@ class GeminiClient:
         schema: type[BaseModel],
         max_output_tokens: int,
         include_thinking: bool,
+        temperature: float | None = None,
     ) -> types.GenerateContentConfig:
         """Monta a configuração de geração estruturada, incluindo `thinking_config` se ativo."""
         thinking_config = (
@@ -166,6 +170,7 @@ class GeminiClient:
             response_mime_type="application/json",
             response_schema=schema,
             max_output_tokens=max_output_tokens,
+            temperature=temperature,
             thinking_config=thinking_config,
         )
 

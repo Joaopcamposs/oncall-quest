@@ -720,6 +720,7 @@ rubric:
     action_id: "*"
     label: "Identificou a cardinalidade da chave (home:{usuario.id}: milhões de chaves de 40 KB)"
     kind: concept
+    description: "Identificou que mudar a chave de cache para home:{usuario.id} (~40 KB por usuário) explodiu a cardinalidade e lotou os 5 GB do Redis."
     probe: "O que mudou no formato do que a gente grava no Redis que fez a memória lotar tão rápido?"
     points: 3
     match:
@@ -743,6 +744,7 @@ rubric:
     action_id: "*"
     label: "Memória cheia + allkeys-lru despeja o cache do cardápio (evictions)"
     kind: concept
+    description: "Explicou que o Redis em 100% de memória com política allkeys-lru está expulsando (evictions) chaves importantes como cardapio:*."
     probe: "Com os 5 GB lotados, o que a política do Redis tá fazendo com os outros dados guardados lá?"
     points: 2
     match:
@@ -759,6 +761,7 @@ rubric:
     action_id: "*"
     label: "Relação: causa independente do pool, mas que piora a pressão no banco (efeito dominó)"
     kind: concept
+    description: "Explicou que o problema do Redis tem causa própria (chave por usuário), mas agrava o banco porque os cache misses viram mais queries."
     probe: "Esses dois problemas têm a mesma origem ou um tá só alimentando o outro?"
     points: 2
     match:
@@ -785,6 +788,7 @@ rubric:
     action_id: a-call-correcao
     label: "Correção: voltar chave por cidade/segmento, TTL, recomendações por lote/fora do caminho crítico"
     kind: concept
+    description: "Propôs voltar a chave da home para baixa cardinalidade (por cidade/segmento) e tratar recomendações em lote, com TTL próprio ou fora do caminho crítico."
     probe: "Como a gente muda o desenho desse cache pra parar de explodir a memória e ainda atender a home?"
     points: 2
     match:
@@ -804,6 +808,7 @@ rubric:
     action_id: "*"
     label: "Alertas de memória e de evicted_keys no Redis"
     kind: concept
+    description: "Propôs criar alertas de uso de memória (ex.: > 80%) e de evicted_keys > 0 no Redis/Memorystore."
     probe: "No monitoramento do Redis, que avisos faltam pra gente saber antes de o cache começar a cair?"
     points: 1
     match:

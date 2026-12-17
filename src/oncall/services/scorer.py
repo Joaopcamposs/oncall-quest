@@ -1,5 +1,6 @@
 """Corretor determinístico por rubrica: sem rede e sem LLM."""
 
+import logging
 import re
 import unicodedata
 
@@ -8,7 +9,8 @@ from oncall.schemas import CriterionResult, Grade, HitSource, JudgeStatus, Round
 from oncall.services.judge import JudgeVerdict
 
 MAX_PROBES_PER_ROUND = 2
-MIN_QUOTE_LENGTH = 12
+MIN_QUOTE_ALNUM_LENGTH = 10
+logger = logging.getLogger(__name__)
 
 
 class TextMatcher:
@@ -308,16 +310,20 @@ class RubricScorer:
                 total += prev.earned
                 continue
 
-            if verdict.hit and RubricScorer._is_valid_verdict_evidence(
+            if not verdict.hit:
+                hit = False
+                source: HitSource | None = None
+                quote: str | None = None
+            elif RubricScorer._is_valid_verdict_evidence(
                 criterion, verdict, replies, visited_nodes
             ):
                 hit = True
-                source: HitSource | None = HitSource.LLM
-                quote: str | None = verdict.quote.strip() if verdict.quote is not None else None
+                source = HitSource.LLM
+                quote = verdict.quote.strip() if verdict.quote is not None else None
             else:
-                hit = False
-                source = None
-                quote = None
+                updated_criteria.append(prev)
+                total += prev.earned
+                continue
 
             earned = criterion.points if hit else 0.0
             total += earned
@@ -350,31 +356,72 @@ class RubricScorer:
         )
 
     @staticmethod
+    def _alnum_only(text: str) -> str:
+        """Mantém apenas caracteres `[a-z0-9]` após normalizar acentos e caixa."""
+        return re.sub(r"[^a-z0-9]", "", TextMatcher.normalize(text))
+
+    @staticmethod
+    def _is_eligible_reply(criterion: Criterion, reply_action_id: str) -> bool:
+        """Indica se a fala pertence a uma ação aceita pelo critério."""
+        if criterion.action_id in (None, "*"):
+            return True
+        return reply_action_id in (criterion.action_id, f"probe:{criterion.id}")
+
+    @staticmethod
     def _is_valid_verdict_evidence(
         criterion: Criterion,
         verdict: JudgeVerdict,
         replies: list[tuple[str, str]],
         visited_nodes: set[str],
     ) -> bool:
-        """Confere se o veredito positivo traz citação normalizada >= 12 chars na fala certa."""
-        if isinstance(verdict.turn, bool) or verdict.turn is None:
-            return False
-        if verdict.turn < 1 or verdict.turn > len(replies):
-            return False
-        if not verdict.quote:
-            return False
-
+        """Confere citação alfanumérica >= 10 chars em fala elegível (`turn` ou fallback)."""
         if criterion.kind == CriterionKind.PENALTY and criterion.requires_nodes_visited:
             if not all(n in visited_nodes for n in criterion.requires_nodes_visited):
+                logger.info(
+                    "Veredito descartado: criterion_id=%s reason=nos_nao_visitados",
+                    criterion.id,
+                )
                 return False
 
-        reply_action_id, reply_text = replies[verdict.turn - 1]
-        if criterion.action_id not in (None, "*"):
-            if reply_action_id not in (criterion.action_id, f"probe:{criterion.id}"):
-                return False
-
-        norm_quote = TextMatcher.normalize(verdict.quote)
-        if len(norm_quote) < MIN_QUOTE_LENGTH:
+        if isinstance(verdict.turn, bool) or verdict.turn is None:
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=turn_invalido",
+                criterion.id,
+            )
             return False
-        norm_reply = TextMatcher.normalize(reply_text)
-        return norm_quote in norm_reply
+        if verdict.turn < 1 or verdict.turn > len(replies):
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=turn_invalido",
+                criterion.id,
+            )
+            return False
+
+        alnum_quote = RubricScorer._alnum_only(verdict.quote or "")
+        if len(alnum_quote) < MIN_QUOTE_ALNUM_LENGTH:
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=citacao_nao_encontrada",
+                criterion.id,
+            )
+            return False
+
+        turn_index = verdict.turn - 1
+        turn_action_id, turn_text = replies[turn_index]
+        turn_eligible = RubricScorer._is_eligible_reply(criterion, turn_action_id)
+        if turn_eligible and alnum_quote in RubricScorer._alnum_only(turn_text):
+            return True
+
+        for idx, (action_id, reply_text) in enumerate(replies):
+            if idx == turn_index:
+                continue
+            if not RubricScorer._is_eligible_reply(criterion, action_id):
+                continue
+            if alnum_quote in RubricScorer._alnum_only(reply_text):
+                return True
+
+        reason = "acao_diferente" if not turn_eligible else "citacao_nao_encontrada"
+        logger.info(
+            "Veredito descartado: criterion_id=%s reason=%s",
+            criterion.id,
+            reason,
+        )
+        return False
