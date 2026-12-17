@@ -1,7 +1,7 @@
 // Handlers MSW que simulam a API (docs/CONTRACT.md) com os cenários de exemplo; usados em `pnpm dev:mock` e nos testes.
 import { http, HttpResponse } from "msw";
-import { buildGraphOutcome, getGraphArtifact, mockGraphNodes, mockRounds, mockScenarioList, mockScenarios } from "./data";
-import type { LlmKeyStatus, PublicAction, RoundResult, TranscriptEntry, TurnRequest, TurnState, TurnTimer } from "../types";
+import { buildGraphOutcome, getGraphArtifact, mockGraphNodes, mockGraphProbe, mockRounds, mockScenarioList, mockScenarios } from "./data";
+import type { LlmKeyStatus, PublicAction, PublicProbe, RoundResult, TranscriptEntry, TurnRequest, TurnState, TurnTimer } from "../types";
 
 interface MockGraphState {
   node_id: string;
@@ -9,6 +9,8 @@ interface MockGraphState {
   visited: Set<string>;
   revealed: string[];
   transcript: TranscriptEntry[];
+  replies: string[];
+  pendingProbes: PublicProbe[];
   result: RoundResult | null;
 }
 
@@ -44,6 +46,8 @@ function initGraphState(): MockGraphState {
     visited: new Set([start.id]),
     revealed: [...(start.reveal ?? [])],
     transcript,
+    replies: [],
+    pendingProbes: [],
     result: null,
   };
 }
@@ -78,13 +82,16 @@ function matchesAlternative(pattern: string, normalized: string): boolean {
 
 function toTurnState(g: MockGraphState, timer: TurnTimer | null = null): TurnState {
   const node = mockGraphNodes[g.node_id]!;
-  const actions: PublicAction[] = node.actions.map((a) => ({
-    id: a.id,
-    kind: a.kind,
-    label: a.label,
-    prompt: a.prompt,
-    max_chars: a.max_chars,
-  }));
+  const probe = g.pendingProbes[0] ?? null;
+  const actions: PublicAction[] = probe
+    ? []
+    : node.actions.map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        label: a.label,
+        prompt: a.prompt,
+        max_chars: a.max_chars,
+      }));
   const artifacts = g.revealed.flatMap((id) => {
     const a = getGraphArtifact(id);
     return a ? [a] : [];
@@ -95,6 +102,7 @@ function toTurnState(g: MockGraphState, timer: TurnTimer | null = null): TurnSta
     transcript: g.transcript,
     artifacts,
     actions,
+    probe,
     timer,
     result: g.result,
   };
@@ -262,6 +270,39 @@ export const handlers = [
     if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ error: "Rodada já concluída" }, { status: 409 });
 
     const body = (await request.json()) as TurnRequest;
+    if (s.graph.pendingProbes.length > 0) {
+      if (body.action_id !== "probe") {
+        return HttpResponse.json({ error: "Ação indisponível neste momento." }, { status: 422 });
+      }
+      const text = (body.text ?? "").trim();
+      if (!text) return HttpResponse.json({ error: "Resposta vazia" }, { status: 422 });
+      if (text.length > 800) return HttpResponse.json({ error: "Resposta acima do limite" }, { status: 422 });
+
+      s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "player", from: "player", text });
+      s.graph.replies.push(text);
+      s.graph.pendingProbes.shift();
+
+      if (s.graph.pendingProbes.length > 0) {
+        s.graph.transcript.push({
+          seq: s.graph.transcript.length,
+          kind: "message",
+          from: "rafael",
+          text: s.graph.pendingProbes[0]!.question,
+        });
+      } else {
+        const dest = mockGraphNodes[s.graph.node_id]!;
+        for (const m of dest.messages) {
+          s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "message", from: m.from, text: m.text });
+        }
+        const hitPool = s.graph.replies.some((r) => /pool|conex/i.test(r));
+        const result = buildGraphOutcome(dest.ending!, s.opened, hitPool);
+        s.graph.result = result;
+        s.completed.push(result);
+        s.current_round_id = result.next_round_id;
+      }
+      return HttpResponse.json(toTurnState(s.graph));
+    }
+
     const node = mockGraphNodes[s.graph.node_id]!;
     const action = node.actions.find((a) => a.id === body.action_id);
     if (!action) return HttpResponse.json({ error: "Ação indisponível no nó atual" }, { status: 422 });
@@ -298,15 +339,21 @@ export const handlers = [
     }
 
     s.graph.transcript.push({ seq: s.graph.transcript.length, kind: playerKind, from: "player", text: playerText });
+    if (action.kind === "reply") s.graph.replies.push(playerText);
 
     const dest = mockGraphNodes[nextNodeId]!;
     const stayedInPlace = action.kind === "investigate" && !action.goto;
+    const hitPool = s.graph.replies.some((r) => /pool|conex/i.test(r));
+    const triggerProbe = !stayedInPlace && dest.ending && dest.ending !== "bad" && !hitPool;
+
     let timer: TurnTimer | null = null;
     if (!stayedInPlace) {
       const alreadyVisited = s.graph.visited.has(nextNodeId);
-      const msgs = alreadyVisited ? (dest.revisit_messages ?? []) : dest.messages;
-      for (const m of msgs) {
-        s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "message", from: m.from, text: m.text });
+      if (!triggerProbe) {
+        const msgs = alreadyVisited ? (dest.revisit_messages ?? []) : dest.messages;
+        for (const m of msgs) {
+          s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "message", from: m.from, text: m.text });
+        }
       }
       s.graph.visited.add(nextNodeId);
       for (const aid of dest.reveal ?? []) {
@@ -322,8 +369,16 @@ export const handlers = [
       }
     }
 
-    if (dest.ending) {
-      const result = buildGraphOutcome(dest.ending, s.opened);
+    if (triggerProbe) {
+      s.graph.pendingProbes = [mockGraphProbe];
+      s.graph.transcript.push({
+        seq: s.graph.transcript.length,
+        kind: "message",
+        from: "rafael",
+        text: mockGraphProbe.question,
+      });
+    } else if (dest.ending) {
+      const result = buildGraphOutcome(dest.ending, s.opened, dest.ending === "bad" ? false : hitPool);
       s.graph.result = result;
       s.completed.push(result);
       s.current_round_id = result.next_round_id;

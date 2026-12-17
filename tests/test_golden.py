@@ -46,6 +46,13 @@ def _run_graph_path(client: TestClient, session_id: str, round_id: str, golden: 
         turn_resp = client.post(f"/api/sessions/{session_id}/rounds/{round_id}/turns", json=payload)
         assert turn_resp.status_code == 200
         last_body = turn_resp.json()
+    while last_body.get("probe") is not None:
+        probe_resp = client.post(
+            f"/api/sessions/{session_id}/rounds/{round_id}/turns",
+            json={"action_id": "probe", "text": "Ainda não tenho essa informação."},
+        )
+        assert probe_resp.status_code == 200
+        last_body = probe_resp.json()
     return last_body
 
 

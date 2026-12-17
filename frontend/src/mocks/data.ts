@@ -1,5 +1,5 @@
 // Cenários de exemplo (linear e em turnos/grafo) para o modo mock e os testes.
-import type { Artifact, Ending, PublicAction, Round, RoundResult, ScenarioDetail, ScenarioListItem, TranscriptEntry } from "../types";
+import type { Artifact, Ending, PublicAction, PublicProbe, Round, RoundResult, ScenarioDetail, ScenarioListItem, TranscriptEntry } from "../types";
 
 export const mockScenarioList: ScenarioListItem[] = [
   {
@@ -160,7 +160,7 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
         max_chars: 800,
         routes: [
           { match: ["max_connections", "max connections"], goto: "n-alt-maxconn" },
-          { match: ["pool", "conex", "queuepool"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
+          { match: ["pool", "conex", "queuepool", "timeout"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
           { match: timeRequestPatterns, goto: "n-investigando" },
           { goto: "n-cobra-evidencia" },
         ],
@@ -185,7 +185,7 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
         max_chars: 800,
         routes: [
           { match: ["max_connections", "max connections"], goto: "n-alt-maxconn" },
-          { match: ["pool", "conex", "queuepool"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
+          { match: ["pool", "conex", "queuepool", "timeout"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
           { match: timeRequestPatterns, goto: "n-investigando" },
           { goto: "n-cobra-evidencia" },
         ],
@@ -208,7 +208,7 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
         max_chars: 800,
         routes: [
           { match: ["max_connections", "max connections"], goto: "n-alt-maxconn" },
-          { match: ["pool", "conex", "queuepool"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
+          { match: ["pool", "conex", "queuepool", "timeout"], requires_opened: ["g-stacktrace-sentry"], goto: "n-fim-bom" },
           { match: timeRequestPatterns, goto: "n-investigando" },
           { goto: "n-cobra-evidencia" },
         ],
@@ -231,17 +231,23 @@ export const mockGraphNodes: Record<string, MockGraphNode> = {
   },
 };
 
-export function buildGraphOutcome(ending: Ending, opened: Set<string>): RoundResult {
+export const mockGraphProbe: PublicProbe = {
+  criterion_id: "c-pool",
+  question: "Além do timeout no Sentry, o que exatamente está esgotando?",
+};
+
+export function buildGraphOutcome(ending: Ending, opened: Set<string>, hitPool?: boolean): RoundResult {
   const hitEvidence = opened.has("g-stacktrace-sentry");
   const isBad = ending === "bad";
+  const poolOk = hitPool ?? !isBad;
   const criteria: RoundResult["criteria"] = [
     {
       id: "c-pool",
       label: "Identificou esgotamento do pool de conexões",
       kind: "concept",
       points: 2,
-      earned: isBad ? 0 : 2,
-      hit: !isBad,
+      earned: poolOk ? 2 : 0,
+      hit: poolOk,
       feedback: isBad ? "Aumentar max_connections derrubou o banco." : "Isso: o QueuePool está estourado.",
     },
     {
