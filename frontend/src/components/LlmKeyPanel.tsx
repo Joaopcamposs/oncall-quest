@@ -22,14 +22,13 @@ export function LlmKeyPanel({ sessionId }: Props) {
   const inputId = useId();
   const qc = useQueryClient();
   const [apiKey, setApiKey] = useState("");
-  const [unavailable, setUnavailable] = useState(false);
 
   const configQuery = useQuery({
     queryKey: ["config"],
     queryFn: api.getConfig,
   });
 
-  const llmAvailable = configQuery.data?.llm_available === true && !unavailable;
+  const llmAvailable = configQuery.data?.llm_available === true;
 
   const keyQuery = useQuery({
     queryKey: ["llm-key", sessionId],
@@ -44,11 +43,6 @@ export function LlmKeyPanel({ sessionId }: Props) {
       // Limpa state.variables da mutation para não reter a chave em memória após o envio.
       saveKey.reset();
     },
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 503) {
-        setUnavailable(true);
-      }
-    },
   });
 
   const forgetKey = useMutation({
@@ -61,18 +55,9 @@ export function LlmKeyPanel({ sessionId }: Props) {
       });
       void qc.invalidateQueries({ queryKey: ["llm-key", sessionId] });
     },
-    onError: (error) => {
-      if (error instanceof ApiError && error.status === 503) {
-        setUnavailable(true);
-      }
-    },
   });
 
-  const is503 =
-    unavailable ||
-    (keyQuery.error instanceof ApiError && keyQuery.error.status === 503);
-
-  if (!configQuery.data?.llm_available || is503) {
+  if (!llmAvailable) {
     return null;
   }
 

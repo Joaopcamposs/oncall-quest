@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response
 
 from oncall.deps import GeminiDep, LlmKeysDep
 from oncall.schemas import ApiDocs, ConfigResponse, LlmKeyBody, LlmKeyStatus
-from oncall.services.llm import LlmUnavailableError
+from oncall.services.llm import LlmServerDisabledError
 
 router = APIRouter(tags=["llm"])
 
@@ -26,7 +26,7 @@ def get_config(llm_keys: LlmKeysDep) -> ConfigResponse:
         "Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. "
         "Nunca devolve nem registra a chave completa."
     ),
-    responses=ApiDocs.error_responses([404, 422, 503]),
+    responses=ApiDocs.error_responses([404, 422, 502, 503]),
 )
 def save_llm_key(
     session_id: str,
@@ -36,7 +36,7 @@ def save_llm_key(
 ) -> LlmKeyStatus:
     """Valida e grava a chave Gemini cifrada para a partida."""
     if llm_keys is None or gemini is None:
-        raise LlmUnavailableError("LLM indisponível neste servidor.")
+        raise LlmServerDisabledError("LLM indisponível neste servidor.")
     llm_keys.ensure_session(session_id)
     gemini.validate_key(body.api_key)
     return llm_keys.save(session_id, body.api_key)
@@ -51,7 +51,7 @@ def save_llm_key(
 def get_llm_key(session_id: str, llm_keys: LlmKeysDep) -> LlmKeyStatus:
     """Consulta o status da chave Gemini associada à partida."""
     if llm_keys is None:
-        raise LlmUnavailableError("LLM indisponível neste servidor.")
+        raise LlmServerDisabledError("LLM indisponível neste servidor.")
     return llm_keys.status(session_id)
 
 
@@ -65,6 +65,6 @@ def get_llm_key(session_id: str, llm_keys: LlmKeysDep) -> LlmKeyStatus:
 def delete_llm_key(session_id: str, llm_keys: LlmKeysDep) -> Response:
     """Apaga a chave Gemini da partida."""
     if llm_keys is None:
-        raise LlmUnavailableError("LLM indisponível neste servidor.")
+        raise LlmServerDisabledError("LLM indisponível neste servidor.")
     llm_keys.forget(session_id)
     return Response(status_code=204)

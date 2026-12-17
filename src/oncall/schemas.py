@@ -58,6 +58,7 @@ ERROR_DESCRIPTIONS: dict[int, str] = {
         "Corpo inválido, pergunta ou ação desconhecida, resposta acima de `max_chars` "
         "ou limite de turnos excedido."
     ),
+    502: "Falha ou indisponibilidade do Gemini ao validar a chave.",
     503: "Recurso de LLM indisponível neste servidor.",
 }
 

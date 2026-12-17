@@ -258,13 +258,18 @@ def test_key_over_200_chars_is_422_without_echo(settings):
             },
             LlmUnavailableError,
         ),
+        (
+            404,
+            {"error": {"code": 404, "message": "Model not found.", "status": "NOT_FOUND"}},
+            LlmUnavailableError,
+        ),
     ],
 )
 def test_gemini_api_error_classification(monkeypatch, code, payload, expected):
     exc = genai_errors.APIError(code, payload)
 
     class BrokenModels:
-        def generate_content(self, model: str, contents: str, config: object) -> object:
+        def get(self, model: str) -> object:
             raise exc
 
     class BrokenGenaiClient:
@@ -274,6 +279,124 @@ def test_gemini_api_error_classification(monkeypatch, code, payload, expected):
     monkeypatch.setattr(client, "_build_client", lambda api_key: BrokenGenaiClient())
     with pytest.raises(expected):
         client.validate_key(VALID_KEY)
+
+
+def test_validate_key_uses_models_get_not_generate_content(monkeypatch):
+    called: list[str] = []
+
+    class RecordingModels:
+        def get(self, model: str) -> object:
+            called.append(model)
+            return object()
+
+        def generate_content(self, **kwargs: object) -> object:
+            raise AssertionError("validate_key não deve chamar generate_content")
+
+    class RecordingClient:
+        models = RecordingModels()
+
+    client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=1.0)
+    monkeypatch.setattr(client, "_build_client", lambda api_key: RecordingClient())
+    client.validate_key(VALID_KEY)
+    assert called == ["gemini-3.8-flash"]
+
+
+def test_gemini_error_logged_without_key(monkeypatch, caplog):
+    class BrokenModels:
+        def get(self, model: str) -> object:
+            raise genai_errors.APIError(
+                404, {"error": {"code": 404, "message": "Not found", "status": "NOT_FOUND"}}
+            )
+
+    class BrokenGenaiClient:
+        models = BrokenModels()
+
+    client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=1.0)
+    monkeypatch.setattr(client, "_build_client", lambda api_key: BrokenGenaiClient())
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(LlmUnavailableError):
+            client.validate_key(VALID_KEY)
+
+    assert "APIError" in caplog.text
+    assert "404" in caplog.text
+    assert "NOT_FOUND" in caplog.text
+    assert "modelo não encontrado" in caplog.text.lower()
+    assert VALID_KEY not in caplog.text
+
+
+def test_gemini_timeout_logged_without_key(monkeypatch, caplog):
+    class TimeoutModels:
+        def get(self, model: str) -> object:
+            raise TimeoutError("timed out")
+
+    class TimeoutClient:
+        models = TimeoutModels()
+
+    client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=1.0)
+    monkeypatch.setattr(client, "_build_client", lambda api_key: TimeoutClient())
+
+    with caplog.at_level(logging.WARNING):
+        with pytest.raises(LlmUnavailableError):
+            client.validate_key(VALID_KEY)
+
+    assert "TimeoutError" in caplog.text
+    assert VALID_KEY not in caplog.text
+
+
+def test_generate_json_uses_minimal_thinking(monkeypatch):
+    from google.genai import types
+
+    captured_configs: list[types.GenerateContentConfig] = []
+
+    class FakeResponse:
+        parsed = None
+        text = '{"choice": "default"}'
+
+    class RecordingModels:
+        def generate_content(
+            self,
+            model: str,
+            contents: str,
+            config: types.GenerateContentConfig,
+        ) -> FakeResponse:
+            captured_configs.append(config)
+            return FakeResponse()
+
+    class RecordingClient:
+        models = RecordingModels()
+
+    from oncall.services.llm import RouteChoice
+
+    client = GeminiClient(model="gemini-3.8-flash", timeout_seconds=1.0)
+    monkeypatch.setattr(client, "_build_client", lambda api_key: RecordingClient())
+    client.generate_json(
+        api_key=VALID_KEY,
+        system="sys",
+        prompt="usr",
+        schema=RouteChoice,
+        max_output_tokens=100,
+    )
+
+    assert len(captured_configs) == 1
+    thinking = captured_configs[0].thinking_config
+    assert thinking is not None
+    assert thinking.thinking_level == types.ThinkingLevel.MINIMAL
+
+
+def test_post_llm_key_gemini_failure_returns_502(settings):
+    class FailingGeminiClient(FakeGeminiClient):
+        def validate_key(self, api_key: str) -> None:
+            raise LlmUnavailableError("Gemini fora do ar")
+
+    app = create_app(_llm_settings(settings), gemini=FailingGeminiClient())
+    with TestClient(app) as client:
+        sid = _start(client)
+        r = client.post(f"/api/sessions/{sid}/llm-key", json={"api_key": VALID_KEY})
+        assert r.status_code == 502
+        assert r.json() == {
+            "error": "Não consegui falar com o Gemini agora. Tente de novo em instantes."
+        }
 
 
 @pytest.mark.integration

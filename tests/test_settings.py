@@ -36,7 +36,7 @@ def test_defaults_follow_the_contract():
     assert settings.cors_origins == ()
     assert settings.llm_key_secret is None
     assert settings.llm_model == "gemini-3.8-flash"
-    assert settings.llm_timeout_seconds == 6.0
+    assert settings.llm_timeout_seconds == 15.0
     assert settings.llm_max_calls_per_session == 150
 
 
