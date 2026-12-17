@@ -135,7 +135,7 @@ describe("LlmKeyPanel", () => {
     expect(deleted).toBe(true);
   });
 
-  it("shows invalid key message on 422 and hides panel on 503", async () => {
+  it("shows invalid key message on 422 and keeps panel on 502 and 503", async () => {
     server.use(
       http.get("/api/config", () => HttpResponse.json({ llm_available: true })),
       http.get("/api/sessions/sess-1/llm-key", () =>
@@ -146,7 +146,7 @@ describe("LlmKeyPanel", () => {
       ),
     );
 
-    const { container } = renderPanel();
+    renderPanel();
     const input = await screen.findByLabelText(/Chave do Gemini/i);
     await userEvent.type(input, "bad-key");
     await userEvent.click(screen.getByRole("button", { name: "Usar minha chave" }));
@@ -156,14 +156,29 @@ describe("LlmKeyPanel", () => {
 
     server.use(
       http.post("/api/sessions/sess-1/llm-key", () =>
-        HttpResponse.json({ error: "Indisponível" }, { status: 503 }),
+        HttpResponse.json(
+          { error: "Não consegui falar com o Gemini agora. Tente de novo em instantes." },
+          { status: 502 },
+        ),
+      ),
+    );
+    await userEvent.type(screen.getByLabelText(/Chave do Gemini/i), "retry-key");
+    await userEvent.click(screen.getByRole("button", { name: "Usar minha chave" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não consegui falar com o Gemini agora. Tente de novo em instantes.",
+    );
+    expect(screen.getByLabelText(/Chave do Gemini/i)).toBeInTheDocument();
+
+    server.use(
+      http.post("/api/sessions/sess-1/llm-key", () =>
+        HttpResponse.json({ error: "LLM indisponível neste servidor." }, { status: 503 }),
       ),
     );
     await userEvent.type(screen.getByLabelText(/Chave do Gemini/i), "another-key");
     await userEvent.click(screen.getByRole("button", { name: "Usar minha chave" }));
 
-    await waitFor(() => {
-      expect(container).toBeEmptyDOMElement();
-    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("LLM indisponível neste servidor.");
+    expect(screen.getByLabelText(/Chave do Gemini/i)).toBeInTheDocument();
   });
 });

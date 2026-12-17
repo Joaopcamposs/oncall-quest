@@ -294,7 +294,7 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
 | `POST /sessions` | `{scenario_id, stack?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). Stack inválida/desconhecida responde 422 em `body.stack` |
 | `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max}` |
-| `POST /sessions/{sid}/llm-key` | `{api_key}` | `200` `LlmKeyStatus` (abaixo). Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. `422` em `body.api_key` se inválida; `503` se LLM indisponível no servidor |
+| `POST /sessions/{sid}/llm-key` | `{api_key}` | `200` `LlmKeyStatus` (abaixo). Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. `422` em `body.api_key` se inválida; `502` se o Gemini falhar/expirar; `503` se LLM indisponível no servidor |
 | `GET /sessions/{sid}/llm-key` | | `LlmKeyStatus` da sessão (nunca devolve a chave) |
 | `DELETE /sessions/{sid}/llm-key` | | `204`. Remove a chave da sessão |
 | `GET /sessions/{sid}/rounds/{rid}` | | rodada pública mesclada para a `stack` da sessão: `id,order,title,clock,mode,narrative,artifacts[{id,type,title,language,content}],questions[{id,prompt,max_chars}]` (SEM rubric, SEM red_herring, SEM outcome). Só a rodada atual ou já concluídas. Em `mode: graph`, `questions` vem vazio e `artifacts` traz só os revelados até o momento. |
@@ -385,6 +385,7 @@ Todo erro da API tem o formato `{"error": "mensagem segura em português"}`. Err
 | 404 | cenário, sessão, rodada ou artefato inexistente (inclui artefato não revelado em `mode: graph` e sessão cuja `stack` foi removida do cenário) |
 | 409 | rodada já respondida/concluída (inclui `POST .../turns` após `ending`), turno duplicado em paralelo (`{"error": "Turno já registrado; recarregue a rodada."}`), ou rota incompatível com o `mode` da rodada (`.../answers` em `graph`, `.../turn(s)` em `linear`) |
 | 422 | corpo inválido, `stack` desconhecida/inválida (`body.stack` ou query `stack`), chave do Gemini inválida (`body.api_key`: `"Chave do Gemini inválida."`), pergunta/ação desconhecida ou indisponível no nó atual, `text` ausente em `reply`, resposta acima de `max_chars` ou limite de 200 turnos por rodada excedido |
+| 502 | falha ou indisponibilidade do Gemini ao validar a chave (`{"error": "Não consegui falar com o Gemini agora. Tente de novo em instantes."}`) |
 | 503 | recurso de LLM indisponível neste servidor (`{"error": "LLM indisponível neste servidor."}`) |
 
 O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva e oferece recomeçar.

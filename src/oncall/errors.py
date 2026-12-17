@@ -20,7 +20,7 @@ from oncall.services.game import (
     TurnLimitError,
     WrongRoundModeError,
 )
-from oncall.services.llm import LlmKeyInvalidError, LlmUnavailableError
+from oncall.services.llm import LlmKeyInvalidError, LlmServerDisabledError, LlmUnavailableError
 
 
 class ErrorResponses:
@@ -132,10 +132,17 @@ def register_error_handlers(app: FastAPI) -> None:
         )
         return JSONResponse(status_code=422, content=body.model_dump())
 
+    @app.exception_handler(LlmServerDisabledError)
+    async def llm_server_disabled(_: Request, exc: LlmServerDisabledError) -> JSONResponse:
+        """LLM desligado neste servidor (sem `LLM_KEY_SECRET`)."""
+        return ErrorResponses.error_response(503, "LLM indisponível neste servidor.")
+
     @app.exception_handler(LlmUnavailableError)
     async def llm_unavailable(_: Request, exc: LlmUnavailableError) -> JSONResponse:
-        """LLM desligado no servidor ou indisponível no momento."""
-        return ErrorResponses.error_response(503, "LLM indisponível neste servidor.")
+        """Falha, timeout ou indisponibilidade ao falar com o Gemini."""
+        return ErrorResponses.error_response(
+            502, "Não consegui falar com o Gemini agora. Tente de novo em instantes."
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

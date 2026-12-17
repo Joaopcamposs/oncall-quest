@@ -577,7 +577,11 @@ class GameService:
             llm_calls_delta += 1
             try:
                 generated = self._director.improvise(
-                    api_key, progress.current_node, text or "", progress.transcript
+                    api_key,
+                    progress.current_node,
+                    text or "",
+                    progress.transcript,
+                    narrative=round.narrative,
                 )
             except LlmKeyInvalidError:
                 return (
@@ -641,7 +645,12 @@ class GameService:
         llm_calls_delta += 1
         try:
             generated = self._director.voice(
-                api_key, canonical_msgs, player_utterance, progress.transcript
+                api_key,
+                canonical_msgs,
+                player_utterance,
+                progress.transcript,
+                narrative=round.narrative,
+                node_objective=RafaelDirector.summarize_node_objective(target_node),
             )
         except LlmKeyInvalidError:
             return (

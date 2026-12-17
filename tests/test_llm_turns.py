@@ -373,6 +373,8 @@ def test_stack_overlay_reaches_voice(settings: Settings) -> None:
         assert r.status_code == 200
         assert r.json()["node_id"] == "n-call"
         assert any("HikariPool" in p for p in captured_prompts)
+        assert any("21h07" in p or "5xx" in p or "API" in p for p in captured_prompts)
+        assert all("rubric" not in p.lower() for p in captured_prompts)
 
 
 def test_without_key_is_unchanged(settings: Settings) -> None:

@@ -1,5 +1,7 @@
 """Fábrica da aplicação FastAPI: nada é criado no import (quem instancia é `oncall.asgi`)."""
 
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -27,6 +29,13 @@ def create_app(
     `scorer` e `gemini` são os pontos de troca para injeção em testes.
     """
     settings = settings or Settings.from_env()
+    oncall_logger = logging.getLogger("oncall")
+    oncall_logger.setLevel(logging.INFO)
+    if not oncall_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
+        oncall_logger.addHandler(handler)
+
     scenarios = ScenarioLoader(settings.scenarios_dir).load_all()
     database = Database(settings.database_url, settings.db_schema)
     database.create_tables()
@@ -37,7 +46,9 @@ def create_app(
             database, settings.llm_key_secret, DEFAULT_LLM_KEY_TTL_SECONDS
         )
         gemini_client: GeminiClient | None = gemini or GeminiClient(
-            settings.llm_model, settings.llm_timeout_seconds
+            settings.llm_model,
+            settings.llm_timeout_seconds,
+            settings.llm_thinking_level,
         )
         director: RafaelDirector | None = RafaelDirector(gemini_client)
     else:
