@@ -218,6 +218,10 @@ class ScenarioValidator:
             errors.append(f"{where}: penalty '{criterion.id}' deve ter pontos negativos")
         if criterion.kind != CriterionKind.PENALTY and criterion.points <= 0:
             errors.append(f"{where}: critério '{criterion.id}' deve ter pontos positivos")
+        if criterion.probe is not None and criterion.kind != CriterionKind.CONCEPT:
+            errors.append(
+                f"{where}: critério '{criterion.id}' usa probe, que só é permitido em concept"
+            )
         return errors
 
 

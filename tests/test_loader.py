@@ -221,3 +221,14 @@ def test_node_timer_requires_nudge(tmp_path):
     loader = broken(tmp_path, drop_nudge, name="graph")
     with pytest.raises(ScenarioError, match="timer_nudge"):
         loader.load("graph")
+
+
+@pytest.mark.parametrize("criterion_id", ["e-open", "p-maxconn"])
+def test_probe_only_allowed_on_concept(tmp_path: Path, criterion_id: str):
+    def add_probe(r: dict[str, Any]) -> None:
+        criterion = next(c for c in r["rubric"] if c["id"] == criterion_id)
+        criterion["probe"] = "Pergunta inválida?"
+
+    loader = broken(tmp_path, add_probe, name="graph")
+    with pytest.raises(ScenarioError, match="probe"):
+        loader.load("graph")

@@ -271,11 +271,19 @@ class TurnTimer(BaseModel):
     nudge: str
 
 
+class PublicProbe(BaseModel):
+    """Pergunta extra do Rafael pendente antes do desfecho da rodada."""
+
+    criterion_id: str
+    question: str
+
+
 class DecidedBy(StrEnum):
     """Origem da decisão de rota em um turno de grafo."""
 
     REGEX = "regex"
     DEFAULT = "default"
+    PROBE = "probe"
 
 
 class TurnState(BaseModel):
@@ -286,6 +294,7 @@ class TurnState(BaseModel):
     transcript: list[TranscriptEntry]
     artifacts: list[PublicArtifact]
     actions: list[PublicAction]
+    probe: PublicProbe | None = None
     timer: TurnTimer | None = None
     result: RoundResult | None = None
 

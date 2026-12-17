@@ -5,6 +5,7 @@ Os métodos levantam exceções próprias; quem as traduz em HTTP é `oncall.err
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ from oncall.db.tables import GameSession, OpenedArtifact, StoredRoundResult, Tur
 from oncall.domain.scenario import (
     Action,
     ActionKind,
+    Criterion,
+    Ending,
     Node,
     Round,
     RoundMode,
@@ -28,6 +31,7 @@ from oncall.schemas import (
     DecidedBy,
     PublicAction,
     PublicArtifact,
+    PublicProbe,
     PublicRound,
     RoundResult,
     SessionCreated,
@@ -44,6 +48,9 @@ if TYPE_CHECKING:
     from oncall.services.llm_keys import LlmKeyStore
 
 MAX_TURNS_PER_ROUND = 200
+PROBE_MAX_CHARS = 800
+PROBE_ACTION_ID = "probe"
+PROBE_PREFIX = "probe:"
 logger = logging.getLogger(__name__)
 
 
@@ -123,6 +130,7 @@ class _GraphProgress:
     revealed: set[str]
     transcript: list[TranscriptEntry]
     replies: list[tuple[str, str]]
+    pending_probes: list[str]
 
 
 class GameService:
@@ -292,57 +300,79 @@ class GameService:
                 raise RoundAlreadyAnsweredError(round_id)
 
             logs = self._turn_logs(db, session_id, round_id)
-            if len(logs) >= MAX_TURNS_PER_ROUND:
-                raise TurnLimitError(round_id)
-
             opened = self._opened_artifacts(db, session_id)
             progress = self._reconstruct_graph(round, logs)
-            avail = {
-                a.id: a
-                for a in GraphNavigator.available_actions(
-                    progress.current_node, opened, progress.visited
-                )
-            }
-            action = avail.get(action_id)
-            if action is None:
-                raise ActionNotAvailableError("body.action_id", "Ação indisponível neste momento.")
-
-            if action.kind == ActionKind.REPLY:
-                if text is None or not text.strip():
-                    raise ActionNotAvailableError(
-                        "body.text", "Resposta obrigatória para esta ação."
-                    )
-                if len(text) > action.max_chars:
-                    raise ActionNotAvailableError(
-                        "body.text", f"Resposta acima de {action.max_chars} caracteres."
-                    )
-
-            target_id, decided_by = self._resolve_route(
-                round=round,
-                scenario=scenario,
-                progress=progress,
-                action=action,
-                text=text,
-                opened=opened,
-            )
             is_last_round = self._next_round_id(scenario, round) is None
+            timer: TurnTimer | None = None
 
-            log = TurnLog(
-                session_id=session_id,
-                round_id=round_id,
-                seq=len(logs),
-                node_from=progress.current_node.id,
-                action_id=action.id,
-                text=text if action.kind == ActionKind.REPLY else None,
-                node_to=target_id,
-                decided_by=decided_by,
-            )
+            if progress.pending_probes:
+                log = self._build_probe_log(
+                    session_id=session_id,
+                    round_id=round_id,
+                    seq=len(logs),
+                    node_id=progress.current_node.id,
+                    criterion_id=progress.pending_probes[0],
+                    action_id=action_id,
+                    text=text,
+                )
+            else:
+                normal_turns = sum(
+                    1 for entry in logs if not entry.action_id.startswith(PROBE_PREFIX)
+                )
+                if normal_turns >= MAX_TURNS_PER_ROUND:
+                    raise TurnLimitError(round_id)
+
+                avail = {
+                    a.id: a
+                    for a in GraphNavigator.available_actions(
+                        progress.current_node, opened, progress.visited
+                    )
+                }
+                action = avail.get(action_id)
+                if action is None:
+                    raise ActionNotAvailableError(
+                        "body.action_id", "Ação indisponível neste momento."
+                    )
+
+                if action.kind == ActionKind.REPLY:
+                    self._validate_free_text(text, action.max_chars)
+
+                target_id, decided_by = self._resolve_route(
+                    round=round,
+                    scenario=scenario,
+                    progress=progress,
+                    action=action,
+                    text=text,
+                    opened=opened,
+                )
+                probe_ids_json = self._probe_ids_on_entry(
+                    round=round,
+                    scenario=scenario,
+                    progress=progress,
+                    action=action,
+                    text=text,
+                    target_id=target_id,
+                )
+                log = TurnLog(
+                    session_id=session_id,
+                    round_id=round_id,
+                    seq=len(logs),
+                    node_from=progress.current_node.id,
+                    action_id=action.id,
+                    text=text if action.kind == ActionKind.REPLY else None,
+                    node_to=target_id,
+                    decided_by=decided_by,
+                    probe_ids=probe_ids_json,
+                )
+
             db.add(log)
-
             updated_logs = [*logs, log]
             updated_progress = self._reconstruct_graph(round, updated_logs)
             result: RoundResult | None = None
-            if updated_progress.current_node.ending is not None:
+            if (
+                updated_progress.current_node.ending is not None
+                and not updated_progress.pending_probes
+            ):
                 result = self._scorer.score_graph(
                     round,
                     updated_progress.replies,
@@ -370,24 +400,79 @@ class GameService:
         if result is not None and is_last_round and self._keys is not None:
             self._keys.forget(session_id)
 
-        stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
-        timer: TurnTimer | None = None
-        if (
-            not stayed_in_place
-            and updated_progress.current_node.timer_seconds is not None
-            and result is None
-        ):
-            nudge = updated_progress.current_node.timer_nudge
-            assert nudge is not None
-            player_text = (text or "") if action.kind == ActionKind.REPLY else (action.say or "")
-            parsed = DurationParser.seconds_in(player_text)
-            timer = TurnTimer(
-                seconds=parsed
-                if parsed is not None
-                else updated_progress.current_node.timer_seconds,
-                nudge=nudge,
-            )
+        if not progress.pending_probes and result is None and not updated_progress.pending_probes:
+            stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
+            if not stayed_in_place and updated_progress.current_node.timer_seconds is not None:
+                nudge = updated_progress.current_node.timer_nudge
+                assert nudge is not None
+                player_text = (
+                    (text or "") if action.kind == ActionKind.REPLY else (action.say or "")
+                )
+                parsed = DurationParser.seconds_in(player_text)
+                timer = TurnTimer(
+                    seconds=parsed
+                    if parsed is not None
+                    else updated_progress.current_node.timer_seconds,
+                    nudge=nudge,
+                )
         return self._build_turn_state(round, updated_progress, opened, result, timer)
+
+    @staticmethod
+    def _validate_free_text(text: str | None, max_chars: int) -> None:
+        """Valida presença e tamanho máximo de uma fala livre em turno de grafo."""
+        if text is None or not text.strip():
+            raise ActionNotAvailableError("body.text", "Resposta obrigatória para esta ação.")
+        if len(text) > max_chars:
+            raise ActionNotAvailableError("body.text", f"Resposta acima de {max_chars} caracteres.")
+
+    @staticmethod
+    def _build_probe_log(
+        session_id: str,
+        round_id: str,
+        seq: int,
+        node_id: str,
+        criterion_id: str,
+        action_id: str,
+        text: str | None,
+    ) -> TurnLog:
+        """Valida e constrói o `TurnLog` de resposta a uma pergunta extra do Rafael."""
+        if action_id != PROBE_ACTION_ID:
+            raise ActionNotAvailableError("body.action_id", "Ação indisponível neste momento.")
+        GameService._validate_free_text(text, PROBE_MAX_CHARS)
+        return TurnLog(
+            session_id=session_id,
+            round_id=round_id,
+            seq=seq,
+            node_from=node_id,
+            action_id=f"{PROBE_PREFIX}{criterion_id}",
+            text=text,
+            node_to=node_id,
+            decided_by=DecidedBy.PROBE,
+        )
+
+    def _probe_ids_on_entry(
+        self,
+        round: Round,
+        scenario: Scenario,
+        progress: _GraphProgress,
+        action: Action,
+        text: str | None,
+        target_id: str,
+    ) -> str | None:
+        """Calcula os `probe_ids` ao entrar em um nó de fim não-`bad`, ou devolve `None`."""
+        target_node = next((n for n in round.nodes if n.id == target_id), None)
+        if target_node is None or target_node.ending is None or target_node.ending == Ending.BAD:
+            return None
+        replies = list(progress.replies)
+        if action.kind == ActionKind.CHOICE:
+            say_text = action.say if action.say is not None else action.label
+            replies.append((action.id, say_text))
+        elif action.kind == ActionKind.REPLY:
+            replies.append((action.id, text or ""))
+        probes = self._scorer.pending_probes(round, replies, scenario.stack.terms)
+        if not probes:
+            return None
+        return json.dumps([criterion.id for criterion in probes])
 
     @staticmethod
     def _resolve_route(
@@ -529,8 +614,47 @@ class GameService:
             for idx, msg in enumerate(current_node.messages)
         ]
         replies: list[tuple[str, str]] = []
+        criterion_map = {c.id: c for c in round.rubric}
+        triggered_probes: list[str] = []
+        answered_probes: set[str] = set()
 
         for log in logs:
+            if log.action_id.startswith(PROBE_PREFIX):
+                cid = log.action_id.removeprefix(PROBE_PREFIX)
+                answered_probes.add(cid)
+                reply_text = log.text or ""
+                transcript.append(
+                    TranscriptEntry(
+                        seq=len(transcript),
+                        kind="player",
+                        sender="player",
+                        text=reply_text,
+                    )
+                )
+                replies.append((log.action_id, reply_text))
+                remaining = [p for p in triggered_probes if p not in answered_probes]
+                if remaining:
+                    question = GameService._probe_question(criterion_map, remaining[0], log)
+                    transcript.append(
+                        TranscriptEntry(
+                            seq=len(transcript),
+                            kind="message",
+                            sender="rafael",
+                            text=question,
+                        )
+                    )
+                else:
+                    for msg in current_node.messages:
+                        transcript.append(
+                            TranscriptEntry(
+                                seq=len(transcript),
+                                kind="message",
+                                sender=msg.sender,
+                                text=msg.text,
+                            )
+                        )
+                continue
+
             node_from = node_map.get(log.node_from)
             if node_from is None:
                 logger.warning(
@@ -603,17 +727,35 @@ class GameService:
                 revealed.update(current_node.reveal)
                 if current_node.clock is not None:
                     clock = current_node.clock
-                node_msgs = current_node.messages if first_visit else current_node.revisit_messages
-                for msg in node_msgs:
-                    transcript.append(
-                        TranscriptEntry(
-                            seq=len(transcript),
-                            kind="message",
-                            sender=msg.sender,
-                            text=msg.text,
+                if log.probe_ids is not None:
+                    triggered_probes = GameService._parse_probe_ids(log)
+                    if triggered_probes:
+                        question = GameService._probe_question(
+                            criterion_map, triggered_probes[0], log
                         )
+                        transcript.append(
+                            TranscriptEntry(
+                                seq=len(transcript),
+                                kind="message",
+                                sender="rafael",
+                                text=question,
+                            )
+                        )
+                else:
+                    node_msgs = (
+                        current_node.messages if first_visit else current_node.revisit_messages
                     )
+                    for msg in node_msgs:
+                        transcript.append(
+                            TranscriptEntry(
+                                seq=len(transcript),
+                                kind="message",
+                                sender=msg.sender,
+                                text=msg.text,
+                            )
+                        )
 
+        pending_probes = [cid for cid in triggered_probes if cid not in answered_probes]
         return _GraphProgress(
             current_node=current_node,
             clock=clock,
@@ -621,7 +763,46 @@ class GameService:
             revealed=revealed,
             transcript=transcript,
             replies=replies,
+            pending_probes=pending_probes,
         )
+
+    @staticmethod
+    def _parse_probe_ids(log: TurnLog) -> list[str]:
+        """Lê a lista JSON de `probe_ids` gravada no `TurnLog`."""
+        try:
+            data = json.loads(log.probe_ids or "[]")
+        except json.JSONDecodeError:
+            logger.warning(
+                "TurnLog obsoleto na sessão %s (rodada %s, seq %d): probe_ids inválido.",
+                log.session_id,
+                log.round_id,
+                log.seq,
+            )
+            raise SessionNotFoundError(log.session_id) from None
+        if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+            logger.warning(
+                "TurnLog obsoleto na sessão %s (rodada %s, seq %d): probe_ids inválido.",
+                log.session_id,
+                log.round_id,
+                log.seq,
+            )
+            raise SessionNotFoundError(log.session_id)
+        return data
+
+    @staticmethod
+    def _probe_question(criterion_map: dict[str, Criterion], cid: str, log: TurnLog) -> str:
+        """Busca a pergunta extra de um critério, ou falha seguro se o cenário mudou."""
+        criterion = criterion_map.get(cid)
+        if criterion is None or criterion.probe is None:
+            logger.warning(
+                "TurnLog obsoleto na sessão %s (rodada %s, seq %d): probe %r ausente.",
+                log.session_id,
+                log.round_id,
+                log.seq,
+                cid,
+            )
+            raise SessionNotFoundError(log.session_id)
+        return criterion.probe
 
     @staticmethod
     def _build_turn_state(
@@ -635,8 +816,15 @@ class GameService:
         artifacts = [
             PublicArtifact.from_artifact(a) for a in round.artifacts if a.id in progress.revealed
         ]
-        if result is not None or progress.current_node.ending is not None:
+        probe: PublicProbe | None = None
+        if progress.pending_probes:
+            cid = progress.pending_probes[0]
+            criterion = next(c for c in round.rubric if c.id == cid)
+            assert criterion.probe is not None
+            probe = PublicProbe(criterion_id=cid, question=criterion.probe)
             actions: list[PublicAction] = []
+        elif result is not None or progress.current_node.ending is not None:
+            actions = []
         else:
             avail = GraphNavigator.available_actions(
                 progress.current_node, opened, progress.visited
@@ -648,6 +836,7 @@ class GameService:
             transcript=progress.transcript,
             artifacts=artifacts,
             actions=actions,
+            probe=probe,
             timer=timer,
             result=result,
         )
