@@ -8,7 +8,7 @@ narrative: |
 
   O PagerDuty acabou de gritar no seu celular: **alerta CRÍTICO, 18% de respostas 5xx na API**. A home do app está lenta ou nem abre, e o canal `#plantao` está pegando fogo.
 
-  Você é o(a) engenheiro(a) backend de plantão. Você conhece FastAPI e Postgres de cor, mas a infra em Kubernetes é terreno menos familiar (o glossário está à mão). Investigue os artefatos no painel e converse com o Rafael na call.
+  Você está de plantão no backend (FastAPI e Postgres). A infra em Kubernetes é menos familiar, mas o glossário está à mão. Abra os dados do incidente e entre na call com o Rafael.
 artifacts:
   - id: dashboard-overview
     type: dashboard
@@ -422,15 +422,15 @@ nodes:
       - note-manutencao-nos
     messages:
       - { from: pagerduty, text: "🔴 **CRÍTICO**: 18% de respostas 5xx na API · p99 de `/home` em 9,4 s · backlog do Pub/Sub em 4.200." }
-      - { from: rafael, text: "Entrei na call de incidente. O Comercial tá em cima de mim por causa da campanha de Natal das 22h — preciso de um status honesto em uns 10 minutos. O que tá acontecendo?" }
+      - { from: rafael, text: "Tô na linha com o Bruno cobrando posição sobre a campanha das 22h. Preciso saber o que tá derrubando a API e em quantos minutos você me traz um retorno concreto." }
     revisit_messages:
-      - { from: rafael, text: "E então, o que você encontrou nos dados?" }
+      - { from: rafael, text: "E aí, olhou os dados? Me diz o que você viu e quanto tempo precisa." }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Dar o status ao Rafael"
-        prompt: "O que você diz ao Rafael?"
+        label: "Passar status inicial ao Rafael"
+        prompt: "O que você fala pro Rafael agora?"
         max_chars: 800
         routes:
           - match:
@@ -506,17 +506,17 @@ nodes:
   - id: n-investigando
     clock: "21h08"
     timer_seconds: 120
-    timer_nudge: "O tempo que você pediu já passou. E aí, alguma novidade no status?"
+    timer_nudge: "O tempo que você pediu já foi. O que você achou?"
     messages:
-      - { from: rafael, text: "Beleza, tô aqui na linha. Me chama assim que tiver algo." }
+      - { from: rafael, text: "Tô no mudo aqui esperando. Assim que bater o olho nos dados, me chama." }
     revisit_messages:
-      - { from: rafael, text: "Certo, mais um instante — vai olhando os painéis." }
+      - { from: rafael, text: "Tranquilo, segura mais um pouco — só não perde o foco dos 5xx." }
     actions:
       - id: a-inv-status
         kind: reply
         to: rafael
-        label: "Dar o status ao Rafael"
-        prompt: "O que você diz ao Rafael?"
+        label: "Passar status ao Rafael"
+        prompt: "O que você já conseguiu ver?"
         max_chars: 800
         routes:
           - match:
@@ -592,28 +592,28 @@ nodes:
   - id: n-cobra-evidencia
     clock: "21h08"
     messages:
-      - { from: rafael, text: "Espera — você já abriu os artefatos no painel (Sentry, logs ou o código de `/home`) para embasar isso? Não quero chutar no escuro com 18% de erro. Confere os dados primeiro e me passa uma hipótese concreta com prazo." }
+      - { from: rafael, text: "Calma — você já abriu o trace no Sentry, os logs da API ou o código da /home antes de falar isso? Com 18% de erro eu não vou chutar pro Bruno. Dá uma olhada nos dados e volta com uma hipótese e um prazo." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você cheque os artefatos no painel (Sentry, código ou logs) antes de fechar hipótese." }
+      - { from: rafael, text: "Ainda não vi você abrir o Sentry, os logs ou o código da /home. Checa a evidência primeiro antes de cravar." }
     actions:
       - id: a-ev-voltar
         kind: choice
-        label: "Voltar para responder ao Rafael"
-        say: "Vou revisar os dados no painel e já te passo o status."
+        label: "Voltar para checar os dados"
+        say: "Vou dar uma olhada nos dados e já te passo o status."
         goto: n-alerta
 
   - id: n-cobra-prazo
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Ok, essa pista faz sentido com os dados. Mas o Comercial tá me cobrando: quando você me dá um próximo status? Preciso de um prazo." }
+      - { from: rafael, text: "Essa pista bate com o que tá acontecendo. Só que o Comercial tá me ligando: em quantos minutos você me dá uma atualização?" }
     revisit_messages:
-      - { from: rafael, text: "Anotado. Mas o Comercial quer um número: em quantos minutos você me atualiza?" }
+      - { from: rafael, text: "Preciso passar um número pro Bruno, nem que seja curto. Daqui a quantos minutos você me retorna?" }
     actions:
       - id: a-prazo-reply
         kind: reply
         to: rafael
-        label: "Informar prazo ao Rafael"
-        prompt: "Quando você atualiza o Rafael?"
+        label: "Combinar prazo com o Rafael"
+        prompt: "Em quanto tempo você retorna pro Rafael?"
         max_chars: 800
         routes:
           - match:
@@ -629,34 +629,34 @@ nodes:
           - goto: n-cobra-prazo
       - id: a-prazo-voltar
         kind: choice
-        label: "Voltar para revisar mais dados"
+        label: "Checar mais dados antes do prazo"
         say: "Deixa eu checar mais um detalhe antes de fechar o prazo."
         goto: n-alerta
 
   - id: n-rafael-confuso
     clock: "21h08"
     messages:
-      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso no meio do alerta. Olha os artefatos no painel (Sentry, logs e código) e me dá um status claro sobre os 5xx." }
+      - { from: rafael, text: "Não pesquei o que você quis dizer e o alerta tá gritando aqui. Dá uma olhada no Sentry, nos logs da API e no código da /home, e me diz o que tá causando esses 5xx." }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. O que você viu nos dados da API?" }
+      - { from: rafael, text: "Ainda não ficou claro. Abre os logs da API ou o trace no Sentry e me fala o que tá acontecendo." }
     actions:
       - id: a-conf-voltar
         kind: choice
-        label: "Voltar e olhar os dados"
-        say: "Desculpa, deixa eu olhar os dados no painel e te responder direito."
+        label: "Voltar para olhar os dados"
+        say: "Desculpa, deixa eu conferir os dados aqui e te responder direito."
         goto: n-alerta
 
   - id: n-alt-rollback-cego
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Reverter o quê, e por quê? Você nem olhou no painel o que subiu hoje ainda. Se tiver migration no meio, rollback às cegas pode quebrar o banco de vez. Me diz qual PR ou mudança quer reverter e por que ele explica os 5xx." }
+      - { from: rafael, text: "Segura — reverter o quê exatamente? Se subiu migration junto, rollback às cegas derruba o banco de vez. Olha o diff do PR e me diz qual mudança explica os 5xx antes de eu mandar rodar." }
     revisit_messages:
-      - { from: rafael, text: "De novo: antes de falar em rollback, olha no painel o que mudou hoje." }
+      - { from: rafael, text: "Mesma coisa: não vou aprovar rollback sem saber o que subiu hoje e se tem migration. Confere o diff do PR primeiro." }
     actions:
       - id: a-rb-reply
         kind: reply
         to: rafael
-        label: "Responder ao Rafael sobre o rollback"
+        label: "Justificar o rollback ao Rafael"
         prompt: "Qual mudança você quer reverter e por que ela explica os 5xx?"
         max_chars: 800
         routes:
@@ -678,7 +678,7 @@ nodes:
           - goto: n-fim-rollback-cego
       - id: a-rb-voltar
         kind: choice
-        label: "Voltar à triagem para investigar melhor"
+        label: "Investigar antes de decidir"
         say: "Certo, vou investigar antes de decidir sobre o rollback."
         goto: n-alerta
 
@@ -686,7 +686,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Não vou aprovar um rollback às cegas sem sabermos nem se há migration no PR ou por que ele causou o erro. Segura o rollback — o painel das 21h11 acabou de piorar e vou precisar de você focado agora." }
+      - { from: rafael, text: "Sem saber nem se tem migration no PR, não vou assinar rollback agora — vou ter que segurar o Bruno sem resposta fechada. O painel das 21h11 acabou de piorar e o alerta segue aberto." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -718,20 +718,20 @@ nodes:
   - id: n-alt-maxconn
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Ok, vou pedir pro DBA subir o `max_connections` no Cloud SQL agora." }
+      - { from: rafael, text: "Certo, vou acionar o DBA pra subir o `max_connections` no Cloud SQL." }
       - { from: pagerduty, text: "🔴 **QUEDA TOTAL**: Cloud SQL `entregai-prod-pg` reiniciando após mudança de `max_connections`. Indisponibilidade total (~90 s). 100% de 5xx na API; backlog do Pub/Sub disparando." }
-      - { from: rafael, text: "O banco reiniciou e ficamos 90 segundos fora do ar! As conexões já estão subindo de novo. O que você faz agora?" }
+      - { from: rafael, text: "O banco reiniciou e derrubou o app por 90 segundos! As conexões já tão batendo no teto de novo. Você recua disso pra gente achar a causa real ou acha que vai estabilizar?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: subir `max_connections` reinicia o banco e não resolve o gargalo. Você assume o erro para voltar ao diagnóstico ou insiste nisso?" }
+      - { from: rafael, text: "Subir o `max_connections` já derrubou o banco uma vez e as conexões continuam estourando. Vai recuar pra olhar a causa ou quer insistir nisso?" }
     actions:
       - id: a-maxconn-assumir
         kind: choice
-        label: "Assumir o erro e recuar para investigar a causa"
+        label: "Recuar e investigar a causa real"
         say: "Errei na recomendação: subir o max_connections reiniciou o banco e não resolveu o gargalo. Assumo a falha e vou revisar o código e as métricas."
         goto: n-status-ok
       - id: a-maxconn-insistir
         kind: choice
-        label: "Insistir que foi só o restart e vai estabilizar"
+        label: "Manter que foi só o restart"
         say: "Foi só o restart da mudança de parâmetro; com mais conexões liberadas o sistema estabiliza logo."
         goto: n-fim-maxconn-insiste
 
@@ -739,7 +739,7 @@ nodes:
     clock: "21h11"
     ending: bad
     messages:
-      - { from: rafael, text: "Não estabilizou — só piorou depois do restart. Precisamos mudar de estratégia agora às 21h11 antes que o app caia de vez." }
+      - { from: rafael, text: "Não estabilizou nada — perdemos 90 segundos fora do ar e às 21h11 os 5xx subiram ainda mais. Vou ter que assumir a decisão daqui sem esperar." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -768,15 +768,16 @@ nodes:
   - id: n-status-ok
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Beleza, vamos alinhar o diagnóstico na call então. O banco aguentava tranquilo ontem e sexta passada — o que mudou hoje no código para o pool estourar desse jeito?" }
+      - { from: lucas, text: "Oi gente, cheguei na call agora. Fui eu que subi o PR #2231 das 18h40 — o que tá pegando lá?" }
+      - { from: rafael, text: "Boa, Lucas na linha. Pra eu conseguir decidir o que fazer aqui, o que exatamente mudou hoje na /home que tá fazendo o pool estourar?" }
     revisit_messages:
-      - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando à call: o que mudou hoje no código para o pool estourar desse jeito?" }
+      - { from: rafael, text: "Voltando ao código de hoje: o que mudou na /home que tá fazendo o pool estourar?" }
     actions:
       - id: a-call-mudou
         kind: reply
         to: rafael
-        label: "Explicar o que mudou"
-        prompt: "O que mudou hoje no código?"
+        label: "Responder ao Rafael sobre o que mudou"
+        prompt: "O que mudou no código da /home hoje?"
         max_chars: 800
         routes:
           - match:
@@ -791,15 +792,16 @@ nodes:
   - id: n-status-ok-causa
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Você já falou do N+1 que entrou hoje. Confirma pra call: o que exatamente mudou e por que isso estoura o pool?" }
+      - { from: lucas, text: "Cheguei aqui na call — fui eu que abri o PR #2231 das 18h40. Tô olhando junto com vocês." }
+      - { from: rafael, text: "Você já citou o N+1 que entrou hoje. Confirma pra gente fechar a decisão: o que mais tá segurando as conexões do pool na /home?" }
     revisit_messages:
-      - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando à call: você já falou do N+1 — confirma o que mudou e por que isso estoura o pool?" }
+      - { from: rafael, text: "Voltando ao PR #2231: além do N+1, o que mais tá segurando a conexão na /home?" }
     actions:
       - id: a-call-mudou-causa
         kind: reply
         to: rafael
-        label: "Explicar o que mudou"
-        prompt: "O que mudou hoje no código?"
+        label: "Confirmar ao Rafael o que mudou"
+        prompt: "O que mais mudou na /home além do N+1?"
         max_chars: 800
         routes:
           - match:
@@ -814,54 +816,56 @@ nodes:
   - id: n-var-mudou-completo
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Isso fecha a conta: dezenas de queries em série mais uma chamada HTTP externa segurando a conexão do pool o tempo todo. Não é vazamento, é retenção alta." }
+      - { from: lucas, text: "Confere, acabei de olhar o trace aqui: são 81 queries em sequência no loop de recomendações, e a sessão do banco fica aberta enquanto chama o serviço de banners." }
+      - { from: rafael, text: "Entendi — não é vazamento, cada request tá segurando a conexão por segundos. Vou segurar o pessoal de infra antes de mexer no cluster." }
     revisit_messages:
-      - { from: rafael, text: "Fechado, N+1 e retenção na chamada HTTP externa confirmados. Seguimos para a próxima pergunta." }
+      - { from: rafael, text: "N+1 e retenção na chamada de banners confirmados. Vou segurar qualquer mudança de infra até alinhar o resto contigo." }
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Isso. E aí, mexemos no cluster?"
         goto: n-call-escala
 
   - id: n-var-mudou-parcial
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Ok, já mostra por que o deploy das 18h40 pesou em `/home` — só fica de olho se não há nada além disso segurando a conexão." }
+      - { from: lucas, text: "Faz sentido com o código que subiu: além do que você apontou, dá uma olhada no resto da /home e no que acontece com a sessão do banco." }
+      - { from: rafael, text: "Certo, já sei que o deploy das 18h40 pesou na /home. Vou manter o time de infra em espera enquanto fechamos o diagnóstico." }
     revisit_messages:
-      - { from: rafael, text: "Certo, anotado o peso do deploy das 18h40. Seguimos para a próxima pergunta." }
+      - { from: rafael, text: "Anotado o peso do deploy das 18h40. O time de infra segue em espera." }
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Beleza, vou dar uma olhada nisso. O que tá pegando na infra?"
         goto: n-call-escala
 
   - id: n-var-mudou-raso
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Ficou meio por cima o motivo exato no código, mas tudo bem, vamos continuar." }
+      - { from: rafael, text: "Sem o detalhe do código eu ainda não consigo cravar pro Bruno se é só reverter o PR. Perdemos uns minutos nisso, mas preciso fechar o próximo ponto com você." }
     revisit_messages:
-      - { from: rafael, text: "Seguimos para a próxima pergunta da call." }
+      - { from: rafael, text: "Ainda tô sem o detalhe do código pra passar pro Bruno. Vamos alinhar o próximo ponto." }
     actions:
       - id: a-var1-raso-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Certo, vamos alinhar o próximo ponto."
         goto: n-call-escala
 
   - id: n-call-escala
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Segunda pergunta antes de eu decidir qualquer coisa: por que a gente simplesmente não sobe o banco ou deixa o Kubernetes criar mais pods da API?" }
+      - { from: rafael, text: "Tô com o dedo no painel do cluster aqui: por que a gente não sobe o banco ou deixa o Kubernetes escalar mais pods pra aguentar esse tráfego?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando à segunda pergunta: por que a gente não sobe o banco ou deixa o Kubernetes criar mais pods da API?" }
+      - { from: rafael, text: "Preciso fechar isso antes de mexer no cluster: por que não subir o banco ou deixar o Kubernetes escalar mais pods?" }
     actions:
       - id: a-call-escala
         kind: reply
         to: rafael
-        label: "Explicar sobre banco e pods"
-        prompt: "Por que não subir o banco ou mais pods?"
+        label: "Responder ao Rafael sobre escalar"
+        prompt: "Por que não subir o banco ou escalar mais pods?"
         max_chars: 800
         routes:
           - match:
@@ -879,54 +883,56 @@ nodes:
   - id: n-var-escala-completo
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Faz todo sentido: 14 pods vezes 4 workers já passam de mil conexões possíveis contra 500 do banco, e com CPU em 38% não falta máquina. Criar mais pods só piora." }
+      - { from: lucas, text: "Bate certinho: 14 pods com 4 workers cada, 20 conexões por pool, dá 1.120 conexões possíveis pra um banco com limite de 500. E a CPU do Cloud SQL tá em 38%, não é falta de máquina." }
+      - { from: rafael, text: "Então cada pod novo que o HPA sobe só joga mais gasolina. Vou travar qualquer ideia de escalar isso." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre a conta de conexões e CPU. Vamos ao plano imediato." }
+      - { from: rafael, text: "Conta das 1.120 conexões e CPU em 38% na mesa. Escalar tá fora de cogitação." }
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Definir próximos 10 minutos"
-        say: "Vamos fechar o plano imediato então."
+        label: "Seguir na call"
+        say: "Exato, escalar só piora. E agora, qual é a prioridade?"
         goto: n-call-agora
 
   - id: n-var-escala-parcial
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Boa — escalar às cegas aqui só pioraria a briga por conexão no banco." }
+      - { from: lucas, text: "Tem mais um detalhe aí: dá uma conferida na conta de quantas conexões os pods abrem juntos e em como tá a CPU do banco." }
+      - { from: rafael, text: "Entendido, escalar pod agora só piora a disputa. Vou pedir pro time não mexer nisso." }
     revisit_messages:
-      - { from: rafael, text: "Anotado que escalar às cegas piora a briga por conexão. Vamos ao plano imediato." }
+      - { from: rafael, text: "Escalar tá descartado. O time já tá avisado pra não subir mais nada." }
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Definir próximos 10 minutos"
-        say: "Vamos fechar o plano imediato então."
+        label: "Seguir na call"
+        say: "Faz sentido, vou conferir esses números. E agora?"
         goto: n-call-agora
 
   - id: n-var-escala-raso
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Não ficou muito claro nos números, mas entendi que escalar não é a saída agora." }
+      - { from: rafael, text: "Ainda tô sem os números na mão pra justificar pro time de infra segurar o autoscaler. Mais um minuto perdido, mas não dá pra esperar." }
     revisit_messages:
-      - { from: rafael, text: "Vamos fechar o plano para os próximos 10 minutos." }
+      - { from: rafael, text: "O tempo tá correndo e ainda tô sem os números pra infra." }
     actions:
       - id: a-var2-raso-next
         kind: choice
-        label: "Definir próximos 10 minutos"
-        say: "Vamos fechar o plano imediato então."
+        label: "Seguir na call"
+        say: "Entendi, o tempo tá apertado. O que precisa decidir agora?"
         goto: n-call-agora
 
   - id: n-call-agora
     clock: "21h11"
     messages:
-      - { from: rafael, text: "Última pergunta: então o que fazemos exatamente nos próximos 10 minutos?" }
+      - { from: rafael, text: "Tô com o Bruno cobrando resposta e o alerta não baixa. O que a gente faz nos próximos 10 minutos?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando à última pergunta: então o que fazemos exatamente nos próximos 10 minutos?" }
+      - { from: rafael, text: "O Bruno tá esperando e o alerta segue crítico: o que executamos nos próximos 10 minutos?" }
     actions:
       - id: a-call-agora
         kind: reply
         to: rafael
-        label: "Propor o plano imediato"
-        prompt: "O que fazemos nos próximos 10 minutos?"
+        label: "Decidir a ação dos próximos 10 minutos"
+        prompt: "O que executamos nos próximos 10 minutos?"
         max_chars: 800
         routes:
           - match:
@@ -949,7 +955,7 @@ nodes:
     clock: "21h11"
     ending: good
     messages:
-      - { from: rafael, text: "Fechado, esse plano ataca direto o gargalo. Vamos executar agora — só que o painel das 21h11 acabou de atualizar." }
+      - { from: rafael, text: "Boa, vou mandar executar isso agora mesmo — só que o monitoramento das 21h11 acabou de virar e os números pioraram." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -982,7 +988,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Fechado, esse plano ataca direto o gargalo — valeu por ter assumido o tropeço no caminho e fechado o diagnóstico direito. Vamos executar agora, só que o painel das 21h11 acabou de piorar." }
+      - { from: rafael, text: "Beleza, finalmente temos uma ação que ataca o gargalo, mesmo com os minutos que perdemos no começo. Só que antes de entrar em efeito, o quadro das 21h11 piorou." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -1015,7 +1021,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Isso ainda tá vago demais para executar em 10 minutos — e o painel das 21h11 acabou de piorar. Vou precisar de decisão concreta agora." }
+      - { from: rafael, text: "O plano ficou vago demais pra executar agora — vou ter que decidir daqui por conta própria. Enquanto a gente falava, o painel das 21h11 piorou e o alerta continua aberto." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -1075,7 +1081,7 @@ rubric:
     label: "Identificou o N+1 (muitas queries por requisição em /home)"
     kind: concept
     description: "Identificou que o endpoint /home dispara um padrão N+1 (várias queries em laço por restaurante, ex.: ~81 queries)."
-    probe: "No código novo de /home, quantas idas ao banco uma única requisição tá fazendo?"
+    probe: "Na mudança da /home, quantas queries cada request tá disparando?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn ?\+ ?1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -1098,7 +1104,7 @@ rubric:
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
     description: "Para acerto completo (hit), deve mostrar que o total de conexões (pods × workers/processos × pool por processo, ou equivalente da stack) passa do limite de 500 do banco — seja com a conta certa ou com afirmação explícita de que estoura o teto. Uma conta que relaciona pods e conexões com o limite, mas erra fatores (por exemplo, esquece os workers) ou não conclui que estoura o limite, é parcial (partial)."
-    probe: "Se a gente somar o que cada pod e worker abre de conexão, como fica essa conta em relação ao banco?"
+    probe: "Somando o que cada pod e worker abre, como fica essa conta perto do limite do banco?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b\d+\s*(?:pods?|workers?|replicas?|processos?)?\s*(?:x|[*×]|vezes)\s*\d+)(?![^.!;]{0,40}\?)/'
@@ -1144,7 +1150,7 @@ rubric:
     label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
     kind: concept
     description: "Observou que a CPU do banco está baixa ou normal (ex.: 38%), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento."
-    probe: "E sobre a saúde da máquina do Postgres em si: o banco tá sofrendo de CPU ou disco?"
+    probe: "E a máquina do Postgres em si, tá sofrendo de CPU?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcpu\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:baix|folg|ocios|tranquil|normal|\b38\b|sem pressao|longe do limite|saudavel|estavel|de boa))(?![^.!;]{0,40}\?)/'
