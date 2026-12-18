@@ -274,8 +274,10 @@ nodes:
         ❌ Só aumentar `max_connections` reinicia o banco, consome memória e não resolve o N+1 nem o tempo de retenção.
   n-var-escala-completo:
     messages:
+    - from: lucas
+      text: 'Bate certinho: 14 pods com 40 workers do PHP-FPM dá 560 conexões possíveis pra um banco com limite de 500. E a CPU do Cloud SQL tá em 38%, não é falta de máquina.'
     - from: rafael
-      text: 'Faz todo sentido: 14 pods vezes 40 conexões já passam dos 500 do banco, e com CPU em 38% não falta máquina. Criar mais pods só piora.'
+      text: 'Então cada pod novo que o HPA sobe só joga mais gasolina. Sem enrolar: o que a gente executa nos próximos 10 minutos?'
   n-fim-bom:
     outcome:
       explanation: |

@@ -9,6 +9,7 @@ characters:
   - { id: rafael, name: "Rafael", role: "CTO" }
   - { id: camila, name: "Camila", role: "Suporte ao Cliente (canal #plantao)" }
   - { id: bruno, name: "Bruno", role: "Comercial (campanha de Natal)" }
+  - { id: lucas, name: "Lucas", role: "Backend, autor do PR #2231" }
 glossary:
   - term: "GKE"
     definition: "Google Kubernetes Engine: o serviço do Google que roda seus containers em um conjunto de máquinas e cuida de reiniciar, distribuir e escalar. Pense nele como um 'supervisor' que mantém N cópias da sua API de pé."
