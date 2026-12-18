@@ -599,7 +599,7 @@ nodes:
       - id: a-ev-voltar
         kind: choice
         label: "Voltar para checar os dados"
-        say: "Vou revisar os dados no painel e já te passo o status."
+        say: "Vou dar uma olhada nos dados e já te passo o status."
         goto: n-alerta
 
   - id: n-cobra-prazo
@@ -643,7 +643,7 @@ nodes:
       - id: a-conf-voltar
         kind: choice
         label: "Voltar para olhar os dados"
-        say: "Desculpa, deixa eu olhar os dados no painel e te responder direito."
+        say: "Desculpa, deixa eu conferir os dados aqui e te responder direito."
         goto: n-alerta
 
   - id: n-alt-rollback-cego
@@ -769,7 +769,7 @@ nodes:
     clock: "21h09"
     messages:
       - { from: lucas, text: "Oi gente, cheguei na call agora. Fui eu que subi o PR #2231 das 18h40 — o que tá pegando lá?" }
-      - { from: rafael, text: "Boa, Lucas na linha. A gente precisa decidir rápido se desliga essa feature ou reverte: o que exatamente mudou hoje na /home pra estourar o pool assim?" }
+      - { from: rafael, text: "Boa, Lucas na linha. Pra eu conseguir decidir o que fazer aqui, o que exatamente mudou hoje na /home que tá fazendo o pool estourar?" }
     revisit_messages:
       - { from: rafael, text: "Voltando ao código de hoje: o que mudou na /home que tá fazendo o pool estourar?" }
     actions:
@@ -823,8 +823,8 @@ nodes:
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Responder sobre banco e pods"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Isso. E aí, mexemos no cluster?"
         goto: n-call-escala
 
   - id: n-var-mudou-parcial
@@ -837,8 +837,8 @@ nodes:
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Responder sobre banco e pods"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Beleza, vou dar uma olhada nisso. O que tá pegando na infra?"
         goto: n-call-escala
 
   - id: n-var-mudou-raso
@@ -850,8 +850,8 @@ nodes:
     actions:
       - id: a-var1-raso-next
         kind: choice
-        label: "Responder sobre banco e pods"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Certo, vamos alinhar o próximo ponto."
         goto: n-call-escala
 
   - id: n-call-escala
@@ -890,8 +890,8 @@ nodes:
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Propor ação imediata"
-        say: "Vamos fechar o plano imediato então."
+        label: "Seguir na call"
+        say: "Exato, escalar só piora. E agora, qual é a prioridade?"
         goto: n-call-agora
 
   - id: n-var-escala-parcial
@@ -904,8 +904,8 @@ nodes:
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Propor ação imediata"
-        say: "Vamos fechar o plano imediato então."
+        label: "Seguir na call"
+        say: "Faz sentido, vou conferir esses números. E agora?"
         goto: n-call-agora
 
   - id: n-var-escala-raso
@@ -917,16 +917,16 @@ nodes:
     actions:
       - id: a-var2-raso-next
         kind: choice
-        label: "Propor ação imediata"
-        say: "Vamos fechar o plano imediato então."
+        label: "Seguir na call"
+        say: "Entendi, o tempo tá apertado. O que precisa decidir agora?"
         goto: n-call-agora
 
   - id: n-call-agora
     clock: "21h11"
     messages:
-      - { from: rafael, text: "Tô com o Bruno esperando resposta e o alerta não baixa: flag, rollback ou mexer no HPA? O que a gente faz nos próximos 10 minutos?" }
+      - { from: rafael, text: "Tô com o Bruno cobrando resposta e o alerta não baixa. O que a gente faz nos próximos 10 minutos?" }
     revisit_messages:
-      - { from: rafael, text: "Preciso dar uma ordem pro time agora: o que executamos nos próximos 10 minutos?" }
+      - { from: rafael, text: "O Bruno tá esperando e o alerta segue crítico: o que executamos nos próximos 10 minutos?" }
     actions:
       - id: a-call-agora
         kind: reply
