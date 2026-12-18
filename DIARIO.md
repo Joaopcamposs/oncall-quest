@@ -106,3 +106,19 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Relatório final da partida:** ao fechar a última rodada, o Gemini escreve um balanço (`headline`, pontos fortes, lacunas, conduta, o que estudar), gerado uma vez e salvo em `SessionReport`; sem chave ou com falha, sai o relatório por regras (penalidades aplicadas primeiro). Falha do LLM nunca derruba a jogada final.
 - **Deploy:** integração GitHub do FastAPI Cloud desligada; o coordenador dispara o workflow `Deploy` após cada merge na `main`.
 
+## Nota parcial do juiz (2026-12-18)
+
+- Caso real: "14 pods com 20 limit de conexoes, temos 280 conexoes" ganhava acerto completo em c-math, mas esquece os workers e fica abaixo de 500.
+- O juiz responde hit, partial ou miss; partial vale metade dos pontos, só em critérios de conceito, e exige citação literal válida como o acerto. A regex segue binária.
+- O juiz escreve `reason` antes de `result` e confere contas, limites e a conclusão do jogador; concluir o oposto da description é miss, mesmo com números certos.
+- Limite do modelo: com gemini-3.5-flash-lite, "conta certa, mas abaixo do limite, então não é isso" ainda oscila entre hit e partial; gemini-3.5-flash acertou todas as variações testadas. O modelo é configuração (`LLM_MODEL`); a troca depende da cota da chave padrão.
+
+## Roteiro como call real: piloto na rodada 1 (2026-12-18)
+
+- Diagnóstico: Rafael conduzia uma prova oral ("Primeira/Segunda/Última pergunta"), recitava a resposta técnica a cada acerto, comentava de fora as respostas rasas e repetia as mesmas frases em todas as rodadas.
+- Direção adotada: Rafael (CTO) comanda o incidente e fala de decisão, prazo e Comercial; Lucas (autor do PR #2231) entra na call e confirma a parte técnica como colega; resposta rasa tem custo dentro da história; nós de desvio usam fala de call, sem ids de artefato.
+- Regra de conteúdo: nós parciais e rasos nunca entregam a peça que faltou, só apontam onde olhar, porque a pergunta extra (`probe`) pergunta exatamente essa peça e o jogador poderia copiar a fala. Perguntas não listam opções de resposta.
+- O campo `say` das escolhas é fala do jogador e precisa do mesmo cuidado de tom.
+- Próximo passo: o dono aprova o tom jogando a rodada 1; depois, as rodadas 2 a 6 com a mesma direção.
+
+
