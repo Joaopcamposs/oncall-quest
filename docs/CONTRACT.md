@@ -432,6 +432,7 @@ O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva
       "points": 2,
       "earned": 2,
       "hit": true,
+      "partial": false,
       "source": "regex",
       "quote": null,
       "feedback": "..."
@@ -445,8 +446,9 @@ O cliente deve tratar 404 de sessão como partida perdida: limpa a sessão salva
 
 - `ending`: `"good" | "medium" | "bad"` em rodadas `mode: graph` e `null` nas rodadas `linear`.
 - `judge`: `"off" | "ok" | "failed"`. Vale `"off"` sem chave/juiz ativo, `"ok"` quando o juiz LLM avaliou a rodada e `"failed"` quando o juiz falhou/expirou e permaneceu apenas a correção determinística.
-- `criteria[].source`: `"regex" | "llm" | null` (`null` quando não acertou).
-- `criteria[].quote`: `string | null` — trecho literal da fala do jogador que justifica o acerto quando `source` é `"llm"`; `null` nos demais casos.
+- `criteria[].partial`: `boolean` — `true` apenas quando o juiz LLM marca um critério `concept` como parcial; nesse caso `hit` é `false`, `earned` vale `points / 2`, `source` é `"llm"`, `quote` traz a citação válida e `feedback` usa `feedback_miss`. Critérios `penalty` nunca são parciais, e a correção determinística (regex) é binária (`partial: false`).
+- `criteria[].source`: `"regex" | "llm" | null` (`null` quando não acertou nem foi parcial).
+- `criteria[].quote`: `string | null` — trecho literal da fala do jogador que justifica o acerto ou a nota parcial quando `source` é `"llm"`; `null` nos demais casos.
 
 ### Corretor
 
@@ -468,10 +470,11 @@ class RubricScorer:
 
 Esse é o ponto de troca para um futuro juiz LLM. Não há `Protocol` enquanto existir uma só implementação: a interface comum nasce junto com a segunda, quando soubermos o que um corretor com rede exige (latência, falha, custo).
 
-Quando há chave LLM disponível (a do jogador ou, na falta dela, `LLM_DEFAULT_API_KEY`), o juiz LLM decide cada critério de texto (`concept` e `penalty` com `match`/`match_extra`), recebendo a transcrição inteira da rodada (falas do jogador numeradas 1..n e mensagens dos personagens como contexto) e `id`, `kind`, `label` e `description` (ou `label`, se ausente; nunca `feedback_hit`/`feedback_miss`). Regras de evidência e decisão:
+Quando há chave LLM disponível (a do jogador ou, na falta dela, `LLM_DEFAULT_API_KEY`), o juiz LLM decide cada critério de texto (`concept` e `penalty` com `match`/`match_extra`), recebendo a transcrição inteira da rodada (falas do jogador numeradas 1..n e mensagens dos personagens como contexto) e `id`, `kind`, `label` e `description` (ou `label`, se ausente; nunca `feedback_hit`/`feedback_miss`). O juiz devolve `result: "hit" | "partial" | "miss"` por critério. Regras de evidência e decisão:
 
-- Para cada critério de texto com veredito devolvido pelo juiz, `hit: false` decide o critério; `hit: true` só é aceito com citação válida, mantendo o resultado da regex daquele critério quando a evidência falha.
-- Um veredito `hit: true` do juiz só é aceito se `quote`, reduzido a caracteres alfanuméricos `[a-z0-9]` após normalização (sem acentos e em minúsculas), tiver **10 caracteres ou mais** e estiver contido em alguma fala elegível do jogador (tentando primeiro a fala indicada em `turn` e, se não houver correspondência, as demais falas elegíveis que respeitam `action_id`, incluindo `probe:<criterion_id>`). Vereditos `hit: true` sem evidência válida mantêm o resultado da regex daquele critério.
+- Para cada critério de texto com veredito devolvido pelo juiz, `result: "miss"` decide o critério como erro; `result: "hit"` e `result: "partial"` só são aceitos com citação válida, mantendo o resultado da regex daquele critério quando a evidência falha.
+- `result: "partial"` só vale para critérios `concept`: vale metade dos pontos (`earned = points / 2`), com `hit: false`, `partial: true`, `source: "llm"`, `quote` preenchido e `feedback` igual a `feedback_miss`. Em critérios `penalty`, `result: "partial"` é tratado como `miss` (sem penalidade). A regex continua binária e nunca retorna parcial.
+- Um veredito `hit` ou `partial` do juiz só é aceito se `quote`, reduzido a caracteres alfanuméricos `[a-z0-9]` após normalização (sem acentos e em minúsculas), tiver **10 caracteres ou mais** e estiver contido em alguma fala elegível do jogador (tentando primeiro a fala indicada em `turn` e, se não houver correspondência, as demais falas elegíveis que respeitam `action_id`, incluindo `probe:<criterion_id>`). Vereditos `hit` ou `partial` sem evidência válida mantêm o resultado da regex daquele critério.
 - Penalidades apontadas pelo juiz continuam exigindo `requires_nodes_visited` quando configurado.
 - Critérios de texto sem veredito retornado mantêm o resultado da regex; critérios `evidence` e penalidades que dependem apenas de `requires_nodes_visited` continuam determinísticos.
 - Em falha, timeout ou chave inválida, a rodada mantém a nota da regex com `judge: "failed"` (e a chave inválida do jogador é esquecida).
