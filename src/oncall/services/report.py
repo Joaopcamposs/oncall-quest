@@ -66,9 +66,15 @@ class ReportRules:
         for result in results:
             for criterion in result.criteria:
                 if criterion.kind == CriterionKind.CONCEPT:
-                    target = strengths if criterion.hit else gaps
-                    if criterion.label not in target:
-                        target.append(criterion.label)
+                    if criterion.hit:
+                        if criterion.label not in strengths:
+                            strengths.append(criterion.label)
+                    else:
+                        gap_entry = (
+                            f"Parcial: {criterion.label}" if criterion.partial else criterion.label
+                        )
+                        if gap_entry not in gaps:
+                            gaps.append(gap_entry)
                 elif criterion.kind == CriterionKind.PENALTY:
                     if criterion.hit:
                         entry = f"Penalidade aplicada: {criterion.label}"
@@ -175,10 +181,13 @@ class ReportWriter:
             )
             lines.append("Critérios:")
             for criterion in result.criteria:
+                outcome = (
+                    "acertou" if criterion.hit else ("parcial" if criterion.partial else "errou")
+                )
                 quote_part = f" | quote: {criterion.quote}" if criterion.quote else ""
                 lines.append(
                     f"- label: {criterion.label} | kind: {criterion.kind.value} | "
-                    f"hit: {criterion.hit}{quote_part}"
+                    f"resultado: {outcome}{quote_part}"
                 )
             replies = replies_by_round.get(result.round_id, [])
             if replies:

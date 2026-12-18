@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from oncall.domain.scenario import CriterionKind, Ending
 from oncall.main import create_app
-from oncall.schemas import CriterionResult, Grade, ReportSource, RoundResult
+from oncall.schemas import CriterionResult, Grade, HitSource, ReportSource, RoundResult
 from oncall.services.judge import JudgeResponse, JudgeVerdict
 from oncall.services.llm import GeminiClient, LlmKeyInvalidError, LlmUnavailableError
 from oncall.services.report import (
@@ -191,6 +191,67 @@ def test_rules_report_from_results():
         "Evitou penalidade: Reiniciou o banco às cegas",
     ]
     assert report.study == []
+
+
+def test_rules_report_and_prompt_include_partial_concept():
+    scenarios = ScenarioLoader(FIXTURES).load_all()
+    scenario = scenarios["graph"]["python"]
+    results = [
+        RoundResult(
+            round_id="r01",
+            score=5.0,
+            max=10.0,
+            grade=Grade.B,
+            ending=Ending.GOOD,
+            criteria=[
+                CriterionResult(
+                    id="c1",
+                    label="Identificou esgotamento do pool",
+                    kind=CriterionKind.CONCEPT,
+                    points=4.0,
+                    earned=4.0,
+                    hit=True,
+                    partial=False,
+                    feedback="ok",
+                ),
+                CriterionResult(
+                    id="c2",
+                    label="Fez a conta completa",
+                    kind=CriterionKind.CONCEPT,
+                    points=4.0,
+                    earned=2.0,
+                    hit=False,
+                    partial=True,
+                    feedback="parcial",
+                    source=HitSource.LLM,
+                    quote="14 pods com 20 conexoes",
+                ),
+                CriterionResult(
+                    id="c3",
+                    label="Explicou causa da query lenta",
+                    kind=CriterionKind.CONCEPT,
+                    points=2.0,
+                    earned=0.0,
+                    hit=False,
+                    partial=False,
+                    feedback="erro",
+                ),
+            ],
+            explanation="Explicação",
+        )
+    ]
+
+    report = ReportRules.build(results)
+    assert report.gaps == [
+        "Parcial: Fez a conta completa",
+        "Explicou causa da query lenta",
+    ]
+
+    prompt = ReportWriter.build_prompt(scenario, results, {"r01": ["14 pods com 20 conexoes"]})
+    assert "resultado: acertou" in prompt
+    assert "resultado: parcial | quote: 14 pods com 20 conexoes" in prompt
+    assert "resultado: errou" in prompt
+    assert "hit:" not in prompt
 
 
 def test_last_round_stores_llm_report(settings: Settings):

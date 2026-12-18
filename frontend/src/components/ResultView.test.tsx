@@ -7,9 +7,9 @@ import type { RoundResult } from "../types";
 const result: RoundResult = {
   round_id: "r01", score: 7, max: 10, grade: "B",
   criteria: [
-    { id: "1", label: "Achou o pool", kind: "concept", points: 2, earned: 2, hit: true, feedback: "Boa!" },
-    { id: "2", label: "Viu o código", kind: "evidence", points: 1, earned: 0, hit: false, feedback: "Abra o código." },
-    { id: "3", label: "Culpou alguém", kind: "penalty", points: -1, earned: -1, hit: true, feedback: "Sem culpados." },
+    { id: "1", label: "Achou o pool", kind: "concept", points: 2, earned: 2, hit: true, partial: false, feedback: "Boa!" },
+    { id: "2", label: "Viu o código", kind: "evidence", points: 1, earned: 0, hit: false, partial: false, feedback: "Abra o código." },
+    { id: "3", label: "Culpou alguém", kind: "penalty", points: -1, earned: -1, hit: true, partial: false, feedback: "Sem culpados." },
   ],
   explanation: "## O que aconteceu\n\ntexto",
   next_narrative: "Gancho **da próxima**",
@@ -33,7 +33,7 @@ describe("ResultView", () => {
   });
 
   it("lista só as penalidades sofridas; as evitadas viram uma linha positiva", () => {
-    const avoided = { id: "4", label: "Chutou sem evidência", kind: "penalty" as const, points: -1, earned: 0, hit: false, feedback: "ok" };
+    const avoided = { id: "4", label: "Chutou sem evidência", kind: "penalty" as const, points: -1, earned: 0, hit: false, partial: false, feedback: "ok" };
     render(<ResultView result={{ ...result, criteria: [...result.criteria, avoided] }} onNext={() => {}} />);
     const suffered = screen.getByRole("region", { name: "Penalidades" });
     expect(suffered).toHaveTextContent("Culpou alguém");
@@ -89,6 +89,7 @@ describe("ResultView", () => {
           points: 2,
           earned: 2,
           hit: true,
+          partial: false,
           feedback: "Boa!",
           source: "llm",
           quote: "esta sobrecarregando o pool de conexoes",
@@ -98,6 +99,34 @@ describe("ResultView", () => {
     render(<ResultView result={llmResult} onNext={() => {}} />);
     expect(screen.getByText("acertou (interpretado)")).toBeInTheDocument();
     expect(screen.getByText(/“esta sobrecarregando o pool de conexoes”/)).toBeInTheDocument();
+  });
+
+  it("mostra parcial (interpretado) com citação, metade dos pontos e tom intermediário", () => {
+    const partialResult: RoundResult = {
+      ...result,
+      score: 1,
+      max: 2,
+      judge: "ok",
+      criteria: [
+        {
+          id: "c-math",
+          label: "Fez a conta completa",
+          kind: "concept",
+          points: 2,
+          earned: 1,
+          hit: false,
+          partial: true,
+          feedback: "Faltou multiplicar pelos workers.",
+          source: "llm",
+          quote: "14 pods com 20 conexoes da 280",
+        },
+      ],
+    };
+    const { container } = render(<ResultView result={partialResult} onNext={() => {}} />);
+    expect(screen.getByText("parcial (interpretado)")).toBeInTheDocument();
+    expect(screen.getByText(/“14 pods com 20 conexoes da 280”/)).toBeInTheDocument();
+    expect(screen.getByText("1/2")).toBeInTheDocument();
+    expect(container.querySelector("li")).toHaveClass("border-warn", "bg-warn-soft");
   });
 
   it("mostra aviso quando judge é failed", () => {

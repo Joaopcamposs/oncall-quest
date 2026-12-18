@@ -6,7 +6,7 @@ import unicodedata
 
 from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round, TermAlias
 from oncall.schemas import CriterionResult, Grade, HitSource, JudgeStatus, RoundResult
-from oncall.services.judge import JudgeVerdict
+from oncall.services.judge import JudgeVerdict, VerdictResult
 
 MAX_PROBES_PER_ROUND = 2
 MIN_QUOTE_ALNUM_LENGTH = 10
@@ -310,22 +310,40 @@ class RubricScorer:
                 total += prev.earned
                 continue
 
-            if not verdict.hit:
+            effective_result = verdict.result
+            if (
+                effective_result == VerdictResult.PARTIAL
+                and criterion.kind == CriterionKind.PENALTY
+            ):
+                effective_result = VerdictResult.MISS
+
+            if effective_result == VerdictResult.MISS:
                 hit = False
+                partial = False
+                earned = 0.0
                 source: HitSource | None = None
                 quote: str | None = None
+                feedback = criterion.feedback_miss
             elif RubricScorer._is_valid_verdict_evidence(
                 criterion, verdict, replies, visited_nodes
             ):
-                hit = True
                 source = HitSource.LLM
                 quote = verdict.quote.strip() if verdict.quote is not None else None
+                if effective_result == VerdictResult.PARTIAL:
+                    hit = False
+                    partial = True
+                    earned = criterion.points / 2
+                    feedback = criterion.feedback_miss
+                else:
+                    hit = True
+                    partial = False
+                    earned = criterion.points
+                    feedback = criterion.feedback_hit
             else:
                 updated_criteria.append(prev)
                 total += prev.earned
                 continue
 
-            earned = criterion.points if hit else 0.0
             total += earned
             updated_criteria.append(
                 CriterionResult(
@@ -335,7 +353,8 @@ class RubricScorer:
                     points=criterion.points,
                     earned=earned,
                     hit=hit,
-                    feedback=criterion.feedback_hit if hit else criterion.feedback_miss,
+                    partial=partial,
+                    feedback=feedback,
                     source=source,
                     quote=quote,
                 )
@@ -368,6 +387,19 @@ class RubricScorer:
         return reply_action_id in (criterion.action_id, f"probe:{criterion.id}")
 
     @staticmethod
+    def _log_discarded_verdict(criterion_id: str, reason: str, judge_reason: str) -> None:
+        """Registra no log INFO o motivo do descarte e a conferência do juiz, se houver."""
+        if judge_reason.strip():
+            logger.info(
+                "Veredito descartado: criterion_id=%s reason=%s judge_reason=%s",
+                criterion_id,
+                reason,
+                judge_reason.strip(),
+            )
+            return
+        logger.info("Veredito descartado: criterion_id=%s reason=%s", criterion_id, reason)
+
+    @staticmethod
     def _is_valid_verdict_evidence(
         criterion: Criterion,
         verdict: JudgeVerdict,
@@ -377,30 +409,22 @@ class RubricScorer:
         """Confere citação alfanumérica >= 10 chars em fala elegível (`turn` ou fallback)."""
         if criterion.kind == CriterionKind.PENALTY and criterion.requires_nodes_visited:
             if not all(n in visited_nodes for n in criterion.requires_nodes_visited):
-                logger.info(
-                    "Veredito descartado: criterion_id=%s reason=nos_nao_visitados",
-                    criterion.id,
+                RubricScorer._log_discarded_verdict(
+                    criterion.id, "nos_nao_visitados", verdict.reason
                 )
                 return False
 
         if isinstance(verdict.turn, bool) or verdict.turn is None:
-            logger.info(
-                "Veredito descartado: criterion_id=%s reason=turn_invalido",
-                criterion.id,
-            )
+            RubricScorer._log_discarded_verdict(criterion.id, "turn_invalido", verdict.reason)
             return False
         if verdict.turn < 1 or verdict.turn > len(replies):
-            logger.info(
-                "Veredito descartado: criterion_id=%s reason=turn_invalido",
-                criterion.id,
-            )
+            RubricScorer._log_discarded_verdict(criterion.id, "turn_invalido", verdict.reason)
             return False
 
         alnum_quote = RubricScorer._alnum_only(verdict.quote or "")
         if len(alnum_quote) < MIN_QUOTE_ALNUM_LENGTH:
-            logger.info(
-                "Veredito descartado: criterion_id=%s reason=citacao_nao_encontrada",
-                criterion.id,
+            RubricScorer._log_discarded_verdict(
+                criterion.id, "citacao_nao_encontrada", verdict.reason
             )
             return False
 
@@ -419,9 +443,5 @@ class RubricScorer:
                 return True
 
         reason = "acao_diferente" if not turn_eligible else "citacao_nao_encontrada"
-        logger.info(
-            "Veredito descartado: criterion_id=%s reason=%s",
-            criterion.id,
-            reason,
-        )
+        RubricScorer._log_discarded_verdict(criterion.id, reason, verdict.reason)
         return False

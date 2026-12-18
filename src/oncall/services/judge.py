@@ -1,12 +1,14 @@
 """Juiz LLM que avalia os critérios de texto da rubrica com base em citações literais."""
 
+from enum import StrEnum
+
 from pydantic import BaseModel
 
 from oncall.domain.scenario import Criterion
 from oncall.schemas import TranscriptEntry
-from oncall.services.llm import GeminiClient
+from oncall.services.llm import GeminiClient, LlmUnavailableError
 
-JUDGE_MAX_OUTPUT_TOKENS = 2000
+JUDGE_MAX_OUTPUT_TOKENS = 4000
 
 JUDGE_SYSTEM_PROMPT = """Você é o juiz técnico de um simulador de plantão de produção.
 Sua tarefa é avaliar se as falas do jogador comprovaram cada critério da rubrica.
@@ -19,26 +21,45 @@ Regras obrigatórias:
 3. Seja assertivo e consistente. Para critérios de tipo `concept`:
    - Conceito exige afirmação explícita do jogador; a simples ausência de um erro (por exemplo,
      não ter culpado ninguém) não conta como acerto. A citação precisa conter a ideia do critério.
-   - `hit=true` quando a ideia da `description` estiver expressa, mesmo com outras palavras,
-     gírias, sem acento ou sem termos técnicos;
-   - `hit=false` quando estiver negada, só perguntada, vaga ou tecnicamente errada.
+   - `result="hit"` só quando tudo o que a `description` pede estiver expresso e correto,
+     mesmo com outras palavras, gírias, sem acento ou sem termos técnicos;
+   - `result="partial"` quando a ideia vai na direção certa, mas está incompleta ou tem
+     erro de conta ou de fato que muda a conclusão. Na dúvida entre `hit` e `partial`,
+     escolha `partial`;
+   - `result="miss"` quando estiver negada, só perguntada, vaga ou errada na essência, e também
+     quando o jogador chega à conclusão oposta à da `description` (ex.: diz que está abaixo do
+     limite, que "não é isso" ou descarta a causa), mesmo usando números ou termos certos.
 4. Para critérios de tipo `penalty`:
-   - `hit=true` só quando a infração estiver explícita; propor ação com urgência ou dar uma
-     ordem não é afirmar certeza; na dúvida, `hit=false`.
-5. Para marcar `hit=true`, você precisa informar:
+   - `result="hit"` só quando a infração estiver explícita; propor ação com urgência ou dar uma
+     ordem não é afirmar certeza; na dúvida, `result="miss"`. Critérios `penalty` não usam
+     `partial`.
+5. Para marcar `result="hit"` ou `result="partial"`, você precisa informar:
    - `turn`: o número inteiro (1..n) da fala do jogador que comprova o critério;
    - `quote`: trecho contínuo copiado exatamente dessa fala `turn`, sem reticências nem
      alterações, com pelo menos 10 caracteres alfanuméricos.
 6. Se não houver comprovação direta com citação literal válida na fala do jogador, marque
-   `hit=false`, `turn=null` e `quote=null`.
-7. Devolva um veredito para cada critério listado."""
+   `result="miss"`, `turn=null` e `quote=null`.
+7. Devolva um veredito para cada critério listado.
+8. Antes de `result`, escreva em `reason` uma frase curta que confere cada exigência da
+   `description` contra a fala citada: refaça contas, compare números com limites e verifique
+   se a conclusão do jogador é a da `description`. O `label` é só um nome; quem decide é a
+   `description`. Decida `result` a partir dessa conferência."""
+
+
+class VerdictResult(StrEnum):
+    """Classificação possível do juiz LLM para um critério."""
+
+    HIT = "hit"
+    PARTIAL = "partial"
+    MISS = "miss"
 
 
 class JudgeVerdict(BaseModel):
     """Veredito estruturado do juiz para um critério da rubrica."""
 
+    reason: str
     id: str
-    hit: bool
+    result: VerdictResult
     turn: int | None = None
     quote: str | None = None
 
@@ -74,7 +95,8 @@ class RubricJudge:
             max_output_tokens=JUDGE_MAX_OUTPUT_TOKENS,
             temperature=0.0,
         )
-        assert isinstance(response, JudgeResponse)
+        if not isinstance(response, JudgeResponse):
+            raise LlmUnavailableError("Resposta do LLM fora do formato esperado.")
         return response.verdicts
 
     @staticmethod
