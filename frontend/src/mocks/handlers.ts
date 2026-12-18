@@ -117,17 +117,17 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
   const criteria: RoundResult["criteria"] = [
     {
       id: "c-pool", label: "Identificou esgotamento do pool de conexões", kind: "concept", points: 2,
-      earned: hitPool ? 2 : 0, hit: hitPool,
+      earned: hitPool ? 2 : 0, hit: hitPool, partial: false,
       feedback: hitPool ? "Isso: o QueuePool está estourado." : "Releia o stacktrace: o erro menciona QueuePool.",
     },
     {
       id: "e-opened", label: "Abriu os artefatos-chave antes de concluir", kind: "evidence", points: 1,
-      earned: hitEvidence ? 1 : 0, hit: hitEvidence,
+      earned: hitEvidence ? 1 : 0, hit: hitEvidence, partial: false,
       feedback: hitEvidence ? "Boa: investigou antes de concluir." : "Abra stacktrace e código antes de concluir.",
     },
     {
       id: "c-blame", label: "Culpou uma pessoa", kind: "penalty", points: -1,
-      earned: /culpa|fulano/.test(text) ? -1 : 0, hit: /culpa|fulano/.test(text),
+      earned: /culpa|fulano/.test(text) ? -1 : 0, hit: /culpa|fulano/.test(text), partial: false,
       feedback: "Post-mortems sem culpados geram times mais seguros.",
     },
   ];

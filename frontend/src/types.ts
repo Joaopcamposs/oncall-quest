@@ -125,6 +125,7 @@ export interface CriterionResult {
   points: number;
   earned: number;
   hit: boolean;
+  partial: boolean;
   feedback: string;
   source?: HitSource | null;
   quote?: string | null;

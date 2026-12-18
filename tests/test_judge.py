@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from oncall.domain.scenario import Criterion, CriterionKind, Round
 from oncall.main import create_app
 from oncall.schemas import Grade, HitSource, JudgeStatus, TranscriptEntry
-from oncall.services.judge import JudgeResponse, JudgeVerdict, RubricJudge
+from oncall.services.judge import JudgeResponse, JudgeVerdict, RubricJudge, VerdictResult
 from oncall.services.llm import GeminiClient, LlmKeyInvalidError, LlmUnavailableError
 from oncall.services.scenario_loader import ScenarioLoader
 from oncall.services.scorer import RubricScorer
@@ -27,11 +27,13 @@ class FakeJudgeGeminiClient(GeminiClient):
         self,
         verdicts: list[JudgeVerdict] | None = None,
         error: Exception | None = None,
+        raw_response: BaseModel | None = None,
     ) -> None:
-        """Configura vereditos ou erro a simular na chamada `generate_json`."""
+        """Configura vereditos, resposta bruta ou erro a simular na chamada `generate_json`."""
         super().__init__(model="gemini-fake", timeout_seconds=1.0)
         self.verdicts = verdicts or []
         self.error = error
+        self.raw_response = raw_response
         self.calls: list[dict[str, object]] = []
 
     def validate_key(self, api_key: str) -> None:
@@ -59,6 +61,8 @@ class FakeJudgeGeminiClient(GeminiClient):
         )
         if self.error is not None:
             raise self.error
+        if self.raw_response is not None:
+            return self.raw_response
         return JudgeResponse(verdicts=self.verdicts)
 
 
@@ -126,13 +130,13 @@ def test_verdict_hit_with_valid_quote():
         [
             JudgeVerdict(
                 id="c-pool",
-                hit=True,
+                result=VerdictResult.HIT,
                 turn=1,
                 quote="conexões do banco estão sobrecarregadas",
             ),
             JudgeVerdict(
                 id="c-action",
-                hit=True,
+                result=VerdictResult.HIT,
                 turn=2,
                 quote="desfazer a mudança recente",
             ),
@@ -165,7 +169,7 @@ def test_verdict_can_remove_regex_hit():
         round_obj,
         replies,
         {"n-end-good"},
-        [JudgeVerdict(id="c-pool", hit=False, turn=None, quote=None)],
+        [JudgeVerdict(id="c-pool", result=VerdictResult.MISS, turn=None, quote=None)],
     )
     by_id = {c.id: c for c in updated.criteria}
     assert by_id["c-pool"].hit is False
@@ -195,7 +199,14 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             round_obj,
             replies,
             {"n-end-good"},
-            [JudgeVerdict(id="c-pool", hit=True, turn=1, quote="texto inventado que nao existe")],
+            [
+                JudgeVerdict(
+                    id="c-pool",
+                    result=VerdictResult.HIT,
+                    turn=1,
+                    quote="texto inventado que nao existe",
+                )
+            ],
         )
         assert r1.criteria[0].hit is True
         assert r1.criteria[0].source == HitSource.REGEX
@@ -206,7 +217,7 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             round_obj,
             replies,
             {"n-end-good"},
-            [JudgeVerdict(id="c-action", hit=True, turn=2, quote="desligar")],
+            [JudgeVerdict(id="c-action", result=VerdictResult.HIT, turn=2, quote="desligar")],
         )
         assert r2.criteria[1].hit is False
 
@@ -216,7 +227,14 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             round_obj,
             replies,
             {"n-end-good"},
-            [JudgeVerdict(id="c-action", hit=True, turn=9, quote="desligar a funcionalidade")],
+            [
+                JudgeVerdict(
+                    id="c-action",
+                    result=VerdictResult.HIT,
+                    turn=9,
+                    quote="desligar a funcionalidade",
+                )
+            ],
         )
         assert r3.criteria[1].hit is False
 
@@ -226,7 +244,14 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             round_obj,
             replies,
             {"n-end-good"},
-            [JudgeVerdict(id="c-action", hit=True, turn=1, quote="O pool esta esgotado")],
+            [
+                JudgeVerdict(
+                    id="c-action",
+                    result=VerdictResult.HIT,
+                    turn=1,
+                    quote="O pool esta esgotado",
+                )
+            ],
         )
         assert r4.criteria[1].hit is False
 
@@ -256,13 +281,13 @@ def test_quote_robust_matching_and_eligible_fallback():
         [
             JudgeVerdict(
                 id="c-pool",
-                hit=True,
+                result=VerdictResult.HIT,
                 turn=2,  # turno errado, mas c-pool aceita action_id="*"
                 quote="cardapio:. esta sem espaco",
             ),
             JudgeVerdict(
                 id="c-action",
-                hit=True,
+                result=VerdictResult.HIT,
                 turn=2,
                 quote="desligar a funcionalidade",
             ),
@@ -290,7 +315,14 @@ def test_unknown_id_ignored_and_missing_verdict_keeps_regex():
         round_obj,
         replies,
         {"n-end-good"},
-        [JudgeVerdict(id="c-inexistente", hit=True, turn=1, quote="O pool está esgotado.")],
+        [
+            JudgeVerdict(
+                id="c-inexistente",
+                result=VerdictResult.HIT,
+                turn=1,
+                quote="O pool está esgotado.",
+            )
+        ],
     )
     assert updated.criteria[0].hit is True
     assert updated.criteria[0].source == HitSource.REGEX
@@ -319,7 +351,7 @@ def test_penalty_by_judge_needs_requires_nodes(caplog):
 
     verdict = JudgeVerdict(
         id="p-text",
-        hit=True,
+        result=VerdictResult.HIT,
         turn=1,
         quote="responsabilidade da equipe inteira",
     )
@@ -350,7 +382,14 @@ def test_evidence_criteria_untouched():
         round_obj,
         replies,
         {"n-end-good"},
-        [JudgeVerdict(id="e-open", hit=True, turn=1, quote="O pool está esgotado no servidor.")],
+        [
+            JudgeVerdict(
+                id="e-open",
+                result=VerdictResult.HIT,
+                turn=1,
+                quote="O pool está esgotado no servidor.",
+            )
+        ],
     )
     assert updated.criteria[2].hit is False
     assert updated.criteria[2].source is None
@@ -405,7 +444,7 @@ def test_round_close_uses_player_key_first(settings):
         verdicts=[
             JudgeVerdict(
                 id="c-action",
-                hit=True,
+                result=VerdictResult.HIT,
                 turn=3,
                 quote="Desligar a funcionalidade agora",
             )
@@ -454,7 +493,7 @@ def test_round_close_uses_default_key(settings):
         verdicts=[
             JudgeVerdict(
                 id="c-action",
-                hit=True,
+                result=VerdictResult.HIT,
                 turn=3,
                 quote="Desligar a funcionalidade agora",
             )
@@ -532,3 +571,157 @@ def test_round_close_without_any_key_judge_off(settings):
         }
         _sid, body = _play_to_good_ending(client)
         assert body["result"]["judge"] == JudgeStatus.OFF
+
+
+def test_verdict_partial_on_concept_with_valid_quote():
+    round_obj = _graph_round()
+    scorer = RubricScorer()
+    end_node = next(n for n in round_obj.nodes if n.id == "n-end-good")
+    replies = [
+        ("a-status", "As conexões do banco estão perto do limite."),
+        ("a-plan", "Vamos desligar a funcionalidade agora."),
+    ]
+    base = scorer.score_graph(round_obj, replies, {"g-stack"}, {"n-end-good"}, end_node)
+
+    updated = scorer.apply_verdicts(
+        base,
+        round_obj,
+        replies,
+        {"n-end-good"},
+        [
+            JudgeVerdict(
+                id="c-pool",
+                result=VerdictResult.PARTIAL,
+                turn=1,
+                quote="conexões do banco estão perto do limite",
+            ),
+            JudgeVerdict(
+                id="c-action",
+                result=VerdictResult.HIT,
+                turn=2,
+                quote="desligar a funcionalidade agora",
+            ),
+        ],
+    )
+    by_id = {c.id: c for c in updated.criteria}
+    c_pool_def = next(c for c in round_obj.rubric if c.id == "c-pool")
+    assert by_id["c-pool"].hit is False
+    assert by_id["c-pool"].partial is True
+    assert by_id["c-pool"].earned == c_pool_def.points / 2
+    assert by_id["c-pool"].source == HitSource.LLM
+    assert by_id["c-pool"].quote == "conexões do banco estão perto do limite"
+    assert by_id["c-pool"].feedback == c_pool_def.feedback_miss
+    assert updated.score == 6.0
+    assert updated.grade == Grade.A
+
+
+def test_verdict_partial_on_penalty_treated_as_miss():
+    base_round = _graph_round()
+    penalty = Criterion(
+        id="p-text",
+        action_id="*",
+        label="Penalidade de texto",
+        kind=CriterionKind.PENALTY,
+        points=-2,
+        match=[["culpa"]],
+        feedback_hit="Penalidade aplicada.",
+        feedback_miss="Sem penalidade.",
+    )
+    custom_round = base_round.model_copy(update={"rubric": [*base_round.rubric, penalty]})
+    scorer = RubricScorer()
+    end_node = next(n for n in custom_round.nodes if n.id == "n-end-good")
+    replies = [("a-status", "Acho que o colega teve parte no problema.")]
+    base = scorer.score_graph(custom_round, replies, set(), {"n-end-good"}, end_node)
+
+    updated = scorer.apply_verdicts(
+        base,
+        custom_round,
+        replies,
+        {"n-end-good"},
+        [
+            JudgeVerdict(
+                id="p-text",
+                result=VerdictResult.PARTIAL,
+                turn=1,
+                quote="o colega teve parte no problema",
+            )
+        ],
+    )
+    p_result = updated.criteria[-1]
+    assert p_result.hit is False
+    assert p_result.partial is False
+    assert p_result.earned == 0.0
+    assert p_result.source is None
+    assert p_result.quote is None
+
+
+def test_verdict_partial_with_invalid_quote_keeps_regex():
+    round_obj = _graph_round()
+    scorer = RubricScorer()
+    end_node = next(n for n in round_obj.nodes if n.id == "n-end-good")
+    replies = [
+        ("a-status", "O pool está esgotado no servidor."),
+        ("a-plan", "Vamos analisar melhor."),
+    ]
+    base = scorer.score_graph(round_obj, replies, {"g-stack"}, {"n-end-good"}, end_node)
+    assert base.criteria[0].hit is True
+    assert base.criteria[1].hit is False
+
+    updated = scorer.apply_verdicts(
+        base,
+        round_obj,
+        replies,
+        {"n-end-good"},
+        [
+            JudgeVerdict(
+                id="c-pool",
+                result=VerdictResult.PARTIAL,
+                turn=1,
+                quote="citacao inventada que nao existe",
+            ),
+            JudgeVerdict(
+                id="c-action",
+                result=VerdictResult.PARTIAL,
+                turn=2,
+                quote="curta",
+            ),
+        ],
+    )
+    by_id = {c.id: c for c in updated.criteria}
+    assert by_id["c-pool"].hit is True
+    assert by_id["c-pool"].partial is False
+    assert by_id["c-pool"].source == HitSource.REGEX
+    assert by_id["c-action"].hit is False
+    assert by_id["c-action"].partial is False
+    assert by_id["c-action"].source is None
+
+
+def test_judge_prompt_includes_partial_rule():
+    round_obj = _graph_round()
+    fake = FakeJudgeGeminiClient()
+    judge = RubricJudge(fake)
+    transcript = [
+        TranscriptEntry(seq=0, kind="message", sender="rafael", text="O que houve?"),
+        TranscriptEntry(seq=1, kind="player", sender="player", text="O pool encheu."),
+    ]
+    judge.judge(PLAYER_KEY, [round_obj.rubric[0]], transcript)
+
+    system = " ".join(str(fake.calls[0]["system"]).split())
+    assert 'result="partial"' in system
+    assert "Na dúvida entre `hit` e `partial`, escolha `partial`" in system
+
+
+def test_round_close_judge_wrong_schema_falls_back_without_500(settings):
+    wrong_payload = TranscriptEntry(seq=0, kind="message", sender="x", text="y")
+    fake = FakeJudgeGeminiClient(raw_response=wrong_payload)
+    app = create_app(
+        _judge_settings(settings, secret=None, default_api_key=DEFAULT_KEY),
+        gemini=fake,
+    )
+    with TestClient(app) as client:
+        _sid, body = _play_to_good_ending(client)
+        assert body["result"]["judge"] == JudgeStatus.FAILED
+        by_id = {c["id"]: c for c in body["result"]["criteria"]}
+        assert by_id["c-pool"]["hit"] is True
+        assert by_id["c-pool"]["source"] == HitSource.REGEX
+        assert by_id["c-pool"]["partial"] is False

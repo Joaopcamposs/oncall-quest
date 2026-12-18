@@ -248,6 +248,7 @@ export function buildGraphOutcome(ending: Ending, opened: Set<string>, hitPool?:
       points: 2,
       earned: poolOk ? 2 : 0,
       hit: poolOk,
+      partial: false,
       feedback: isBad ? "Aumentar max_connections derrubou o banco." : "Isso: o QueuePool está estourado.",
     },
     {
@@ -257,6 +258,7 @@ export function buildGraphOutcome(ending: Ending, opened: Set<string>, hitPool?:
       points: 1,
       earned: hitEvidence ? 1 : 0,
       hit: hitEvidence,
+      partial: false,
       feedback: hitEvidence ? "Boa: investigou o stacktrace antes de responder." : "Abra o Sentry antes de concluir.",
     },
     {
@@ -266,6 +268,7 @@ export function buildGraphOutcome(ending: Ending, opened: Set<string>, hitPool?:
       points: -2,
       earned: isBad ? -2 : 0,
       hit: isBad,
+      partial: false,
       feedback: "Alterar max_connections reinicia o Cloud SQL e piora a fila.",
     },
   ];

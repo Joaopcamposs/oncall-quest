@@ -99,6 +99,7 @@ class CriterionResult(BaseModel):
     points: float
     earned: float
     hit: bool
+    partial: bool = False
     feedback: str
     source: HitSource | None = None
     quote: str | None = None

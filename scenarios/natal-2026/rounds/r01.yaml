@@ -1097,7 +1097,7 @@ rubric:
     action_id: "*"
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
-    description: "Relacionou o total de conexões abertas pelos pods e workers com o limite de 500 conexões do banco, mostrando que escalar estoura o teto (a conta exata, ex.: 14 × 4 × 20 = 1.120, é opcional)."
+    description: "Para acerto completo (hit), deve mostrar que o total de conexões (pods × workers/processos × pool por processo, ou equivalente da stack) passa do limite de 500 do banco — seja com a conta certa ou com afirmação explícita de que estoura o teto. Uma conta que relaciona pods e conexões com o limite, mas erra fatores (por exemplo, esquece os workers) ou não conclui que estoura o limite, é parcial (partial)."
     probe: "Se a gente somar o que cada pod e worker abre de conexão, como fica essa conta em relação ao banco?"
     points: 2
     match:

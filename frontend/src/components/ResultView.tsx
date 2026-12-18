@@ -28,11 +28,30 @@ export function GradeBadge({ grade, size = "lg" }: { grade: Grade; size?: "lg" |
 /** Uma linha de critério: acerto, perda ou penalidade sofrida, com texto além da cor. */
 function CriterionRow({ c }: { c: CriterionResult }) {
   const penalty = c.kind === "penalty";
-  const icon = penalty ? "❌" : c.hit ? "✅" : "⬜";
-  const interpreted = c.hit && c.source === "llm";
-  const status = penalty ? "penalidade aplicada" : interpreted ? "acertou (interpretado)" : c.hit ? "acertou" : "perdeu";
-  const tone = penalty ? "border-danger bg-danger-soft" : c.hit ? "border-ok bg-ok-soft" : "border-line bg-surface";
-  const points = penalty ? `${c.earned}` : `${c.earned > 0 ? "+" : ""}${c.earned}/${c.points}`;
+  const isPartial = !penalty && c.partial;
+  const icon = penalty ? "❌" : c.hit ? "✅" : isPartial ? "🟨" : "⬜";
+  const interpreted = (c.hit || isPartial) && c.source === "llm";
+  const status = penalty
+    ? "penalidade aplicada"
+    : isPartial
+      ? "parcial (interpretado)"
+      : interpreted
+        ? "acertou (interpretado)"
+        : c.hit
+          ? "acertou"
+          : "perdeu";
+  const tone = penalty
+    ? "border-danger bg-danger-soft"
+    : c.hit
+      ? "border-ok bg-ok-soft"
+      : isPartial
+        ? "border-warn bg-warn-soft"
+        : "border-line bg-surface";
+  const points = penalty
+    ? `${c.earned}`
+    : isPartial
+      ? `${c.earned}/${c.points}`
+      : `${c.earned > 0 ? "+" : ""}${c.earned}/${c.points}`;
   return (
     <li className={`rounded-token border p-3 ${tone}`}>
       <div className="flex items-start gap-2">
@@ -42,8 +61,8 @@ function CriterionRow({ c }: { c: CriterionResult }) {
           <p className="mt-0.5 text-sm text-muted"><InlineMarkdown>{c.feedback}</InlineMarkdown></p>
           {interpreted && (
             <p className="mt-1 text-xs text-muted">
-              <span className={penalty ? "font-semibold text-danger" : "font-semibold text-ok"}>
-                {penalty ? "penalidade (interpretado)" : "acertou (interpretado)"}
+              <span className={penalty ? "font-semibold text-danger" : isPartial ? "font-semibold text-warn" : "font-semibold text-ok"}>
+                {penalty ? "penalidade (interpretado)" : isPartial ? "parcial (interpretado)" : "acertou (interpretado)"}
               </span>
               {c.quote ? <> — “{c.quote}”</> : null}
             </p>

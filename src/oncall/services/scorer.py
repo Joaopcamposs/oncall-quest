@@ -6,7 +6,7 @@ import unicodedata
 
 from oncall.domain.scenario import Criterion, CriterionKind, Ending, Node, Round, TermAlias
 from oncall.schemas import CriterionResult, Grade, HitSource, JudgeStatus, RoundResult
-from oncall.services.judge import JudgeVerdict
+from oncall.services.judge import JudgeVerdict, VerdictResult
 
 MAX_PROBES_PER_ROUND = 2
 MIN_QUOTE_ALNUM_LENGTH = 10
@@ -310,22 +310,40 @@ class RubricScorer:
                 total += prev.earned
                 continue
 
-            if not verdict.hit:
+            effective_result = verdict.result
+            if (
+                effective_result == VerdictResult.PARTIAL
+                and criterion.kind == CriterionKind.PENALTY
+            ):
+                effective_result = VerdictResult.MISS
+
+            if effective_result == VerdictResult.MISS:
                 hit = False
+                partial = False
+                earned = 0.0
                 source: HitSource | None = None
                 quote: str | None = None
+                feedback = criterion.feedback_miss
             elif RubricScorer._is_valid_verdict_evidence(
                 criterion, verdict, replies, visited_nodes
             ):
-                hit = True
                 source = HitSource.LLM
                 quote = verdict.quote.strip() if verdict.quote is not None else None
+                if effective_result == VerdictResult.PARTIAL:
+                    hit = False
+                    partial = True
+                    earned = criterion.points / 2
+                    feedback = criterion.feedback_miss
+                else:
+                    hit = True
+                    partial = False
+                    earned = criterion.points
+                    feedback = criterion.feedback_hit
             else:
                 updated_criteria.append(prev)
                 total += prev.earned
                 continue
 
-            earned = criterion.points if hit else 0.0
             total += earned
             updated_criteria.append(
                 CriterionResult(
@@ -335,7 +353,8 @@ class RubricScorer:
                     points=criterion.points,
                     earned=earned,
                     hit=hit,
-                    feedback=criterion.feedback_hit if hit else criterion.feedback_miss,
+                    partial=partial,
+                    feedback=feedback,
                     source=source,
                     quote=quote,
                 )
