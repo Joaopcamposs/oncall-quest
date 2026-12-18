@@ -817,9 +817,9 @@ nodes:
     clock: "21h10"
     messages:
       - { from: lucas, text: "Confere, acabei de olhar o trace aqui: são 81 queries em sequência no loop de recomendações, e a sessão do banco fica aberta enquanto chama o serviço de banners." }
-      - { from: rafael, text: "Entendi — não é vazamento, cada request tá segurando a conexão por segundos. Antes de eu liberar pro time mexer na infra, por que a gente não sobe mais o banco ou deixa o Kubernetes criar mais pods?" }
+      - { from: rafael, text: "Entendi — não é vazamento, cada request tá segurando a conexão por segundos. Vou segurar o pessoal de infra antes de mexer no cluster." }
     revisit_messages:
-      - { from: rafael, text: "N+1 e retenção na chamada de banners confirmados. Agora preciso saber: por que não subir o banco ou deixar o Kubernetes criar mais pods?" }
+      - { from: rafael, text: "N+1 e retenção na chamada de banners confirmados. Vou segurar qualquer mudança de infra até alinhar o resto contigo." }
     actions:
       - id: a-var1-ok-next
         kind: choice
@@ -830,10 +830,10 @@ nodes:
   - id: n-var-mudou-parcial
     clock: "21h10"
     messages:
-      - { from: lucas, text: "Faz sentido com o que eu tô vendo no código aqui: além do que você apontou, o loop dispara 81 queries na /home e a sessão só fecha depois da chamada HTTP pro serviço de banners." }
-      - { from: rafael, text: "Certo, então o deploy das 18h40 tá segurando conexão demais. Antes de decidir o que fazer com a infra, por que a gente simplesmente não sobe o banco ou deixa o Kubernetes abrir mais pods?" }
+      - { from: lucas, text: "Faz sentido com o código que subiu: além do que você apontou, dá uma olhada no resto da /home e no que acontece com a sessão do banco." }
+      - { from: rafael, text: "Certo, já sei que o deploy das 18h40 pesou na /home. Vou manter o time de infra em espera enquanto fechamos o diagnóstico." }
     revisit_messages:
-      - { from: rafael, text: "Com o peso do deploy das 18h40 na mesa, me diz: por que não subir o banco ou deixar o Kubernetes abrir mais pods?" }
+      - { from: rafael, text: "Anotado o peso do deploy das 18h40. O time de infra segue em espera." }
     actions:
       - id: a-var1-parc-next
         kind: choice
@@ -844,9 +844,9 @@ nodes:
   - id: n-var-mudou-raso
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Sem o detalhe exato do código eu ainda não consigo cravar pro Bruno se é só reverter o PR. Perdemos uns minutos nisso, mas preciso decidir sobre a infra: por que não subir o banco ou deixar o Kubernetes criar mais pods?" }
+      - { from: rafael, text: "Sem o detalhe do código eu ainda não consigo cravar pro Bruno se é só reverter o PR. Perdemos uns minutos nisso, mas preciso fechar o próximo ponto com você." }
     revisit_messages:
-      - { from: rafael, text: "Seguindo com o que temos: por que não subir o banco ou deixar o Kubernetes criar mais pods?" }
+      - { from: rafael, text: "Ainda tô sem o detalhe do código pra passar pro Bruno. Vamos alinhar o próximo ponto." }
     actions:
       - id: a-var1-raso-next
         kind: choice
@@ -884,9 +884,9 @@ nodes:
     clock: "21h10"
     messages:
       - { from: lucas, text: "Bate certinho: 14 pods com 4 workers cada, 20 conexões por pool, dá 1.120 conexões possíveis pra um banco com limite de 500. E a CPU do Cloud SQL tá em 38%, não é falta de máquina." }
-      - { from: rafael, text: "Então cada pod novo que o HPA sobe só joga mais gasolina. Sem enrolar: o que a gente executa nos próximos 10 minutos?" }
+      - { from: rafael, text: "Então cada pod novo que o HPA sobe só joga mais gasolina. Vou travar qualquer ideia de escalar isso." }
     revisit_messages:
-      - { from: rafael, text: "Conta das 1.120 conexões e CPU em 38% na mesa. O que executamos nos próximos 10 minutos?" }
+      - { from: rafael, text: "Conta das 1.120 conexões e CPU em 38% na mesa. Escalar tá fora de cogitação." }
     actions:
       - id: a-var2-ok-next
         kind: choice
@@ -897,10 +897,10 @@ nodes:
   - id: n-var-escala-parcial
     clock: "21h10"
     messages:
-      - { from: lucas, text: "Só complementando a conta aqui: 14 pods vezes 4 workers vezes 20 conexões dá 1.120 possíveis contra 500 do banco, e a CPU tá em 38% — é falta de vaga no banco, não de máquina." }
-      - { from: rafael, text: "Entendido, escalar pod agora só piora a disputa. O que a gente executa nos próximos 10 minutos?" }
+      - { from: lucas, text: "Tem mais um detalhe aí: dá uma conferida na conta de quantas conexões os pods abrem juntos e em como tá a CPU do banco." }
+      - { from: rafael, text: "Entendido, escalar pod agora só piora a disputa. Vou pedir pro time não mexer nisso." }
     revisit_messages:
-      - { from: rafael, text: "Escalar agora tá descartado. Qual é o plano pros próximos 10 minutos?" }
+      - { from: rafael, text: "Escalar tá descartado. O time já tá avisado pra não subir mais nada." }
     actions:
       - id: a-var2-parc-next
         kind: choice
@@ -911,9 +911,9 @@ nodes:
   - id: n-var-escala-raso
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Ainda tô sem os números na mão pra justificar pro time de infra segurar o autoscaler. Mais um minuto perdido, mas não dá pra esperar: o que executamos nos próximos 10 minutos?" }
+      - { from: rafael, text: "Ainda tô sem os números na mão pra justificar pro time de infra segurar o autoscaler. Mais um minuto perdido, mas não dá pra esperar." }
     revisit_messages:
-      - { from: rafael, text: "O tempo tá correndo: o que executamos nos próximos 10 minutos?" }
+      - { from: rafael, text: "O tempo tá correndo e ainda tô sem os números pra infra." }
     actions:
       - id: a-var2-raso-next
         kind: choice
@@ -1021,7 +1021,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Não dá pra levar só monitoramento pro Bruno com 18% de erro — vou ter que decidir o rollback daqui por conta própria. Enquanto a gente falava, o painel das 21h11 piorou e o alerta continua aberto." }
+      - { from: rafael, text: "O plano ficou vago demais pra executar agora — vou ter que decidir daqui por conta própria. Enquanto a gente falava, o painel das 21h11 piorou e o alerta continua aberto." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo

@@ -283,7 +283,7 @@ nodes:
       - from: lucas
         text: 'Bate certinho: 14 pods com HikariCP em 40 dá 560 conexões possíveis pra um banco com limite de 500. E a CPU do Cloud SQL tá em 38%, não é falta de máquina.'
       - from: rafael
-        text: 'Então cada pod novo que o HPA sobe só joga mais gasolina. Sem enrolar: o que a gente executa nos próximos 10 minutos?'
+        text: 'Então cada pod novo que o HPA sobe só joga mais gasolina. Vou travar qualquer ideia de escalar isso.'
   n-fim-bom:
     outcome:
       explanation: |
