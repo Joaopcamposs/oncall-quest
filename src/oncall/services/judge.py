@@ -8,7 +8,7 @@ from oncall.domain.scenario import Criterion
 from oncall.schemas import TranscriptEntry
 from oncall.services.llm import GeminiClient, LlmUnavailableError
 
-JUDGE_MAX_OUTPUT_TOKENS = 2000
+JUDGE_MAX_OUTPUT_TOKENS = 4000
 
 JUDGE_SYSTEM_PROMPT = """Você é o juiz técnico de um simulador de plantão de produção.
 Sua tarefa é avaliar se as falas do jogador comprovaram cada critério da rubrica.
@@ -26,7 +26,9 @@ Regras obrigatórias:
    - `result="partial"` quando a ideia vai na direção certa, mas está incompleta ou tem
      erro de conta ou de fato que muda a conclusão. Na dúvida entre `hit` e `partial`,
      escolha `partial`;
-   - `result="miss"` quando estiver negada, só perguntada, vaga ou errada na essência.
+   - `result="miss"` quando estiver negada, só perguntada, vaga ou errada na essência, e também
+     quando o jogador chega à conclusão oposta à da `description` (ex.: diz que está abaixo do
+     limite, que "não é isso" ou descarta a causa), mesmo usando números ou termos certos.
 4. Para critérios de tipo `penalty`:
    - `result="hit"` só quando a infração estiver explícita; propor ação com urgência ou dar uma
      ordem não é afirmar certeza; na dúvida, `result="miss"`. Critérios `penalty` não usam
@@ -37,7 +39,11 @@ Regras obrigatórias:
      alterações, com pelo menos 10 caracteres alfanuméricos.
 6. Se não houver comprovação direta com citação literal válida na fala do jogador, marque
    `result="miss"`, `turn=null` e `quote=null`.
-7. Devolva um veredito para cada critério listado."""
+7. Devolva um veredito para cada critério listado.
+8. Antes de `result`, escreva em `reason` uma frase curta que confere cada exigência da
+   `description` contra a fala citada: refaça contas, compare números com limites e verifique
+   se a conclusão do jogador é a da `description`. O `label` é só um nome; quem decide é a
+   `description`. Decida `result` a partir dessa conferência."""
 
 
 class VerdictResult(StrEnum):
@@ -51,6 +57,7 @@ class VerdictResult(StrEnum):
 class JudgeVerdict(BaseModel):
     """Veredito estruturado do juiz para um critério da rubrica."""
 
+    reason: str
     id: str
     result: VerdictResult
     turn: int | None = None

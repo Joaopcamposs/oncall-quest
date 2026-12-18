@@ -129,12 +129,14 @@ def test_verdict_hit_with_valid_quote():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="Fala cita conexões do banco sobrecarregadas.",
                 id="c-pool",
                 result=VerdictResult.HIT,
                 turn=1,
                 quote="conexões do banco estão sobrecarregadas",
             ),
             JudgeVerdict(
+                reason="Fala cita desfazer a mudança recente.",
                 id="c-action",
                 result=VerdictResult.HIT,
                 turn=2,
@@ -169,7 +171,15 @@ def test_verdict_can_remove_regex_hit():
         round_obj,
         replies,
         {"n-end-good"},
-        [JudgeVerdict(id="c-pool", result=VerdictResult.MISS, turn=None, quote=None)],
+        [
+            JudgeVerdict(
+                reason="Jogador negou o esgotamento.",
+                id="c-pool",
+                result=VerdictResult.MISS,
+                turn=None,
+                quote=None,
+            )
+        ],
     )
     by_id = {c.id: c for c in updated.criteria}
     assert by_id["c-pool"].hit is False
@@ -201,6 +211,7 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             {"n-end-good"},
             [
                 JudgeVerdict(
+                    reason="Conferência sem citação válida",
                     id="c-pool",
                     result=VerdictResult.HIT,
                     turn=1,
@@ -217,7 +228,15 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             round_obj,
             replies,
             {"n-end-good"},
-            [JudgeVerdict(id="c-action", result=VerdictResult.HIT, turn=2, quote="desligar")],
+            [
+                JudgeVerdict(
+                    reason="Citação curta",
+                    id="c-action",
+                    result=VerdictResult.HIT,
+                    turn=2,
+                    quote="desligar",
+                )
+            ],
         )
         assert r2.criteria[1].hit is False
 
@@ -229,6 +248,7 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             {"n-end-good"},
             [
                 JudgeVerdict(
+                    reason="Turno inválido",
                     id="c-action",
                     result=VerdictResult.HIT,
                     turn=9,
@@ -246,6 +266,7 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
             {"n-end-good"},
             [
                 JudgeVerdict(
+                    reason="Outra ação",
                     id="c-action",
                     result=VerdictResult.HIT,
                     turn=1,
@@ -255,7 +276,10 @@ def test_hit_without_valid_quote_keeps_regex(caplog):
         )
         assert r4.criteria[1].hit is False
 
-    assert "criterion_id=c-pool reason=citacao_nao_encontrada" in caplog.text
+    assert (
+        "criterion_id=c-pool reason=citacao_nao_encontrada "
+        "judge_reason=Conferência sem citação válida" in caplog.text
+    )
     assert "criterion_id=c-action reason=citacao_nao_encontrada" in caplog.text
     assert "criterion_id=c-action reason=turn_invalido" in caplog.text
     assert "criterion_id=c-action reason=acao_diferente" in caplog.text
@@ -280,12 +304,14 @@ def test_quote_robust_matching_and_eligible_fallback():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="Fala menciona falta de espaço no pool/cache.",
                 id="c-pool",
                 result=VerdictResult.HIT,
                 turn=2,  # turno errado, mas c-pool aceita action_id="*"
                 quote="cardapio:. esta sem espaco",
             ),
             JudgeVerdict(
+                reason="Propôs desligar a funcionalidade.",
                 id="c-action",
                 result=VerdictResult.HIT,
                 turn=2,
@@ -317,6 +343,7 @@ def test_unknown_id_ignored_and_missing_verdict_keeps_regex():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="ID desconhecido.",
                 id="c-inexistente",
                 result=VerdictResult.HIT,
                 turn=1,
@@ -350,6 +377,7 @@ def test_penalty_by_judge_needs_requires_nodes(caplog):
     base = scorer.score_graph(custom_round, replies, set(), {"n-end-good"}, end_node)
 
     verdict = JudgeVerdict(
+        reason="Atribuiu responsabilidade à equipe.",
         id="p-text",
         result=VerdictResult.HIT,
         turn=1,
@@ -384,6 +412,7 @@ def test_evidence_criteria_untouched():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="Tentativa em critério evidence.",
                 id="e-open",
                 result=VerdictResult.HIT,
                 turn=1,
@@ -443,6 +472,7 @@ def test_round_close_uses_player_key_first(settings):
     fake = FakeJudgeGeminiClient(
         verdicts=[
             JudgeVerdict(
+                reason="Propôs desligar a funcionalidade agora.",
                 id="c-action",
                 result=VerdictResult.HIT,
                 turn=3,
@@ -492,6 +522,7 @@ def test_round_close_uses_default_key(settings):
     fake = FakeJudgeGeminiClient(
         verdicts=[
             JudgeVerdict(
+                reason="Propôs desligar a funcionalidade agora.",
                 id="c-action",
                 result=VerdictResult.HIT,
                 turn=3,
@@ -590,12 +621,14 @@ def test_verdict_partial_on_concept_with_valid_quote():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="Citou conexões perto do limite, mas sem detalhe completo.",
                 id="c-pool",
                 result=VerdictResult.PARTIAL,
                 turn=1,
                 quote="conexões do banco estão perto do limite",
             ),
             JudgeVerdict(
+                reason="Propôs desligar a funcionalidade agora.",
                 id="c-action",
                 result=VerdictResult.HIT,
                 turn=2,
@@ -640,6 +673,7 @@ def test_verdict_partial_on_penalty_treated_as_miss():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="Mencionou parte do colega.",
                 id="p-text",
                 result=VerdictResult.PARTIAL,
                 turn=1,
@@ -674,12 +708,14 @@ def test_verdict_partial_with_invalid_quote_keeps_regex():
         {"n-end-good"},
         [
             JudgeVerdict(
+                reason="Citação inexistente.",
                 id="c-pool",
                 result=VerdictResult.PARTIAL,
                 turn=1,
                 quote="citacao inventada que nao existe",
             ),
             JudgeVerdict(
+                reason="Citação curta demais.",
                 id="c-action",
                 result=VerdictResult.PARTIAL,
                 turn=2,
@@ -697,6 +733,7 @@ def test_verdict_partial_with_invalid_quote_keeps_regex():
 
 
 def test_judge_prompt_includes_partial_rule():
+    assert list(JudgeVerdict.model_fields.keys())[0] == "reason"
     round_obj = _graph_round()
     fake = FakeJudgeGeminiClient()
     judge = RubricJudge(fake)
@@ -709,6 +746,9 @@ def test_judge_prompt_includes_partial_rule():
     system = " ".join(str(fake.calls[0]["system"]).split())
     assert 'result="partial"' in system
     assert "Na dúvida entre `hit` e `partial`, escolha `partial`" in system
+    assert "chega à conclusão oposta à da `description`" in system
+    assert "Antes de `result`, escreva em `reason` uma frase curta" in system
+    assert "O `label` é só um nome; quem decide é a `description`." in system
 
 
 def test_round_close_judge_wrong_schema_falls_back_without_500(settings):
