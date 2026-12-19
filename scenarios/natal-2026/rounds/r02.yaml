@@ -500,10 +500,10 @@ nodes:
   - id: n-var-hpa-completo
     clock: "21h14"
     messages:
-      - { from: lucas, text: "Bate certinho: com o pool atual por processo, 24 pods jogam 1.920 conexões possíveis contra 500 do banco. Travar o HPA em 19 segura a sangria agora, e depois a gente reduz o pool por processo e coloca um PgBouncer na frente do Postgres." }
+      - { from: lucas, text: "Bate certinho: cada pod novo abre mais conexões contra os mesmos 500 do banco. Travar o HPA em 19 segura a sangria agora, e depois a gente reduz o pool por pod e coloca um PgBouncer na frente do Postgres." }
       - { from: rafael, text: "Vou mandar congelar o HPA em 19 agora e já deixo o ajuste de pool e o PgBouncer na fila de Plataforma." }
     revisit_messages:
-      - { from: rafael, text: "HPA travado em 19; pool por processo e PgBouncer já estão anotados pra depois da crise." }
+      - { from: rafael, text: "HPA travado em 19; ajuste de pool por pod e PgBouncer já estão anotados pra depois da crise." }
     actions:
       - id: a-var2-ok-next
         kind: choice
