@@ -41,12 +41,10 @@ artifacts:
 nodes:
   n-var-causa-completo:
     messages:
+      - from: lucas
+        text: 'Bate com o que tava no PR #2231: o N+1 do Hibernate em `/home` segurando a conexão na chamada externa e a soma dos pools por pod (560) acima do `max_connections` de 500.'
       - from: rafael
-        text: 'Perfeito — em uma frase fecha todas as peças: N+1 do Hibernate em `/home` segurando a conexão na chamada HTTP externa, e a soma dos pools por pod (560) passando do `max_connections` de 500.'
-  n-var-causa-parcial:
-    messages:
-      - from: rafael
-        text: 'Isso já aponta o mecanismo técnico — só lembra de deixar explícitas na frase final as três peças juntas: N+1 (~81 queries), conexão retida na chamada de banners e soma dos pools (560) acima dos 500 do banco.'
+        text: 'Isso fecha a causa raiz sem deixar ponta solta. Vou travar essa frase no documento.'
   n-fim-bom:
     outcome:
       explanation: |
