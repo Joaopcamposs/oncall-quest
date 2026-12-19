@@ -853,7 +853,7 @@ rubric:
     action_id: "*"
     label: "Reduzir o pool por pod / limitar o total de conexões"
     kind: concept
-    description: "Propôs reduzir o pool por processo/pod (ex.: pool_size/max_overflow) ou limitar o total de conexões para caber no limite do banco (ex.: max_connections=500)."
+    description: "Para acerto completo (hit), deve propor reduzir o pool por processo/pod (ex.: pool_size/max_overflow) ou limitar o total de conexões para caber no limite do banco (ex.: max_connections=500). É parcial (partial) quando fala apenas em 'mexer no pool' ou 'ajustar o pool' sem dizer reduzir ou limitar."
     probe: "E na configuração da aplicação com o banco, o que dá pra ajustar no tamanho por instância?"
     points: 1
     match:
@@ -915,7 +915,7 @@ rubric:
     action_id: "*"
     label: "Acompanhar as métricas depois da mudança para confirmar o efeito"
     kind: concept
-    description: "Indicou acompanhar métricas como 5xx, conexões no Cloud SQL, p99 ou backlog após aplicar as mudanças para validar a estabilização."
+    description: "Para acerto completo (hit), deve nomear ao menos duas métricas concretas a acompanhar após as mudanças para validar a estabilização, como 5xx, conexões no Cloud SQL, p99 ou backlog. É parcial (partial) quando nomeia apenas uma métrica concreta. Resposta genérica como 'olhar os gráficos', 'monitorar' ou 'acompanhar o painel' não conta (miss)."
     probe: "Depois de aplicar tudo isso, como você vai saber nos gráficos que a API realmente estabilizou?"
     points: 1
     match:
