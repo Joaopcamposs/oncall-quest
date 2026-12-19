@@ -474,7 +474,7 @@ nodes:
     clock: "21h52"
     messages:
       - { from: lucas, text: "Bate com o que tá no PR #2231: troquei `home:{cidade}` por `home:{usuario.id}` pra personalizar a home. Com ~100 mil acessos por minuto e TTL de 60 s, `home:*` tomou 78% dos 5 GB e o `allkeys-lru` passou a despejar `cardapio:*` (18 mil evictions/s)." }
-      - { from: rafael, text: "Faz sentido o cardápio tá lento então. Já vou pedir pro time deixar a reversão engatilhada enquanto alinhamos o resto." }
+      - { from: rafael, text: "Então é por isso que o cardápio tá lento. Já vou pedir pro time deixar a reversão engatilhada enquanto alinhamos o resto." }
     revisit_messages:
       - { from: rafael, text: "Essa parte da memória do Redis já ficou clara com o Lucas." }
     actions:
@@ -575,7 +575,7 @@ nodes:
   - id: n-var-relacao-parcial
     clock: "21h53"
     messages:
-      - { from: lucas, text: "Faz sentido esse pedaço da leitura. Vale só confirmar se um lado tá alimentando o outro e o que a flag `home_pra_voce` realmente desligou no PR #2231." }
+      - { from: lucas, text: "Faz sentido esse pedaço da leitura. Se quiser fechar tudo, dá uma olhada no diff do PR #2231 inteiro — tem mais de uma mudança ali." }
       - { from: rafael, text: "Anotado. Só não quero deixar o time mexendo no lugar errado com o pico das 22h em cima da hora." }
     revisit_messages:
       - { from: rafael, text: "Seguimos com essa parte parcialmente alinhada; o foco agora é não perder a janela das 22h." }
