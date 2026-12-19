@@ -8,7 +8,7 @@ narrative: |
 
   Mas há uma coisa que ninguém explicou: o **hit rate do Redis continua em 61%** (o normal é 93%), a latência do banco continua acima do esperado, e o cache do cardápio, que deveria absorver quase tudo, parece não funcionar.
 
-  Investigue os artefatos do Redis no painel e responda ao Rafael na call.
+  Você já tem em mãos a leitura de memória do Memorystore, o código do cache, o diff do PR #2231 e os logs do Redis. Entre na call com o Rafael e o Lucas para destravar isso antes do pico das 22h.
 artifacts:
   - id: dashboard-redis-memoria
     type: dashboard
@@ -146,15 +146,15 @@ nodes:
     messages:
       - { from: camila, text: "#plantao: o 5xx caiu bem, mas ainda tem cliente reclamando de cardápio lento e sessão caindo do nada no login." }
       - { from: bruno, text: "O pico da campanha de Natal entra às 22h — esse cache do cardápio vai aguentar ou vai abrir o bico?" }
-      - { from: rafael, text: "Olhando o Memorystore aqui: o **hit rate do Redis continua em 61%** (o normal é 93%), e o banco ainda tá com latência acima do normal. Isso tem a ver com o banco ou é outra coisa? Me diz o que você tá vendo nos dados." }
+      - { from: rafael, text: "Olhando o Memorystore aqui: o hit rate do Redis continua em 61% (o normal é 93%), e o banco segue mais lento que o esperado. Me passa o que você tá vendo aí antes das 22h." }
     revisit_messages:
-      - { from: rafael, text: "E então, o que você encontrou nos dados do Redis?" }
+      - { from: rafael, text: "E aí, já conseguiu olhar a memória e o cache do Redis? O que tá acontecendo?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael sobre o Redis"
-        prompt: "O que está acontecendo no Redis e se tem relação com o banco?"
+        label: "Passar leitura inicial ao Rafael"
+        prompt: "O que você encontrou sobre o Redis até agora?"
         max_chars: 800
         routes:
           - match:
@@ -190,17 +190,17 @@ nodes:
   - id: n-investigando
     clock: "21h51"
     timer_seconds: 120
-    timer_nudge: "O tempo que você pediu já passou. E aí, o que você achou nos dados do Redis?"
+    timer_nudge: "O tempo que você pediu já passou. E aí, o que tá rolando no Redis?"
     messages:
-      - { from: rafael, text: "Beleza, tô aqui na linha. Me chama assim que tiver a leitura do Redis." }
+      - { from: rafael, text: "Tô no mudo aqui na call enquanto você confere o Memorystore e o código do cache. Só não demora porque o pico das 22h tá logo ali." }
     revisit_messages:
-      - { from: rafael, text: "Certo, mais um instante — vai olhando os gráficos e o código do cache." }
+      - { from: rafael, text: "Te dou mais um instante, mas me chama assim que bater o olho no diff do PR #2231 e na leitura do Redis." }
     actions:
       - id: a-inv-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael sobre o Redis"
-        prompt: "O que está acontecendo no Redis e se tem relação com o banco?"
+        label: "Passar leitura do Redis ao Rafael"
+        prompt: "O que você já conseguiu levantar sobre o Redis?"
         max_chars: 800
         routes:
           - match:
@@ -236,41 +236,41 @@ nodes:
   - id: n-cobra-evidencia
     clock: "21h50"
     messages:
-      - { from: rafael, text: "Espera — você já abriu os artefatos do Redis no painel (`dashboard-redis-memoria`, `code-cache`, `pr-diff-cache` ou `log-redis`) para embasar isso? Não quero chutar no escuro antes do pico das 22h. Confere os dados e me diz o que tá acontecendo." }
+      - { from: rafael, text: "Pera — você já olhou a leitura de memória do Memorystore, o código do cache, o diff do PR #2231 ou o log do Redis antes de cravar isso? Não dá pra chutar no escuro com o pico das 22h chegando." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você abra e confira os artefatos do Redis no painel antes de fecharmos diagnóstico." }
+      - { from: rafael, text: "Ainda não vi você abrir os dados do Memorystore nem o código do cache. Dá uma conferida antes de decidirmos." }
     actions:
       - id: a-ev-voltar
         kind: choice
-        label: "Voltar para responder ao Rafael"
-        say: "Vou revisar os artefatos do Redis no painel e já te respondo."
+        label: "Voltar para checar os dados"
+        say: "Vou conferir a memória do Redis e o código do cache e já te respondo."
         goto: n-alerta
 
   - id: n-rafael-confuso
     clock: "21h50"
     messages:
-      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso no meio da call. Abre os artefatos do Redis no painel e me explica por que o hit rate caiu e se tem a ver com o banco." }
+      - { from: rafael, text: "Não entendi como isso ajuda com o cardápio lento antes das 22h. Dá uma olhada na leitura de memória do Memorystore e no código do cache e me diz o que tá acontecendo." }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. O que você viu nos dados do Memorystore e do cache?" }
+      - { from: rafael, text: "Ainda não deu pra entender o diagnóstico. Confere o dashboard do Redis e o diff do PR #2231 e me fala." }
     actions:
       - id: a-conf-voltar
         kind: choice
-        label: "Voltar e olhar os dados"
-        say: "Desculpa, deixa eu olhar os dados do Redis no painel e te responder direito."
+        label: "Voltar para olhar os dados"
+        say: "Desculpa, deixa eu revisar os dados do Redis e o diff do PR e te falo direito."
         goto: n-alerta
 
   - id: n-alt-aumentar-redis
     clock: "21h54"
     messages:
-      - { from: rafael, text: "Se a gente só aumentar o Memorystore pra 10 GB ou 20 GB, ele vai encher de novo em minutos — são ~2,4 milhões de usuários ativos a 40 KB cada. O time de Plataforma já tá com a mão no botão de resize, mas isso só adia a queda do cardápio. Quer corrigir a estratégia olhando a chave de cache ou vai mandar subir a memória assim mesmo?" }
+      - { from: rafael, text: "O time de Plataforma até segura o botão de resize aqui, mas só subir o Memorystore pra 10 GB ou 20 GB tem custo alto e pode encher de novo em minutos com o tráfego de sexta à noite. Você mantém o pedido de aumentar a memória ou prefere rever a leitura?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: aumentar o Memorystore sem mudar a chave só adia o despejo. Você recua para corrigir a chave ou insiste em subir a memória?" }
+      - { from: rafael, text: "Mesma dúvida antes de eu liberar o resize: só aumentar a memória sai caro e não garante o pico das 22h. Você mantém ou prefere rever?" }
     actions:
       - id: a-aumentar-reply
         kind: reply
         to: rafael
-        label: "Corrigir ou insistir no aumento do Redis"
-        prompt: "Você corrige o plano ou insiste em subir o Redis?"
+        label: "Responder sobre o aumento do Redis"
+        prompt: "Você mantém o aumento de memória ou prefere rever?"
         max_chars: 800
         routes:
           - visited: [n-call-correcao]
@@ -310,7 +310,7 @@ nodes:
     clock: "21h59"
     ending: bad
     messages:
-      - { from: rafael, text: "Subimos o Redis e, como era previsível, ele voltou a bater 100% de memória em minutos durante o pico das 22h. Tive que puxar o time para reverter a chave da home às pressas." }
+      - { from: rafael, text: "Subimos o Redis e ele voltou a bater 100% em minutos, bem no pico das 22h. Tive que acionar o time às pressas pra reverter a chave da home e segurar o cardápio." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -336,15 +336,15 @@ nodes:
   - id: n-alt-redis-causa-raiz
     clock: "21h53"
     messages:
-      - { from: rafael, text: "Espera — você tá dizendo que o **Redis foi a causa raiz de tudo** desde as 21h07? Lembra da triagem: o PR #2231 também meteu um N+1 de 81 queries por request e segurou conexão no `servico_banners`. Quando desligamos a flag `home_pra_voce`, os 5xx despencaram de 26% pra 1,5% sem ninguém encostar no Redis. O Redis é mesmo a raiz de tudo ou é um segundo problema que agrava o banco?" }
+      - { from: rafael, text: "Espera: às 21h07 a gente já tinha 81 queries por request e conexão presa no `servico_banners`, e quando desligamos a flag `home_pra_voce` os 5xx caíram de 26% pra 1,5% sem ninguém encostar no Redis. Como fica essa leitura — você mantém que o Redis causou tudo ou quer rever?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: o Redis não causou o N+1 nem o estouro do pool das 21h07. Você ajusta essa leitura ou mantém que o Redis causou tudo?" }
+      - { from: rafael, text: "Não bate com o que vimos na triagem das 21h07, quando desligar a flag já derrubou os 5xx. Você mantém que o Redis causou tudo ou revê?" }
     actions:
       - id: a-causa-raiz-reply
         kind: reply
         to: rafael
-        label: "Esclarecer relação com a R1"
-        prompt: "O Redis causou tudo ou é um problema independente que agrava o banco?"
+        label: "Responder ao Rafael sobre a causa"
+        prompt: "Você mantém que o Redis causou tudo ou revê essa leitura?"
         max_chars: 800
         routes:
           - match:
@@ -383,7 +383,7 @@ nodes:
     clock: "21h59"
     ending: medium
     messages:
-      - { from: rafael, text: "Não dá pra fechar o incidente dizendo que o Redis causou o N+1 e o estouro do pool das 21h07 — são duas falhas distintas do mesmo PR. Vou pedir pro time voltar a chave da home pra cidade e anotamos essa separação pro post-mortem." }
+      - { from: rafael, text: "Não dá pra registrar no incidente que o Redis causou o estouro do pool das 21h07 — foram duas falhas separadas no mesmo PR. Vou acionar o time pra voltar a chave da home pra cidade e deixo isso anotado pro post-mortem." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -412,15 +412,16 @@ nodes:
   - id: n-status-ok
     clock: "21h51"
     messages:
-      - { from: rafael, text: "Certo, isso ajuda a situar o quadro. Primeira pergunta da call: **por que o hit rate do Redis caiu de 93% para 61%** e por que o cache do cardápio parou de segurar as requisições?" }
+      - { from: lucas, text: "Entrei aqui também. Mexi no cache da home no PR #2231 — tô com o diff aberto se precisar confirmar algum detalhe." }
+      - { from: rafael, text: "Boa, Lucas. O hit rate do Redis caiu de 93% para 61% e o cardápio tá lento de novo. O que derrubou o hit rate desse jeito?" }
     revisit_messages:
-      - { from: rafael, text: "Beleza, voltando à primeira pergunta da call: **por que o hit rate do Redis caiu de 93% para 61%** e por que o cache do cardápio parou de segurar as requisições?" }
+      - { from: rafael, text: "Voltando pro começo: o que fez o hit rate do Redis cair de 93% pra 61% e o cardápio parar de segurar carga?" }
     actions:
       - id: a-call-queda
         kind: reply
         to: rafael
-        label: "Explicar por que o hit rate caiu"
-        prompt: "Por que o hit rate do Redis caiu?"
+        label: "Explicar a queda do hit rate"
+        prompt: "O que fez o hit rate do Redis cair de 93% para 61%?"
         max_chars: 800
         routes:
           - match:
@@ -472,54 +473,56 @@ nodes:
   - id: n-var-queda-completo
     clock: "21h52"
     messages:
-      - { from: rafael, text: "Isso fecha a conta: trocar `home:{cidade}` por `home:{usuario.id}` explodiu a cardinalidade — `home:*` tomou 78% dos 5 GB — e o `allkeys-lru` começou a despejar o cache do cardápio (18 mil evictions por segundo)." }
+      - { from: lucas, text: "Bate com o que tá no PR #2231: troquei `home:{cidade}` por `home:{usuario.id}` pra personalizar a home. Com ~100 mil acessos por minuto e TTL de 60 s, `home:*` tomou 78% dos 5 GB e o `allkeys-lru` passou a despejar `cardapio:*` (18 mil evictions/s)." }
+      - { from: rafael, text: "Então é por isso que o cardápio tá lento. Já vou pedir pro time deixar a reversão engatilhada enquanto alinhamos o resto." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre cardinalidade e eviction. Vamos à segunda pergunta." }
+      - { from: rafael, text: "Essa parte da memória do Redis já ficou clara com o Lucas." }
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Boa, já vale deixar o time preparado."
         goto: n-call-relacao
 
   - id: n-var-queda-parcial
     clock: "21h52"
     messages:
-      - { from: rafael, text: "Faz sentido o que você levantou sobre o cache, só fica atento ao elo completo entre o formato da chave e os despejos em `cardapio:*`." }
+      - { from: lucas, text: "Você pegou parte do quadro. Se quiser fechar a conta toda, dá uma olhada no diff do cache da home e no consumo por prefixo no Memorystore." }
+      - { from: rafael, text: "Beleza, não vou segurar o pico das 22h com meia leitura — vou manter o time de sobreaviso aqui." }
     revisit_messages:
-      - { from: rafael, text: "Certo. Vamos à segunda pergunta." }
+      - { from: rafael, text: "Seguimos sem o quadro completo do cache, então o time fica de sobreaviso." }
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Vou conferir o diff e o consumo por prefixo."
         goto: n-call-relacao
 
   - id: n-var-queda-raso
     clock: "21h52"
     messages:
-      - { from: rafael, text: "Ficou meio por cima o mecanismo exato no Redis, mas vamos em frente para fechar o diagnóstico." }
+      - { from: rafael, text: "Sem entender o que tá derrubando o Redis, não tenho como dar segurança pro Bruno ainda. Perdemos mais uns minutos aqui — vou tocar a call pra frente." }
     revisit_messages:
-      - { from: rafael, text: "Vamos à segunda pergunta." }
+      - { from: rafael, text: "Ainda não tenho diagnóstico firme do Redis, então seguimos com o risco aberto pro pico das 22h." }
     actions:
       - id: a-var1-raso-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar a próxima pergunta."
+        label: "Seguir na call"
+        say: "Entendido, vamos avançar pra fechar o quadro."
         goto: n-call-relacao
 
   - id: n-call-relacao
     clock: "21h52"
     messages:
-      - { from: rafael, text: "Segunda pergunta: **essa queda do Redis é causa ou consequência do problema do banco** que tivemos às 21h07?" }
+      - { from: rafael, text: "O que aconteceu no Redis tem a ver com o estouro do banco das 21h07? Como a gente desligou a flag `home_pra_voce` e isso continuou, quero entender como uma coisa conversa com a outra." }
     revisit_messages:
-      - { from: rafael, text: "Voltando à segunda pergunta: **essa queda do Redis é causa ou consequência do problema do banco**?" }
+      - { from: rafael, text: "Preciso fechar isso antes de mexer no código: como o problema do Redis conversa com o que tivemos às 21h07, já que desligar a flag não resolveu?" }
     actions:
       - id: a-call-relacao
         kind: reply
         to: rafael
-        label: "Explicar relação com o banco"
-        prompt: "Isso é causa ou consequência do problema no banco?"
+        label: "Explicar relação com o que houve às 21h07"
+        prompt: "Como o Redis se relaciona com o problema das 21h07?"
         max_chars: 800
         routes:
           - match:
@@ -558,55 +561,57 @@ nodes:
   - id: n-var-relacao-completo
     clock: "21h53"
     messages:
-      - { from: rafael, text: "Exato: são duas causas independentes que nasceram no mesmo PR #2231 — desligar a flag não mudou a chave do cache. Só que os dois se alimentam: cada miss de cardápio vira query no Postgres e mantém a latência alta." }
+      - { from: lucas, text: "Verdade, são dois trechos separados no PR #2231: a flag `home_pra_voce` desligou as recomendações, mas não mexeu na chave do cache. Cada miss de cardápio continua indo pro Postgres e segurando a latência." }
+      - { from: rafael, text: "Ótimo saber que a gente tá olhando pra dois problemas diferentes — assim não perco tempo mexendo no pool achando que vai curar o Redis pro pico das 22h." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre a relação entre cache e banco. Vamos fechar a correção e os alertas." }
+      - { from: rafael, text: "Já alinhamos que são frentes separadas que se alimentam." }
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Definir correção e alertas"
-        say: "Vamos fechar a correção e os alertas então."
+        label: "Seguir na call"
+        say: "Isso, dá pra atacar a frente do cache direto agora."
         goto: n-call-correcao
 
   - id: n-var-relacao-parcial
     clock: "21h53"
     messages:
-      - { from: rafael, text: "Boa leitura — separar o que veio do pool do que veio do cache evita mexer no lugar errado enquanto o banco ainda sente os cache misses." }
+      - { from: lucas, text: "Faz sentido esse pedaço da leitura. Se quiser fechar tudo, dá uma olhada no diff do PR #2231 inteiro — tem mais de uma mudança ali." }
+      - { from: rafael, text: "Anotado. Só não quero deixar o time mexendo no lugar errado com o pico das 22h em cima da hora." }
     revisit_messages:
-      - { from: rafael, text: "Certo. Vamos fechar a correção e os alertas." }
+      - { from: rafael, text: "Seguimos com essa parte parcialmente alinhada; o foco agora é não perder a janela das 22h." }
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Definir correção e alertas"
-        say: "Vamos fechar a correção e os alertas então."
+        label: "Seguir na call"
+        say: "Combinado, vamos olhar o que dá pra corrigir agora."
         goto: n-call-correcao
 
   - id: n-var-relacao-raso
     clock: "21h53"
     messages:
-      - { from: rafael, text: "Não fechou muito claro como os dois lados se relacionam, mas vamos direto para o que precisa ser feito antes das 22h." }
+      - { from: rafael, text: "Sem saber se as frentes estão ligadas, eu corro o risco de mandar o time pro lado errado. Já não tenho margem antes das 22h, então vou pular pra ação prática." }
     revisit_messages:
-      - { from: rafael, text: "Vamos direto para a correção antes das 22h." }
+      - { from: rafael, text: "Ainda não fechamos essa relação, e o Bruno tá esperando posição pras 22h." }
     actions:
       - id: a-var2-raso-next
         kind: choice
-        label: "Definir correção e alertas"
-        say: "Vamos fechar a correção e os alertas então."
+        label: "Seguir na call"
+        say: "Certo, vamos direto pro que precisa ser feito."
         goto: n-call-correcao
 
   - id: n-call-correcao
     clock: "21h53"
     messages:
       - { from: bruno, text: "O relógio tá correndo pras 22h — a gente precisa saber se dá pra segurar o pico da campanha." }
-      - { from: rafael, text: "Última pergunta: **como você corrige isso de vez** no cache e o que falta configurar para não sermos pegos de surpresa de novo?" }
+      - { from: rafael, text: "O que você recomenda que a gente faça agora no cache pra segurar as 22h — e o que faltou configurar pra gente não tomar esse susto de novo?" }
     revisit_messages:
-      - { from: rafael, text: "Beleza, valeu por ajustar a abordagem. Voltando à última pergunta: **como você corrige isso de vez** no cache e quais alertas configuramos?" }
+      - { from: rafael, text: "Voltando pro plano de ação: o que a gente muda no cache agora pra segurar o pico e como evitamos passar por isso de novo?" }
     actions:
       - id: a-call-correcao
         kind: reply
         to: rafael
-        label: "Propor a correção"
-        prompt: "Como você corrige o cache e evita surpresa de novo?"
+        label: "Propor correção pro Rafael"
+        prompt: "O que fazemos no cache agora e como evitamos repetir isso?"
         max_chars: 800
         routes:
           - match:
@@ -629,7 +634,7 @@ nodes:
     clock: "21h58"
     ending: good
     messages:
-      - { from: rafael, text: "Fechado. Subindo a chave de volta para cidade e tirando as recomendações do caminho crítico, o Redis volta a respirar antes das 22h. Já pedi pro time colocar os alertas de memória e evictions também." }
+      - { from: rafael, text: "Tô liberando a volta da chave pra cidade e separando as recomendações do caminho crítico — assim o cardápio respira antes das 22h. Já abri tarefa pros alertas de memória e `evicted_keys`. Assim que o pico passar, te chamo perto das 23h10 pra fecharmos o que ficou na fila." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -659,7 +664,7 @@ nodes:
     clock: "21h58"
     ending: medium
     messages:
-      - { from: rafael, text: "Fechado: chave de volta pra cidade, recomendações fora do caminho crítico e alertas de memória e eviction no ar — valeu por ter ajustado a leitura no meio do caminho. O Redis volta a respirar antes das 22h." }
+      - { from: rafael, text: "Ainda bem que a gente corrigiu o rumo a tempo de entrar nas 22h com a chave de volta pra cidade e as recomendações fora do caminho crítico. Perdemos uns minutos no desvio, mas o Redis vai respirar. Depois do pico, às 23h10, preciso de você pra gente limpar o resto da noite." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -689,7 +694,7 @@ nodes:
     clock: "21h58"
     ending: medium
     messages:
-      - { from: rafael, text: "Essa proposta ficou vaga demais para segurar o pico das 22h. Vou puxar o time pra voltar a chave da home para cidade agora e encerramos essa etapa." }
+      - { from: rafael, text: "Não dá pra entrar nas 22h com esse plano em aberto. Vou puxar o time daqui pra voltar a chave da home pra cidade agora — às 23h10 te chamo de volta pra fecharmos o backlog e as pendências da noite." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -762,7 +767,7 @@ rubric:
     label: "Relação: causa independente do pool, mas que piora a pressão no banco (efeito dominó)"
     kind: concept
     description: "Explicou que o problema do Redis tem causa própria (chave por usuário), mas agrava o banco porque os cache misses viram mais queries."
-    probe: "Esses dois problemas têm a mesma origem ou um tá só alimentando o outro?"
+    probe: "Como o problema do Redis conversa com o que aconteceu às 21h07?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bindependente\w*)(?![^.!;]{0,40}\?)/'
