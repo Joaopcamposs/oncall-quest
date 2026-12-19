@@ -106,7 +106,7 @@ Explicação: usar o texto "O que realmente estava acontecendo": parcialmente ce
 
 ### R2 Estancar o sangramento (21h11)
 Estado: 5xx 26%, conexões 496/500, backlog 9.800, pods 19, clientes cobrados em dobro (3). Rafael: "posso mandar reverter? E o comercial pergunta se pausamos a campanha de Natal; tenho 5 minutos." Artefatos novos: dashboard-estado-atual, runbook (notas de rollback com feature flag disponível `home_pra_voce`), config-hpa novamente, chat com Comercial.
-Formato em turnos (`mode: graph`): todos os artefatos visíveis no painel desde o início; encaminhamento inicial com evidência (ou pedido de tempo em texto livre); em seguida, Rafael conduz a call em quatro perguntas curtas ("flag ou rollback, e reverter é seguro?", "o que fazer com o HPA/pods e o pool?", "o que responder ao Bruno sobre a campanha?", "quais métricas acompanhar depois?"). Ramos fora do trilho: subir `max_connections`/escalar o banco (reinicia a instância e derruba o app: se assumir o erro, volta para a call e fecha `medium`; se insistir → `bad`) e deixar a campanha rodar como está ou cancelar tudo sem critério (se revisar, volta e fecha `medium`; se insistir → `medium`). Cada desfecho faz ponte para as 21h25 da R3.
+Formato em turnos (`mode: graph`): todos os artefatos visíveis no painel desde o início; encaminhamento inicial com evidência (ou pedido de tempo em texto livre); em seguida, **Lucas** participa da call e o **Rafael** pede decisões sem entregar opções ("o que fazemos para a API parar de cair agora e se reverter é seguro", "o que fazemos com os pods do HPA e o pool", "o que respondemos ao Bruno sobre a campanha", "quais métricas acompanhar depois"). Lucas confirma os detalhes técnicos como colega, enquanto o Rafael reage com a decisão e o impacto para o Comercial. Ramos fora do trilho: subir `max_connections`/escalar o banco (reinicia a instância e derruba o app: se assumir o erro, volta para a call e fecha `medium`; se insistir → `bad`) e deixar a campanha rodar como está ou cancelar tudo sem critério (se revisar, volta e fecha `medium`; se insistir → `medium`). Cada desfecho faz ponte para as 21h25 da R3.
 Perguntas: q1 "O que você faz agora para estancar o problema?"; q2 "Concorda em reverter a versão? Por quê?"; q3 "O que diz ao Rafael sobre a campanha?".
 Conceitos certos: reverter/desligar a feature (feature flag é a melhor opção: mais rápido e menos risco) (+3); parar a amplificação: congelar/limitar o autoscaler (HPA) porque mais pods = mais conexões (+2); reduzir pool por pod / limitar conexões totais (+1); PgBouncer ou pooler como solução de médio prazo (+1); NÃO apenas aumentar max_connections / escalar o banco sem tratar a causa (penalidade -1); campanha: reduzir/atrasar o disparo até estabilizar com critério mensurável e comunicação honesta (+2); acompanhar métricas após a mudança (+1).
 Explicação: rollback é seguro aqui porque não houve migration (contraste com a rodada de treino); efeito de drenar conexões; por que o HPA por CPU é cego ao gargalo do banco; custo de subir max_connections (memória por conexão).
@@ -138,6 +138,19 @@ Rubrica: resumo e impacto com números (+2); linha do tempo (+1); causa raiz em 
 ## Tom
 
 PT-BR, narrado em segunda pessoa, direto, com emojis moderados (🚨 🟡 🔴 🟢 🧩 🏆). Sem dicas dentro das perguntas. Explicações pós-resposta usam o estilo "O que realmente estava acontecendo", com acertos (✅) e ajustes (❌).
+
+### Padrão de roteiro das calls
+
+1. **Tom de incidente real, não de prova oral:** Rafael (CTO) comanda o incidente falando de decisão, prazo, risco e do Comercial. Ele pede decisão, não explicação de conceito, e evita marcações de prova ("Primeira/Segunda/Última pergunta", "primeiro/segundo/terceiro ponto", "antes de batermos o martelo").
+2. **Pergunta aberta, sem múltipla escolha:** as perguntas nunca listam as opções de resposta ("flag ou rollback?", "HPA ou pool?").
+3. **Papel do colega técnico e do comandante:** um colega técnico (Lucas, na R1 e R2) confirma a parte técnica nos nós `*-completo` como par; o Rafael reage com a decisão, sem recitar a resposta. Ninguém culpa pessoas em cena (tema reservado à R6).
+4. **Zero vazamento:** nos nós `*-parcial` e `*-raso`, ninguém entrega a peça que faltou (números, mecanismo ou nome da solução), pois os `probe` cobram isso depois; no máximo o colega aponta onde olhar.
+5. **Custo na história, sem sermão:** resposta rasa ou desfecho `medium`/`bad` tem consequência concreta na cena (Rafael decide sozinho, minutos perdidos, Bruno sem posição, alerta aberto), sem comentário de professor ("ficou meio por cima").
+6. **Transição limpa:** nós `n-var-*` terminam na reação e decisão; a próxima pergunta fica exclusivamente no nó `n-call-*` seguinte.
+7. **Desvios naturais:** nós de desvio (`n-investigando`, `n-cobra-evidencia`, `n-rafael-confuso`) falam como call real e específica da rodada, sem IDs de artefato entre crases nem tratar "painel"/"artefatos" como interface de jogo — usam nomes naturais (o runbook, o dashboard das 21h11, a conversa com o Bruno).
+8. **Falas e rótulos do jogador:** `say` das escolhas é fala curta e natural de call, coerente com o nó; `label` de continuar usa `"Seguir na call"`, e `label`/`prompt` descrevem a ação sem numeração.
+9. **Revisit e variedade:** `revisit_messages` funcionam para quem volta ao nó por qualquer caminho. Mensagens de 1 a 3 frases em PT-BR coloquial e profissional, sem tiques repetidos ("Fechado", "Beleza, tô aqui na linha", "valeu por ter assumido o tropeço", "Isso mesmo") nem frases repetidas entre nós.
+10. **Contrato preservado:** nada muda em IDs, rotas, rubrica (exceto texto de `probe`), `golden_paths`, pontos ou fatos e números da história.
 
 ### Voz dos personagens com LLM
 

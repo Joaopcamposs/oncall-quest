@@ -4,11 +4,11 @@ title: "Estancar o sangramento"
 clock: "21h11"
 mode: graph
 narrative: |
-  🔴 **21h11.** O painel atualizou e a coisa piorou.
+  🔴 **21h11.** O dashboard atualizou e a coisa piorou.
 
   O 5xx subiu para **26%**, as conexões do Cloud SQL bateram **496/500**, o backlog do Pub/Sub já passa de **9.800** e o HPA continua pedindo mais pods (19 de pé, desejado 24). O Suporte já registrou **3 clientes cobrados em dobro**.
 
-  Você tem o estado atual, o runbook do time, a configuração do HPA e a conversa com o Comercial abertos no painel. Converse com o Rafael e tome as decisões para estancar o sangramento.
+  Você já tem em mãos a leitura das 21h11, o runbook do time, a configuração do HPA e a conversa com o Comercial. Entre na call com o Rafael e o Lucas para tomar as decisões e estancar o sangramento.
 artifacts:
   - id: dashboard-estado-atual
     type: dashboard
@@ -134,15 +134,15 @@ nodes:
       - { from: pagerduty, text: "🔴 **CRÍTICO (21h11)**: 26% de respostas 5xx na API · p99 de `/home` em 11,8 s · conexões Cloud SQL em 496/500 · 19 pods (HPA quer 24) · backlog Pub/Sub em 9.800." }
       - { from: camila, text: "3 clientes já reclamaram no suporte de cobrança em dobro no cartão. Tô anotando os pedidos num doc." }
       - { from: bruno, text: "Rafael, a campanha de Natal dispara às 22h (R$ 380 mil de mídia paga rodando). Se adiar preciso avisar a agência até 21h45. Vocês vão conseguir segurar?" }
-      - { from: rafael, text: "Tenho 5 minutos para decidir. Posso mandar reverter o deploy? E o Comercial tá cobrando se pausamos a campanha — já olhou os painéis e o runbook? Me passa o encaminhamento inicial." }
+      - { from: rafael, text: "Tenho 5 minutos para decidir. Posso mandar reverter o deploy? E o Comercial tá cobrando se pausamos a campanha — já olhou o dashboard das 21h11 e o runbook? Me passa o encaminhamento inicial." }
     revisit_messages:
-      - { from: rafael, text: "E então — já olhou o estado atual e o runbook? Como você recomenda estancar isso?" }
+      - { from: rafael, text: "E aí, já deu uma olhada nos números das 21h11 e no runbook? Por onde você recomenda começar?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael"
-        prompt: "O que você diz ao Rafael?"
+        label: "Passar encaminhamento inicial ao Rafael"
+        prompt: "Qual é o encaminhamento inicial?"
         max_chars: 800
         routes:
           - match:
@@ -187,15 +187,15 @@ nodes:
     timer_seconds: 120
     timer_nudge: "O tempo que você pediu já passou. E aí, o que fazemos pra estancar o sangramento?"
     messages:
-      - { from: rafael, text: "Beleza, tô aqui na linha esperando — só não demora porque o Comercial precisa de resposta antes das 21h45." }
+      - { from: rafael, text: "Tô no mudo aqui na call enquanto você olha — só corre porque o Bruno precisa de resposta antes das 21h45." }
     revisit_messages:
-      - { from: rafael, text: "Certo, mais um instante — vai olhando o runbook e o painel de 21h11." }
+      - { from: rafael, text: "Te dou mais um instante, mas não tira o olho do runbook nem da leitura das 21h11." }
     actions:
       - id: a-inv-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael"
-        prompt: "O que você diz ao Rafael?"
+        label: "Passar encaminhamento ao Rafael"
+        prompt: "O que você já conseguiu levantar?"
         max_chars: 800
         routes:
           - match:
@@ -238,36 +238,36 @@ nodes:
   - id: n-cobra-evidencia
     clock: "21h12"
     messages:
-      - { from: rafael, text: "Espera — você já abriu os artefatos no painel (o estado atual de 21h11, o runbook, o HPA ou a conversa com o Comercial) para embasar isso? Com 26% de 5xx e R$ 380 mil de mídia no ar, confere os números e as opções do runbook antes." }
+      - { from: rafael, text: "Calma — você já abriu o dashboard das 21h11, o runbook, o HPA ou a conversa com o Bruno antes de cravar isso? Com 26% de 5xx e R$ 380 mil de mídia no ar, confere os números e as opções antes de decidir." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você cheque o estado atual e o runbook no painel antes de fecharmos a decisão." }
+      - { from: rafael, text: "Ainda não vi você abrir os números das 21h11 nem o runbook. Confere antes de fecharmos a decisão." }
     actions:
       - id: a-ev-voltar
         kind: choice
-        label: "Voltar e revisar os artefatos"
-        say: "Vou abrir os dados no painel e já te passo o encaminhamento."
+        label: "Voltar para checar os dados"
+        say: "Vou dar uma olhada no runbook e nos números das 21h11 e já te respondo."
         goto: n-alerta
 
   - id: n-rafael-confuso
     clock: "21h12"
     messages:
-      - { from: rafael, text: "Não entendi bem como isso ajuda a estancar os 26% de 5xx agora. Dá uma olhada no runbook e no estado atual no painel e me diz por onde começamos." }
+      - { from: rafael, text: "Não entendi como isso ajuda a estancar os 26% de 5xx agora. Dá uma olhada no dashboard das 21h11 e no runbook e me diz por onde a gente começa." }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. O que você recomenda olhando o painel de 21h11 e o runbook?" }
+      - { from: rafael, text: "Ainda não ficou claro o que você propõe. Olha o dashboard das 21h11 e o runbook e me diz o que executamos primeiro." }
     actions:
       - id: a-conf-voltar
         kind: choice
-        label: "Voltar e olhar os dados"
-        say: "Desculpa, deixa eu olhar o runbook e o painel e te responder direito."
+        label: "Voltar para olhar os dados"
+        say: "Desculpa, deixa eu conferir o runbook e os números das 21h11 e te respondo direito."
         goto: n-alerta
 
   - id: n-alt-campanha-cego
     clock: "21h12"
     messages:
       - { from: bruno, text: "Peraí: com 26% de erro no app, se disparar sem critério derruba tudo com R$ 380 mil rodando — e se cancelar tudo no escuro a gente joga a campanha fora à toa." }
-      - { from: rafael, text: "Não vamos decidir a campanha sem olhar o plano técnico primeiro. Você quer revisar os artefatos para fecharmos o plano por partes, ou está mantendo essa posição?" }
+      - { from: rafael, text: "Não vou fechar a campanha no escuro antes de conter a API. Você quer revisar os dados pra gente decidir direito ou tá mantendo essa posição?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: vai revisar o plano técnico antes ou quer manter essa decisão sobre a campanha?" }
+      - { from: rafael, text: "Mesma pergunta: vai revisar os dados antes ou mantém essa decisão sobre a campanha?" }
     actions:
       - id: a-camp-cego-reply
         kind: reply
@@ -309,8 +309,8 @@ nodes:
           - goto: n-fim-campanha-rodar
       - id: a-camp-cego-voltar
         kind: choice
-        label: "Voltar e revisar os artefatos"
-        say: "Espera, vou revisar o painel e o runbook antes de fechar a campanha."
+        label: "Voltar para checar os dados"
+        say: "Espera, vou revisar o runbook e os números antes de fechar a campanha."
         goto: n-alerta
 
   - id: n-alt-maxconn
@@ -337,7 +337,7 @@ nodes:
     clock: "21h25"
     ending: bad
     messages:
-      - { from: rafael, text: "Não estabilizou — as conexões voltaram a estourar em segundos. Tive que mandar desligar a flag e congelar o HPA daqui às pressas, mas o atraso custou caro às 21h25." }
+      - { from: rafael, text: "As conexões estouraram de novo assim que o banco voltou. Tive que assumir daqui, derrubar a flag e travar o HPA às pressas — o 5xx caiu pra ~4%, mas às 21h25 o erro não zera, o backlog dispara e já temos 7 clientes cobrados em dobro." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -359,15 +359,16 @@ nodes:
   - id: n-status-ok
     clock: "21h12"
     messages:
-      - { from: rafael, text: "Certo, vamos fechar o plano em quatro pontos rápidos. Primeiro, para estancar a API agora: eu mando fazer rollback do deploy ou desligamos a feature flag `home_pra_voce`? E reverter essa versão mexe em alguma coisa no banco?" }
+      - { from: lucas, text: "Entrei na call também. Subi o PR #2231 hoje — tô com o código e a configuração da flag abertos se precisar confirmar algo." }
+      - { from: rafael, text: "Boa, Lucas na linha. Pra API parar de cair agora, o que a gente faz com a mudança das 18h40 — e reverter é seguro?" }
     revisit_messages:
-      - { from: rafael, text: "Beleza, valeu por assumir e recuar. Voltando ao primeiro ponto do plano: desligamos a feature flag `home_pra_voce` ou fazemos rollback do deploy? E reverter mexe em alguma coisa no banco?" }
+      - { from: rafael, text: "Voltando pro começo do plano: o que a gente executa agora para a API parar de cair, e reverter o deploy é seguro?" }
     actions:
       - id: a-call-estancar
         kind: reply
         to: rafael
-        label: "Decidir entre flag e rollback"
-        prompt: "Feature flag ou rollback? Reverter é seguro?"
+        label: "Responder ao Rafael sobre o que fazer agora"
+        prompt: "O que fazemos para a API parar de cair agora? Reverter é seguro?"
         max_chars: 800
         routes:
           - match:
@@ -412,54 +413,56 @@ nodes:
   - id: n-var-estancar-completo
     clock: "21h13"
     messages:
-      - { from: rafael, text: "Perfeito: o PR #2231 não tem migration, então o rollback até é seguro, mas leva de 8 a 12 minutos com duas versões convivendo. Desligar a flag `home_pra_voce` propaga em ~30 s sem deploy. Vou acionar a flag agora." }
+      - { from: lucas, text: "Confere: o PR #2231 não tem migration, então reverter não quebra o banco, mas o rolling update leva de 8 a 12 minutos com duas versões convivendo. Desligar a flag `home_pra_voce` propaga em ~30 segundos sem deploy." }
+      - { from: rafael, text: "Então não tem por que esperar 10 minutos de rollback. Vou mandar desligar a flag `home_pra_voce` agora." }
     revisit_messages:
-      - { from: rafael, text: "Fechado, flag `home_pra_voce` desligada e sem migration. Vamos ao próximo ponto." }
+      - { from: rafael, text: "A flag `home_pra_voce` já tá sendo desligada e o rollback fica só de reserva." }
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar o próximo ponto."
+        label: "Seguir na call"
+        say: "Boa, manda desligar. E os pods que o HPA tá subindo?"
         goto: n-call-hpa
 
   - id: n-var-estancar-parcial
     clock: "21h13"
     messages:
-      - { from: rafael, text: "Ok, tirar a feature nova de cena ataca o deploy das 18h40 — só vale lembrar pelo runbook que a flag `home_pra_voce` desliga em ~30 s sem deploy, e o rollback (seguro porque não há migration) leva 8 a 12 minutos." }
+      - { from: lucas, text: "Faz sentido tirar a feature das 18h40 de cena. Só dá uma conferida no runbook sobre como as opções se comportam em tempo e no banco." }
+      - { from: rafael, text: "Certo, vou acionar o que você indicou agora pra aliviar a API." }
     revisit_messages:
-      - { from: rafael, text: "Certo, feature fora de cena. Vamos ao próximo ponto." }
+      - { from: rafael, text: "A remoção da feature já tá em andamento." }
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar o próximo ponto."
+        label: "Seguir na call"
+        say: "Vou conferir o runbook. E o que tá pegando no cluster?"
         goto: n-call-hpa
 
   - id: n-var-estancar-raso
     clock: "21h13"
     messages:
-      - { from: rafael, text: "Ficou vago demais — sem decidir entre a flag e o rollback, a causa continua rodando nos 19 pods. Vou manter o alerta em aberto e puxar o próximo ponto." }
+      - { from: rafael, text: "Sem uma decisão concreta sobre o código das 18h40, a API segue sangrando nos 19 pods e eu perco minutos preciosos aqui. O alerta continua aberto." }
     revisit_messages:
-      - { from: rafael, text: "Seguimos para o segundo ponto do plano." }
+      - { from: rafael, text: "Seguimos sem decisão firme pro código das 18h40, e o relógio tá correndo." }
     actions:
       - id: a-var1-raso-next
         kind: choice
-        label: "Continuar a call"
-        say: "Vamos para o próximo ponto."
+        label: "Seguir na call"
+        say: "Certo, o que mais tá pegando agora?"
         goto: n-call-hpa
 
   - id: n-call-hpa
     clock: "21h13"
     messages:
-      - { from: rafael, text: "Segundo ponto: o HPA já subiu pra 19 pods e tá pedindo 24. O que fazemos com os pods agora — e com o pool de conexões no curto e no médio prazo?" }
+      - { from: rafael, text: "O HPA já subiu pra 19 pods e tá pedindo 24. O que a gente faz com esses pods e com o pool de conexões?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando ao segundo ponto: o que fazemos com o HPA/pods agora e com o pool de conexões no curto e no médio prazo?" }
+      - { from: rafael, text: "Preciso fechar isso antes de o cluster subir mais réplica: o que fazemos com o HPA e com o pool de conexões?" }
     actions:
       - id: a-call-hpa
         kind: reply
         to: rafael
-        label: "Responder sobre HPA e pool"
-        prompt: "O que fazemos com os pods/HPA e o pool de conexões?"
+        label: "Responder ao Rafael sobre HPA e pool"
+        prompt: "O que fazemos com os pods do HPA e o pool de conexões?"
         max_chars: 800
         routes:
           - match:
@@ -497,55 +500,57 @@ nodes:
   - id: n-var-hpa-completo
     clock: "21h14"
     messages:
-      - { from: rafael, text: "Isso mesmo: congelar o HPA (`min = max`) trava a amplificação agora, porque mais pods só abrem mais conexões. E pra depois já entra na fila reduzir o pool por processo e botar um PgBouncer na frente do Postgres." }
+      - { from: lucas, text: "Bate certinho: cada pod novo abre mais conexões contra os mesmos 500 do banco. Travar o HPA em 19 segura a sangria agora, e depois a gente reduz o pool por pod e coloca um PgBouncer na frente do Postgres." }
+      - { from: rafael, text: "Vou mandar congelar o HPA em 19 agora e já deixo o ajuste de pool e o PgBouncer na fila de Plataforma." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre HPA, pool e PgBouncer. Vamos ver a campanha do Bruno." }
+      - { from: rafael, text: "HPA travado em 19; ajuste de pool por pod e PgBouncer já estão anotados pra depois da crise." }
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Responder sobre a campanha"
-        say: "Beleza, vamos ver a campanha do Bruno."
+        label: "Seguir na call"
+        say: "Perfeito. E o Bruno tá esperando sobre as 22h, né?"
         goto: n-call-campanha
 
   - id: n-var-hpa-parcial
     clock: "21h14"
     messages:
-      - { from: rafael, text: "Certo, ajuda a segurar parte do problema — só lembra que com 24 pods desejados seriam até 1.920 conexões possíveis para um banco de 500, então precisamos congelar o HPA agora e tratar pool/PgBouncer no médio prazo." }
+      - { from: lucas, text: "Ajuda a segurar parte do problema. Vale olhar o runbook e o estado do HPA pra fechar tanto a trava imediata quanto o ajuste de conexões pra depois." }
+      - { from: rafael, text: "Certo, vou passar essa direção pro time de infra agora." }
     revisit_messages:
-      - { from: rafael, text: "Anotado sobre HPA e pool. Vamos ver a campanha do Bruno." }
+      - { from: rafael, text: "O time de infra já recebeu o direcionamento inicial sobre os pods." }
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Responder sobre a campanha"
-        say: "Vamos ver a campanha do Bruno."
+        label: "Seguir na call"
+        say: "Beleza, vou checar esses números. E a campanha das 22h?"
         goto: n-call-campanha
 
   - id: n-var-hpa-raso
     clock: "21h14"
     messages:
-      - { from: rafael, text: "Cuidado: deixar o HPA subir para 24 pods sem travar o teto nem mexer no pool por processo joga quase 2 mil conexões possíveis contra 500 do banco. Vou anotar para revisarmos." }
+      - { from: rafael, text: "Sem uma ação clara pra segurar a escala automática, o cluster continua abrindo réplicas enquanto a gente conversa. Vou perder mais um minuto alinhando isso com infra." }
     revisit_messages:
-      - { from: rafael, text: "Vamos ver a campanha do Bruno." }
+      - { from: rafael, text: "Ainda tô sem definição clara pro cluster, e os pods seguem subindo." }
     actions:
       - id: a-var2-raso-next
         kind: choice
-        label: "Responder sobre a campanha"
-        say: "Vamos ver a campanha do Bruno."
+        label: "Seguir na call"
+        say: "Entendi. O que falta resolver com o Comercial?"
         goto: n-call-campanha
 
   - id: n-call-campanha
     clock: "21h14"
     messages:
       - { from: bruno, text: "Falta pouco pras 21h45 — se eu for adiar preciso avisar a agência agora. Posso contar que dispara às 22h?" }
-      - { from: rafael, text: "Terceiro ponto: o que eu respondo pro Bruno sobre a campanha de Natal das 22h?" }
+      - { from: rafael, text: "O Bruno tá na linha esperando posição pra agência. O que eu respondo pra ele sobre a campanha das 22h?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando ao terceiro ponto: o que respondemos pro Bruno sobre a campanha de Natal das 22h?" }
+      - { from: rafael, text: "O prazo das 21h45 tá batendo na porta: o que respondemos pro Bruno sobre a campanha das 22h?" }
     actions:
       - id: a-call-campanha
         kind: reply
         to: rafael
-        label: "Decidir sobre a campanha"
-        prompt: "O que dizemos ao Bruno sobre a campanha?"
+        label: "Responder ao Rafael e ao Bruno sobre a campanha"
+        prompt: "O que respondemos ao Bruno sobre a campanha das 22h?"
         max_chars: 800
         routes:
           - match:
@@ -578,12 +583,12 @@ nodes:
     messages:
       - { from: bruno, text: "Obrigado pela honestidade e pelo critério claro. Ainda dá tempo antes das 21h45 — vou alinhar com a agência pra segurar o disparo até batermos essas métricas." }
     revisit_messages:
-      - { from: bruno, text: "Combinado, sigo com o critério para a agência." }
+      - { from: bruno, text: "Tô alinhando com a agência aqui dentro desse critério." }
     actions:
       - id: a-var3-ok-next
         kind: choice
-        label: "Continuar a call"
-        say: "Combinado, pode mandar o último ponto."
+        label: "Seguir na call"
+        say: "Combinado, Bruno. Vou ficar de olho nos gráficos agora."
         goto: n-call-metricas
 
   - id: n-var-campanha-parcial
@@ -591,38 +596,38 @@ nodes:
     messages:
       - { from: bruno, text: "Posso até segurar ou reduzir, mas a agência vai me cobrar uma condição objetiva pra retomar. Sem um número de saúde definido, fica difícil garantir a janela." }
     revisit_messages:
-      - { from: bruno, text: "Sigo aguardando a definição das métricas de saúde." }
+      - { from: bruno, text: "Sigo aguardando a condição objetiva pra passar pra agência." }
     actions:
       - id: a-var3-parc-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, pode mandar o último ponto."
+        label: "Seguir na call"
+        say: "Entendi, Bruno. Vamos fechar o acompanhamento."
         goto: n-call-metricas
 
   - id: n-var-campanha-raso
     clock: "21h15"
     messages:
-      - { from: bruno, text: "Isso não me dá posição clara pra agência antes das 21h45 — vou ter que pedir um hold no escuro por conta própria." }
+      - { from: bruno, text: "Isso não me dá posição nenhuma pra agência antes das 21h45 — vou ter que pedir um hold no escuro por conta própria e arriscar a janela." }
     revisit_messages:
-      - { from: bruno, text: "Seguimos para o último ponto." }
+      - { from: bruno, text: "Tive que segurar a agência sem critério definido, antes que estourasse as 21h45." }
     actions:
       - id: a-var3-raso-next
         kind: choice
-        label: "Continuar a call"
-        say: "Vamos para o último ponto."
+        label: "Seguir na call"
+        say: "Certo. O que mais falta alinhar antes de desligar?"
         goto: n-call-metricas
 
   - id: n-call-metricas
     clock: "21h15"
     messages:
-      - { from: rafael, text: "Último ponto antes de batermos o martelo: depois que aplicarmos tudo, quais métricas você acompanha nos próximos minutos para confirmar que o sangramento estancou?" }
+      - { from: rafael, text: "Antes de a gente desligar pra executar: o que você vai acompanhar nos próximos minutos pra confirmar que o sangramento estancou?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando ao último ponto: quais métricas você acompanha nos próximos minutos para confirmar que o sangramento estancou?" }
+      - { from: rafael, text: "Pra eu saber que funcionou: o que você vai acompanhar nos próximos minutos pra confirmar que estancou?" }
     actions:
       - id: a-call-metricas
         kind: reply
         to: rafael
-        label: "Definir métricas de acompanhamento"
+        label: "Definir o que acompanhar depois da mudança"
         prompt: "O que você acompanha para confirmar que estancou?"
         max_chars: 800
         routes:
@@ -655,7 +660,7 @@ nodes:
     clock: "21h25"
     ending: good
     messages:
-      - { from: rafael, text: "Fechado: feature nova fora de cena, HPA travado e critério passado pro Bruno. Em dois minutos o 5xx caiu de 26% pra ~4% — mas não zerou, o backlog segue subindo e a Camila acabou de avisar que já são 7 clientes cobrados em dobro." }
+      - { from: rafael, text: "Plano executado: feature nova fora de cena, HPA travado e critério passado pro Bruno. Em dois minutos o 5xx caiu de 26% pra ~4% — mas não zerou, o backlog segue subindo e a Camila acabou de avisar que já são 7 clientes cobrados em dobro." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -683,7 +688,7 @@ nodes:
     clock: "21h25"
     ending: medium
     messages:
-      - { from: rafael, text: "Fechado: feature nova fora de cena, HPA travado, critério passado pro Bruno e métricas no painel — valeu por ter assumido o tropeço no caminho e fechado o plano direito. Em dois minutos o 5xx caiu de 26% pra ~4% — mas não zerou, o backlog segue subindo e a Camila acabou de avisar que já são 7 clientes cobrados em dobro." }
+      - { from: rafael, text: "Perdemos minutos preciosos no desvio, mas conseguimos tirar a feature de cena, travar o HPA e dar um critério pro Bruno antes das 21h45. O 5xx caiu pra ~4%, só que não zerou: às 21h25 o backlog segue crescendo e a Camila já contabiliza 7 clientes cobrados em dobro." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -709,7 +714,7 @@ nodes:
     clock: "21h25"
     ending: medium
     messages:
-      - { from: rafael, text: "Ficou vago demais para o aperto das 21h11 — tive que acionar a flag e segurar o HPA daqui para o app não cair de vez. O 5xx caiu pra ~4%, mas já são 21h25, o backlog continua subindo e há 7 clientes cobrados em dobro." }
+      - { from: rafael, text: "Não dava pra sair da call sem decisão fechada às 21h11 — acionei a flag e travei o HPA daqui pro app não cair de vez, e o Bruno ficou sem critério claro. Às 21h25 o 5xx baixou pra ~4% sem zerar, o backlog continua subindo e já são 7 clientes cobrados em dobro." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -801,7 +806,7 @@ rubric:
     label: "Preferiu a feature flag ao rollback, justificando (rápido, sem deploy, menos risco)"
     kind: concept
     description: "Escolheu desligar a feature flag em vez de fazer rollback, justificando por ser mais rápido (ex.: ~30 s), sem novo deploy ou com menor risco."
-    probe: "Entre mexer na versão em produção e desligar só a funcionalidade, qual caminho é mais rápido e seguro agora?"
+    probe: "Pra tirar essa mudança de cena agora sem risco e no menor tempo possível, como você executa isso?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bflag\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -882,7 +887,7 @@ rubric:
     label: "Campanha: reduzir/adiar o disparo até estabilizar, com critério mensurável e honestidade"
     kind: concept
     description: "Orientou o Bruno a adiar ou reduzir lotes da campanha das 22h condicionando a liberação a um critério mensurável de saúde (ex.: 5xx, latência p99 ou conexões abaixo de um limite)."
-    probe: "Pro Bruno segurar ou liberar a campanha das 22h, qual condição objetiva de saúde a gente passa pra ele?"
+    probe: "Pra passar uma posição firme pro Bruno sobre a campanha das 22h, que condição objetiva de saúde ele precisa acompanhar?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b)(?![^.!;]{0,40}\?)/'

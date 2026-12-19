@@ -46,14 +46,6 @@ nodes:
 
         ❌ Aumentar `max_connections` ou escalar o banco reinicia a instância, consome memória e não resolve o N+1 nem o HPA.
 
-  n-var-hpa-parcial:
-    messages:
-      - { from: rafael, text: "Certo, ajuda a segurar parte do problema — só lembra que com 24 pods desejados seriam até 960 conexões possíveis para um banco de 500, então precisamos congelar o HPA agora e tratar `SetMaxOpenConns`/PgBouncer no médio prazo." }
-
-  n-var-hpa-raso:
-    messages:
-      - { from: rafael, text: "Cuidado: deixar o HPA subir para 24 pods sem travar o teto nem mexer no `SetMaxOpenConns` por pod joga quase mil conexões possíveis (960) contra 500 do banco. Vou anotar para revisarmos." }
-
   n-fim-bom:
     outcome:
       explanation: |
