@@ -219,15 +219,15 @@ nodes:
       - chat-suporte
     messages:
       - { from: camila, text: "🚨 Acabamos de fechar uma lista com **7 pedidos** em que o cartão do cliente foi cobrado **duas vezes** — e está aumentando a cada minuto. Todos receberam duas notificações de pedido confirmado." }
-      - { from: rafael, text: "Cobrança em dobro é o tipo de coisa que vira notícia. O 5xx da API caiu para perto de 4%, mas o backlog do Pub/Sub não para de crescer. Olha os logs e o código dos workers no painel e me diz: o que você está vendo?" }
+      - { from: rafael, text: "Cobrança em dobro é o tipo de coisa que vira notícia. O 5xx da API caiu para perto de 4%, mas o backlog do Pub/Sub não para de crescer. Dá uma olhada nos logs e no código dos workers e me diz: o que está acontecendo?" }
     revisit_messages:
-      - { from: rafael, text: "E aí, o que você encontrou nos dados dos workers e do Pub/Sub?" }
+      - { from: rafael, text: "E aí, o que você encontrou nos logs dos workers e no Pub/Sub?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael"
-        prompt: "O que você diz ao Rafael?"
+        label: "Passar leitura inicial ao Rafael"
+        prompt: "O que você está vendo nos workers e no Pub/Sub?"
         max_chars: 800
         routes:
           - match:
@@ -274,15 +274,15 @@ nodes:
     timer_seconds: 120
     timer_nudge: "O tempo que você pediu já passou. E aí, por que estão cobrando em dobro?"
     messages:
-      - { from: rafael, text: "Beleza, tô aqui na linha. Assim que olhar os logs e o código do worker me chama." }
+      - { from: rafael, text: "Tô no mudo aqui na call enquanto você olha — só agiliza porque a lista da Camila não para de crescer." }
     revisit_messages:
-      - { from: rafael, text: "Certo, mais um instante — vai olhando os artefatos aí." }
+      - { from: rafael, text: "Te dou mais um minuto, mas fica de olho nos logs dos workers e na configuração do Pub/Sub." }
     actions:
       - id: a-inv-status
         kind: reply
         to: rafael
         label: "Responder ao Rafael"
-        prompt: "O que você encontrou?"
+        prompt: "O que você levantou?"
         max_chars: 800
         routes:
           - match:
@@ -327,15 +327,15 @@ nodes:
   - id: n-cobra-evidencia
     clock: "21h26"
     messages:
-      - { from: rafael, text: "Espera — você já abriu os artefatos no painel (`log-worker`, `code-worker`, `config-pubsub` ou `dashboard-pubsub-r3`) para embasar isso? Com cobrança dupla em produção não dá para chutar no escuro. Abre os dados primeiro e me responde." }
+      - { from: rafael, text: "Calma — você já olhou os logs dos workers, o código do consumidor e a config do Pub/Sub antes de cravar isso? Com cliente sendo cobrado em dobro, confere os dados reais antes de a gente decidir." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você abra os artefatos dos workers ou do Pub/Sub no painel antes de fecharmos o diagnóstico." }
+      - { from: rafael, text: "Ainda não vi você abrir os logs dos workers nem a configuração do Pub/Sub. Confere lá antes de fecharmos a decisão." }
     actions:
       - id: a-ev-reply
         kind: reply
         to: rafael
         label: "Responder ao Rafael"
-        prompt: "O que você viu nos artefatos?"
+        prompt: "O que os dados mostram?"
         max_chars: 800
         routes:
           - match:
@@ -380,9 +380,9 @@ nodes:
   - id: n-rafael-confuso
     clock: "21h26"
     messages:
-      - { from: rafael, text: "Não entendi bem o que você quis dizer no meio desse alerta. Dá uma olhada nos artefatos dos workers e do Pub/Sub e me diz o que está causando a cobrança dupla." }
+      - { from: rafael, text: "Não entendi o que você propõe no meio desse alerta. Olha os logs dos workers e a config do Pub/Sub e me diz o que está causando essa cobrança em dobro." }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. O que você encontrou nos logs e no código do worker?" }
+      - { from: rafael, text: "Ainda não ficou claro. O que você encontrou nos logs e no código dos workers?" }
     actions:
       - id: a-conf-reply
         kind: reply
@@ -433,15 +433,15 @@ nodes:
   - id: n-alt-ack-antes
     clock: "21h27"
     messages:
-      - { from: rafael, text: "Espera: se a gente der `ack` no início de `processar()` e o worker cair ou der timeout no gateway depois, o Pub/Sub já apagou a mensagem. A gente troca cobrança dupla por pedido entregue de graça ou perdido sem cobrar. Você quer corrigir isso (com outbox/DLQ ou idempotência) ou manter o `ack` antes de cobrar?" }
+      - { from: rafael, text: "Espera: se a gente der `ack` no início de `processar()` e o worker cair ou der timeout no gateway depois, o Pub/Sub já apagou a mensagem. A gente troca cobrança dupla por pedido entregue de graça ou perdido sem cobrar. Você quer corrigir essa proposta ou manter o `ack` antes de cobrar?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: dar `ack` antes sem garantia de reprocessamento perde pedidos. Vai corrigir ou manter assim?" }
+      - { from: rafael, text: "De novo: dar `ack` antes sem garantia de reprocessamento perde pedidos. Você vai corrigir isso ou manter assim?" }
     actions:
       - id: a-ack-reply
         kind: reply
         to: rafael
         label: "Responder ao Rafael sobre o ack"
-        prompt: "Como você ajusta ou mantém a proposta?"
+        prompt: "Você corrige a proposta ou mantém?"
         max_chars: 800
         routes:
           - visited: [n-call-codigo]
@@ -578,15 +578,16 @@ nodes:
   - id: n-status-ok
     clock: "21h26"
     messages:
-      - { from: rafael, text: "Certo, você está olhando os dados certos. Antes de eu mexer em produção: me explica a cadeia completa — por que alguns clientes foram cobrados duas vezes?" }
+      - { from: diego, text: "Entrei na call também. Tô com o código dos workers e a config da subscription abertos aqui se precisar confirmar alguma coisa." }
+      - { from: rafael, text: "Boa, Diego na linha. Preciso saber se isso é bug nosso ou do gateway, se continua acontecendo e se dá pra parar agora — o que tá causando essa cobrança em dobro?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando ao ponto: por que o mesmo pedido acabou cobrado duas vezes?" }
+      - { from: rafael, text: "Voltando pro ponto inicial: o que tá causando essa cobrança em dobro nos pedidos?" }
     actions:
       - id: a-call-causa
         kind: reply
         to: rafael
-        label: "Explicar por que cobrou em dobro"
-        prompt: "Por que alguns clientes foram cobrados duas vezes?"
+        label: "Explicar ao Rafael o que causa a cobrança em dobro"
+        prompt: "O que está causando a cobrança em dobro?"
         max_chars: 800
         routes:
           - match:
@@ -616,49 +617,51 @@ nodes:
   - id: n-var-causa-completo
     clock: "21h27"
     messages:
-      - { from: rafael, text: "Matou a charada. O Pub/Sub é at-least-once: com o banco lento, o worker leva ~25 s contra 10 s de ack deadline, o broker reentrega a `msg-8841` e o código cobra sem checagem nem `Idempotency-Key`." }
+      - { from: diego, text: "Bate certinho com o que tô vendo aqui: a `msg-8841` levou ~25 s com o banco lento, estourou o ack deadline de 10 s e o Pub/Sub reentregou no at-least-once. Como o worker cobra sem checagem nem `Idempotency-Key`, passou duas vezes." }
+      - { from: rafael, text: "Então o problema é nosso e vai continuar acontecendo enquanto o banco estiver lento." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre at-least-once e reentrega. Vamos para a ação imediata." }
+      - { from: rafael, text: "Confirmado que é reentrega do Pub/Sub sem proteção no worker." }
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Continuar a call"
-        say: "Exato, esse é o mecanismo da cobrança dupla."
+        label: "Seguir na call"
+        say: "Exato, enquanto o banco estiver lento isso vai se repetir."
         goto: n-call-agora
 
   - id: n-var-causa-parcial
     clock: "21h27"
     messages:
-      - { from: rafael, text: "Entendi parte do caminho — só não perde de vista os dois lados da moeda: a reentrega do Pub/Sub quando o prazo de 10 s vence e a falta de proteção no worker para não cobrar de novo." }
+      - { from: diego, text: "Faz sentido olhar por aí, mas ainda falta amarrar os dois lados da ponta: dá uma conferida nos tempos da subscription e no que o worker faz quando recebe a mesma mensagem." }
+      - { from: rafael, text: "Preciso dessa cadeia fechada pra decidir o que parar — e a Camila tá me pingando aqui." }
     revisit_messages:
-      - { from: rafael, text: "Anotado. Vamos para a ação imediata." }
+      - { from: rafael, text: "Ainda falta fechar os tempos da subscription e o comportamento do worker." }
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, vamos para a ação imediata."
+        label: "Seguir na call"
+        say: "Vou conferir esses tempos e o código do worker."
         goto: n-call-agora
 
   - id: n-var-causa-raso
     clock: "21h27"
     messages:
-      - { from: rafael, text: "Ficou meio solto o porquê exato — lembrando que o gateway só fez o que foi chamado. Mas o relógio tá correndo e a Camila acabou de avisar que entrou mais pedido duplicado." }
+      - { from: rafael, text: "Sem fechar o motivo real, eu fico sem base pra mexer nos workers agora e a fila segue rodando do mesmo jeito. Perdemos mais um minuto aqui." }
     revisit_messages:
-      - { from: rafael, text: "Vamos direto para o que fazer agora." }
+      - { from: rafael, text: "Seguimos sem fechar a causa da cobrança dupla, e os pedidos continuam passando." }
     actions:
       - id: a-var1-raso-next
         kind: choice
-        label: "Continuar a call"
-        say: "Certo, vamos direto para o que fazer agora."
+        label: "Seguir na call"
+        say: "Certo, vamos ver o que dá pra fazer agora."
         goto: n-call-agora
 
   - id: n-call-agora
     clock: "21h28"
     messages:
       - { from: camila, text: "Gente, entrou mais um pedido cobrado duas vezes agora. Já passou dos 7." }
-      - { from: rafael, text: "Segunda pergunta, e essa é urgente: o que a gente faz **agora**, nos próximos minutos, para estancar essas cobranças em dobro enquanto o banco ainda está lento?" }
+      - { from: rafael, text: "Isso não pode esperar: o que a gente executa nos próximos minutos pra parar de cobrar em dobro enquanto o banco ainda tá lento?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando: o que você faz agora para estancar as cobranças duplicadas?" }
+      - { from: rafael, text: "O que a gente faz agora, nos próximos minutos, pra estancar as cobranças duplicadas?" }
     actions:
       - id: a-call-agora
         kind: reply
@@ -692,48 +695,51 @@ nodes:
     clock: "21h29"
     messages:
       - { from: bruno, text: "Se pausar os workers, os pedidos novos ainda entram no app? Não posso perder venda agora." }
-      - { from: rafael, text: "Boa, Bruno: a API continua aceitando pedidos e publicando no tópico — o backlog fica retido no Pub/Sub por até 7 dias enquanto seguramos o consumo ou esticamos o deadline. Assim estanca a cobrança dupla sem perder pedido." }
+      - { from: diego, text: "Entram sim, Bruno: a API segue publicando normalmente e o Pub/Sub retém as mensagens por até 7 dias sem perder nada." }
+      - { from: rafael, text: "Então vamos segurar o consumo dos workers agora pra estancar as cobranças duplas sem perder venda." }
     revisit_messages:
-      - { from: rafael, text: "Consumo contido e backlog seguro no Pub/Sub. Vamos fechar o que muda no código." }
+      - { from: rafael, text: "Consumo dos workers contido e backlog seguro no Pub/Sub." }
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Ir para a última pergunta"
-        say: "Isso, o Pub/Sub segura as mensagens até ligarmos os workers de volta."
+        label: "Seguir na call"
+        say: "Boa. O Pub/Sub segura tudo até a gente corrigir o código."
         goto: n-call-codigo
 
   - id: n-var-agora-parcial
     clock: "21h29"
     messages:
-      - { from: rafael, text: "Ok, segurar o consumo ou ajustar o prazo já ajuda a conter o sangramento agora — só lembra que o Pub/Sub retém as mensagens no backlog por 7 dias enquanto o banco respira." }
+      - { from: bruno, text: "Só me confirma se a gente não vai perder pedido novo fazendo isso." }
+      - { from: diego, text: "Isso já ajuda a conter a cobrança dupla agora. Dá uma olhada na config da subscription pra ver como o Pub/Sub trata as mensagens que ficam na fila." }
+      - { from: rafael, text: "Vou acionar essa contenção com o time enquanto a gente fecha o resto." }
     revisit_messages:
-      - { from: rafael, text: "Certo. Vamos fechar o que precisa mudar no código." }
+      - { from: rafael, text: "Contenção inicial acionada, mas ainda falta confirmar a retenção da fila." }
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Ir para a última pergunta"
-        say: "Beleza, vamos fechar o que precisa mudar no código."
+        label: "Seguir na call"
+        say: "Vou conferir a config da subscription. O que precisa mudar antes de religar?"
         goto: n-call-codigo
 
   - id: n-var-agora-raso
     clock: "21h29"
     messages:
-      - { from: rafael, text: "Isso não para a reentrega agora. Enquanto eu alinho com o time segurar os workers aqui, vamos para a última parte." }
+      - { from: rafael, text: "Isso não estanca as cobranças duplicadas agora. Vou ter que pedir pro time de infra segurar o consumo por conta própria enquanto a gente resolve o código, senão a lista da Camila continua crescendo." }
     revisit_messages:
-      - { from: rafael, text: "Vamos para a última parte." }
+      - { from: rafael, text: "O time de infra segurou o consumo por precaução, mas seguimos sem plano fechado." }
     actions:
       - id: a-var2-raso-next
         kind: choice
-        label: "Ir para a última pergunta"
-        say: "Certo, pode mandar a última pergunta."
+        label: "Seguir na call"
+        say: "Entendi. O que precisa ficar fechado antes de religar?"
         goto: n-call-codigo
 
   - id: n-call-codigo
     clock: "21h30"
     messages:
-      - { from: rafael, text: "Última pergunta antes da gente religar qualquer worker: o que precisa mudar no código e na configuração da subscription para isso nunca mais acontecer?" }
+      - { from: rafael, text: "Antes de a gente religar qualquer worker: o que precisa mudar no código e na subscription pra isso não voltar a acontecer?" }
     revisit_messages:
-      - { from: rafael, text: "E então, o que muda no código e na subscription antes de religarmos os workers?" }
+      - { from: rafael, text: "E aí, o que muda no código e na subscription antes de religarmos os workers?" }
     actions:
       - id: a-call-codigo
         kind: reply
@@ -780,7 +786,8 @@ nodes:
     clock: "21h35"
     ending: good
     messages:
-      - { from: rafael, text: "Fechado: `Idempotency-Key` por pedido no gateway, unicidade em `cobrancas(pedido_id)`, ajuste de ack deadline (`modack`) e DLQ na subscription. Com os workers pausados, as cobranças duplicadas já zeraram — só que às 21h50 tem outra coisa estranha no Redis." }
+      - { from: diego, text: "Perfeito, já tô abrindo o PR no worker e o ajuste na subscription com tudo isso fechado." }
+      - { from: rafael, text: "Workers pausados e cobrança duplicada zerada. A gente já ia respirar, mas às 21h50 apareceu outra coisa estranha no Redis." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -810,7 +817,8 @@ nodes:
     clock: "21h35"
     ending: medium
     messages:
-      - { from: rafael, text: "Fechado: `Idempotency-Key` por pedido no gateway, unicidade em `cobrancas(pedido_id)`, ajuste de ack deadline (`modack`) e DLQ na subscription — valeu por ter corrigido o reflexo inicial no caminho e fechado a solução certa. Com os workers pausados, as cobranças duplicadas já zeraram — só que às 21h50 tem outra coisa estranha no Redis." }
+      - { from: diego, text: "Boa — com esse ajuste no código e na subscription a gente não corre risco de perder pedido nem de cobrar duas vezes." }
+      - { from: rafael, text: "Ainda bem que você recuou daquela primeira saída antes de ir pra produção. Workers contidos e cobrança em dobro zerada, só que às 21h50 pipocou um comportamento estranho no Redis." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -842,7 +850,7 @@ nodes:
     clock: "21h35"
     ending: medium
     messages:
-      - { from: rafael, text: "Sem idempotência no gateway e no banco, religar os workers continua arriscado sempre que o banco atrasar. Vou manter os workers pausados por segurança e chamar apoio para fechar a `Idempotency-Key` e a constraint única antes de religar." }
+      - { from: rafael, text: "Desse jeito eu não tenho segurança pra religar os workers se o banco atrasar de novo. Vou manter tudo pausado e chamar apoio pra blindar o código antes de voltar — e às 21h50 ainda apareceu outra coisa estranha no Redis." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo

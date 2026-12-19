@@ -123,7 +123,7 @@ nodes:
   n-alt-ack-antes:
     messages:
     - from: rafael
-      text: 'Espera: se a gente der `ack` no início de `ProcessarAsync()` e o worker cair ou der timeout no gateway depois, o Pub/Sub já apagou a mensagem. A gente troca cobrança dupla por pedido entregue de graça ou perdido sem cobrar. Você quer corrigir isso (com outbox/DLQ ou idempotência) ou manter o `ack` antes de cobrar?'
+      text: 'Espera: se a gente der `ack` no início de `ProcessarAsync()` e o worker cair ou der timeout no gateway depois, o Pub/Sub já apagou a mensagem. A gente troca cobrança dupla por pedido entregue de graça ou perdido sem cobrar. Você quer corrigir essa proposta ou manter o `ack` antes de cobrar?'
   n-fim-ack-antes:
     outcome:
       explanation: |
