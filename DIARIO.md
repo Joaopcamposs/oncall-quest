@@ -112,6 +112,7 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - O juiz responde hit, partial ou miss; partial vale metade dos pontos, só em critérios de conceito, e exige citação literal válida como o acerto. A regex segue binária.
 - O juiz escreve `reason` antes de `result` e confere contas, limites e a conclusão do jogador; concluir o oposto da description é miss, mesmo com números certos.
 - Limite do modelo: com gemini-3.5-flash-lite, "conta certa, mas abaixo do limite, então não é isso" ainda oscila entre hit e partial; gemini-3.5-flash acertou todas as variações testadas. O modelo é configuração (`LLM_MODEL`); a troca depende da cota da chave padrão.
+- Em 2026-12-19, respostas genéricas ganhavam ponto cheio em critérios cuja `description` só listava exemplos; a correção foi escrever na `description` o que é hit, partial e miss, seguindo o modelo de `c-math`.
 
 ## Roteiro como call real: piloto na rodada 1 (2026-12-18)
 
