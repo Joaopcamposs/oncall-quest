@@ -8,7 +8,7 @@ narrative: |
 
   Rafael mandou no canal: *"Time, quero o post-mortem do incidente de ontem. Para o time todo ler. O objetivo é aprender, não achar culpados. Números, causa raiz, o que contribuiu, o que fazemos a respeito, com dono e prazo."*
 
-  Você tem a linha do tempo consolidada, as métricas de impacto, o template do time e a conversa da manhã no painel. Revise os artefatos e conduza o fechamento do post-mortem com o Rafael.
+  Você já tem a linha do tempo consolidada, as métricas de impacto, o template do time e a conversa da manhã. Revise o material e conduza o fechamento do post-mortem com o Rafael e o Lucas.
 artifacts:
   - id: timeline-incidente
     type: log
@@ -101,15 +101,16 @@ nodes:
     messages:
       - { from: camila, text: "Bom dia! No Suporte fechamos **412 chamados** da noite de ontem, e os **63 clientes** da cobrança duplicada já foram avisados do estorno." }
       - { from: bruno, text: "Aqui no Comercial tá tudo certo pra campanha de Natal sair às **10h** com o app estável." }
-      - { from: rafael, text: "Bom dia. Quero fechar o post-mortem até as 11h para o time todo ler — foco em aprender, sem achar culpados. Vamos seção por seção: para começar, qual é o **resumo do impacto em números e a linha do tempo** com os principais horários?" }
+      - { from: lucas, text: "Bom dia. Entrei aqui também — tô com a linha do tempo aberta se precisar confirmar algum detalhe técnico." }
+      - { from: rafael, text: "Bom dia. Quero fechar o post-mortem até as 11h pro time todo ler, focado no sistema. Pra quem não estava no plantão ontem, como você resume o que aconteceu?" }
     revisit_messages:
-      - { from: rafael, text: "E então, o que você levantou sobre o impacto em números e os horários da linha do tempo?" }
+      - { from: rafael, text: "E aí, já conseguiu puxar o resumo da noite de ontem pra gente abrir o documento?" }
     actions:
       - id: a-abertura
         kind: reply
         to: rafael
-        label: "Apresentar resumo, impacto e linha do tempo"
-        prompt: "Qual foi o impacto em números e quais os marcos da linha do tempo?"
+        label: "Apresentar o resumo do incidente"
+        prompt: "Como você resume o que aconteceu ontem para quem não estava no plantão?"
         max_chars: 1200
         routes:
           - visited: [n-alt-culpa]
@@ -148,17 +149,17 @@ nodes:
   - id: n-investigando
     clock: "Sábado, 9h01"
     timer_seconds: 120
-    timer_nudge: "O tempo que você pediu já passou. Já conseguiu fechar o resumo em números e a linha do tempo?"
+    timer_nudge: "O tempo que você pediu já passou. Já dá pra abrir o post-mortem com o resumo da noite?"
     messages:
-      - { from: rafael, text: "Beleza, tô aqui na sala. Me chama assim que revisar os números e horários no painel." }
+      - { from: rafael, text: "Sem pressa, só não perdemos a janela das 11h. Me chama quando tiver olhado a linha do tempo e as métricas de impacto." }
     revisit_messages:
-      - { from: rafael, text: "Certo, mais um momento — vai conferindo a linha do tempo e as métricas." }
+      - { from: rafael, text: "Tô no aguardo aqui na reunião — confere a linha do tempo e os números da noite." }
     actions:
       - id: a-inv-abertura
         kind: reply
         to: rafael
-        label: "Apresentar resumo, impacto e linha do tempo"
-        prompt: "Qual foi o impacto em números e quais os marcos da linha do tempo?"
+        label: "Apresentar o resumo do incidente"
+        prompt: "O que você levantou sobre a noite de ontem?"
         max_chars: 1200
         routes:
           - visited: [n-alt-culpa]
@@ -197,63 +198,65 @@ nodes:
   - id: n-cobra-evidencia
     clock: "Sábado, 9h01"
     messages:
-      - { from: rafael, text: "Espera — você já abriu a **Linha do tempo consolidada** ou as **Métricas de impacto** no painel para embasar isso? Post-mortem oficial não vai no chute. Abre os artefatos primeiro e me passa o resumo com os marcos." }
+      - { from: rafael, text: "Post-mortem oficial não vai de cabeça — você chegou a conferir as métricas de impacto e a linha do tempo consolidada antes de me passar isso? Dá uma olhada nos registros da noite." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você abra as Métricas de impacto ou a Linha do tempo no painel antes de fecharmos o resumo." }
+      - { from: rafael, text: "Ainda falta você conferir a linha do tempo consolidada e as métricas de impacto antes de fecharmos a abertura." }
     actions:
       - id: a-ev-voltar
         kind: choice
-        label: "Voltar para responder ao Rafael"
-        say: "Vou conferir a linha do tempo e as métricas no painel e já te passo."
+        label: "Voltar para conferir os registros"
+        say: "Vou revisar a linha do tempo e as métricas de impacto e já volto."
         goto: n-abertura
 
   - id: n-rafael-confuso
     clock: "Sábado, 9h01"
     messages:
-      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso na abertura do post-mortem. Abre a Linha do tempo e as Métricas de impacto no painel e me passa o resumo do impacto em números e os horários principais." }
+      - { from: rafael, text: "Não entendi como isso entra na abertura do post-mortem. Confere a linha do tempo consolidada e as métricas de impacto e me resume a noite de ontem." }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. Qual foi o impacto em números e os marcos da linha do tempo?" }
+      - { from: rafael, text: "Ainda não ficou claro. Dá uma olhada nos registros da noite e me diz o que aconteceu." }
     actions:
       - id: a-conf-voltar
         kind: choice
-        label: "Voltar e revisar os dados"
-        say: "Desculpa, deixa eu olhar os artefatos e responder direito."
+        label: "Voltar e revisar os registros"
+        say: "Deixa eu conferir a linha do tempo e as métricas e já respondo direito."
         goto: n-abertura
 
   - id: n-var-impacto-completo
     clock: "Sábado, 9h04"
     messages:
-      - { from: rafael, text: "Ótimo — números fechados (pico de 26% de 5xx, 63 cobranças duplicadas, backlog de 40 mil, ~3 h 18 de duração) e marcos claros do deploy das 18h40 até a madrugada. Quem não estava no plantão já entende o tamanho do incidente." }
+      - { from: lucas, text: "Os marcos e os números batem certinho com o que consolidamos da madrugada — inclusive o intervalo entre o primeiro erro e o alerta." }
+      - { from: rafael, text: "Bom, com isso na mesa qualquer pessoa que não estava no plantão entende a escala do incidente." }
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Seguir para a causa raiz"
-        say: "Vamos para a causa raiz."
+        label: "Seguir na call"
+        say: "Combinado. Seguimos pro próximo ponto."
         goto: n-call-causa
 
   - id: n-var-impacto-parcial
     clock: "Sábado, 9h04"
     messages:
-      - { from: rafael, text: "Beleza, já dá a ordem de grandeza — só garante no documento final juntar os números fechados (3 h 18, 26% de 5xx, 63 pedidos / R$ 4.318,60, 40 mil no backlog) com os horários-chave (18h40, 21h07, 21h13, 00h20)." }
+      - { from: lucas, text: "A ordem de grandeza tá lá, mas vale dar mais uma conferida na linha do tempo consolidada e nas métricas de impacto pra não faltar nada." }
+      - { from: rafael, text: "Vou deixar um marcador nessa seção do documento pra completarmos antes de publicar." }
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Seguir para a causa raiz"
-        say: "Combinado, vamos para a causa raiz."
+        label: "Seguir na call"
+        say: "Certo, vou ajustar essa parte depois."
         goto: n-call-causa
 
   - id: n-call-causa
     clock: "Sábado, 9h05"
     messages:
-      - { from: rafael, text: "Segunda seção: **causa raiz em uma frase**. No `#plantao` hoje cedo já teve gente culpando quem subiu o PR e gente querendo chamar de 'falha de infra'. Como você descreve o mecanismo técnico exato que originou o incidente?" }
+      - { from: rafael, text: "Agora a causa raiz. Em uma frase técnica, o que originou o incidente?" }
     revisit_messages:
-      - { from: rafael, text: "Certo, tom ajustado para o processo. Agora fecha a causa raiz em uma frase técnica." }
+      - { from: rafael, text: "Tom ajustado. Agora fecha a causa raiz em uma frase técnica." }
     actions:
       - id: a-call-causa
         kind: reply
         to: rafael
         label: "Definir a causa raiz"
-        prompt: "Qual foi a causa raiz técnica em uma frase?"
+        prompt: "Qual foi a causa raiz em uma frase?"
         max_chars: 1000
         routes:
           - visited: [n-alt-culpa]
@@ -277,9 +280,9 @@ nodes:
   - id: n-alt-vago
     clock: "Sábado, 9h06"
     messages:
-      - { from: rafael, text: "Dizer que foi 'falha de infra', 'problema no banco' ou culpar o rollback não explica o mecanismo e não gera ação pra ninguém. Qual foi a engrenagem exata no código e no pool que travou as conexões?" }
+      - { from: rafael, text: "Desse jeito fica genérico demais — não dá pra tirar nenhuma ação prática daí. Preciso do mecanismo exato que disparou a falha." }
     revisit_messages:
-      - { from: rafael, text: "De novo: precisa explicar o mecanismo técnico no código e no pool de conexões." }
+      - { from: rafael, text: "Ainda tá genérico. Preciso do mecanismo técnico exato pro documento." }
     actions:
       - id: a-vago-reformula
         kind: reply
@@ -309,48 +312,50 @@ nodes:
   - id: n-var-causa-completo
     clock: "Sábado, 9h08"
     messages:
-      - { from: rafael, text: "Perfeito — em uma frase fecha todas as peças: N+1 em `/home` segurando a conexão na chamada HTTP externa, e a soma dos pools por processo (1.120) passando do `max_connections` de 500." }
+      - { from: lucas, text: "Bate com o que tava no PR #2231: o N+1 em `/home` segurando a conexão na chamada externa e a soma dos pools por processo (1.120) acima do `max_connections` de 500." }
+      - { from: rafael, text: "Isso fecha a causa raiz sem deixar ponta solta. Vou travar essa frase no documento." }
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Seguir para fatores contribuintes"
-        say: "Vamos aos fatores contribuintes."
+        label: "Seguir na call"
+        say: "Boa, essa frase fecha."
         goto: n-call-fatores
 
   - id: n-var-causa-parcial
     clock: "Sábado, 9h08"
     messages:
-      - { from: rafael, text: "Isso já aponta o mecanismo técnico — só lembra de deixar explícitas na frase final as três peças juntas: N+1 (~81 queries), conexão retida na chamada de banners e soma dos pools (1.120) acima dos 500 do banco." }
+      - { from: lucas, text: "Isso pega parte do problema, mas falta amarrar tudo que tava acontecendo na requisição e no banco pra frase ficar completa." }
+      - { from: rafael, text: "Anotado pra revisar antes de fechar o texto." }
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Seguir para fatores contribuintes"
-        say: "Certo, vamos aos fatores contribuintes."
+        label: "Seguir na call"
+        say: "Certo, vou complementar essa frase na revisão."
         goto: n-call-fatores
 
   - id: n-var-causa-vago-persiste
     clock: "Sábado, 9h08"
     messages:
-      - { from: rafael, text: "Ainda ficou genérico demais para virar lição técnica — vou marcar que essa seção precisa de revisão no texto final. Seguimos para os fatores contribuintes." }
+      - { from: rafael, text: "Sem fechar o mecanismo aqui, essa seção volta como pendência pro texto final e eu não consigo publicar ainda." }
     actions:
       - id: a-var2-vago-next
         kind: choice
-        label: "Seguir para fatores contribuintes"
-        say: "Tudo bem, vamos aos fatores contribuintes."
+        label: "Seguir na call"
+        say: "Entendi, fica como pendência pra revisão."
         goto: n-call-fatores
 
   - id: n-call-fatores
     clock: "Sábado, 9h10"
     messages:
-      - { from: rafael, text: "Terceira seção: **fatores contribuintes**. Além da causa raiz, o que fez o estrago ser maior, atrasou a detecção por 2 h 20 e gerou a cobrança em dobro e a queda do Redis?" }
+      - { from: rafael, text: "Agora os fatores contribuintes. Além da causa raiz, o que ampliou o estrago ontem?" }
     revisit_messages:
-      - { from: rafael, text: "Boa, foco no sistema. Agora me passa os fatores contribuintes (infra, detecção e aplicação)." }
+      - { from: rafael, text: "Foco no sistema. Quais fatores ampliaram o incidente além da causa raiz?" }
     actions:
       - id: a-call-fatores
         kind: reply
         to: rafael
-        label: "Listar fatores contribuintes"
-        prompt: "Quais fatores de infra, detecção e aplicação contribuíram?"
+        label: "Apontar fatores contribuintes"
+        prompt: "O que mais contribuiu para ampliar o incidente?"
         max_chars: 1200
         routes:
           - visited: [n-alt-culpa]
@@ -372,48 +377,50 @@ nodes:
   - id: n-var-fatores-completo
     clock: "Sábado, 9h13"
     messages:
-      - { from: rafael, text: "Lista bem amarrada: fatores de infra e detecção (HPA cego ao banco, sem alerta de latência/conexões, staging pequeno) junto dos de aplicação (idempotência, ack deadline curto e cardinalidade do cache no Redis)." }
+      - { from: lucas, text: "É exatamente isso que deixou um problema só virar efeito dominó ontem — tanto do lado de infra e monitoramento quanto no código." }
+      - { from: rafael, text: "Essa seção explica bem por que demoramos pra pegar e por que o impacto cresceu. Entra assim no documento." }
     actions:
       - id: a-var3-ok-next
         kind: choice
-        label: "Seguir para ações e lições"
-        say: "Vamos fechar as ações e o tom final."
+        label: "Seguir na call"
+        say: "Ótimo. Vamos pro próximo ponto."
         goto: n-call-acoes
 
   - id: n-var-fatores-parcial
     clock: "Sábado, 9h13"
     messages:
-      - { from: rafael, text: "Boa — já cobre parte do efeito dominó. Confere se entram também os outros pontos de infra/detecção (HPA por CPU, falta de alerta de p99, staging pequeno) e de app (idempotência, ack deadline de 10 s, chave de cache por usuário)." }
+      - { from: lucas, text: "Isso cobre um pedaço, mas ainda tem coisa importante que deixou a gente no escuro e espalhou o problema pros outros componentes." }
+      - { from: rafael, text: "Deixo marcado pra completarmos antes de mandar pro time." }
     actions:
       - id: a-var3-parc-next
         kind: choice
-        label: "Seguir para ações e lições"
-        say: "Beleza, vamos para as ações."
+        label: "Seguir na call"
+        say: "Combinado, vou checar o que faltou."
         goto: n-call-acoes
 
   - id: n-var-fatores-raso
     clock: "Sábado, 9h13"
     messages:
-      - { from: rafael, text: "Ficou bem por cima nessa parte — sem detalhar HPA, alertas, staging, idempotência e cache, o plano de ação perde contexto. Vamos fechar mesmo assim." }
+      - { from: rafael, text: "Desse jeito a gente deixa passar o que transformou o incidente numa noite inteira de plantão. Sem esse contexto, vou precisar pedir revisão antes de aprovar o documento." }
     actions:
       - id: a-var3-raso-next
         kind: choice
-        label: "Seguir para ações e lições"
-        say: "Certo, vamos para as ações."
+        label: "Seguir na call"
+        say: "Entendi, vou detalhar isso depois."
         goto: n-call-acoes
 
   - id: n-call-acoes
     clock: "Sábado, 9h15"
     messages:
-      - { from: rafael, text: "Última seção para fechar o post-mortem: quais **ações concretas** vão pro plano, com **dono e prazo**, e qual a mensagem final de **cultura e processo** pro time?" }
+      - { from: rafael, text: "Pra encerrar, o plano de ação. O que sai dessa reunião pro time executar a partir de segunda?" }
     revisit_messages:
-      - { from: rafael, text: "Ok, tom corrigido — o escorregão anterior fica anotado, mas vamos fechar o plano de ações com dono e prazo." }
+      - { from: rafael, text: "O deslize anterior fica anotado, mas agora precisamos fechar as ações que saem daqui." }
     actions:
       - id: a-call-acoes
         kind: reply
         to: rafael
-        label: "Definir ações, donos, prazos e tom"
-        prompt: "Quais as ações (com dono e prazo) e a lição aprendida?"
+        label: "Definir o plano de ação"
+        prompt: "O que sai dessa reunião como plano de ação?"
         max_chars: 1500
         routes:
           - visited: [n-alt-culpa]
@@ -443,7 +450,7 @@ nodes:
 
   - id: n-alt-culpa
     messages:
-      - { from: rafael, text: "Para aí. Como falei no `#plantao` hoje cedo: o Lucas testou em staging e a Marina revisou o diff. Se um PR de 80 linhas derrubou a Entregaí na sexta de Natal, o problema é do sistema e do processo — não de uma pessoa. Quer reformular mantendo o tom *blameless*?" }
+      - { from: rafael, text: "Para aí. Como falei cedo no canal: se um PR de 80 linhas derrubou a Entregaí numa sexta de Natal, o problema é do sistema e do processo, não de uma pessoa. Quer reformular olhando pro sistema?" }
     revisit_messages:
       - { from: rafael, text: "De novo: post-mortem não aponta pessoas. Reformula focando no processo e no sistema." }
     actions:
@@ -472,7 +479,7 @@ nodes:
     clock: "Sábado, 9h20"
     ending: good
     messages:
-      - { from: rafael, text: "Perfeito. Resumo com números, causa raiz mecânica, fatores claros, ações com dono e prazo e tom 100% blameless. Vou publicar pro time todo ler — e já marcar o acompanhamento das ações na terça." }
+      - { from: rafael, text: "Tá redondo. Dá pra mandar pro time todo ler assim mesmo, sem mexer numa vírgula — já vou agendar a checagem das ações pra terça." }
     outcome:
       explanation: |
         ## 🧩 Como seria um bom post-mortem
@@ -520,7 +527,7 @@ nodes:
     clock: "Sábado, 9h20"
     ending: medium
     messages:
-      - { from: rafael, text: "Boa: no fim das contas fechamos a causa raiz mecânica, os fatores contribuintes e as ações com dono e prazo — só precisou de um empurrão na hora em que a causa raiz tinha ficado genérica como 'falha de infra'. Vou publicar o documento pro time." }
+      - { from: rafael, text: "Depois do ajuste na causa raiz, o documento finalmente aponta o que precisa mudar. Publico ainda hoje, mas tive que segurar a reunião mais uns minutos pra tirar o genérico do papel." }
     outcome:
       explanation: |
         ## 🧩 Como seria um bom post-mortem
@@ -544,7 +551,7 @@ nodes:
     clock: "Sábado, 9h20"
     ending: medium
     messages:
-      - { from: rafael, text: "Temos um rascunho inicial, mas sem causa raiz precisa ou ações com dono e prazo definidos o post-mortem vira só um texto que ninguém executa. Vou te devolver para ajustar esses pontos antes de publicar." }
+      - { from: rafael, text: "Assim não dá pra publicar: sem o mecanismo exato nem responsável e data, nada disso sai do papel na segunda. Vou te devolver o rascunho e segurar a divulgação até segunda de manhã." }
     outcome:
       explanation: |
         ## 🧩 Como seria um bom post-mortem
@@ -577,7 +584,7 @@ nodes:
     clock: "Sábado, 9h20"
     ending: medium
     messages:
-      - { from: rafael, text: "Obrigado por ajustar o tom — as ações finais ficaram sólidas, mas aquele reflexo inicial de apontar culpados quase travou a conversa com o time. No próximo incidente, já começa olhando o processo." }
+      - { from: rafael, text: "As ações finais servem pra publicar, então o documento vai pro time hoje. Mas aquela primeira fala quase fechou a sala — vou precisar alinhar no privado com quem tava no canal antes da reunião de segunda." }
     outcome:
       explanation: |
         ## 🧩 Como seria um bom post-mortem
@@ -600,7 +607,7 @@ nodes:
   - id: n-fim-culpa-insiste
     ending: bad
     messages:
-      - { from: rafael, text: "Não dá para publicar um post-mortem apontando culpados. O Lucas e a Marina já ficaram na defensiva no canal; se a gente transforma revisão de incidente em tribunal, no próximo ninguém vai querer avisar erro cedo. Vou fechar o documento com outro engenheiro." }
+      - { from: rafael, text: "Com esse tom eu não publico. Já deu pra sentir o clima travando na sala — se cada revisão virar acerto de contas, ninguém mais avisa erro cedo. Encerro aqui e fecho esse documento com outra pessoa do time." }
     outcome:
       explanation: |
         ## 🧩 Como seria um bom post-mortem
@@ -625,7 +632,7 @@ rubric:
     label: "Resumo e impacto com números"
     kind: concept
     description: "Apresentou o impacto do incidente com números concretos (ex.: duração 3h18, pico de 26% de 5xx, 63 pedidos / R$ 4.318,60, 40.212 mensagens ou 412 chamados)."
-    probe: "Pra diretoria entender o tamanho do estrago, quais são os números fechados de erro, cobrança dupla e duração?"
+    probe: "Pra diretoria dimensionar a noite, quais números fecham esse resumo?"
     points: 2
     match:
       - - '/\b(?:26|18|14) ?%/'
@@ -725,7 +732,7 @@ rubric:
     label: "Fatores contribuintes (aplicação): ao menos 2 entre idempotência ausente, ack deadline menor que o processamento, cardinalidade da chave de cache"
     kind: concept
     description: "Citou pelo menos dois fatores de aplicação: falta de idempotência no worker, ack deadline menor que o processamento ou alta cardinalidade da chave de cache por usuário."
-    probe: "E dentro do código da aplicação e das filas, o que transformou a lentidão em cobrança dupla e perda de cache?"
+    probe: "E do lado da aplicação e das filas, o que fez o problema se espalhar?"
     points: 1
     match:
       - - '/^(?!.*\?$)(?=(.*(?:\b(?:sem|falt(?:a|ou|am|ava|avam|ando)\w*|ausencia|nao (?:ha|tem|tinha|e|era))[^.;!?:,]{0,25}\bidempot\w*|\bidempot\w* (?:ausente|faltou|inexistente)\b|\bsem (?:chave|idempotency)|\b(?:nao|sem) (?:impedi[ar]|evita[rv]?|checa[rv]?|verifica[rv]?|conferi[rv]?)\w*\b[^.;!?:,]{0,40}\b(?:duas vezes|duplic\w*|mesmo pedido|repeti\w*|de novo)|\bcobrar (?:duas vezes|em dobro) (?:o )?mesmo pedido))?)(?=(.*(?:\back[ _-]?deadline\b|\back ?deadline ?seconds\b|\bprazo (?:de|do|para) (?:ack|confirmacao)\b|\btempo de ack\b|\bdeadline (?:de|do) (?:ack|confirmacao)\b|\b(?:10|dez) ?(?:s|seg\w*)\b[^.;!?:,]{0,80}\b25\b|\bat[- ]?least[- ]?once\b|\breentreg\w*|\bredeliver\w*|\breenvi\w*))?)(?=(.*(?:(?<!baixa )\bcardinalidade\b|\bchave (?:por|de cada) usuario\b|\bhome:\{?(?:usuario|user)|\bcache por usuario\b|\bversao por usuario\b|\b(?:home|cache) de cada usuario\b|\bchave do cache\b|\bencheu o redis\b|\bredis (?:encheu|cheio|lot\w*)\b|\bevict\w*|\bdespej\w*\b|\bhigh cardinality\b))?)(?(1)(?(2)|(?(3)|(?!)))|(?(2)(?(3)|(?!))|(?!)))/'
