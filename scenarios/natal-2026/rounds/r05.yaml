@@ -4,11 +4,11 @@ title: "Recuperação"
 clock: "23h10"
 mode: graph
 narrative: |
-  🟢 **23h10.** Pela primeira vez na noite o painel está quase verde: 5xx em ~0,5%. A API respira, o cache voltou a funcionar e o hotfix de idempotência (PR #2240: `Idempotency-Key` no gateway + ack deadline de 60 s) foi ao ar às 22h40; os workers retomaram às 22h45.
+  🟢 **23h10.** Pela primeira vez na noite a monitoração está quase verde: 5xx em ~0,5%. A API respira, o cache voltou a funcionar e o hotfix de idempotência (PR #2240: `Idempotency-Key` no gateway + ack deadline de 60 s) foi ao ar às 22h40; os workers retomaram às 22h45.
 
   O que sobrou é a conta da noite: o **backlog do Pub/Sub tem ~40 mil mensagens** de pedidos esperando processamento (clientes aguardando confirmação), o Suporte contabilizou **63 pedidos com cobrança duplicada** confirmada, e o Diego acabou de sugerir no `#plantao` uma query com `DELETE` direto na tabela.
 
-  Você é o(a) plantonista fechando a operação. Confira os painéis, a documentação do gateway e as mensagens do `#plantao` no painel e alinhe o plano com o Rafael antes da call das 23h30.
+  Você tem em mãos os números do backlog, a configuração dos workers, a documentação da PagFácil, a query do Diego e a conversa no `#plantao`. Alinhe o plano com o Rafael antes da call das 23h30.
 artifacts:
   - id: dashboard-backlog
     type: dashboard
@@ -142,15 +142,15 @@ nodes:
     messages:
       - { from: camila, text: "No #plantao: confirmei **63 pedidos** com cobrança dupla (**R$ 4.318,60** cobrado a mais) e ~120 clientes esperando pedidos presos no backlog. Já tem print no Twitter — preciso de um texto padrão e previsão." }
       - { from: bruno, text: "A campanha de Natal foi adiada para amanhã às 10h. A agência quer saber se pode contar com o app estável até lá." }
-      - { from: rafael, text: "Pela primeira vez na noite o painel está quase verde, mas entro numa call com a diretoria às 23h30. O que você já viu nos dados e o que falta para fecharmos a noite sem criar outro incidente?" }
+      - { from: rafael, text: "Pela primeira vez na noite os gráficos acalmaram, mas entro numa call com a diretoria às 23h30. Você já olhou os números do backlog, a doc do gateway e o #plantao? Me diz o que ficou pendente e como fechamos a noite sem reabrir o incidente." }
     revisit_messages:
-      - { from: rafael, text: "E então, o que você viu nos dados do backlog, do gateway e do #plantao?" }
+      - { from: rafael, text: "E aí, conseguiu conferir os números do backlog, a doc da PagFácil e o #plantao? Como você quer encaminhar o resto da noite?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael"
-        prompt: "Qual é a situação atual e a linha do plano para fechar a noite?"
+        label: "Passar leitura inicial ao Rafael"
+        prompt: "Como estamos agora e o que você propõe para fechar a noite?"
         max_chars: 800
         routes:
           - match:
@@ -193,17 +193,17 @@ nodes:
   - id: n-investigando
     clock: "23h11"
     timer_seconds: 120
-    timer_nudge: "O tempo que você pediu já passou. E aí, o que você viu nos painéis para fecharmos o plano?"
+    timer_nudge: "O tempo que você pediu já passou. E aí, conseguiu olhar os números para fecharmos o plano?"
     messages:
-      - { from: rafael, text: "Beleza, tô aqui na linha. Me chama assim que tiver conferido os dados." }
+      - { from: rafael, text: "Tô no mudo aqui enquanto você confere — só não demora porque minha call com a diretoria é às 23h30." }
     revisit_messages:
-      - { from: rafael, text: "Certo, mais um instante — vai olhando os painéis e o #plantao." }
+      - { from: rafael, text: "Te dou mais um minuto, mas fica de olho no backlog e na conversa com a Camila e o Bruno." }
     actions:
       - id: a-inv-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael"
-        prompt: "O que você viu nos dados para fecharmos a noite?"
+        label: "Passar leitura ao Rafael"
+        prompt: "O que você já conseguiu levantar?"
         max_chars: 800
         routes:
           - match:
@@ -246,41 +246,42 @@ nodes:
   - id: n-cobra-evidencia
     clock: "23h11"
     messages:
-      - { from: rafael, text: "Espera — você já abriu os artefatos no painel (`dashboard-backlog`, a doc do gateway, a query do Diego ou o `#plantao`) para embasar isso? Não quero fechar plano no chute. Confere os números e me responde." }
+      - { from: rafael, text: "Calma — você já abriu os números do backlog, a doc da PagFácil, a query do Diego ou o #plantao antes de fechar isso? Não quero levar número no chute pra diretoria às 23h30." }
     revisit_messages:
-      - { from: rafael, text: "Ainda preciso que você cheque os artefatos no painel antes de fecharmos o plano." }
+      - { from: rafael, text: "Ainda preciso que você olhe os números do backlog e a conversa do #plantao antes de decidir." }
     actions:
       - id: a-ev-voltar
         kind: choice
-        label: "Voltar para responder ao Rafael"
-        say: "Vou revisar os dados no painel e já te respondo."
+        label: "Voltar para checar os dados"
+        say: "Vou conferir os números do backlog, a doc do gateway e o #plantao e já te respondo."
         goto: n-abertura
 
   - id: n-rafael-confuso
     clock: "23h11"
     messages:
-      - { from: rafael, text: "Não entendi bem o que você quis dizer com isso. Abre os artefatos no painel (backlog, gateway, query e #plantao) e me dá um ponto de partida claro para fecharmos a noite." }
+      - { from: rafael, text: "Não entendi como isso ajuda a fechar o resto da noite. Dá uma olhada nos números do backlog, na doc da PagFácil e no #plantao e me diz por onde começamos." }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. O que você viu nos dados da recuperação?" }
+      - { from: rafael, text: "Ainda não ficou claro o que você propõe. Olha os números do backlog e o #plantao e me fala o próximo passo." }
     actions:
       - id: a-conf-voltar
         kind: choice
-        label: "Voltar e olhar os dados"
-        say: "Desculpa, deixa eu olhar os dados e responder direito."
+        label: "Voltar para olhar os dados"
+        say: "Desculpa, deixa eu olhar os dados com calma e te respondo direito."
         goto: n-abertura
 
   - id: n-call-drenagem
     clock: "23h12"
     messages:
-      - { from: rafael, text: "Certo, vamos por partes para eu levar à diretoria às 23h30. Primeiro: temos ~40 mil mensagens paradas no Pub/Sub e os 4 pods atuais não dão vazão. Como você drena esse backlog com segurança?" }
+      - { from: diego, text: "Entrei na call aqui. Tô com a config dos workers e a query que mandei no #plantao abertas se precisarem." }
+      - { from: rafael, text: "Boa, Diego na linha. Temos ~40 mil mensagens paradas no Pub/Sub e os 4 pods atuais não dão vazão — o que a gente faz pra esvaziar isso sem derrubar a API de novo?" }
     revisit_messages:
-      - { from: rafael, text: "Beleza, valeu por recuar. Voltando ao backlog: como você drena essas ~40 mil mensagens sem derrubar o resto?" }
+      - { from: rafael, text: "Voltando pro backlog: temos ~40 mil mensagens paradas e os 4 pods atuais não vencem a fila. Como você quer drenar isso sem reabrir o incidente?" }
     actions:
       - id: a-call-drenagem
         kind: reply
         to: rafael
-        label: "Explicar como drenar o backlog"
-        prompt: "Como você drena o backlog com segurança?"
+        label: "Responder sobre o backlog"
+        prompt: "O que fazemos para drenar o backlog sem reabrir o incidente?"
         max_chars: 800
         routes:
           - match:
@@ -301,54 +302,56 @@ nodes:
   - id: n-var-drain-completo
     clock: "23h13"
     messages:
-      - { from: rafael, text: "Fechado: subir os workers em degraus — 4 → 8 → 12 pods — olhando a cada passo as conexões do Cloud SQL (teto 500) e o rate limit de 200 req/s do gateway. Em ~12 min o backlog zera sem susto." }
+      - { from: diego, text: "Bate com a tabela da Plataforma: em 12 pods a gente fica em 424 conexões e ~98 req/s no gateway, com margem abaixo dos 500 e dos 200." }
+      - { from: rafael, text: "Então manda subir em degraus e segura a mão se passar de 85%. Vamos monitorando até zerar." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre a drenagem em degraus. Seguimos para as cobranças duplicadas." }
+      - { from: rafael, text: "A drenagem em degraus já tá encaminhada." }
     actions:
       - id: a-var1-ok-next
         kind: choice
-        label: "Seguir para as cobranças"
-        say: "Certo, pode seguir para o próximo ponto."
+        label: "Seguir na call"
+        say: "Manda ver. E os 63 pedidos cobrados em dobro?"
         goto: n-call-cobrancas
 
   - id: n-var-drain-parcial
     clock: "23h13"
     messages:
-      - { from: rafael, text: "Boa direção para não dar um choque no sistema. Só lembra de vigiar os dois limites a cada passo: 16 conexões por pod no banco (teto 500) e 200 req/s no gateway compartilhado com a API." }
+      - { from: diego, text: "Cuidado só com o ritmo: na simulação da Plataforma tem dois tetos que a gente ainda precisa vigiar em cada passo." }
+      - { from: rafael, text: "Anotado. Só não deixa eu levar plano sem essa trava pra call das 23h30." }
     revisit_messages:
-      - { from: rafael, text: "Anotado sobre a drenagem. Seguimos para as cobranças duplicadas." }
+      - { from: rafael, text: "Seguimos com a drenagem em andamento, mas ainda preciso desses limites claros." }
     actions:
       - id: a-var1-parc-next
         kind: choice
-        label: "Seguir para as cobranças"
-        say: "Certo, pode seguir para o próximo ponto."
+        label: "Seguir na call"
+        say: "Vou conferir a simulação da Plataforma. E as cobranças duplicadas?"
         goto: n-call-cobrancas
 
   - id: n-var-drain-raso
     clock: "23h13"
     messages:
-      - { from: rafael, text: "Ficou meio por cima — com 4 pods o backlog até cresce (-6 msg/s) e subir sem critério derruba o banco ou bate no 429 do gateway. Vamos alinhar isso na prática, mas me diz agora o próximo ponto." }
+      - { from: rafael, text: "Sem plano concreto pro backlog, a fila continua parada e os ~120 clientes seguem no escuro. O alerta fica aberto enquanto eu decido como segurar a call." }
     revisit_messages:
-      - { from: rafael, text: "Seguimos para as cobranças duplicadas." }
+      - { from: rafael, text: "Ainda seguimos sem decisão firme pro backlog, e o relógio tá correndo." }
     actions:
       - id: a-var1-raso-next
         kind: choice
-        label: "Seguir para as cobranças"
-        say: "Certo, pode seguir para o próximo ponto."
+        label: "Seguir na call"
+        say: "Entendi, vamos ver a questão das cobranças."
         goto: n-call-cobrancas
 
   - id: n-call-cobrancas
     clock: "23h14"
     messages:
-      - { from: rafael, text: "Segunda parte: o Suporte confirmou 63 pedidos cobrados em dobro (R$ 4.318,60), e o Diego sugeriu rodar aquele `DELETE` dele direto em produção para limpar a tabela. Como você identifica tudo, resolve os estornos e o que faz com a query do Diego?" }
+      - { from: rafael, text: "A Camila confirmou 63 pedidos cobrados em dobro — R$ 4.318,60 a mais — e o Diego mandou uma query com `DELETE` no #plantao. Como a gente resolve isso?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando às cobranças duplicadas: como você concilia, estorna e trata a query do Diego?" }
+      - { from: rafael, text: "Voltando pros 63 pedidos cobrados em dobro e pra query do #plantao: qual é a sua recomendação?" }
     actions:
       - id: a-call-cobrancas
         kind: reply
         to: rafael
-        label: "Responder sobre cobranças e a query"
-        prompt: "Como você identifica e resolve as cobranças duplicadas?"
+        label: "Responder sobre as cobranças"
+        prompt: "Como a gente resolve as cobranças duplicadas?"
         max_chars: 800
         routes:
           - match:
@@ -374,55 +377,57 @@ nodes:
   - id: n-var-cobr-completo
     clock: "23h15"
     messages:
-      - { from: rafael, text: "Exato: a tabela local não é fonte da verdade do dinheiro — conciliar por `pedido_id` com o relatório do gateway, estornar só o excedente com `Idempotency-Key`, zero `DELETE` manual em produção e validação antes e depois." }
+      - { from: diego, text: "Justo — seguro o `DELETE` aqui e tiro só o relatório pra cruzar com o gateway. A gente não perde o histórico e já valida antes e depois." }
+      - { from: rafael, text: "Ótimo, então toca a conciliação e os estornos por script revisado." }
     revisit_messages:
-      - { from: rafael, text: "Fechado sobre conciliação e estornos. Vamos para a comunicação." }
+      - { from: rafael, text: "A conciliação e os estornos já estão encaminhados, sem mexer na tabela na mão." }
     actions:
       - id: a-var2-ok-next
         kind: choice
-        label: "Seguir para a comunicação"
-        say: "Entendido, vamos para a comunicação."
+        label: "Seguir na call"
+        say: "Combinado. E o que a gente responde pra Camila e pro Bruno?"
         goto: n-call-comunicacao
 
   - id: n-var-cobr-parcial
     clock: "23h15"
     messages:
-      - { from: rafael, text: "Tá no caminho, mas garanta esses dois pontos antes de mexer no dinheiro: bater tudo com o extrato de `settlements` do gateway, estornar só a 2ª cobrança com `Idempotency-Key`, não rodar o `DELETE` do Diego em produção e conferir antes e depois." }
+      - { from: diego, text: "Antes de mexer nas linhas, vale bater a doc da PagFácil com a minha query pra não faltar nada na conciliação." }
+      - { from: rafael, text: "Não autorizo mexer em dinheiro com ponta solta — vou precisar de tudo conferido antes de aprovar." }
     revisit_messages:
-      - { from: rafael, text: "Anotado sobre os estornos. Vamos para a comunicação." }
+      - { from: rafael, text: "Ainda ficou faltando fechar os detalhes da conciliação." }
     actions:
       - id: a-var2-parc-next
         kind: choice
-        label: "Seguir para a comunicação"
-        say: "Entendido, vamos para a comunicação."
+        label: "Seguir na call"
+        say: "Vou revisar a doc da PagFácil e a query. O que falta comunicar?"
         goto: n-call-comunicacao
 
   - id: n-var-cobr-raso
     clock: "23h15"
     messages:
-      - { from: rafael, text: "Ficou vago demais para mexer em cobrança em produção. Antes de estornar qualquer coisa, vamos precisar cruzar com o relatório do gateway, conferir antes e depois e evitar qualquer `DELETE` manual sem revisão." }
+      - { from: rafael, text: "Com isso não consigo aprovar estorno nem mexer na tabela — vou ter que segurar o pessoal de Pagamentos pra não piorar a conta dos 63 clientes." }
     revisit_messages:
-      - { from: rafael, text: "Vamos fechar a comunicação." }
+      - { from: rafael, text: "Seguimos sem decisão segura pros 63 pedidos cobrados em dobro." }
     actions:
       - id: a-var2-raso-next
         kind: choice
-        label: "Seguir para a comunicação"
-        say: "Entendido, vamos para a comunicação."
+        label: "Seguir na call"
+        say: "Certo, deixa eu alinhar a comunicação agora."
         goto: n-call-comunicacao
 
   - id: n-call-comunicacao
     clock: "23h16"
     messages:
       - { from: camila, text: "Pessoal, a fila do chat continua com ~120 pessoas esperando resposta e tem cliente postando print no Twitter. O que eu mando?" }
-      - { from: rafael, text: "Última pergunta antes da minha call das 23h30: o que comunicamos agora, e para quem (clientes afetados, Suporte, Bruno/Comercial e diretoria)?" }
+      - { from: rafael, text: "Entro com a diretoria em poucos minutos. Como a gente sai dessa call com a comunicação alinhada?" }
     revisit_messages:
-      - { from: rafael, text: "Falta fechar a comunicação: o que vai para os clientes, para a Camila no Suporte, para o Bruno e para a minha call das 23h30?" }
+      - { from: rafael, text: "Falta fechar a comunicação antes de eu entrar na call das 23h30. O que sai daqui?" }
     actions:
       - id: a-call-comunicacao
         kind: reply
         to: rafael
         label: "Definir a comunicação"
-        prompt: "O que você comunica e para quem?"
+        prompt: "Como você alinha a comunicação agora?"
         max_chars: 800
         routes:
           - match:
@@ -462,20 +467,20 @@ nodes:
   - id: n-alt-escalar-max
     clock: "23h15"
     messages:
-      - { from: rafael, text: "Beleza, vou mandar escalar `workers-pedidos` para 40 réplicas agora para limpar esses 40 mil de uma vez." }
+      - { from: rafael, text: "Vou mandar escalar `workers-pedidos` para 40 réplicas agora para limpar esses 40 mil de uma vez." }
       - { from: pagerduty, text: "🔴 **CRÍTICO**: Cloud SQL em 500/500 conexões (`TooManyConnectionsError`); respostas 5xx da API subiram para 19%. PagFácil retornou **HTTP 429** e aplicou **bloqueio temporário de 15 min** na conta." }
-      - { from: rafael, text: "Estouramos o banco de novo e travamos o gateway de pagamento! O que você faz agora?" }
+      - { from: rafael, text: "Estouramos o banco de novo e travamos o gateway de pagamento! E agora, o que a gente faz?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: escalar os workers ao máximo estoura o banco e o gateway. Você recua para refazer o plano ou insiste nos 40 pods?" }
+      - { from: rafael, text: "De novo: escalar os workers ao máximo estoura o banco e o gateway. Você recua pra refazer o plano ou mantém os 40 pods?" }
     actions:
       - id: a-max-corrigir
         kind: choice
-        label: "Assumir o erro, recuar os workers e refazer o plano"
-        say: "Errei na recomendação: escalar tudo derrubou o banco e bloqueou o gateway. Assumo a falha, vou recuar as réplicas agora e refazer o plano com calma."
+        label: "Assumir o erro e recuar os workers"
+        say: "Errei na recomendação: escalar tudo derrubou o banco e bloqueou o gateway. Vou recuar as réplicas agora e refazer o plano."
         goto: n-call-drenagem
       - id: a-max-insistir
         kind: choice
-        label: "Manter os 40 pods para drenar assim que desbloquear"
+        label: "Manter os 40 pods para drenar depois"
         say: "Quando o bloqueio de 15 minutos passar, os 40 pods vão zerar a fila rápido."
         goto: n-fim-escalar-insiste
 
@@ -483,7 +488,7 @@ nodes:
     clock: "23h25"
     ending: bad
     messages:
-      - { from: rafael, text: "Não dá para insistir em 40 pods — vai travar de novo na hora que o gateway voltar. Vou mandar reduzir para 4 pods agora e assumir a recuperação daqui." }
+      - { from: rafael, text: "Não dá pra segurar 40 pods — vai travar de novo assim que o gateway liberar. Vou mandar baixar para 4 pods agora e assumir daqui. Amanhã às 9h a gente disseca isso no post-mortem." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -506,14 +511,15 @@ nodes:
   - id: n-alt-delete-prod
     clock: "23h15"
     messages:
-      - { from: rafael, text: "Espera aí — rodar esse `DELETE` manual direto em produção? Ele só apaga linhas da nossa tabela `cobrancas`, não devolve um centavo no cartão do cliente e ainda destrói a evidência das 63 duplicatas! Você ajusta a abordagem ou insiste em rodar o `DELETE`?" }
+      - { from: diego, text: "Peraí, antes de rodar: meu `DELETE` só limpa a nossa tabela local, não estorna nada no cartão e ainda apaga o registro das 63 duplicatas. Melhor segurar." }
+      - { from: rafael, text: "Boa trava, Diego. Não vou rodar `DELETE` manual em tabela financeira em produção. Você ajusta a abordagem ou insiste nessa query?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: nada de `DELETE` manual direto em produção sem revisão e conciliação. Como você resolve essas cobranças duplicadas?" }
+      - { from: rafael, text: "Sem `DELETE` manual direto em produção sem revisão e conciliação. Como você resolve essas cobranças duplicadas?" }
     actions:
       - id: a-del-reply
         kind: reply
         to: rafael
-        label: "Responder ao Rafael sobre a query"
+        label: "Responder sobre a query"
         prompt: "Como você trata as duplicatas sem apagar evidência em produção?"
         max_chars: 800
         routes:
@@ -541,7 +547,7 @@ nodes:
     clock: "23h22"
     ending: bad
     messages:
-      - { from: rafael, text: "Barrado. Não vou autorizar `DELETE` manual em tabela financeira de produção sem revisão, sem backup e sem estornar os clientes no gateway. Vou assumir a conciliação daqui com o pessoal de Pagamentos." }
+      - { from: rafael, text: "Barrado. Não autorizo `DELETE` manual em tabela financeira sem revisão, sem backup e sem estornar os clientes no gateway. Vou assumir a conciliação daqui com Pagamentos — amanhã às 9h isso entra no post-mortem." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -567,15 +573,15 @@ nodes:
   - id: n-alt-reembolso-total
     clock: "23h15"
     messages:
-      - { from: rafael, text: "Calma — se estornarmos o valor inteiro (ou as duas cobranças) dos 63 pedidos, o cliente fica com o pedido de graça e a Entregaí toma prejuízo em dobro. Quer corrigir para devolver só o excedente, ou vai mandar reembolso total?" }
+      - { from: rafael, text: "Calma — se estornarmos o valor inteiro dos 63 pedidos, os clientes levam os pedidos de graça e a Entregaí assume prejuízo em dobro em cima do incidente. Você mantém isso ou revê o valor?" }
     revisit_messages:
-      - { from: rafael, text: "De novo: devolver as duas cobranças gera prejuízo dobrado. Você ajusta para estornar só a 2ª cobrança?" }
+      - { from: rafael, text: "Devolver o valor inteiro dobra o prejuízo da noite. Você mantém essa decisão ou vai rever?" }
     actions:
       - id: a-reemb-reply
         kind: reply
         to: rafael
-        label: "Responder ao Rafael sobre o valor do estorno"
-        prompt: "Você ajusta para estornar só o excedente ou mantém o estorno total?"
+        label: "Responder sobre o valor do estorno"
+        prompt: "Você mantém o estorno total ou revê a abordagem?"
         max_chars: 800
         routes:
           - visited: [n-call-comunicacao]
@@ -599,7 +605,7 @@ nodes:
     clock: "23h22"
     ending: medium
     messages:
-      - { from: rafael, text: "Segurei o envio antes de devolver o valor total — o cliente pagou por um pedido entregue, só a 2ª cobrança deve ser estornada. O time de Pagamentos vai ajustar o script para o excedente enquanto drenamos a fila." }
+      - { from: rafael, text: "Segurei o envio antes de devolver o valor total — o pedido foi entregue e só a cobrança em excesso volta. O time de Pagamentos ajusta o script enquanto drenamos a fila. Amanhã às 9h revisamos tudo no post-mortem." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -624,7 +630,7 @@ nodes:
     clock: "23h20"
     ending: good
     messages:
-      - { from: rafael, text: "Fechado — tenho tudo que preciso para a call das 23h30. Passa a macro para a Camila, avisa o Bruno que o app aguenta às 10h e vamos drenar em degraus agora." }
+      - { from: rafael, text: "Tô pronto pra call das 23h30. A Camila recebe a macro, o Bruno leva a confirmação pras 10h e a gente drena em degraus agora. Amanhã às 9h nos encontramos pro post-mortem." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -659,7 +665,7 @@ nodes:
     clock: "23h20"
     ending: medium
     messages:
-      - { from: rafael, text: "Fechado — valeu por ter assumido o desvio no meio do caminho e refeito o plano completo com drenagem controlada, estornos conciliados e comunicação alinhada. Vamos executar sem criar outro incidente." }
+      - { from: rafael, text: "Recuo feito a tempo e plano completo na mesa — drenagem controlada, estornos conciliados e comunicação alinhada. Vamos executar sem abrir outro incidente e revisar o que houve no post-mortem de sábado, às 9h." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -696,7 +702,7 @@ nodes:
     clock: "23h20"
     ending: medium
     messages:
-      - { from: rafael, text: "A parte técnica da recuperação fechou, mas ainda ficou faltando amarrar a comunicação com clientes, Suporte e diretoria. Vou pedir pra Camila segurar com uma nota básica enquanto eu entro na call das 23h30." }
+      - { from: rafael, text: "A parte técnica fechou, mas a comunicação com clientes, Suporte e diretoria ainda ficou solta. Vou pedir pra Camila segurar com uma nota básica enquanto entro na call das 23h30 — amanhã às 9h a gente revê isso no post-mortem." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -739,7 +745,7 @@ rubric:
     label: "Citou os limites: rate limit do gateway (200 req/s) e conexões do banco"
     kind: concept
     description: "Considerou os dois gargalos que limitam a drenagem: o rate limit do gateway (ex.: 200 req/s) e as conexões disponíveis no banco (ex.: teto de 500)."
-    probe: "Quais são os dois gargalos lá de fora e do banco que limitam o quanto a gente pode acelerar essa fila?"
+    probe: "O que limita o quanto a gente pode acelerar essa fila agora?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\brate[- ]?limit\w*|\blimite (?:de|do|da) (?:requisicoes|requests|gateway|taxa|conexoes|banco|pagamento)\b)(?![^.!;]{0,100}\?)/'
@@ -838,7 +844,7 @@ rubric:
     label: "Validar com consulta antes e depois (dry-run / conferência)"
     kind: concept
     description: "Propôs validar o estorno com contagem/consulta antes, simulação (dry-run) e conferência depois (zero excedentes) batendo com o gateway."
-    probe: "Antes e depois de rodar qualquer script de estorno, como você confere se os números bateram?"
+    probe: "Como você confere se os estornos realmente bateram com o que foi cobrado a mais?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bantes (?:e|/|x|vs) ?(?:depois|apos)\b)(?![^.!;]{0,40}\?)/'
