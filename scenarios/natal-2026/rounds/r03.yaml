@@ -631,15 +631,15 @@ nodes:
   - id: n-var-causa-parcial
     clock: "21h27"
     messages:
-      - { from: diego, text: "Faz sentido olhar por aí, mas ainda falta amarrar os dois lados da ponta: dá uma conferida nos tempos da subscription e no que o worker faz quando recebe a mesma mensagem." }
+      - { from: diego, text: "Faz sentido olhar por aí, mas ainda falta amarrar a cadeia toda: dá uma conferida no log do worker e na config da subscription, tem mais coisa aí." }
       - { from: rafael, text: "Preciso dessa cadeia fechada pra decidir o que parar — e a Camila tá me pingando aqui." }
     revisit_messages:
-      - { from: rafael, text: "Ainda falta fechar os tempos da subscription e o comportamento do worker." }
+      - { from: rafael, text: "Ainda falta fechar o que aparece no log do worker e na config da subscription." }
     actions:
       - id: a-var1-parc-next
         kind: choice
         label: "Seguir na call"
-        say: "Vou conferir esses tempos e o código do worker."
+        say: "Vou conferir o log do worker e a config da subscription."
         goto: n-call-agora
 
   - id: n-var-causa-raso
@@ -818,7 +818,7 @@ nodes:
     ending: medium
     messages:
       - { from: diego, text: "Boa — com esse ajuste no código e na subscription a gente não corre risco de perder pedido nem de cobrar duas vezes." }
-      - { from: rafael, text: "Ainda bem que você recuou daquela primeira saída antes de ir pra produção. Workers contidos e cobrança em dobro zerada, só que às 21h50 pipocou um comportamento estranho no Redis." }
+      - { from: rafael, text: "O desvio custou alguns minutos e entraram mais pedidos cobrados em dobro na lista da Camila nesse meio-tempo, mas agora os workers estão contidos e a cobrança duplicada zerou — só que às 21h50 pipocou um comportamento estranho no Redis." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
