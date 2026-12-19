@@ -793,7 +793,7 @@ rubric:
     action_id: a-call-correcao
     label: "Correção: voltar chave por cidade/segmento, TTL, recomendações por lote/fora do caminho crítico"
     kind: concept
-    description: "Propôs voltar a chave da home para baixa cardinalidade (por cidade/segmento) e tratar recomendações em lote, com TTL próprio ou fora do caminho crítico."
+    description: "Para acerto completo (hit), deve propor voltar a chave da home para baixa cardinalidade (por cidade ou segmento) e tratar as recomendações fora do caminho crítico, em lote ou com TTL próprio. É parcial (partial) quando traz só a parte da chave ou fala apenas em 'ajustar a chave' sem dizer para quê."
     probe: "Como a gente muda o desenho desse cache pra parar de explodir a memória e ainda atender a home?"
     points: 2
     match:
@@ -813,7 +813,7 @@ rubric:
     action_id: "*"
     label: "Alertas de memória e de evicted_keys no Redis"
     kind: concept
-    description: "Propôs criar alertas de uso de memória (ex.: > 80%) e de evicted_keys > 0 no Redis/Memorystore."
+    description: "Para acerto completo (hit), deve propor criar tanto alerta de uso de memória (ex.: > 80%) quanto alerta de evicted_keys (> 0) no Redis/Memorystore. É parcial (partial) quando propõe apenas um dos dois. Resposta genérica como 'colocar alertas' não conta (miss)."
     probe: "No monitoramento do Redis, que avisos faltam pra gente saber antes de o cache começar a cair?"
     points: 1
     match:

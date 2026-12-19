@@ -720,7 +720,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (infra e detecção): ao menos 2 entre HPA cego ao banco, falta de alerta de latência/conexões, staging não representativo"
     kind: concept
-    description: "Citou pelo menos dois fatores de infra/detecção: HPA guiado só por CPU amplificando conexões, ausência de alerta de latência/conexões ou staging pequeno e não representativo."
+    description: "Para acerto completo (hit), deve citar ao menos dois fatores concretos de infra/detecção: HPA guiado só por CPU amplificando conexões, ausência de alerta de latência/conexões ou staging pequeno e não representativo. É parcial (partial) quando cita apenas um fator concreto. Fator genérico como 'faltou monitoramento' ou 'o código tinha problemas' não conta (miss)."
     probe: "Do lado de infraestrutura, monitoramento e testes, o que deixou o problema crescer sem ninguém ver?"
     points: 1
     match:
@@ -731,7 +731,7 @@ rubric:
     action_id: a-call-fatores
     label: "Fatores contribuintes (aplicação): ao menos 2 entre idempotência ausente, ack deadline menor que o processamento, cardinalidade da chave de cache"
     kind: concept
-    description: "Citou pelo menos dois fatores de aplicação: falta de idempotência no worker, ack deadline menor que o processamento ou alta cardinalidade da chave de cache por usuário."
+    description: "Para acerto completo (hit), deve citar ao menos dois fatores concretos de aplicação: falta de idempotência no worker, ack deadline menor que o processamento ou alta cardinalidade da chave de cache por usuário. É parcial (partial) quando cita apenas um fator concreto. Fator genérico como 'faltou monitoramento' ou 'o código tinha problemas' não conta (miss)."
     probe: "E do lado da aplicação e das filas, o que fez o problema se espalhar?"
     points: 1
     match:
@@ -784,7 +784,7 @@ rubric:
     action_id: a-call-acoes
     label: "Ações técnicas essenciais: pool/pooler, idempotência, alertas e (teste de carga, canary/flag, DLQ, índice ou N+1)"
     kind: concept
-    description: "Incluiu no plano ações de pool/PgBouncer, idempotência, alertas e prevenção (teste de carga, canary/feature flag, DLQ ou correção do N+1)."
+    description: "Para acerto completo (hit), deve incluir ações concretas de ao menos três frentes da lista: pool/PgBouncer, idempotência, alertas específicos e prevenção (teste de carga, canary/feature flag, DLQ ou correção do N+1/índice). É parcial (partial) quando traz ações concretas de apenas uma ou duas frentes. Resposta genérica como 'melhorar alertas, testar mais e revisar o código' não conta (miss)."
     probe: "Quais são as mudanças técnicas prioritárias que precisam entrar no plano de ação?"
     points: 1
     match:

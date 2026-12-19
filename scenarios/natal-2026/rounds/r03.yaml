@@ -949,7 +949,7 @@ rubric:
     action_id: "*"
     label: "Correção: idempotency key no gateway e/ou constraint única / tabela de dedup"
     kind: concept
-    description: "Propôs tornar a cobrança idempotente usando Idempotency-Key por pedido no gateway e/ou constraint única (deduplicação) por pedido_id na tabela cobrancas."
+    description: "Para acerto completo (hit), deve nomear o mecanismo de idempotência: Idempotency-Key por pedido no gateway e/ou constraint única ou deduplicação por pedido_id na tabela cobrancas. É parcial (partial) quando fala apenas em 'checar se já cobrou' sem dizer qual mecanismo usar. Resposta genérica como 'melhorar o código pra não cobrar duas vezes' não conta (miss)."
     probe: "No código do pagamento e no banco, como a gente garante que o mesmo pedido nunca seja cobrado duas vezes?"
     points: 2
     match:
@@ -969,7 +969,7 @@ rubric:
     action_id: "*"
     label: "Estender o ack deadline (modack), ack antes com outbox, ou DLQ"
     kind: concept
-    description: "Propôs ajustar ou estender o ack deadline (modifyAckDeadline), usar outbox ou configurar uma Dead Letter Queue (DLQ) na subscription."
+    description: "Para acerto completo (hit), deve propor estender o ack deadline (modifyAckDeadline), usar outbox ou configurar uma Dead Letter Queue (DLQ) na subscription. Resposta genérica como 'ajustar a subscription' sem dizer o quê não conta (miss)."
     probe: "E na configuração da subscription e no tratamento das mensagens que falham, o que precisa mudar?"
     points: 1
     match:
@@ -986,7 +986,7 @@ rubric:
     action_id: "*"
     label: "Ação imediata: pausar/limitar os workers ou aumentar o deadline enquanto o banco está lento"
     kind: concept
-    description: "Sugeriu ação imediata para estancar novas cobranças duplas, como pausar/reduzir os workers ou aumentar o ack deadline enquanto o banco está lento."
+    description: "Para acerto completo (hit), deve sugerir uma ação imediata concreta para estancar novas cobranças duplas enquanto o banco está lento, como pausar o consumo, escalar os workers para zero/reduzir réplicas ou estender o ack deadline. É parcial (partial) quando diz apenas 'segurar os workers' ou 'dar uma segurada nos workers' sem dizer como."
     probe: "Enquanto o código novo não sobe, o que você quer fazer imediatamente com os workers que estão rodando?"
     points: 1
     match:

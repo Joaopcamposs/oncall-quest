@@ -727,7 +727,7 @@ rubric:
     action_id: "*"
     label: "Drenar de forma controlada e gradual (não escalar workers ao máximo)"
     kind: concept
-    description: "Propôs drenar o backlog aumentando os workers de forma gradual e controlada (ex.: 4 -> 8 -> 12 pods), sem escalar ao máximo."
+    description: "Para acerto completo (hit), deve propor drenar o backlog subindo os workers de forma gradual/em degraus (ex.: 4 → 8 → 12 pods) com critério para avançar ou parar, sem escalar ao máximo. É parcial (partial) quando diz apenas 'subir com cuidado' sem indicar passos nem critério."
     probe: "Pra esvaziar essas 40 mil mensagens sem derrubar nada de novo, em que ritmo você quer subir os workers?"
     points: 2
     match:
@@ -776,7 +776,7 @@ rubric:
     action_id: "*"
     label: "Reembolsar só o excedente (a cobrança duplicada), uma vez"
     kind: concept
-    description: "Especificou reembolsar apenas a cobrança excedente/duplicada de cada pedido afetado, garantindo que não haja estorno em dobro."
+    description: "Para acerto completo (hit), deve especificar estornar apenas a cobrança excedente ou 2ª cobrança de cada pedido afetado, garantindo que não haja estorno em dobro. Resposta genérica como 'devolver o dinheiro' sem dizer que é só o excedente não conta (miss)."
     probe: "Na hora de devolver o dinheiro pro cliente, quanto exatamente a gente estorna de cada pedido afetado?"
     points: 1
     match:
@@ -831,7 +831,7 @@ rubric:
     action_id: "*"
     label: "Suporte com macro/texto padrão e status interno ao Rafael e Comercial"
     kind: concept
-    description: "Definiu enviar texto padrão/macro para a Camila (Suporte) e status objetivo com números para o Rafael e o Comercial (Bruno)."
+    description: "Para acerto completo (hit), deve definir texto padrão/macro para a Camila (Suporte) e status objetivo com números para o Rafael e o Comercial (Bruno). É parcial (partial) quando cobre apenas um dos dois públicos ou fala em 'avisar o pessoal interno' sem indicar o conteúdo."
     probe: "Como você equipa a Camila no Suporte e o pessoal aqui de dentro pra responder todo mundo alinhado?"
     points: 1
     match:
