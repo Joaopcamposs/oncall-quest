@@ -99,8 +99,10 @@ nodes:
         ❌ Culpar o Redis por tudo ignora o N+1 e a retenção de conexão da R1.
   n-var-queda-completo:
     messages:
+    - from: lucas
+      text: 'Bate com o que tá no PR #2231: troquei `home:{cidade}` por `home:{usuario.Id}` pra personalizar a home. Com ~100 mil acessos por minuto e TTL de 60 s, `home:*` tomou 78% dos 5 GB e o `allkeys-lru` passou a despejar `cardapio:*` (18 mil evictions/s).'
     - from: rafael
-      text: 'Isso fecha a conta: trocar `home:{cidade}` por `home:{usuario.Id}` explodiu a cardinalidade — `home:*` tomou 78% dos 5 GB — e o `allkeys-lru` começou a despejar o cache do cardápio (18 mil evictions por segundo).'
+      text: 'Faz sentido o cardápio tá lento então. Já vou pedir pro time deixar a reversão engatilhada enquanto alinhamos o resto.'
   n-fim-bom:
     outcome:
       explanation: |
