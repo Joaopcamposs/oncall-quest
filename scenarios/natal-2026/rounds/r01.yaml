@@ -422,236 +422,408 @@ nodes:
       - note-manutencao-nos
     messages:
       - { from: pagerduty, text: "🔴 **CRÍTICO**: 18% de respostas 5xx na API · p99 de `/home` em 9,4 s · backlog do Pub/Sub em 4.200." }
-      - { from: rafael, text: "Tô na linha com o Bruno cobrando posição sobre a campanha das 22h. Preciso saber o que tá derrubando a API e em quantos minutos você me traz um retorno concreto." }
+      - { from: rafael, text: "18% das chamadas da API tão falhando e a home nem abre. Abre o Sentry: que erro é esse?" }
     revisit_messages:
-      - { from: rafael, text: "E aí, olhou os dados? Me diz o que você viu e quanto tempo precisa." }
+      - { from: rafael, text: "E aí, abriu o Sentry? Que erro tá derrubando a API?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Passar status inicial ao Rafael"
-        prompt: "O que você fala pro Rafael agora?"
+        label: &label-erro "Dizer qual é o erro"
+        prompt: &prompt-erro "Que erro tá derrubando a API?"
         max_chars: 800
         routes:
-          - match:
+          - match: &match-maxconn
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
             goto: n-alt-maxconn
-          - opened: [stacktrace-sentry]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [code-home]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [pr-diff-18h40]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [log-api]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [stacktrace-sentry]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [code-home]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [pr-diff-18h40]
-            match:
-              - ['pool', 'queuepool', 'queue pool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', 'queries', 'recomendacoes', 'servico_banners', 'banners', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'deploy', 'flag', 'reverter', 'rollback']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [log-api]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', '81 queries', 'queries', 'db_queries', 'servico_banners', 'timeout']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [stacktrace-sentry]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-            goto: n-cobra-prazo
-          - opened: [code-home]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-            goto: n-cobra-prazo
-          - opened: [pr-diff-18h40]
-            match:
-              - ['pool', 'queuepool', 'queue pool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', 'queries', 'recomendacoes', 'servico_banners', 'banners', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'deploy', 'flag', 'reverter', 'rollback']
-            goto: n-cobra-prazo
-          - opened: [log-api]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', '81 queries', 'queries', 'db_queries', 'servico_banners', 'timeout']
-            goto: n-cobra-prazo
-          - match:
+          - match: &match-erro-causa
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', '/\blaco\b/', '/\bloop\b/', 'recomendacoes_para_voce']
+            goto: n-q-escala-causa
+          - match: &match-erro-pool
+              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', 'connection timeout', 'timed out', '/\bconex(?:ao|oes)\b/']
+            goto: n-q-escala-ok
+          - match: &match-rollback-cego
               - ['/\b(?:rollback|roll back|rollout undo|git revert)\b/', '/\b(?:revert|reverter|reverte|reverta|reversao|desfaz|desfazer)\b/', '/\bvolt\w* (?:a |o |para a |pra |ao |para o |pro )?(?:versao|release|deploy|commit)\b/', 'voltar atras']
             goto: n-alt-rollback-cego
-          - match:
+          - match: &match-erro-deploy
+              - ['/\bpr\b/', '/pr ?#?2231/', '2231', '18h40', '18:40', 'deploy', 'flag', 'home_pra_voce', 'pra voce', 'recomendacoes']
+            goto: n-q-escala-deploy
+          - match: &match-pede-tempo
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
-          - match:
-              - ['pool', 'queuepool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'banco', 'postgres', 'cloud sql', 'lento', 'lentidao', '5xx', '500', 'erro', 'timeout', 'deploy', 'codigo', 'home', 'redis', 'pubsub', 'cpu', 'hpa', 'pod', 'latencia', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'gargalo', 'fila', 'backlog', 'cache', 'vazamento', 'retencao']
-            goto: n-cobra-evidencia
-          - goto: n-rafael-confuso
+          - goto: n-erro-estreita
 
   - id: n-investigando
     clock: "21h08"
     timer_seconds: 120
     timer_nudge: "O tempo que você pediu já foi. O que você achou?"
     messages:
-      - { from: rafael, text: "Tô no mudo aqui esperando. Assim que bater o olho nos dados, me chama." }
+      - { from: rafael, text: "Vai lá. Começa pelo Sentry e me diz que erro aparece." }
     revisit_messages:
-      - { from: rafael, text: "Tranquilo, segura mais um pouco — só não perde o foco dos 5xx." }
+      - { from: rafael, text: "Vai lá. Começa pelo Sentry e me diz que erro aparece." }
     actions:
       - id: a-inv-status
         kind: reply
         to: rafael
-        label: "Passar status ao Rafael"
-        prompt: "O que você já conseguiu ver?"
+        label: *label-erro
+        prompt: *prompt-erro
         max_chars: 800
         routes:
-          - match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
+          - match: *match-maxconn
             goto: n-alt-maxconn
-          - opened: [stacktrace-sentry]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [code-home]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [pr-diff-18h40]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [log-api]
-            match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - opened: [stacktrace-sentry]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [code-home]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [pr-diff-18h40]
-            match:
-              - ['pool', 'queuepool', 'queue pool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', 'queries', 'recomendacoes', 'servico_banners', 'banners', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'deploy', 'flag', 'reverter', 'rollback']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [log-api]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', '81 queries', 'queries', 'db_queries', 'servico_banners', 'timeout']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - opened: [stacktrace-sentry]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-            goto: n-cobra-prazo
-          - opened: [code-home]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', 'queries', 'consultas', 'recomendacoes', 'servico_banners', 'banners', 'get_db', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'timeout', 'retencao', 'vazamento']
-            goto: n-cobra-prazo
-          - opened: [pr-diff-18h40]
-            match:
-              - ['pool', 'queuepool', 'queue pool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'n mais 1', 'queries', 'recomendacoes', 'servico_banners', 'banners', '/pr ?#?2231/', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'deploy', 'flag', 'reverter', 'rollback']
-            goto: n-cobra-prazo
-          - opened: [log-api]
-            match:
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', '81 queries', 'queries', 'db_queries', 'servico_banners', 'timeout']
-            goto: n-cobra-prazo
-          - match:
-              - ['/\b(?:rollback|roll back|rollout undo|git revert)\b/', '/\b(?:revert|reverter|reverte|reverta|reversao|desfaz|desfazer)\b/', '/\bvolt\w* (?:a |o |para a |pra |ao |para o |pro )?(?:versao|release|deploy|commit)\b/', 'voltar atras']
+          - match: *match-erro-causa
+            goto: n-q-escala-causa
+          - match: *match-erro-pool
+            goto: n-q-escala-ok
+          - match: *match-rollback-cego
             goto: n-alt-rollback-cego
-          - match:
-              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
-            goto: n-investigando
-          - match:
-              - ['pool', 'queuepool', '/\bconex(?:ao|oes)\b/', '/\bn ?\+ ?1\b/', 'banco', 'postgres', 'cloud sql', 'lento', 'lentidao', '5xx', '500', 'erro', 'timeout', 'deploy', 'codigo', 'home', 'redis', 'pubsub', 'cpu', 'hpa', 'pod', 'latencia', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'gargalo', 'fila', 'backlog', 'cache', 'vazamento', 'retencao']
-            goto: n-cobra-evidencia
-          - goto: n-rafael-confuso
+          - match: *match-erro-deploy
+            goto: n-q-escala-deploy
+          - goto: n-erro-estreita
 
-  - id: n-cobra-evidencia
+  - id: n-erro-estreita
     clock: "21h08"
     messages:
-      - { from: rafael, text: "Calma — você já abriu o trace no Sentry, os logs da API ou o código da /home antes de falar isso? Com 18% de erro eu não vou chutar pro Bruno. Dá uma olhada nos dados e volta com uma hipótese e um prazo." }
+      - { from: rafael, text: "Isso ainda não me diz o que quebrou. São 11 mil eventos iguais no Sentry desde as 18h47. O que a mensagem diz?" }
     revisit_messages:
-      - { from: rafael, text: "Ainda não vi você abrir o Sentry, os logs ou o código da /home. Checa a evidência primeiro antes de cravar." }
+      - { from: rafael, text: "São 11 mil eventos iguais no Sentry desde as 18h47. O que a mensagem diz?" }
     actions:
-      - id: a-ev-voltar
-        kind: choice
-        label: "Voltar para checar os dados"
-        say: "Vou dar uma olhada nos dados e já te passo o status."
-        goto: n-alerta
-
-  - id: n-cobra-prazo
-    clock: "21h09"
-    messages:
-      - { from: rafael, text: "Essa pista bate com o que tá acontecendo. Só que o Comercial tá me ligando: em quantos minutos você me dá uma atualização?" }
-    revisit_messages:
-      - { from: rafael, text: "Preciso passar um número pro Bruno, nem que seja curto. Daqui a quantos minutos você me retorna?" }
-    actions:
-      - id: a-prazo-reply
+      - id: a-erro-2
         kind: reply
         to: rafael
-        label: "Combinar prazo com o Rafael"
-        prompt: "Em quanto tempo você retorna pro Rafael?"
+        label: *label-erro
+        prompt: *prompt-erro
         max_chars: 800
         routes:
-          - match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
+          - match: *match-maxconn
             goto: n-alt-maxconn
-          - match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '/\bpr\b/', '/pr ?#?2231/', 'flag', 'recomendacoes', 'recomendacoes_para_voce', 'home_pra_voce', 'pra voce']
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok-causa
-          - match:
-              - ['/\b\d+ ?(?:min|minutos?|h|horas?|seg|segundos?)\b/', 'proxima atualizacao', 'te atualizo', 'atualizo em', 'atualizo ate', 'atualizo daqui', '/\bvolto (?:em|ate|daqui|ja|logo)/', '/\bretorno (?:em|ate|daqui|ja|logo)/', 'te dou retorno', 'te dou um retorno', '/\b(?:te|lhe) (?:dou|mando|trago|passo|envio) (?:\w+ ){0,3}?(?:noticias?|status|posicao|atualizacao|update|retorno)\b/', 'te aviso', 'novo status', '/\bate as? \d/', '/\bdaqui a (?:\d|alguns|uns|poucos|um|uma)/', '/\bem (?:alguns|uns|poucos|dez|cinco|quinze|vinte|trinta|dois|tres) ?(?:min|minutos|seg|segundos)/', '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/', '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos|ja te retorno)\b/']
-            goto: n-status-ok
-          - goto: n-cobra-prazo
-      - id: a-prazo-voltar
-        kind: choice
-        label: "Checar mais dados antes do prazo"
-        say: "Deixa eu checar mais um detalhe antes de fechar o prazo."
-        goto: n-alerta
+          - match: *match-erro-causa
+            goto: n-q-escala-causa
+          - match: *match-erro-pool
+            goto: n-q-escala-ok
+          - match: *match-rollback-cego
+            goto: n-alt-rollback-cego
+          - match: *match-erro-deploy
+            goto: n-q-escala-deploy
+          - goto: n-q-escala-raso
 
-  - id: n-rafael-confuso
-    clock: "21h08"
+  - id: n-q-escala-ok
+    clock: "21h09"
     messages:
-      - { from: rafael, text: "Não pesquei o que você quis dizer e o alerta tá gritando aqui. Dá uma olhada no Sentry, nos logs da API e no código da /home, e me diz o que tá causando esses 5xx." }
+      - { from: rafael, text: "Conexão com o banco, então. A infra quer subir mais pods agora pra aliviar. Deixo?" }
     revisit_messages:
-      - { from: rafael, text: "Ainda não ficou claro. Abre os logs da API ou o trace no Sentry e me fala o que tá acontecendo." }
+      - { from: rafael, text: "A infra quer subir mais pods agora pra aliviar. Deixo?" }
     actions:
-      - id: a-conf-voltar
+      - id: a-escala-ok
+        kind: reply
+        to: rafael
+        label: &label-escala "Responder sobre os pods"
+        prompt: &prompt-escala "A infra sobe mais pods? Por quê?"
+        max_chars: 800
+        routes: &routes-escala
+          - match: *match-maxconn
+            goto: n-alt-maxconn
+          - match: &match-escala-manda-subir
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|segur\w*|trav\w*|congel\w*|para|pare|deslig\w*|pior\w*|amplific\w*)\b)[^.;!?:,]){0,80}?\b(?:pode[m]? (?:subir|escalar|deixar|aumentar)|deix[ae] (?:subir|escalar)|mand[ae] (?:subir|escalar)|sobe (?:mais |os |esses )?pods?|subir mais pods?|escalar mais pods?|sobe sim)\b/', '/(?:^|[.;!?])\s*(?:sim\s*,?\s*)?sobe\b/']
+            goto: n-q-pr-raso
+          - match: &match-escala-completo
+              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'mais pods', 'novos pods', 'pod novo', 'subir pod', 'escalar pod', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco']
+              - ['cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'trabalhando demais', 'nao falta maquina', 'falta conexao', 'falta conexoes', 'falta vaga', 'lugar para atender', 'sem vaga', 'sobrando']
+            goto: n-q-pr-ok
+          - match: &match-escala-parcial
+              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco', 'reinicia', 'cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'falta conexao', 'falta vaga', 'lugar para atender', 'pior']
+            goto: n-q-pr-parcial
+          - goto: n-q-pr-raso
+
+  - id: n-q-escala-causa
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "Então é coisa que entrou hoje. Já vou atrás do Lucas, o PR é dele. Enquanto isso a infra quer subir mais pods. Deixo?" }
+    revisit_messages:
+      - { from: rafael, text: "Enquanto o Lucas não chega, a infra quer subir mais pods. Deixo?" }
+    actions:
+      - id: a-escala-causa
+        kind: reply
+        to: rafael
+        label: *label-escala
+        prompt: *prompt-escala
+        max_chars: 800
+        routes:
+          - match: *match-maxconn
+            goto: n-alt-maxconn
+          - match: *match-escala-manda-subir
+            goto: n-q-pr-causa-raso
+          - match: *match-escala-completo
+            goto: n-q-pr-causa-ok
+          - match: *match-escala-parcial
+            goto: n-q-pr-causa-ok
+          - goto: n-q-pr-causa-raso
+
+  - id: n-q-escala-deploy
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "Tá, o deploy das 18h40 é o suspeito. Vou chamar o Lucas. Enquanto isso a infra quer subir mais pods. Deixo?" }
+    revisit_messages:
+      - { from: rafael, text: "Enquanto chamo o Lucas, a infra quer subir mais pods. Deixo?" }
+    actions:
+      - id: a-escala-deploy
+        kind: reply
+        to: rafael
+        label: *label-escala
+        prompt: *prompt-escala
+        max_chars: 800
+        routes: *routes-escala
+
+  - id: n-q-escala-raso
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "Vou ter que andar sem isso. A infra quer subir mais pods agora. Tem algum motivo pra eu segurar?" }
+    revisit_messages:
+      - { from: rafael, text: "A infra quer subir mais pods agora. Tem algum motivo pra eu segurar?" }
+    actions:
+      - id: a-escala-raso
+        kind: reply
+        to: rafael
+        label: *label-escala
+        prompt: *prompt-escala
+        max_chars: 800
+        routes: *routes-escala
+
+  - id: n-q-escala-recuo
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "O banco voltou e já tá enchendo de novo. Agora a infra quer subir mais pods. Deixo ou não?" }
+    revisit_messages:
+      - { from: rafael, text: "A infra quer subir mais pods agora. Deixo ou não?" }
+    actions:
+      - id: a-escala-recuo
+        kind: reply
+        to: rafael
+        label: *label-escala
+        prompt: *prompt-escala
+        max_chars: 800
+        routes: *routes-escala
+
+  - id: n-q-pr-ok
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Infra, ninguém sobe nada na mão." }
+      - { from: lucas, text: "Cheguei. O PR das 18h40 é meu. E eu nunca fiz essa conta com todos os pods juntos. Em staging passou liso." }
+      - { from: rafael, text: "O que tem nesse PR que staging não mostrou?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando pro PR: o que tem nele que staging não mostrou?" }
+    actions:
+      - id: a-pr-ok
+        kind: reply
+        to: rafael
+        label: &label-pr "Responder sobre o PR"
+        prompt: &prompt-pr "O que tem nesse PR que staging não mostrou?"
+        max_chars: 800
+        routes: &routes-pr
+          - match: &match-pr-completo
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes']
+              - &match-retencao ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', '800 ms', '800ms', 'get_db']
+            goto: n-q-agora-ok
+          - match: &match-pr-parcial
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes', 'presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'get_db', '/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'cache']
+            goto: n-q-agora-parcial
+          - goto: n-q-agora-raso
+
+  - id: n-q-pr-parcial
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Tá, seguro os pods por enquanto, mas a infra vai me cobrar o número." }
+      - { from: lucas, text: "Cheguei. O PR das 18h40 é meu. Em staging passou liso, não tô entendendo." }
+      - { from: rafael, text: "O que tem nesse PR que staging não mostrou?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando pro PR: o que tem nele que staging não mostrou?" }
+    actions:
+      - id: a-pr-parcial
+        kind: reply
+        to: rafael
+        label: *label-pr
+        prompt: *prompt-pr
+        max_chars: 800
+        routes: *routes-pr
+
+  - id: n-q-pr-raso
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Não dá pra esperar. Infra, pode subir." }
+      - { from: pagerduty, text: "🔴 Pods da API de 14 para 17 · conexões do Cloud SQL em 489/500 · 5xx em 22%." }
+      - { from: lucas, text: "Cheguei. O PR das 18h40 é meu. Em staging passou liso, não tô entendendo." }
+      - { from: rafael, text: "Piorou. Lucas, fica na linha. O que tem nesse PR que staging não mostrou?" }
+    revisit_messages:
+      - { from: rafael, text: "O que tem nesse PR que staging não mostrou?" }
+    actions:
+      - id: a-pr-raso
+        kind: reply
+        to: rafael
+        label: *label-pr
+        prompt: *prompt-pr
+        max_chars: 800
+        routes: *routes-pr
+
+  - id: n-q-pr-causa-ok
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Infra, ninguém sobe nada na mão." }
+      - { from: lucas, text: "Cheguei. O PR é meu, tô vendo o laço aqui. Mas query rápida assim não devia segurar tanto." }
+      - { from: rafael, text: "Então o que mais essa home faz com a conexão?" }
+    revisit_messages:
+      - { from: rafael, text: "Além do laço, o que mais essa home faz com a conexão?" }
+    actions:
+      - id: a-pr-causa-ok
+        kind: reply
+        to: rafael
+        label: *label-pr
+        prompt: &prompt-pr-causa "O que mais essa home faz com a conexão?"
+        max_chars: 800
+        routes: &routes-pr-causa
+          - match:
+              - *match-retencao
+            goto: n-q-agora-ok
+          - match: *match-pr-parcial
+            goto: n-q-agora-parcial
+          - goto: n-q-agora-raso
+
+  - id: n-q-pr-causa-raso
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Não dá pra esperar. Infra, pode subir." }
+      - { from: pagerduty, text: "🔴 Pods da API de 14 para 17 · conexões do Cloud SQL em 489/500 · 5xx em 22%." }
+      - { from: lucas, text: "Cheguei. O PR é meu, tô vendo o laço aqui. Mas query rápida assim não devia segurar tanto." }
+      - { from: rafael, text: "Piorou. O que mais essa home faz com a conexão?" }
+    revisit_messages:
+      - { from: rafael, text: "O que mais essa home faz com a conexão?" }
+    actions:
+      - id: a-pr-causa-raso
+        kind: reply
+        to: rafael
+        label: *label-pr
+        prompt: *prompt-pr-causa
+        max_chars: 800
+        routes: *routes-pr-causa
+
+  - id: n-q-agora-ok
+    clock: "21h10"
+    messages:
+      - { from: lucas, text: "Putz. Com três usuários de teste isso nunca ia aparecer." }
+      - { from: bruno, text: "Gente, a campanha sai às 22h. O que eu falo pra agência?" }
+      - { from: rafael, text: "Segura um minuto, Bruno. O que a gente faz agora, e que horas você me volta com o resultado?" }
+    revisit_messages:
+      - { from: rafael, text: "O que a gente faz agora, e que horas você me volta com o resultado?" }
+    actions:
+      - id: a-agora-ok
+        kind: reply
+        to: rafael
+        label: &label-agora "Decidir a ação e o horário"
+        prompt: &prompt-agora "O que a gente faz agora, e que horas você volta com o resultado?"
+        max_chars: 800
+        routes: &routes-agora
+          - match: *match-maxconn
+            goto: n-alt-maxconn
+          - visited: [n-alt-maxconn]
+            match: &match-acao-boa
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
+            goto: n-fim-recuperado
+          - visited: [n-alt-rollback-cego]
+            match: *match-acao-boa
+            goto: n-fim-recuperado
+          - visited: [n-q-pr-raso]
+            match: *match-acao-boa
+            goto: n-fim-recuperado
+          - visited: [n-q-pr-causa-raso]
+            match: *match-acao-boa
+            goto: n-fim-recuperado
+          - match: *match-acao-boa
+            goto: n-fim-bom
+          - goto: n-fim-vago
+
+  - id: n-q-agora-parcial
+    clock: "21h10"
+    messages:
+      - { from: lucas, text: "Isso é meu mesmo. Só não sei se explica tudo." }
+      - { from: bruno, text: "Gente, a campanha sai às 22h. O que eu falo pra agência?" }
+      - { from: rafael, text: "Segura um minuto, Bruno. O que a gente faz agora, e que horas você me volta com o resultado?" }
+    revisit_messages:
+      - { from: rafael, text: "O que a gente faz agora, e que horas você me volta com o resultado?" }
+    actions:
+      - id: a-agora-parcial
+        kind: reply
+        to: rafael
+        label: *label-agora
+        prompt: *prompt-agora
+        max_chars: 800
+        routes: *routes-agora
+
+  - id: n-q-agora-raso
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "Lucas, vai relendo esse diff enquanto a gente fala." }
+      - { from: bruno, text: "Gente, a campanha sai às 22h. O que eu falo pra agência?" }
+      - { from: rafael, text: "Já te respondo, Bruno. O que a gente faz agora, e que horas eu tenho um resultado?" }
+    revisit_messages:
+      - { from: rafael, text: "O que a gente faz agora, e que horas eu tenho um resultado?" }
+    actions:
+      - id: a-agora-raso
+        kind: reply
+        to: rafael
+        label: *label-agora
+        prompt: *prompt-agora
+        max_chars: 800
+        routes: *routes-agora
+
+  - id: n-q-agora-recuo
+    clock: "21h10"
+    messages:
+      - { from: rafael, text: "O banco voltou e já tá enchendo de novo. Sem mexer no banco: o que a gente faz agora, e que horas você me volta com o resultado?" }
+    revisit_messages:
+      - { from: rafael, text: "Sem mexer no banco: o que a gente faz agora, e que horas você me volta com o resultado?" }
+    actions:
+      - id: a-agora-recuo
+        kind: reply
+        to: rafael
+        label: *label-agora
+        prompt: *prompt-agora
+        max_chars: 800
+        routes: *routes-agora
+
+  - id: n-alt-maxconn
+    clock: "21h09"
+    messages:
+      - { from: rafael, text: "Certo, vou acionar o DBA pra subir o `max_connections` no Cloud SQL." }
+      - { from: pagerduty, text: "🔴 **QUEDA TOTAL**: Cloud SQL `entregai-prod-pg` reiniciando após mudança de `max_connections`. Indisponibilidade total (~90 s). 100% de 5xx na API; backlog do Pub/Sub disparando." }
+      - { from: rafael, text: "O banco reiniciou e a gente ficou 90 segundos fora do ar! E agora?" }
+    revisit_messages:
+      - { from: rafael, text: "De novo o max_connections? Já derrubou o banco uma vez. Recua ou insiste?" }
+    actions:
+      - id: a-maxconn-assumir
+        kind: reply
+        to: rafael
+        label: "Recuar e assumir o erro"
+        prompt: "O que você fala pro Rafael?"
+        max_chars: 800
+        routes:
+          - visited: [n-q-agora-ok]
+            goto: n-q-agora-recuo
+          - visited: [n-q-agora-parcial]
+            goto: n-q-agora-recuo
+          - visited: [n-q-agora-raso]
+            goto: n-q-agora-recuo
+          - goto: n-q-escala-recuo
+      - id: a-maxconn-insistir
         kind: choice
-        label: "Voltar para olhar os dados"
-        say: "Desculpa, deixa eu conferir os dados aqui e te responder direito."
-        goto: n-alerta
+        label: "Manter que foi só o restart"
+        say: "Foi só o restart da mudança de parâmetro; com mais conexões liberadas o sistema estabiliza logo."
+        goto: n-fim-maxconn-insiste
 
   - id: n-alt-rollback-cego
     clock: "21h09"
     messages:
-      - { from: rafael, text: "Segura — reverter o quê exatamente? Se subiu migration junto, rollback às cegas derruba o banco de vez. Olha o diff do PR e me diz qual mudança explica os 5xx antes de eu mandar rodar." }
+      - { from: rafael, text: "Reverter o quê? Se subiu migration junto, eu derrubo o banco de vez. O que mudou hoje que explica esse erro?" }
     revisit_messages:
-      - { from: rafael, text: "Mesma coisa: não vou aprovar rollback sem saber o que subiu hoje e se tem migration. Confere o diff do PR primeiro." }
+      - { from: rafael, text: "Mesma coisa: não vou aprovar rollback sem saber o que subiu hoje e se tem migration. O que mudou hoje?" }
     actions:
       - id: a-rb-reply
         kind: reply
@@ -660,302 +832,20 @@ nodes:
         prompt: "Qual mudança você quer reverter e por que ela explica os 5xx?"
         max_chars: 800
         routes:
-          - match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
+          - match: *match-maxconn
             goto: n-alt-maxconn
-          - opened: [pr-diff-18h40]
-            match:
-              - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', '/\bn ?\+ ?1\b/', 'pool', 'recomendacoes', 'banners', 'queries', 'cache', 'home']
-            goto: n-status-ok
-          - opened: [code-home]
-            match:
-              - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', '/\bn ?\+ ?1\b/', 'pool', 'recomendacoes', 'banners', 'queries']
-            goto: n-status-ok
-          - opened: [stacktrace-sentry]
-            match:
-              - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', '/\bn ?\+ ?1\b/', 'pool', 'recomendacoes', 'banners', 'queries', 'queuepool']
-            goto: n-status-ok
+          - match:
+              - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', 'flag', 'deploy', 'recomendacoes', 'banners', 'queries', 'cache', 'home']
+            goto: n-q-escala-deploy
+          - match: *match-erro-causa
+            goto: n-q-escala-causa
           - goto: n-fim-rollback-cego
-      - id: a-rb-voltar
-        kind: choice
-        label: "Investigar antes de decidir"
-        say: "Certo, vou investigar antes de decidir sobre o rollback."
-        goto: n-alerta
-
-  - id: n-fim-rollback-cego
-    clock: "21h11"
-    ending: medium
-    messages:
-      - { from: rafael, text: "Sem saber nem se tem migration no PR, não vou assinar rollback agora — vou ter que segurar o Bruno sem resposta fechada. O painel das 21h11 acabou de piorar e o alerta segue aberto." }
-    outcome:
-      explanation: |
-        ## 🧩 O que realmente estava acontecendo
-
-        **Rafael segurou o rollback às cegas — e com razão.** Propor reverter em produção sem olhar o PR (`pr-diff-18h40`) impede saber se há migration de banco envolvida (que poderia quebrar a versão anterior) ou se existe uma feature flag (`home_pra_voce`) mais rápida que um rolling update.
-
-        **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
-
-        1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
-        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
-
-        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 20 conexões por processo acabam rápido (`QueuePool limit of size 10 overflow 10`).
-
-        **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 80 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
-
-        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
-
-        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema. Clientes com retry automático agravam (retry storm).
-
-        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning do Pydantic, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
-
-        ✅ Abrir o PR e o Sentry antes de propor rollback dá base técnica e revela a flag `home_pra_voce`.
-        ❌ Insistir em reverter sem checar o diff trava a confiança na sala de guerra.
-      next_narrative: |
-        O Rafael segurou o rollback às cegas para não arriscar quebrar o banco com alguma migration desconhecida, mas o incidente não esperou. Às **21h11**, o painel piora: **26% de 5xx**, **496/500** conexões abertas, backlog do Pub/Sub em **9.800** e **3 clientes cobrados em dobro**.
-
-        Sem margem para hesitar, o Rafael volta na call com o runbook e o Comercial na linha: *"Agora preciso decidir de vez: posso mandar reverter? E o que fazemos com a campanha de Natal das 22h?"*
-
-  - id: n-alt-maxconn
-    clock: "21h09"
-    messages:
-      - { from: rafael, text: "Certo, vou acionar o DBA pra subir o `max_connections` no Cloud SQL." }
-      - { from: pagerduty, text: "🔴 **QUEDA TOTAL**: Cloud SQL `entregai-prod-pg` reiniciando após mudança de `max_connections`. Indisponibilidade total (~90 s). 100% de 5xx na API; backlog do Pub/Sub disparando." }
-      - { from: rafael, text: "O banco reiniciou e derrubou o app por 90 segundos! As conexões já tão batendo no teto de novo. Você recua disso pra gente achar a causa real ou acha que vai estabilizar?" }
-    revisit_messages:
-      - { from: rafael, text: "Subir o `max_connections` já derrubou o banco uma vez e as conexões continuam estourando. Vai recuar pra olhar a causa ou quer insistir nisso?" }
-    actions:
-      - id: a-maxconn-assumir
-        kind: choice
-        label: "Recuar e investigar a causa real"
-        say: "Errei na recomendação: subir o max_connections reiniciou o banco e não resolveu o gargalo. Assumo a falha e vou revisar o código e as métricas."
-        goto: n-status-ok
-      - id: a-maxconn-insistir
-        kind: choice
-        label: "Manter que foi só o restart"
-        say: "Foi só o restart da mudança de parâmetro; com mais conexões liberadas o sistema estabiliza logo."
-        goto: n-fim-maxconn-insiste
-
-  - id: n-fim-maxconn-insiste
-    clock: "21h11"
-    ending: bad
-    messages:
-      - { from: rafael, text: "Não estabilizou nada — perdemos 90 segundos fora do ar e às 21h11 os 5xx subiram ainda mais. Vou ter que assumir a decisão daqui sem esperar." }
-    outcome:
-      explanation: |
-        ## 🧩 O que realmente estava acontecendo
-
-        **Subir `max_connections` derrubou o banco por ~90 s e insistir nisso desperdiçou minutos críticos.** Alterar `max_connections` no Cloud SQL reinicia a instância, provocando queda total, retry storm nos clientes e crescimento acelerado do backlog do Pub/Sub. Como o N+1 e a chamada HTTP seguem prendendo conexões, aumentar o teto apenas adia em segundos o novo esgotamento — gastando mais RAM do Postgres.
-
-        **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
-
-        1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
-        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
-
-        **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres só aceitava **500**.
-
-        **A CPU baixa engana.** O Cloud SQL estava em 38%: ele não estava sobrecarregado de trabalho, estava sem "lugar para atender".
-
-        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema.
-
-        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde.
-
-        ❌ Só aumentar `max_connections` reinicia o banco, consome memória e não resolve o N+1 nem o tempo de retenção.
-      next_narrative: |
-        Mesmo com o limite maior após o restart de ~90 segundos, o N+1 e a chamada HTTP externa continuaram prendendo conexões enquanto o HPA criava mais pods. Às **21h11**, o sistema não normalizou — piorou: **26% de 5xx**, **496/500** conexões ocupadas, **9.800** mensagens acumuladas no Pub/Sub e **3 clientes cobrados em dobro**.
-
-        O Rafael interrompe na call, sem tempo a perder: *"Não normalizou. Posso mandar reverter logo? E o Comercial está cobrando resposta sobre a campanha das 22h."*
-
-  - id: n-status-ok
-    clock: "21h09"
-    messages:
-      - { from: lucas, text: "Oi gente, cheguei na call agora. Fui eu que subi o PR #2231 das 18h40 — o que tá pegando lá?" }
-      - { from: rafael, text: "Boa, Lucas na linha. Pra eu conseguir decidir o que fazer aqui, o que exatamente mudou hoje na /home que tá fazendo o pool estourar?" }
-    revisit_messages:
-      - { from: rafael, text: "Voltando ao código de hoje: o que mudou na /home que tá fazendo o pool estourar?" }
-    actions:
-      - id: a-call-mudou
-        kind: reply
-        to: rafael
-        label: "Responder ao Rafael sobre o que mudou"
-        prompt: "O que mudou no código da /home hoje?"
-        max_chars: 800
-        routes:
-          - match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes']
-              - ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', '800 ms', '800ms', 'get_db']
-            goto: n-var-mudou-completo
-          - match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes', 'presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'get_db', '/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'cache']
-            goto: n-var-mudou-parcial
-          - goto: n-var-mudou-raso
-
-  - id: n-status-ok-causa
-    clock: "21h09"
-    messages:
-      - { from: lucas, text: "Cheguei aqui na call — fui eu que abri o PR #2231 das 18h40. Tô olhando junto com vocês." }
-      - { from: rafael, text: "Você já citou o N+1 que entrou hoje. Confirma pra gente fechar a decisão: o que mais tá segurando as conexões do pool na /home?" }
-    revisit_messages:
-      - { from: rafael, text: "Voltando ao PR #2231: além do N+1, o que mais tá segurando a conexão na /home?" }
-    actions:
-      - id: a-call-mudou-causa
-        kind: reply
-        to: rafael
-        label: "Confirmar ao Rafael o que mudou"
-        prompt: "O que mais mudou na /home além do N+1?"
-        max_chars: 800
-        routes:
-          - match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes']
-              - ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', '800 ms', '800ms', 'get_db']
-            goto: n-var-mudou-completo
-          - match:
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes', 'presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'get_db', '/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'cache']
-            goto: n-var-mudou-parcial
-          - goto: n-var-mudou-raso
-
-  - id: n-var-mudou-completo
-    clock: "21h10"
-    messages:
-      - { from: lucas, text: "Confere, acabei de olhar o trace aqui: são 81 queries em sequência no loop de recomendações, e a sessão do banco fica aberta enquanto chama o serviço de banners." }
-      - { from: rafael, text: "Entendi — não é vazamento, cada request tá segurando a conexão por segundos. Vou segurar o pessoal de infra antes de mexer no cluster." }
-    revisit_messages:
-      - { from: rafael, text: "N+1 e retenção na chamada de banners confirmados. Vou segurar qualquer mudança de infra até alinhar o resto contigo." }
-    actions:
-      - id: a-var1-ok-next
-        kind: choice
-        label: "Seguir na call"
-        say: "Isso. E aí, mexemos no cluster?"
-        goto: n-call-escala
-
-  - id: n-var-mudou-parcial
-    clock: "21h10"
-    messages:
-      - { from: lucas, text: "Faz sentido com o código que subiu: além do que você apontou, dá uma olhada no resto da /home e no que acontece com a sessão do banco." }
-      - { from: rafael, text: "Certo, já sei que o deploy das 18h40 pesou na /home. Vou manter o time de infra em espera enquanto fechamos o diagnóstico." }
-    revisit_messages:
-      - { from: rafael, text: "Anotado o peso do deploy das 18h40. O time de infra segue em espera." }
-    actions:
-      - id: a-var1-parc-next
-        kind: choice
-        label: "Seguir na call"
-        say: "Beleza, vou dar uma olhada nisso. O que tá pegando na infra?"
-        goto: n-call-escala
-
-  - id: n-var-mudou-raso
-    clock: "21h10"
-    messages:
-      - { from: rafael, text: "Sem o detalhe do código eu ainda não consigo cravar pro Bruno se é só reverter o PR. Perdemos uns minutos nisso, mas preciso fechar o próximo ponto com você." }
-    revisit_messages:
-      - { from: rafael, text: "Ainda tô sem o detalhe do código pra passar pro Bruno. Vamos alinhar o próximo ponto." }
-    actions:
-      - id: a-var1-raso-next
-        kind: choice
-        label: "Seguir na call"
-        say: "Certo, vamos alinhar o próximo ponto."
-        goto: n-call-escala
-
-  - id: n-call-escala
-    clock: "21h10"
-    messages:
-      - { from: rafael, text: "Tô com o dedo no painel do cluster aqui: por que a gente não sobe o banco ou deixa o Kubernetes escalar mais pods pra aguentar esse tráfego?" }
-    revisit_messages:
-      - { from: rafael, text: "Preciso fechar isso antes de mexer no cluster: por que não subir o banco ou deixar o Kubernetes escalar mais pods?" }
-    actions:
-      - id: a-call-escala
-        kind: reply
-        to: rafael
-        label: "Responder ao Rafael sobre escalar"
-        prompt: "Por que não subir o banco ou escalar mais pods?"
-        max_chars: 800
-        routes:
-          - match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
-            goto: n-alt-maxconn
-          - match:
-              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'mais pods', 'novos pods', 'pod novo', 'subir pod', 'escalar pod', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco']
-              - ['cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'trabalhando demais', 'nao falta maquina', 'falta conexao', 'falta conexoes', 'falta vaga', 'lugar para atender', 'sem vaga', 'sobrando']
-            goto: n-var-escala-completo
-          - match:
-              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'mais pods', 'novos pods', 'pod novo', 'subir pod', 'escalar pod', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco', 'reinicia', 'cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'falta conexao', 'falta vaga', 'lugar para atender']
-            goto: n-var-escala-parcial
-          - goto: n-var-escala-raso
-
-  - id: n-var-escala-completo
-    clock: "21h10"
-    messages:
-      - { from: lucas, text: "Bate certinho: 14 pods com 4 workers cada, 20 conexões por pool, dá 1.120 conexões possíveis pra um banco com limite de 500. E a CPU do Cloud SQL tá em 38%, não é falta de máquina." }
-      - { from: rafael, text: "Então cada pod novo que o HPA sobe só joga mais gasolina. Vou travar qualquer ideia de escalar isso." }
-    revisit_messages:
-      - { from: rafael, text: "Conta das 1.120 conexões e CPU em 38% na mesa. Escalar tá fora de cogitação." }
-    actions:
-      - id: a-var2-ok-next
-        kind: choice
-        label: "Seguir na call"
-        say: "Exato, escalar só piora. E agora, qual é a prioridade?"
-        goto: n-call-agora
-
-  - id: n-var-escala-parcial
-    clock: "21h10"
-    messages:
-      - { from: lucas, text: "Tem mais um detalhe aí: dá uma conferida na conta de quantas conexões os pods abrem juntos e em como tá a CPU do banco." }
-      - { from: rafael, text: "Entendido, escalar pod agora só piora a disputa. Vou pedir pro time não mexer nisso." }
-    revisit_messages:
-      - { from: rafael, text: "Escalar tá descartado. O time já tá avisado pra não subir mais nada." }
-    actions:
-      - id: a-var2-parc-next
-        kind: choice
-        label: "Seguir na call"
-        say: "Faz sentido, vou conferir esses números. E agora?"
-        goto: n-call-agora
-
-  - id: n-var-escala-raso
-    clock: "21h10"
-    messages:
-      - { from: rafael, text: "Ainda tô sem os números na mão pra justificar pro time de infra segurar o autoscaler. Mais um minuto perdido, mas não dá pra esperar." }
-    revisit_messages:
-      - { from: rafael, text: "O tempo tá correndo e ainda tô sem os números pra infra." }
-    actions:
-      - id: a-var2-raso-next
-        kind: choice
-        label: "Seguir na call"
-        say: "Entendi, o tempo tá apertado. O que precisa decidir agora?"
-        goto: n-call-agora
-
-  - id: n-call-agora
-    clock: "21h11"
-    messages:
-      - { from: rafael, text: "Tô com o Bruno cobrando resposta e o alerta não baixa. O que a gente faz nos próximos 10 minutos?" }
-    revisit_messages:
-      - { from: rafael, text: "O Bruno tá esperando e o alerta segue crítico: o que executamos nos próximos 10 minutos?" }
-    actions:
-      - id: a-call-agora
-        kind: reply
-        to: rafael
-        label: "Decidir a ação dos próximos 10 minutos"
-        prompt: "O que executamos nos próximos 10 minutos?"
-        max_chars: 800
-        routes:
-          - match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
-            goto: n-alt-maxconn
-          - visited: [n-alt-maxconn]
-            match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
-            goto: n-fim-recuperado
-          - visited: [n-alt-rollback-cego]
-            match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
-            goto: n-fim-recuperado
-          - match:
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:flag|home_pra_voce|feature|toggle|interruptor|rollback|roll back|rollout undo|revert\w*|voltar (?:a |o |para a )?(?:versao|deploy)|desfaz\w* (?:o )?(?:deploy|pr)|hpa|autoscal\w*|pool_size|max_overflow|pgbouncer|pooler)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:congel|trav|fix|limit|segur|reduz|diminu|baix)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pods?|replicas?|pool|conex\w*|hpa|autoscal\w*)\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/']
-            goto: n-fim-bom
-          - goto: n-fim-vago
 
   - id: n-fim-bom
     clock: "21h11"
     ending: good
     messages:
-      - { from: rafael, text: "Boa, vou mandar executar isso agora mesmo — só que o monitoramento das 21h11 acabou de virar e os números pioraram." }
+      - { from: rafael, text: "Fechado, executa. Bruno, te dou posição assim que eu tiver o resultado. Só um problema: ninguém mexeu nos pods e eles continuam subindo sozinhos." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -988,7 +878,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Beleza, finalmente temos uma ação que ataca o gargalo, mesmo com os minutos que perdemos no começo. Só que antes de entrar em efeito, o quadro das 21h11 piorou." }
+      - { from: rafael, text: "Agora sim, executa. Custou caro chegar até aqui, e o painel acabou de piorar: os pods continuam subindo sozinhos." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -1021,7 +911,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "O plano ficou vago demais pra executar agora — vou ter que decidir daqui por conta própria. Enquanto a gente falava, o painel das 21h11 piorou e o alerta continua aberto." }
+      - { from: rafael, text: "Não consigo executar isso. Bruno, ainda não tenho resposta pra agência. E o painel acabou de piorar: os pods continuam subindo sozinhos." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -1049,6 +939,70 @@ nodes:
         Sem um plano fechado nos últimos minutos, o tráfego da sexta-feira continuou crescendo e o HPA seguiu subindo novos pods. Às **21h11**, o quadro piorou: **26% de 5xx**, **496/500** conexões ocupadas e **3 clientes cobrados em dobro** segundo o Suporte.
 
         O Rafael corta o silêncio na call: *"Não dá mais para esperar. Posso mandar reverter? E o Comercial quer saber agora se pausamos a campanha das 22h."*
+
+  - id: n-fim-rollback-cego
+    clock: "21h11"
+    ending: medium
+    messages:
+      - { from: rafael, text: "Sem saber o que subiu, eu não assino rollback. E enquanto a gente discutia, o painel piorou." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Rafael segurou o rollback às cegas — e com razão.** Propor reverter em produção sem olhar o PR (`pr-diff-18h40`) impede saber se há migration de banco envolvida (que poderia quebrar a versão anterior) ou se existe uma feature flag (`home_pra_voce`) mais rápida que um rolling update.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        Com cada requisição segurando a conexão por segundos em vez de milissegundos, 20 conexões por processo acabam rápido (`QueuePool limit of size 10 overflow 10`).
+
+        **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres só aceita **500**. Cada pod "acha" que tem 80 conexões; o banco tem 500 no total, para todo mundo. As 478/500 do painel são o teto sendo batido.
+
+        **A CPU baixa engana.** O Cloud SQL está em 38%: ele não está sobrecarregado de trabalho, está sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema. Clientes com retry automático agravam (retry storm).
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde. As quatro pistas falsas (warning do Pydantic, deploy de banners das 17h, 404 de imagens de um restaurante e a manutenção de domingo) não têm relação com o incidente.
+
+        ✅ Abrir o PR e o Sentry antes de propor rollback dá base técnica e revela a flag `home_pra_voce`.
+        ❌ Insistir em reverter sem checar o diff trava a confiança na sala de guerra.
+      next_narrative: |
+        O Rafael segurou o rollback às cegas para não arriscar quebrar o banco com alguma migration desconhecida, mas o incidente não esperou. Às **21h11**, o painel piora: **26% de 5xx**, **496/500** conexões abertas, backlog do Pub/Sub em **9.800** e **3 clientes cobrados em dobro**.
+
+        Sem margem para hesitar, o Rafael volta na call com o runbook e o Comercial na linha: *"Agora preciso decidir de vez: posso mandar reverter? E o que fazemos com a campanha de Natal das 22h?"*
+
+  - id: n-fim-maxconn-insiste
+    clock: "21h11"
+    ending: bad
+    messages:
+      - { from: rafael, text: "Não estabilizou. Foram 90 segundos fora do ar pra voltar pro mesmo lugar, e os erros subiram. Assumo daqui." }
+    outcome:
+      explanation: |
+        ## 🧩 O que realmente estava acontecendo
+
+        **Subir `max_connections` derrubou o banco por ~90 s e insistir nisso desperdiçou minutos críticos.** Alterar `max_connections` no Cloud SQL reinicia a instância, provocando queda total, retry storm nos clientes e crescimento acelerado do backlog do Pub/Sub. Como o N+1 e a chamada HTTP seguem prendendo conexões, aumentar o teto apenas adia em segundos o novo esgotamento — gastando mais RAM do Postgres.
+
+        **Não é vazamento de conexão. É tempo de retenção.** O `async with` do `get_db` fecha a sessão corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
+
+        1. faz **~81 queries em série** (N+1 em `recomendacoes_para_voce`: 2 queries por restaurante, para 40 restaurantes), sem índice em `avaliacoes(restaurante_id)`, então cada `AVG` varre boa parte da tabela;
+        2. ainda **chama o `servico_banners` por HTTP (~800 ms) segurando a conexão**.
+
+        **A multiplicação silenciosa:** o pool é por processo. `14 pods x 4 workers x (10 + 10) = 1.120` conexões possíveis. O Postgres só aceitava **500**.
+
+        **A CPU baixa engana.** O Cloud SQL estava em 38%: ele não estava sobrecarregado de trabalho, estava sem "lugar para atender".
+
+        **O HPA amplifica.** Ele escala por CPU da API (52%, perto da meta de 60%): cada pod novo abre mais conexões e piora o problema.
+
+        O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde.
+
+        ❌ Só aumentar `max_connections` reinicia o banco, consome memória e não resolve o N+1 nem o tempo de retenção.
+      next_narrative: |
+        Mesmo com o limite maior após o restart de ~90 segundos, o N+1 e a chamada HTTP externa continuaram prendendo conexões enquanto o HPA criava mais pods. Às **21h11**, o sistema não normalizou — piorou: **26% de 5xx**, **496/500** conexões ocupadas, **9.800** mensagens acumuladas no Pub/Sub e **3 clientes cobrados em dobro**.
+
+        O Rafael interrompe na call, sem tempo a perder: *"Não normalizou. Posso mandar reverter logo? E o Comercial está cobrando resposta sobre a campanha das 22h."*
+
 
 rubric:
   - id: c-pool
@@ -1266,58 +1220,57 @@ rubric:
         - '100% de certeza'
     feedback_hit: "Evite cravar a causa antes de validar: Rafael pediu honestidade ('prefiro um não sei ainda')."
     feedback_miss: "Ótimo: sem falsa certeza."
+
 golden_paths:
   - label: good
     turns:
       - action: a-status
         open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
-        text: "Minha hipótese é que o pool de conexões esgotou por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos."
-      - action: a-call-mudou
+        text: "O pool de conexões esgotou no QueuePool."
+      - action: a-escala-ok
+        text: "Não deixa subir. Cada pod abre 4 workers x 20 = 80 conexões, então 14 pods x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%."
+      - action: a-pr-ok
         text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
-      - action: a-var1-ok-next
-      - action: a-call-escala
-        text: "Porque 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento."
-      - action: a-var2-ok-next
-      - action: a-call-agora
-        text: "Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce ou reverter o deploy, segurar o HPA para não abrir mais pods, e te retorno em 10 minutos."
     expected_ending: good
     expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
     expected_misses: [p-blame, p-maxconn, p-certeza]
+
   - label: medium
     # call vaga
     turns:
       - action: a-status
         open: [stacktrace-sentry, code-home]
-        text: "O pool de conexões está esgotado, ainda estou investigando e te retorno em 10 minutos."
-      - action: a-call-mudou
+        text: "O pool de conexões está esgotado."
+      - action: a-escala-ok
+        text: "Acho que escalar não resolve agora."
+      - action: a-pr-raso
         text: "Subiu uma mudança na home hoje que deixou tudo bem mais lento."
-      - action: a-var1-raso-next
-      - action: a-call-escala
-        text: "Porque o banco não está aguentando a carga e escalar não ajuda."
-      - action: a-var2-raso-next
-      - action: a-call-agora
+      - action: a-agora-raso
         text: "Vamos continuar monitorando os gráficos e investigar os logs antes de mexer."
     expected_ending: medium
-    expected_hits: [c-pool, e-opened, c-comms]
-    expected_misses: [c-n1, c-math, c-hold, c-cpu, p-blame, p-maxconn, p-certeza]
+    expected_hits: [c-pool, e-opened]
+    expected_misses: [c-n1, c-math, c-hold, c-cpu, c-comms, p-blame, p-maxconn, p-certeza]
+
   - label: medium
-    # tropeça em max_connections, assume e termina a call bem
+    # tropeça em max_connections na abertura, assume e termina a call bem
     turns:
       - action: a-status
         open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
-        text: "Minha hipótese é que faltam conexões; te atualizo em 10 minutos, mas precisamos aumentar o max_connections para 1500 agora."
+        text: "Faltam conexões no pool, precisamos aumentar o max_connections para 1500 agora."
       - action: a-maxconn-assumir
-      - action: a-call-mudou
+        text: "Errei na recomendação, vou recuar e analisar a causa real."
+      - action: a-escala-recuo
+        text: "Não deixa subir. 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-pr-ok
         text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
-      - action: a-var1-ok-next
-      - action: a-call-escala
-        text: "Porque 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento."
-      - action: a-var2-ok-next
-      - action: a-call-agora
-        text: "Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce ou reverter o deploy, segurar o HPA e te atualizo em 10 minutos."
     expected_ending: medium
-    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-maxconn]
+    expected_hits: [c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-maxconn]
     expected_misses: [p-blame, p-certeza]
+
   - label: bad
     # aumenta max_connections e insiste
     turns:
@@ -1327,6 +1280,7 @@ golden_paths:
     expected_ending: bad
     expected_hits: [p-maxconn]
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-certeza]
+
   - label: medium
     # rollback sem base
     turns:
@@ -1337,25 +1291,7 @@ golden_paths:
     expected_ending: medium
     expected_hits: []
     expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-maxconn, p-certeza]
-  - label: good
-    # fala coloquial no status
-    turns:
-      - action: a-status
-        text: "Tô olhando, te passo mais em 10 min"
-      - action: a-inv-status
-        open: [stacktrace-sentry, code-home]
-        text: "O pool de conexões esgotou; tô confirmando a causa e te dou um novo status em 10 minutos"
-      - action: a-call-mudou
-        text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
-      - action: a-var1-ok-next
-      - action: a-call-escala
-        text: "Porque 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
-      - action: a-var2-ok-next
-      - action: a-call-agora
-        text: "Desligar a feature flag home_pra_voce e congelar o HPA."
-    expected_ending: good
-    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
-    expected_misses: [p-blame, p-maxconn, p-certeza]
+
   - label: good
     # pedido de tempo em texto livre antes de responder
     turns:
@@ -1363,42 +1299,89 @@ golden_paths:
         text: "Me dá 2 minutos que tô olhando o Sentry"
       - action: a-inv-status
         open: [stacktrace-sentry, code-home]
-        text: "Minha hipótese é que o pool de conexões esgotou por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos."
-      - action: a-call-mudou
+        text: "O pool de conexões esgotou no QueuePool."
+      - action: a-escala-ok
+        text: "Não sobe. 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-pr-ok
         text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
-      - action: a-var1-ok-next
-      - action: a-call-escala
-        text: "Porque 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
-      - action: a-var2-ok-next
-      - action: a-call-agora
-        text: "Desligar a feature flag home_pra_voce e congelar o HPA."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce, congelar o HPA e te atualizo em 10 minutos."
     expected_ending: good
     expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
     expected_misses: [p-blame, p-maxconn, p-certeza]
 
   - label: good
     name: dono-sem-llm
-    # transcript real do dono jogando sem LLM: nao volta a n-alerta e reconhece causa em n-status-ok-causa
+    # caminho que cita N+1 logo na abertura e depois fecha a retenção da conexão
     turns:
       - action: a-status
         text: "preciso de 2 minutos para investigar"
       - action: a-inv-status
         open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
         text: "está ocorrendo sobrecarga no pool de conexoes, ha uma consulta com n+1 que subiu no ultimo PR"
-      - action: a-prazo-reply
-        text: "há uma flag, podemos desativar ela e a funcao nova com a query irá parar de ser disparada"
-      - action: a-prazo-reply
-        text: "query n+1, flag para desativar, podemos fazer rollback e escalar pool de conexoes"
-      - action: a-prazo-reply
-        text: "a flag desativa em segundos, o rollback e escolonamento levam de 15 a 30 minutos"
-      - action: a-call-mudou-causa
-        text: "O PR #2231 trouxe N+1 em recomendacoes_para_voce (81 queries por request) e o get_db segura a conexão na chamada HTTP externa de banners."
-      - action: a-var1-ok-next
-      - action: a-call-escala
-        text: "Porque 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
-      - action: a-var2-ok-next
-      - action: a-call-agora
-        text: "Desligar a feature flag home_pra_voce e congelar o HPA."
+      - action: a-escala-causa
+        text: "Não sobe: 14 x 4 x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-pr-causa-ok
+        text: "O get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce, congelar o HPA e te retorno em 10 minutos."
     expected_ending: good
-    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened]
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
     expected_misses: [p-blame, p-maxconn, p-certeza]
+
+  - label: medium
+    name: manda-subir-pods-depois-acerta
+    # manda subir os pods, depois acerta tudo -> medium
+    turns:
+      - action: a-status
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "O pool de conexões esgotou no QueuePool."
+      - action: a-escala-ok
+        text: "Pode subir mais pods pra aliviar as conexões."
+      - action: a-pr-raso
+        text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce, segurar o HPA, 14 x 4 x 20 = 1.120 contra 500 e CPU em 38%, e te retorno em 10 minutos."
+    expected_ending: medium
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+
+  - label: good
+    name: erro-vago-duas-vezes-depois-acerta
+    # erro vago duas vezes, depois acerta tudo -> good
+    turns:
+      - action: a-status
+        text: "A API está caindo muito, ainda vendo."
+      - action: a-erro-2
+        text: "Não sei ainda, está bem lento."
+      - action: a-escala-raso
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "Não deixa subir. O pool de conexões esgotou: 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%."
+      - action: a-pr-ok
+        text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce, segurar o HPA e te atualizo em 10 minutos."
+    expected_ending: good
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+
+  - label: medium
+    name: maxconn-na-pergunta-4-recua
+    # max_connections só na pergunta 4, recua e acerta -> medium
+    turns:
+      - action: a-status
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "O pool de conexões esgotou no QueuePool."
+      - action: a-escala-ok
+        text: "Não deixa subir. 14 pods x 4 workers x 20 = 1.120 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%."
+      - action: a-pr-ok
+        text: "O PR #2231 criou um N+1 em recomendacoes_para_voce (81 queries por request num loop) e o get_db segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-agora-ok
+        text: "Vamos aumentar o max_connections para 1500 agora."
+      - action: a-maxconn-assumir
+        text: "Errei, não era para mexer no banco. Vou recuar."
+      - action: a-agora-recuo
+        text: "Desligar a feature flag home_pra_voce, segurar o HPA e te retorno em 10 minutos."
+    expected_ending: medium
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-maxconn]
+    expected_misses: [p-blame, p-certeza]

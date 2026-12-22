@@ -143,7 +143,7 @@ def test_default_route_can_stay_on_same_node():
     assert GraphValidator.validate(_minimal_round("n-mid")) == []
 
 
-def test_r01_dono_sem_llm_reaches_status_ok_causa_without_returning_to_alerta():
+def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta():
     scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
     r01 = scenario.rounds[0]
     gp = next(g for g in r01.golden_paths if g.name == "dono-sem-llm")
@@ -161,4 +161,52 @@ def test_r01_dono_sem_llm_reaches_status_ok_causa_without_returning_to_alerta():
         visited.add(current)
         path.append(current)
     assert "n-alerta" not in path[1:]
-    assert "n-status-ok-causa" in path
+    assert "n-q-escala-causa" in path
+    assert "n-q-pr-causa-ok" in path
+
+
+def test_r01_status_pool_without_artifact_or_deadline_advances():
+    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
+    r01 = scenario.rounds[0]
+    node = next(n for n in r01.nodes if n.id == "n-alerta")
+    action = next(a for a in node.actions if a.id == "a-status")
+    target = GraphNavigator.next_node_id(
+        node, action, "ta estourando a quantidade de conexoes", set(), {"n-alerta"}
+    )
+    assert target == "n-q-escala-ok"
+
+
+def test_r01_escala_ok_manda_subir_pods_goes_to_raso():
+    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
+    r01 = scenario.rounds[0]
+    node = next(n for n in r01.nodes if n.id == "n-q-escala-ok")
+    action = next(a for a in node.actions if a.id == "a-escala-ok")
+    target = GraphNavigator.next_node_id(
+        node, action, "pode subir mais pods", set(), {"n-alerta", "n-q-escala-ok"}
+    )
+    assert target == "n-q-pr-raso"
+
+
+def test_r01_escala_ok_negating_more_pods_does_not_go_to_raso():
+    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
+    r01 = scenario.rounds[0]
+    node = next(n for n in r01.nodes if n.id == "n-q-escala-ok")
+    action = next(a for a in node.actions if a.id == "a-escala-ok")
+    target = GraphNavigator.next_node_id(
+        node,
+        action,
+        "nao, cada pod abre mais conexao e o banco so aguenta 500",
+        set(),
+        {"n-alerta", "n-q-escala-ok"},
+    )
+    assert target != "n-q-pr-raso"
+
+
+def test_r01_no_route_or_goto_returns_to_alerta():
+    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
+    r01 = scenario.rounds[0]
+    for node in r01.nodes:
+        for action in node.actions:
+            assert action.goto != "n-alerta", f"{node.id}/{action.id} volta para n-alerta"
+            for route in action.routes:
+                assert route.goto != "n-alerta", f"{node.id}/{action.id} rota volta para n-alerta"
