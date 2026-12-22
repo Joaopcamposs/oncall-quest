@@ -195,6 +195,10 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-escala-ok", "segura", "n-q-pr-parcial"),
         ("a-escala-ok", "de jeito nenhum", "n-q-pr-parcial"),
         ("a-escala-ok", "não, o problema é o banco e não a API", "n-q-pr-parcial"),
+        ("a-escala-ok", "deixa não", "n-q-pr-parcial"),
+        ("a-escala-ok", "negativo", "n-q-pr-parcial"),
+        ("a-escala-ok", "não, deixa como ta", "n-q-pr-parcial"),
+        ("a-escala-ok", "espera", "n-q-pr-parcial"),
         ("a-escala-causa", "não", "n-q-pr-causa-ok"),
         ("a-escala-ok", "nao sei", "n-q-pr-raso"),
         # Pergunta 2: completos (conta, limite 500 ou CPU baixa)
@@ -206,6 +210,8 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
             "n-q-pr-ok",
         ),
         ("a-escala-ok", "não, 14x40=560 passa de 500", "n-q-pr-ok"),
+        ("a-escala-ok", "não adianta subir pods, a cpu ta em 38%", "n-q-pr-ok"),
+        ("a-escala-ok", "nao, 14 pods x 80 conexoes passa do limite", "n-q-pr-ok"),
         # Pergunta 2: parciais com motivo
         ("a-escala-ok", "não, vai piorar", "n-q-pr-parcial"),
         ("a-escala-ok", "não, cada pod abre mais conexão", "n-q-pr-parcial"),
@@ -219,6 +225,10 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-escala-ok", "sobe mais uns 5 pods", "n-q-pr-raso"),
         ("a-escala-ok", "acho que sim, mais pods ajudam", "n-q-pr-raso"),
         ("a-escala-ok", "sim, mas so 2", "n-q-pr-raso"),
+        ("a-escala-ok", "não vejo problema, pode subir", "n-q-pr-raso"),
+        ("a-escala-ok", "por que não? sobe", "n-q-pr-raso"),
+        ("a-escala-ok", "não sei, acho que pode", "n-q-pr-raso"),
+        ("a-escala-ok", "nao precisa segurar, sobe", "n-q-pr-raso"),
         # Pergunta 3
         ("a-pr-ok", "staging tinha poucos dados", "n-q-agora-parcial"),
         ("a-pr-parcial", "volume de dados", "n-q-agora-parcial"),
