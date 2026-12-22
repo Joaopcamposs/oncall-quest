@@ -437,10 +437,10 @@ nodes:
               - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/']
             goto: n-alt-maxconn
           - match: &match-erro-causa
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', '/\blaco\b/', '/\bloop\b/', 'recomendacoes_para_voce']
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'muita query', 'muitas queries', 'muitas consultas', '/\bfor\b/', '/\blaco\b/', '/\bloop\b/', 'por restaurante', 'cada restaurante', 'recomendacoes_para_voce']
             goto: n-q-escala-causa
           - match: &match-erro-pool
-              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', 'connection timeout', 'timed out', '/\bconex(?:ao|oes)\b/']
+              - ['pool', 'queuepool', 'queue pool', 'too many connections', 'too many clients', 'toomanyconnections', 'connection timeout', 'timed out', '/\bconex(?:ao|oes)\b/', '/478\s*(?:de|\/)\s*500/', 'banco no limite', 'limite de 500']
             goto: n-q-escala-ok
           - match: &match-rollback-cego
               - ['/\b(?:rollback|roll back|rollout undo|git revert)\b/', '/\b(?:revert|reverter|reverte|reverta|reversao|desfaz|desfazer)\b/', '/\bvolt\w* (?:a |o |para a |pra |ao |para o |pro )?(?:versao|release|deploy|commit)\b/', 'voltar atras']
@@ -449,7 +449,7 @@ nodes:
               - ['/\bpr\b/', '/pr ?#?2231/', '2231', '18h40', '18:40', 'deploy', 'flag', 'home_pra_voce', 'pra voce', 'recomendacoes']
             goto: n-q-escala-deploy
           - match: &match-pede-tempo
-              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
+              - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'vou olhar', 'deixa eu olhar', 'deixa eu ver', 'vou ver', 'calma ai', '/\bcalma\b/', 'perai', 'pera ai', 'ja volto', 'ja vejo', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
           - goto: n-erro-estreita
 
@@ -524,14 +524,14 @@ nodes:
           - match: *match-maxconn
             goto: n-alt-maxconn
           - match: &match-escala-manda-subir
-              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|segur\w*|trav\w*|congel\w*|para|pare|deslig\w*|pior\w*|amplific\w*)\b)[^.;!?:,]){0,80}?\b(?:pode[m]? (?:subir|escalar|deixar|aumentar)|deix[ae] (?:subir|escalar)|mand[ae] (?:subir|escalar)|sobe (?:mais |os |esses )?pods?|subir mais pods?|escalar mais pods?|sobe sim)\b/', '/(?:^|[.;!?])\s*(?:sim\s*,?\s*)?sobe\b/']
+              - ['/(?:^|[.;!?:,])\s*(?:sim\b|pode\b|deix[ae]\b|mand[ae]\b|sobe\b|subir\b|escala\b|escalar\b|claro\b|manda ver\b|acho que sim\b)/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|segur\w*|trav\w*|congel\w*|para|pare|deslig\w*|pior\w*|amplific\w*)\b)[^.;!?:,]){0,80}?\b(?:pode[m]? (?:subir|escalar|deixar|aumentar)|deix[ae] (?:subir|escalar)|mand[ae] (?:subir|escalar)|sobe (?:mais |uns |os |esses )?\d* ?pods?|subir mais pods?|escalar mais pods?|sobe sim)\b/']
             goto: n-q-pr-raso
           - match: &match-escala-completo
-              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'mais pods', 'novos pods', 'pod novo', 'subir pod', 'escalar pod', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco']
-              - ['cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'trabalhando demais', 'nao falta maquina', 'falta conexao', 'falta conexoes', 'falta vaga', 'lugar para atender', 'sem vaga', 'sobrando']
+              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', '/\b560\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco']
+              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', '/\b560\b/', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco', 'limite de 500', 'so aguenta 500', 'aguenta 500', 'no limite', 'cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'trabalhando demais', 'nao falta maquina', 'falta conexao', 'falta conexoes', 'falta vaga', 'lugar para atender', 'sem vaga', 'sobrando']
             goto: n-q-pr-ok
           - match: &match-escala-parcial
-              - ['/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco', 'reinicia', 'cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'falta conexao', 'falta vaga', 'lugar para atender', 'pior']
+              - ['/(?:^|[.;!?:,])\s*(?:nao\b(?!\s+(?:sei|tenho|olhei|vi|faco|chequei|entendi|lembro|consigo))|nem\b|de jeito nenhum|melhor nao|segur[ae]\b|trav[ae]\b|congel[ae]\b|para\b|pare\b|evit[ae]\b|de forma alguma|jamais\b|nunca\b)/', '/\b\d+ ?[x*×] ?\d+\b/', '/\b1[.,]? ?120\b/', '/\b1[.,]? ?920\b/', '/\b560\b/', 'multiplic', 'cada pod', 'por pod', 'por worker', 'por processo', '80 conex', 'pool por', 'total de conex', 'conexoes possiveis', 'hpa', 'autoscal', 'amplific', 'disputa', '/\b500\b/', 'max_connections', 'max connections', 'limite de conex', 'limite do banco', 'reinicia', 'cpu', '38%', '38 %', 'processamento', 'compute', 'ocioso', 'folgad', 'sobrecarregad', 'falta conexao', 'falta vaga', 'lugar para atender', 'pior']
             goto: n-q-pr-parcial
           - goto: n-q-pr-raso
 
@@ -622,10 +622,10 @@ nodes:
         routes: &routes-pr
           - match: &match-pr-completo
               - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes']
-              - &match-retencao ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', '800 ms', '800ms', 'get_db']
+              - &match-retencao ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'servico externo', 'api externa', '800 ms', '800ms', 'get_db']
             goto: n-q-agora-ok
           - match: &match-pr-parcial
-              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes', 'presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'get_db', '/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'cache']
+              - ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'queries', 'consultas', 'selects', 'sem indice', 'indice', 'seq scan', 'recomendacoes_para_voce', 'recomendacoes', 'presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'servico externo', 'api externa', 'get_db', '/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'cache', 'poucos dados', 'pouco dado', 'volume de dados', 'staging', '3 usuarios', 'tres usuarios', 'pouco trafego', 'carga baixa']
             goto: n-q-agora-parcial
           - goto: n-q-agora-raso
 
@@ -834,18 +834,18 @@ nodes:
         routes:
           - match: *match-maxconn
             goto: n-alt-maxconn
+          - match: *match-erro-causa
+            goto: n-q-escala-causa
           - match:
               - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', 'flag', 'deploy', 'recomendacoes', 'banners', 'queries', 'cache', 'home']
             goto: n-q-escala-deploy
-          - match: *match-erro-causa
-            goto: n-q-escala-causa
           - goto: n-fim-rollback-cego
 
   - id: n-fim-bom
     clock: "21h11"
     ending: good
     messages:
-      - { from: rafael, text: "Fechado, executa. Bruno, te dou posição assim que eu tiver o resultado. Só um problema: ninguém mexeu nos pods e eles continuam subindo sozinhos." }
+      - { from: rafael, text: "Fechado, executa. Bruno, te dou posição assim que eu tiver o resultado. Só um problema: enquanto a gente falava, os pods já subiram sozinhos pra 19." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -878,7 +878,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Agora sim, executa. Custou caro chegar até aqui, e o painel acabou de piorar: os pods continuam subindo sozinhos." }
+      - { from: rafael, text: "Agora sim, executa. Custou caro chegar até aqui: enquanto isso os pods já subiram sozinhos pra 19 e o painel piorou." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -911,7 +911,7 @@ nodes:
     clock: "21h11"
     ending: medium
     messages:
-      - { from: rafael, text: "Não consigo executar isso. Bruno, ainda não tenho resposta pra agência. E o painel acabou de piorar: os pods continuam subindo sozinhos." }
+      - { from: rafael, text: "Não consigo executar isso. Bruno, ainda não tenho resposta pra agência. E enquanto a gente falava, os pods já subiram sozinhos pra 19." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo

@@ -127,5 +127,3 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - A abertura anterior perguntava causa e prazo juntos, fazia quem acertava a causa sem citar minutos travar em `n-cobra-prazo` e exigia cliques em `"Seguir na call"` entre reações e perguntas.
 - Refizemos a R1 como piloto em quatro perguntas diretas (erro, decisão sobre os pods, o que mudou no PR, ação e horário de retorno), com reação e próxima pergunta no mesmo nó, sem retorno para `n-alerta`, custo na cena quando a resposta é vaga (ex.: infra sobe pods e piora os erros), Lucas aprendendo com o jogador (sem antecipar números que os `probe` cobram) e falas neutras para as seis stacks.
 
-
-

@@ -143,13 +143,21 @@ def test_default_route_can_stay_on_same_node():
     assert GraphValidator.validate(_minimal_round("n-mid")) == []
 
 
-def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta():
-    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
-    r01 = scenario.rounds[0]
-    gp = next(g for g in r01.golden_paths if g.name == "dono-sem-llm")
-    nodes = {n.id: n for n in r01.nodes}
-    assert r01.start is not None
-    current = r01.start
+@pytest.fixture(scope="module")
+def natal_r01():
+    """Carrega uma vez a rodada 1 do cenário real `natal-2026`."""
+    return (
+        ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios")
+        .load("natal-2026")
+        .rounds[0]
+    )
+
+
+def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r01: Round):
+    gp = next(g for g in natal_r01.golden_paths if g.name == "dono-sem-llm")
+    nodes = {n.id: n for n in natal_r01.nodes}
+    assert natal_r01.start is not None
+    current = natal_r01.start
     opened: set[str] = set()
     visited = {current}
     path = [current]
@@ -165,47 +173,71 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta():
     assert "n-q-pr-causa-ok" in path
 
 
-def test_r01_status_pool_without_artifact_or_deadline_advances():
-    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
-    r01 = scenario.rounds[0]
-    node = next(n for n in r01.nodes if n.id == "n-alerta")
-    action = next(a for a in node.actions if a.id == "a-status")
-    target = GraphNavigator.next_node_id(
-        node, action, "ta estourando a quantidade de conexoes", set(), {"n-alerta"}
-    )
-    assert target == "n-q-escala-ok"
+@pytest.mark.parametrize(
+    ("action_id", "text", "expected"),
+    [
+        # Pergunta 1
+        ("a-status", "ta estourando a quantidade de conexoes", "n-q-escala-ok"),
+        ("a-status", "muita query na home", "n-q-escala-causa"),
+        ("a-status", "tem um for fazendo query por restaurante", "n-q-escala-causa"),
+        ("a-status", "banco no limite, 478 de 500", "n-q-escala-ok"),
+        ("a-status", "vou olhar", "n-investigando"),
+        ("a-status", "calma ai", "n-investigando"),
+        ("a-inv-status", "muita query na home", "n-q-escala-causa"),
+        ("a-inv-status", "tem um for fazendo query por restaurante", "n-q-escala-causa"),
+        ("a-inv-status", "banco no limite, 478 de 500", "n-q-escala-ok"),
+        ("a-erro-2", "muita query na home", "n-q-escala-causa"),
+        ("a-erro-2", "tem um for fazendo query por restaurante", "n-q-escala-causa"),
+        ("a-erro-2", "banco no limite, 478 de 500", "n-q-escala-ok"),
+        # Pergunta 2: recusas sem motivo -> parcial (ou causa-ok em a-escala-causa)
+        ("a-escala-ok", "não", "n-q-pr-parcial"),
+        ("a-escala-ok", "nao deixa", "n-q-pr-parcial"),
+        ("a-escala-ok", "segura", "n-q-pr-parcial"),
+        ("a-escala-ok", "de jeito nenhum", "n-q-pr-parcial"),
+        ("a-escala-ok", "não, o problema é o banco e não a API", "n-q-pr-parcial"),
+        ("a-escala-causa", "não", "n-q-pr-causa-ok"),
+        ("a-escala-ok", "nao sei", "n-q-pr-raso"),
+        # Pergunta 2: completos (conta, limite 500 ou CPU baixa)
+        ("a-escala-ok", "nao, 14x4x20 da 1120 e o banco so aguenta 500", "n-q-pr-ok"),
+        ("a-escala-ok", "nao, cada pod abre mais conexao e o banco so aguenta 500", "n-q-pr-ok"),
+        (
+            "a-escala-ok",
+            "melhor não subir, vai abrir mais conexões e o banco ta no limite de 500",
+            "n-q-pr-ok",
+        ),
+        ("a-escala-ok", "não, 14x40=560 passa de 500", "n-q-pr-ok"),
+        # Pergunta 2: parciais com motivo
+        ("a-escala-ok", "não, vai piorar", "n-q-pr-parcial"),
+        ("a-escala-ok", "não, cada pod abre mais conexão", "n-q-pr-parcial"),
+        ("a-escala-ok", "não sobe. trava o hpa", "n-q-pr-parcial"),
+        # Pergunta 2: autoriza subir -> raso
+        ("a-escala-ok", "sim", "n-q-pr-raso"),
+        ("a-escala-ok", "pode", "n-q-pr-raso"),
+        ("a-escala-ok", "deixa", "n-q-pr-raso"),
+        ("a-escala-ok", "pode subir", "n-q-pr-raso"),
+        ("a-escala-ok", "sobe sim, alivia as conexões", "n-q-pr-raso"),
+        ("a-escala-ok", "sobe mais uns 5 pods", "n-q-pr-raso"),
+        ("a-escala-ok", "acho que sim, mais pods ajudam", "n-q-pr-raso"),
+        ("a-escala-ok", "sim, mas so 2", "n-q-pr-raso"),
+        # Pergunta 3
+        ("a-pr-ok", "staging tinha poucos dados", "n-q-agora-parcial"),
+        ("a-pr-parcial", "volume de dados", "n-q-agora-parcial"),
+        ("a-pr-raso", "staging tinha poucos dados", "n-q-agora-parcial"),
+        ("a-pr-causa-ok", "chama um serviço externo no meio", "n-q-agora-ok"),
+        ("a-pr-causa-raso", "chama um serviço externo no meio", "n-q-agora-ok"),
+        # Rollback cego: N+1 vence PR/deploy
+        ("a-rb-reply", "o PR 2231 trouxe um n+1", "n-q-escala-causa"),
+    ],
+)
+def test_r01_short_player_routes(natal_r01: Round, action_id: str, text: str, expected: str):
+    node = next(n for n in natal_r01.nodes if any(a.id == action_id for a in n.actions))
+    action = next(a for a in node.actions if a.id == action_id)
+    target = GraphNavigator.next_node_id(node, action, text, set(), {"n-alerta", node.id})
+    assert target == expected
 
 
-def test_r01_escala_ok_manda_subir_pods_goes_to_raso():
-    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
-    r01 = scenario.rounds[0]
-    node = next(n for n in r01.nodes if n.id == "n-q-escala-ok")
-    action = next(a for a in node.actions if a.id == "a-escala-ok")
-    target = GraphNavigator.next_node_id(
-        node, action, "pode subir mais pods", set(), {"n-alerta", "n-q-escala-ok"}
-    )
-    assert target == "n-q-pr-raso"
-
-
-def test_r01_escala_ok_negating_more_pods_does_not_go_to_raso():
-    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
-    r01 = scenario.rounds[0]
-    node = next(n for n in r01.nodes if n.id == "n-q-escala-ok")
-    action = next(a for a in node.actions if a.id == "a-escala-ok")
-    target = GraphNavigator.next_node_id(
-        node,
-        action,
-        "nao, cada pod abre mais conexao e o banco so aguenta 500",
-        set(),
-        {"n-alerta", "n-q-escala-ok"},
-    )
-    assert target != "n-q-pr-raso"
-
-
-def test_r01_no_route_or_goto_returns_to_alerta():
-    scenario = ScenarioLoader(Path(__file__).resolve().parents[1] / "scenarios").load("natal-2026")
-    r01 = scenario.rounds[0]
-    for node in r01.nodes:
+def test_r01_no_route_or_goto_returns_to_alerta(natal_r01: Round):
+    for node in natal_r01.nodes:
         for action in node.actions:
             assert action.goto != "n-alerta", f"{node.id}/{action.id} volta para n-alerta"
             for route in action.routes:
