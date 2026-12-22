@@ -1057,7 +1057,7 @@ rubric:
     action_id: "*"
     label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
     kind: concept
-    description: "Para acerto completo (hit), deve mostrar que o total de conexões (pods × workers/processos × pool por processo, ou equivalente da stack) passa do limite de 500 do banco — seja com a conta certa ou com afirmação explícita de que estoura o teto. Uma conta que relaciona pods e conexões com o limite, mas erra fatores (por exemplo, esquece os workers) ou não conclui que estoura o limite, é parcial (partial). Vale o que foi dito em qualquer fala: um 'não sei' posterior não anula uma resposta já dada."
+    description: "Para acerto completo (hit), deve mostrar que o total de conexões (pods × workers/processos × pool por processo, ou equivalente da stack) passa do limite de 500 do banco — seja com a conta certa ou com afirmação explícita de que estoura o teto, mesmo sem fazer a conta (ex.: ao responder sobre subir pods, 'abre mais conexão e passa de 500'). Uma conta que relaciona pods e conexões com o limite, mas erra fatores (por exemplo, esquece os workers) ou não conclui que estoura o limite, é parcial (partial). Vale o que foi dito em qualquer fala: um 'não sei' posterior não anula uma resposta já dada."
     probe: "Somando o que cada pod e worker abre, como fica essa conta perto do limite do banco?"
     points: 2
     match:
