@@ -1,0 +1,37 @@
+id: coupon-checkout
+title: "feat: aplicação de cupom com limite de usos no fechamento"
+summary: "Integra validação de cupom, cálculo de desconto e notificação de resgate ao fluxo de fechamento de pedido."
+difficulty: medium
+estimated_minutes: 15
+pr:
+  number: 503
+  author: "rafael.oliveira"
+  source_branch: "feat/coupon-checkout"
+  target_branch: "main"
+  commits: 4
+files:
+  - models.py
+  - gateway.py
+  - pricing.py
+  - service.py
+  - test_checkout.py
+description: |
+  Adiciona suporte a cupons percentuais com limite global de usos no fechamento de pedidos (`CheckoutService.checkout`).
+
+  Principais mudanças:
+  - Novo módulo `pricing.py` para calcular desconto e valor final em reais com duas casas decimais.
+  - Validação de vigência, status ativo e teto de usos do cupom antes da cobrança.
+  - Notificação para o serviço de analytics/CRM quando um cupom é resgatado.
+  - Reorganização do fluxo de `checkout` em uma única transação para manter tudo junto.
+
+  Testes locais do cenário feliz, cupom esgotado e pagamento recusado passaram (`pytest test_checkout.py`).
+context: |
+  ## O que você sabe do sistema
+
+  - **Topologia:** o serviço de checkout roda com **6 réplicas** atrás de um load balancer, todas no mesmo Postgres (isolamento padrão `READ COMMITTED`).
+  - **Pool de banco:** cada réplica tem um pool SQLAlchemy de **10 conexões**.
+  - **Repetição do cliente:** o app móvel pode reenviar o fechamento em caso de timeout de rede usando o mesmo `idempotency_key`. O contrato da API garante que a mesma chave não cria dois pedidos nem cobra duas vezes (a coluna `orders.idempotency_key` já possui restrição `UNIQUE`).
+  - **Pagamento:** `PaymentGateway.charge` recebe o valor em centavos inteiros e leva entre **200 ms e 3 s** por chamada. Quando a cobrança é recusada, levanta `PaymentDeclinedError`.
+  - **Analytics / CRM:** `AnalyticsClient.notify_coupon_redeemed` publica um evento externo que dispara e-mails de marketing. Esse evento **não pode** ser enviado se o pedido falhar ou sofrer rollback no banco.
+  - **Dinheiro e arredondamento:** `subtotal_cents` já chega calculado pelo servidor a partir do catálogo (nunca vem do cliente). Os pedidos variam de R$ 10,00 a R$ 500,00. O financeiro exige arredondamento **meio para cima (`ROUND_HALF_UP`)** no centavo mais próximo.
+  - **Datas:** `Coupon.expires_at` é salvo em UTC com timezone (`DateTime(timezone=True)`), e `clock` sempre retorna `datetime` UTC com timezone.

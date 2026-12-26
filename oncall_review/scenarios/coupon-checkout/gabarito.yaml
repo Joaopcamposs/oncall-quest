@@ -1,0 +1,256 @@
+issues:
+  - id: coupon-race-condition
+    title: "Checar e incrementar `used_count` sem trava"
+    severity: high
+    weight: 26
+    accepted_categories:
+      - concurrency
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "coupon = session.get(Coupon, normalized_code)"
+      - file: service.py
+        side: new
+        text: "if coupon.used_count >= coupon.max_uses:"
+      - file: service.py
+        side: new
+        text: "coupon.used_count += 1"
+    explanation: |
+      O código lê `used_count` em memória, compara com `max_uses` e só incrementa depois. Com 6 réplicas em `READ COMMITTED`, duas requisições simultâneas enxergam o mesmo `used_count` e ambas aprovam o cupom.
+    production_impact: |
+      Um cupom de uso único (`max_uses = 1`) ou campanha limitada pode ser usado várias vezes em paralelo durante pico de promoção, gerando prejuízo direto e contador inconsistente (`lost update` com `+= 1` sobre valor lido antes).
+    fix: |
+      Fazer um `UPDATE` condicional atômico (`UPDATE coupons SET used_count = used_count + 1 WHERE code = :code AND active = true AND expires_at >= :now AND used_count < max_uses`) e conferir `rowcount == 1` — ou travar a linha com `SELECT ... FOR UPDATE`.
+
+  - id: external-charge-inside-transaction
+    title: "Chamada externa de pagamento dentro da transação aberta"
+    severity: high
+    weight: 22
+    accepted_categories:
+      - transaction
+      - resources_limits
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "payment_ref = self._gateway.charge(totals.total_cents, order_id)"
+      - file: service.py
+        side: old
+        text: "payment_ref = self._gateway.charge(request.subtotal_cents, order_id)"
+    explanation: |
+      Antes do PR, a chamada ao `PaymentGateway.charge` ficava fora da transação. Agora ela acontece dentro de `with session.begin():`, segurando a conexão do pool (e eventuais travas) parada durante toda a chamada HTTP.
+    production_impact: |
+      Cada réplica tem apenas 10 conexões no pool e a cobrança leva de 200 ms a 3 s. Poucos checkouts simultâneos esgotam o pool inteiro e derrubam até leituras simples do banco.
+    fix: |
+      Reservar o cupom/pedido pendente em uma transação curta (commit imediato), chamar `gateway.charge` fora de qualquer transação e confirmar ou estornar o pedido em uma segunda transação curta.
+
+  - id: money-in-float
+    title: "Cálculo monetário em `float` perdendo centavos"
+    severity: medium
+    weight: 20
+    accepted_categories:
+      - money_rounding
+    accepted_lines:
+      - file: pricing.py
+        side: new
+        text: "subtotal_reais = subtotal_cents / 100"
+      - file: pricing.py
+        side: new
+        text: "discount_reais = round(subtotal_reais * (discount_percent / 100), 2)"
+      - file: pricing.py
+        side: new
+        text: "final_reais = subtotal_reais - discount_reais"
+      - file: pricing.py
+        side: new
+        text: "discount_cents = int(discount_reais * 100)"
+      - file: pricing.py
+        side: new
+        text: "total_cents = int(final_reais * 100)"
+    explanation: |
+      O desconto e o total são convertidos para `float` e truncados com `int(...)`. Em binário, `17.99 * 100` vira `1798.9999999999998`, que trunca para `1798`, e `round(..., 2)` aplica arredondamento bancário em vez de `ROUND_HALF_UP`.
+    production_impact: |
+      Cobranças divergem 1 centavo do valor exibido no carrinho (ex.: `R$ 19,99` com `10%` de desconto cobra `1798` em vez de `1799`; `R$ 10,02` com `25%` arredonda o desconto para `250` em vez de `251`), gerando divergência fiscal e reclamações.
+    fix: |
+      Calcular inteiramente com `Decimal` e `quantize(Decimal("1"), rounding=ROUND_HALF_UP)` diretamente em centavos inteiros (sem passar por `float` nem truncar com `int`).
+
+  - id: analytics-before-commit
+    title: "Evento externo disparado antes do commit"
+    severity: medium
+    weight: 16
+    accepted_categories:
+      - transaction
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "self._analytics.notify_coupon_redeemed(coupon.code, order_id)"
+    explanation: |
+      `notify_coupon_redeemed` é chamado ainda dentro de `with session.begin():`, antes da confirmação do commit no Postgres.
+    production_impact: |
+      Se o `commit()` falhar (queda momentânea, erro de constraint, deadlock), o pedido sofre rollback mas o e-mail de marketing já foi disparado para o cliente informando o resgate de um cupom que não concluiu o pedido.
+    fix: |
+      Mover a chamada para depois do bloco `with session.begin():` (ou gravar um evento numa tabela de outbox dentro da mesma transação para publicação confiável pós-commit).
+
+  - id: dropped-idempotency-key
+    title: "Remoção do controle de `idempotency_key`"
+    severity: medium
+    weight: 16
+    accepted_categories:
+      - idempotency
+    accepted_lines:
+      - file: service.py
+        side: old
+        text: "if request.idempotency_key is not None:"
+      - file: service.py
+        side: old
+        text: "select(Order).where(Order.idempotency_key == request.idempotency_key)"
+      - file: service.py
+        side: old
+        text: "idempotency_key=request.idempotency_key,"
+      - file: service.py
+        side: new
+        text: "order = Order("
+    explanation: |
+      O campo `idempotency_key` continua no `CheckoutRequest` e na tabela `orders` (com índice `UNIQUE` em `models.py`), mas a consulta inicial e o preenchimento do campo foram removidos na refatoração do `service.py`.
+    production_impact: |
+      Quando o app sofre timeout e reenvia a requisição com o mesmo `idempotency_key`, o backend cria um segundo pedido, cobra o cliente novamente e consome outro uso do cupom.
+    fix: |
+      Restaurar o `idempotency_key` na gravação de `Order` (aproveitando a restrição `UNIQUE` do banco) e devolver o pedido já criado em caso de repetição ou `IntegrityError`.
+
+suspicious_correct:
+  - id: subtotal-from-request
+    line:
+      file: service.py
+      side: new
+      text: "totals = calculate_totals(request.subtotal_cents, discount_percent)"
+    reason: |
+      O contexto deixa claro que `subtotal_cents` já foi calculado pelo servidor a partir do catálogo antes de entrar neste serviço, nunca enviado pelo cliente.
+
+  - id: coupon-expiry-comparison
+    line:
+      file: service.py
+      side: new
+      text: "if coupon is None or not coupon.active or coupon.expires_at < now:"
+    reason: |
+      Ambos os lados são `datetime` em UTC com timezone (garantido pelo contexto para `Coupon.expires_at` e `clock`), então a comparação direta é correta.
+
+  - id: declined-raises-checkout-error
+    line:
+      file: service.py
+      side: new
+      text: "except PaymentDeclinedError as exc:"
+    reason: |
+      Capturar especificamente `PaymentDeclinedError` (erro de domínio previsto) e repropagar como `CheckoutError` faz o rollback da transação e devolve uma falha de negócio clara, sem engolir erros inesperados.
+
+  - id: normalize-coupon-code
+    line:
+      file: service.py
+      side: new
+      text: "normalized_code = request.coupon_code.strip().upper() if request.coupon_code else None"
+    reason: |
+      Normalizar espaços e caixa alta antes de buscar o código do cupom evita falhas bobas de digitação no app; a chave primária é string em maiúsculas.
+
+minor_notes:
+  - id: payment-ref-none-on-retry
+    lines:
+      - file: service.py
+        side: old
+        text: "payment_ref=None,"
+    reason: |
+      Quando uma repetição devolve o pedido existente, salvar `payment_ref` na tabela `orders` evitaria retornar `None`, mas não impede a idempotência da cobrança.
+
+  - id: discount-percent-check
+    lines:
+      - file: pricing.py
+        side: new
+        text: "if discount_percent < 0 or discount_percent > 100:"
+    reason: |
+      Checar os limites do percentual é uma validação defensiva boa e não causa erro aqui.
+
+example_reviews:
+  - name: revisao-perfeita
+    verdict: request_changes
+    expected_score: 100
+    expected_grade: S
+    comments:
+      - line:
+          file: service.py
+          side: new
+          text: "coupon.used_count += 1"
+        category: concurrency
+      - line:
+          file: service.py
+          side: new
+          text: "payment_ref = self._gateway.charge(totals.total_cents, order_id)"
+        category: transaction
+      - line:
+          file: pricing.py
+          side: new
+          text: "discount_reais = round(subtotal_reais * (discount_percent / 100), 2)"
+        category: money_rounding
+      - line:
+          file: service.py
+          side: new
+          text: "self._analytics.notify_coupon_redeemed(coupon.code, order_id)"
+        category: transaction
+      - line:
+          file: service.py
+          side: old
+          text: "idempotency_key=request.idempotency_key,"
+        category: idempotency
+
+  - name: recursos-em-vez-de-transacao
+    verdict: request_changes
+    expected_score: 100
+    expected_grade: S
+    comments:
+      - line:
+          file: service.py
+          side: new
+          text: "if coupon.used_count >= coupon.max_uses:"
+        category: concurrency
+      - line:
+          file: service.py
+          side: new
+          text: "payment_ref = self._gateway.charge(totals.total_cents, order_id)"
+        category: resources_limits
+      - line:
+          file: pricing.py
+          side: new
+          text: "total_cents = int(final_reais * 100)"
+        category: money_rounding
+      - line:
+          file: service.py
+          side: new
+          text: "self._analytics.notify_coupon_redeemed(coupon.code, order_id)"
+        category: transaction
+      - line:
+          file: service.py
+          side: new
+          text: "order = Order("
+        category: idempotency
+
+  - name: aprovar-sem-marcar
+    verdict: approve
+    expected_score: 0
+    expected_grade: C
+    comments: []
+
+  - name: acertou-metade-com-falso-positivo
+    verdict: request_changes
+    expected_score: 38
+    expected_grade: C
+    comments:
+      - line:
+          file: service.py
+          side: new
+          text: "coupon.used_count += 1"
+        category: concurrency
+      - line:
+          file: service.py
+          side: new
+          text: "payment_ref = self._gateway.charge(totals.total_cents, order_id)"
+        category: transaction
+      - line:
+          file: service.py
+          side: new
+          text: "totals = calculate_totals(request.subtotal_cents, discount_percent)"
+        category: injection_input

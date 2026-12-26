@@ -2,7 +2,10 @@
 
 from fastapi import APIRouter, HTTPException
 
+from oncall_review.backend.routers import review
+
 router = APIRouter(prefix="/api")
+router.include_router(review.router)
 
 
 # Registrada por último, de propósito: com o front servido em `/` (que devolve o `index.html`

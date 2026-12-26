@@ -1,1 +1,1 @@
-"""Regras do jogo, sem conhecer HTTP."""
+"""Serviços de negócio do OnCall Review."""
