@@ -2,7 +2,11 @@
 
 from fastapi import APIRouter, HTTPException
 
+from oncall_arch.backend.routers import scenarios, sessions
+
 router = APIRouter(prefix="/api")
+router.include_router(scenarios.router)
+router.include_router(sessions.router)
 
 
 # Registrada por último, de propósito: com o front servido em `/` (que devolve o `index.html`

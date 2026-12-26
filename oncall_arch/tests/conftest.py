@@ -1,4 +1,4 @@
-"""Fixtures do módulo: build falso do front e cliente HTTP, sem rede."""
+"""Fixtures do módulo: build falso do front e cliente HTTP com SQLite em memória."""
 
 from collections.abc import Iterator
 from pathlib import Path
@@ -21,6 +21,11 @@ def frontend_dir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def client(frontend_dir: Path) -> Iterator[TestClient]:
-    """Cliente HTTP sobre uma aplicação nova do módulo."""
-    with TestClient(create_app(Settings(frontend_dir=frontend_dir))) as test_client:
+    """Cliente HTTP sobre uma aplicação nova do módulo com banco isolado em memória."""
+    settings = Settings(
+        frontend_dir=frontend_dir,
+        database_url="sqlite://",
+        scenarios_dir=Path("oncall_arch/scenarios"),
+    )
+    with TestClient(create_app(settings)) as test_client:
         yield test_client

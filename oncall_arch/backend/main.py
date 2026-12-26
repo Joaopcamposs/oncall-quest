@@ -3,16 +3,27 @@
 from fastapi import FastAPI
 
 from oncall_arch.backend import __version__
+from oncall_arch.backend.db.database import Database
 from oncall_arch.backend.errors import register_error_handlers
 from oncall_arch.backend.frontend import FrontendCacheMiddleware
 from oncall_arch.backend.routers import api
+from oncall_arch.backend.services.game import GameService
+from oncall_arch.backend.services.scenario_loader import ScenarioLoader
 from oncall_arch.backend.settings import Settings
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Monta a aplicação do módulo; conteúdo inválido impede a subida."""
     settings = settings or Settings()
+    loaded_scenarios = ScenarioLoader.load_all(settings.scenarios_dir)
+    database = Database(settings.database_url, schema=settings.db_schema)
+    database.create_tables()
+
     app = FastAPI(title="OnCall Arch API", version=__version__)
+    app.state.scenarios = loaded_scenarios
+    app.state.database = database
+    app.state.game_service = GameService(loaded_scenarios, database)
+
     register_error_handlers(app)
     app.add_middleware(FrontendCacheMiddleware)
     app.include_router(api.router)

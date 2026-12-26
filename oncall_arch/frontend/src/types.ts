@@ -1,0 +1,328 @@
+// Tipos TypeScript espelhando os payloads públicos da API `/arch/api`.
+
+export type Difficulty = "medium" | "hard";
+export type Grade = "S" | "A" | "B" | "C";
+export type RequirementKind =
+  | "latency_max"
+  | "availability_min"
+  | "cost_max"
+  | "error_rate_max"
+  | "boolean_tag";
+export type DiagramRole = "edge" | "app" | "cache" | "queue" | "db" | "failover" | "generic";
+
+export interface GlossaryEntry {
+  term: string;
+  definition: string;
+  example: string;
+}
+
+export interface ScenarioSummary {
+  id: string;
+  title: string;
+  subtitle: string;
+  difficulty: Difficulty;
+  difficulty_label: string;
+  duration: string;
+  summary: string;
+  round_count: number;
+  decision_count: number;
+}
+
+export interface FlowInfo {
+  id: string;
+  label: string;
+  description: string;
+  order: number;
+}
+
+export interface RegionInfo {
+  id: string;
+  label: string;
+}
+
+export interface ComponentInfo {
+  id: string;
+  label: string;
+  description: string;
+  flows: string[];
+  order: number;
+  diagram_role: DiagramRole;
+}
+
+export interface StageSpec {
+  component_id: string;
+  passthrough: boolean;
+  capacity: Record<string, number>;
+  base_latency_ms: Record<string, number>;
+  latency_cap_ms: number;
+  availability: number;
+  replicas: number;
+  absorb_fraction: Record<string, number>;
+  region_rtt_reduction_ms: Record<string, number>;
+  note: string;
+}
+
+export interface DecisionOption {
+  id: string;
+  label: string;
+  summary: string;
+  badge: string;
+  monthly_cost: number;
+  cost_multiplier: number;
+  discountable: boolean;
+  contract_rounds: number;
+  effort_to_adopt: number;
+  effort_per_data_level: number;
+  base_effort_from_current: number;
+  data_extra_from_current: number;
+  total_effort_from_current: number;
+  is_current: boolean;
+  tags: string[];
+  tag_labels: Record<string, string>;
+  region_rtt_reduction_ms: Record<string, number>;
+  stages: StageSpec[];
+}
+
+export interface DecisionInfo {
+  id: string;
+  title: string;
+  description: string;
+  structural: boolean;
+  current_option_id: string;
+  is_locked: boolean;
+  locked_through_round: number | null;
+  options: DecisionOption[];
+}
+
+export interface RoundRegionLoad {
+  region_id: string;
+  region_label: string;
+  traffic_share: number;
+  rtt_ms: number;
+}
+
+export interface RequirementBrief {
+  id: string;
+  kind: RequirementKind;
+  label: string;
+  description: string;
+  weight: number;
+  flow_id: string | null;
+  region_id: string | null;
+  target_display: string;
+  zero_at_display: string;
+  use_cash_balance: boolean;
+}
+
+export interface RoundBrief {
+  number: number;
+  id: string;
+  title: string;
+  briefing: string;
+  change_summary: string;
+  effort_limit: number;
+  data_level: number;
+  data_label: string;
+  budget_monthly: number;
+  use_cash_balance: boolean;
+  effective_budget: number;
+  flows_rps: Record<string, number>;
+  regions: RoundRegionLoad[];
+  requirements: RequirementBrief[];
+}
+
+export interface EffortItem {
+  decision_id: string;
+  decision_title: string;
+  from_option_id: string;
+  from_option_label: string;
+  to_option_id: string;
+  to_option_label: string;
+  base_effort: number;
+  data_extra: number;
+  total_effort: number;
+}
+
+export interface QuoteResponse {
+  base_cost: number;
+  discount_amount: number;
+  monthly_cost: number;
+  cost_multiplier: number;
+  budget_monthly: number;
+  cash_balance: number;
+  effective_budget: number;
+  effort_used: number;
+  effort_limit: number;
+  effort_breakdown: EffortItem[];
+  violations: string[];
+  is_valid: boolean;
+  missing_to_estimate: string[];
+}
+
+export interface StageMetric {
+  component_id: string;
+  component_label: string;
+  flow_id: string;
+  passthrough: boolean;
+  load_in_rps: number;
+  capacity_rps: number | null;
+  utilization: number;
+  base_latency_ms: number;
+  stage_latency_ms: number;
+  absorb_fraction: number;
+  dropped_rps: number;
+  saturated: boolean;
+  stage_availability: number;
+  replicas: number;
+}
+
+export interface FlowResult {
+  flow_id: string;
+  flow_label: string;
+  initial_rps: number;
+  dropped_rps: number;
+  error_rate: number;
+  stage_latency_ms: number;
+  region_latency_ms: Record<string, number>;
+  weighted_latency_ms: number;
+  stages: StageMetric[];
+}
+
+export interface RequirementResult {
+  id: string;
+  kind: RequirementKind;
+  label: string;
+  description: string;
+  weight: number;
+  earned_points: number;
+  ratio: number;
+  met: boolean;
+  target_display: string;
+  actual_display: string;
+  actual_value: number | null;
+  target_value: number | null;
+  unit: string;
+}
+
+export interface BottleneckInfo {
+  component_id: string;
+  component_label: string;
+  flow_id: string;
+  flow_label: string;
+  utilization: number;
+  stage_latency_ms: number;
+  dropped_rps: number;
+  saturated: boolean;
+}
+
+export interface RoundSimulation {
+  round_number: number;
+  round_id: string;
+  round_title: string;
+  score: number;
+  grade: Grade;
+  monthly_cost: number;
+  budget_monthly: number;
+  cash_balance_before: number;
+  cash_delta: number;
+  cash_balance_after: number;
+  effective_budget: number;
+  effort_used: number;
+  effort_limit: number;
+  infra_availability: number;
+  saturation_error_rate: number;
+  effective_availability: number;
+  flows: Record<string, FlowResult>;
+  region_rtt_ms: Record<string, number>;
+  requirements: RequirementResult[];
+  bottleneck: BottleneckInfo | null;
+  active_tags: string[];
+  new_locks: Record<string, number>;
+}
+
+export interface TradeoffResult {
+  available: boolean;
+  has_better_neighbor: boolean;
+  headline: string;
+  summary: string;
+  decision_id: string | null;
+  decision_title: string | null;
+  from_option_id: string | null;
+  from_option_label: string | null;
+  to_option_id: string | null;
+  to_option_label: string | null;
+  score_from: number | null;
+  score_to: number | null;
+  score_delta: number | null;
+  cost_from: number | null;
+  cost_to: number | null;
+  cost_delta: number | null;
+  latency_flow_label: string | null;
+  latency_from_ms: number | null;
+  latency_to_ms: number | null;
+  latency_delta_ms: number | null;
+  availability_from: number | null;
+  availability_to: number | null;
+  effort_used: number | null;
+  editorial_comment: string | null;
+}
+
+export interface HistoryEntry {
+  round_number: number;
+  round_id: string;
+  choices: Record<string, string>;
+  result: RoundSimulation;
+  tradeoff: TradeoffResult;
+}
+
+export interface ExamplePathSummary {
+  id: string;
+  title: string;
+  summary: string;
+  final_score: number;
+  grade: Grade;
+  round_scores: number[];
+  choices_by_round: Record<string, string>[];
+}
+
+export interface FinalSummary {
+  final_score: number;
+  grade: Grade;
+  total_rounds: number;
+  final_cash_balance: number;
+  trap_note: string;
+  example_paths: ExamplePathSummary[];
+}
+
+export interface SessionState {
+  session_id: string;
+  scenario_id: string;
+  scenario_title: string;
+  scenario_subtitle: string;
+  difficulty: Difficulty;
+  difficulty_label: string;
+  situation: string;
+  currency: string;
+  total_rounds: number;
+  current_round_number: number;
+  finished: boolean;
+  cash_balance: number;
+  current_monthly_cost: number;
+  current_choices: Record<string, string>;
+  current_locks: Record<string, number>;
+  tags_legend: Record<string, string>;
+  glossary: GlossaryEntry[];
+  flows: FlowInfo[];
+  regions: RegionInfo[];
+  components: ComponentInfo[];
+  decisions: DecisionInfo[];
+  current_round: RoundBrief | null;
+  history: HistoryEntry[];
+  final_summary: FinalSummary | null;
+}
+
+export interface SubmitRoundResponse {
+  result: RoundSimulation;
+  tradeoff: TradeoffResult;
+  session: SessionState;
+}

@@ -1,0 +1,690 @@
+id: entregai
+title: Entregaí
+subtitle: Rastreamento de pedidos sob crescimento rápido
+difficulty: medium
+difficulty_label: Médio
+duration: 15 a 20 min
+summary: >-
+  Muita leitura, pouca escrita e alguma tolerância a atraso de poucos segundos.
+  Aguente o crescimento, a abertura em Portugal, um corte de custo e a queda de um fornecedor.
+situation: >-
+  Você assumiu o backend de rastreamento da Entregaí, um app fictício de entregas urbanas.
+  A cada minuto, milhares de clientes abrem o mapa para ver onde está o pacote, enquanto
+  os entregadores enviam bem menos atualizações de posição. A diretoria já comentou que
+  conversa com parceiros em Portugal, que a equipe ainda é pequena e que o orçamento do
+  próximo ano pode apertar se o gasto mensal disparar. Por enquanto, tudo roda em um servidor
+  modesto no Brasil, sem cache, sem fila e com um banco único.
+currency: R$
+
+tags_legend:
+  stale_ok: Permite leitura com poucos segundos de atraso
+  eu_region: Presença de infraestrutura em Portugal
+  auto_failover: Troca automática se a unidade principal cair
+  provider_fallback: Continuidade se o fornecedor principal falhar
+
+glossary:
+  - term: Servidores da aplicação
+    definition: Máquinas que recebem o pedido do usuário, aplicam as regras e chamam cache e banco.
+    example: Mais máquinas dividem a fila de acesso e reduzem o risco de uma única parada derrubar tudo.
+  - term: Réplica de leitura
+    definition: Cópia do banco que atende apenas consultas enquanto o principal recebe gravações.
+    example: O mapa do pedido lê da cópia com poucos segundos de atraso, aliviando o banco principal.
+  - term: Banco particionado
+    definition: Banco dividido em pedaços independentes por região ou faixa de pedidos.
+    example: Pedidos pares vão para um servidor e ímpares para outro, aumentando a capacidade de escrita.
+  - term: Cache
+    definition: Memória rápida na frente do banco que devolve respostas recentes sem consultar o disco.
+    example: Se 100 pessoas pedem a mesma posição em 30 segundos, só a primeira consulta o banco.
+  - term: Fila
+    definition: Área de espera que tira tarefas lentas da resposta imediata ao usuário.
+    example: Enviar notificação e gravar histórico acontecem logo depois, sem segurar a tela do entregador.
+  - term: Borda
+    definition: Pontos de entrega perto dos usuários que respondem conteúdo repetido sem ir até o servidor central.
+    example: Um cliente em Lisboa recebe dados estáticos de um ponto na Europa em vez de cruzar o Atlântico.
+  - term: Distância de rede (RTT)
+    definition: Tempo de ida e volta de uma mensagem pela internet entre o celular do usuário e o servidor.
+    example: Dentro do Brasil fica perto de 25 ms; do Brasil até Portugal sobe para cerca de 195 ms.
+  - term: Utilização (u)
+    definition: Fração da capacidade usada agora (carga dividida pela capacidade).
+    example: Com 400 pedidos/s numa etapa que aguenta 500, u = 0,80 e o tempo sobe para 5 vezes o tempo base.
+  - term: Disponibilidade
+    definition: Percentual de pedidos atendidos sem queda da etapa nem excesso acima da capacidade.
+    example: 99,5% significa cerca de 3 horas e meia de indisponibilidade acumulada em um mês.
+  - term: Esforço
+    definition: Pontos de trabalho que o time consegue gastar por rodada trocando peças em produção.
+    example: Se o limite é 6 e trocar o banco custa 4, sobram 2 pontos para outro ajuste na mesma rodada.
+  - term: Fidelidade de contrato
+    definition: Prazo em rodadas em que uma escolha fica travada em troca de desconto ou reserva física.
+    example: Um contrato de 2 rodadas assinado na rodada 1 só pode ser trocado depois do fim da rodada 2.
+  - term: Saldo acumulado
+    definition: Diferença somada entre o orçamento da rodada e o gasto mensal real.
+    example: Economizar R$ 4.000 numa rodada soma R$ 4.000 ao limite disponível na rodada seguinte.
+
+flows:
+  - id: read
+    label: Leitura (rastreamento)
+    description: Clientes consultando a posição atual do pedido no mapa.
+    order: 0
+  - id: write
+    label: Escrita (atualização)
+    description: Entregadores enviando nova posição e mudança de status.
+    order: 1
+
+regions:
+  - id: br
+    label: Brasil
+  - id: pt
+    label: Portugal
+
+components:
+  - id: edge
+    label: Borda (CDN)
+    description: Responde leituras repetidas perto do usuário e encurta a distância de rede.
+    flows: [read]
+    order: 0
+    diagram_role: edge
+  - id: app
+    label: Aplicação
+    description: Recebe requisições, valida acesso e coordena as demais etapas.
+    flows: [read, write]
+    order: 1
+    diagram_role: app
+  - id: cache
+    label: Cache
+    description: Guarda consultas recentes em memória para aliviar o banco.
+    flows: [read]
+    order: 2
+    diagram_role: cache
+  - id: queue
+    label: Fila
+    description: Desacopla tarefas lentas da resposta imediata de escrita.
+    flows: [write]
+    order: 3
+    diagram_role: queue
+  - id: db
+    label: Banco
+    description: Persiste pedidos, histórico e posições atuais.
+    flows: [read, write]
+    order: 4
+    diagram_role: db
+  - id: failover
+    label: Continuidade
+    description: Cópia de segurança, troca automática e contingência de fornecedor.
+    flows: [read, write]
+    order: 5
+    diagram_role: failover
+
+decisions:
+  - id: app_tier
+    title: Servidores da aplicação
+    description: Quantidade e folga das máquinas que processam as requisições.
+    structural: false
+    initial_option_id: small
+    options:
+      - id: small
+        label: Enxuto (2 máq.)
+        summary: Atende bem no começo, com pouca margem para pico.
+        monthly_cost: 4000
+        effort_to_adopt: 1
+        stages:
+          - component_id: app
+            capacity: { read: 800, write: 200 }
+            base_latency_ms: { read: 16, write: 22 }
+            availability: 0.96
+            replicas: 2
+            note: 2 máquinas; 99,84% de disponibilidade
+      - id: medium
+        label: Médio (4 máq.)
+        summary: Boa folga para crescimento e falha de uma máquina.
+        monthly_cost: 9000
+        effort_to_adopt: 2
+        stages:
+          - component_id: app
+            capacity: { read: 2600, write: 650 }
+            base_latency_ms: { read: 12, write: 16 }
+            availability: 0.98
+            replicas: 2
+            note: 4 máquinas; 99,96% de disponibilidade
+      - id: large
+        label: Grande (8 máq.)
+        summary: Folga alta para tráfego forte, mas pesa na fatura mensal.
+        monthly_cost: 20000
+        effort_to_adopt: 3
+        stages:
+          - component_id: app
+            capacity: { read: 6500, write: 1500 }
+            base_latency_ms: { read: 10, write: 12 }
+            availability: 0.99
+            replicas: 3
+            note: 8 máquinas; 99,9999% de disponibilidade
+
+  - id: db_shape
+    title: Forma do banco
+    description: Organização dos dados e separação entre leitura e escrita.
+    structural: true
+    initial_option_id: single
+    options:
+      - id: single
+        label: Banco único
+        summary: Simples de operar e barato, mas leitura e escrita disputam o mesmo servidor.
+        monthly_cost: 5000
+        effort_to_adopt: 2
+        stages:
+          - component_id: db
+            capacity: { read: 500, write: 220 }
+            base_latency_ms: { read: 18, write: 26 }
+            availability: 0.994
+            replicas: 1
+            note: Sem cópia para leitura
+      - id: replicas
+        label: Com réplicas de leitura
+        summary: Um banco grava e duas cópias atendem consultas com poucos segundos de atraso.
+        monthly_cost: 12000
+        effort_to_adopt: 3
+        effort_per_data_level: 1
+        tags: [stale_ok]
+        tag_labels: { stale_ok: Aceita leitura atrasada }
+        stages:
+          - component_id: db
+            capacity: { read: 2800, write: 280 }
+            base_latency_ms: { read: 16, write: 28 }
+            availability: 0.9985
+            replicas: 1
+            note: 2 réplicas para leitura
+      - id: sharded
+        label: Particionado
+        summary: Divide pedidos em vários servidores; escala leitura e escrita, mas dá trabalho migrar.
+        monthly_cost: 24000
+        effort_to_adopt: 4
+        effort_per_data_level: 1
+        transition_effort: { replicas: 3 }
+        stages:
+          - component_id: db
+            capacity: { read: 6500, write: 1200 }
+            base_latency_ms: { read: 14, write: 20 }
+            availability: 0.9992
+            replicas: 1
+            note: Escrita e leitura distribuídas
+
+  - id: cache
+    title: Cache de leitura
+    description: Guarda respostas recentes em memória antes de consultar o banco.
+    structural: true
+    initial_option_id: none
+    options:
+      - id: none
+        label: Sem cache
+        summary: Toda consulta chega inteira no banco de dados.
+        monthly_cost: 0
+        effort_to_adopt: 0
+        stages:
+          - component_id: cache
+            passthrough: true
+            note: 100% das leituras vão ao banco
+      - id: short
+        label: Cache curto (30 s)
+        summary: Absorve 60% das leituras repetidas com baixo custo.
+        monthly_cost: 3000
+        effort_to_adopt: 1
+        stages:
+          - component_id: cache
+            capacity: { read: 5500 }
+            base_latency_ms: { read: 3 }
+            absorb_fraction: { read: 0.6 }
+            availability: 0.998
+            replicas: 1
+            note: Absorve 60% das leituras
+      - id: redundant
+        label: Cache redundante (60 s)
+        summary: Duas unidades absorvem 80% das leituras sem ponto único de falha.
+        monthly_cost: 7500
+        effort_to_adopt: 2
+        stages:
+          - component_id: cache
+            capacity: { read: 11000 }
+            base_latency_ms: { read: 3 }
+            absorb_fraction: { read: 0.8 }
+            availability: 0.985
+            replicas: 2
+            note: Absorve 80% das leituras; 99,98%
+
+  - id: async_work
+    title: Trabalho em segundo plano
+    description: Processamento de notificações, histórico e integrações externas.
+    structural: true
+    initial_option_id: inline
+    options:
+      - id: inline
+        label: Tudo na hora
+        summary: O entregador espera o servidor terminar cada tarefa antes da resposta.
+        monthly_cost: 0
+        effort_to_adopt: 0
+        stages:
+          - component_id: queue
+            passthrough: true
+            note: Toda escrita pesa direto no banco
+      - id: queue
+        label: Fila simples
+        summary: Tira 45% do peso imediato da escrita e envia depois.
+        monthly_cost: 2000
+        effort_to_adopt: 1
+        stages:
+          - component_id: queue
+            capacity: { write: 1200 }
+            base_latency_ms: { write: 8 }
+            absorb_fraction: { write: 0.45 }
+            availability: 0.998
+            replicas: 1
+            note: Absorve 45% do peso imediato
+      - id: queue_ha
+        label: Fila redundante
+        summary: Absorve 65% da escrita e retenta se um fornecedor externo falhar.
+        monthly_cost: 5500
+        effort_to_adopt: 2
+        tags: [provider_fallback]
+        tag_labels: { provider_fallback: Reprocessa em queda de fornecedor }
+        stages:
+          - component_id: queue
+            capacity: { write: 3000 }
+            base_latency_ms: { write: 6 }
+            absorb_fraction: { write: 0.65 }
+            availability: 0.9995
+            replicas: 1
+            note: Absorve 65% + contingência
+
+  - id: edge
+    title: Distribuição na borda
+    description: Entrega respostas estáticas e leituras recentes perto de cada país.
+    structural: true
+    initial_option_id: none
+    options:
+      - id: none
+        label: Sem borda
+        summary: Todo tráfego cruza a rede até o servidor central no Brasil.
+        monthly_cost: 0
+        effort_to_adopt: 0
+        stages:
+          - component_id: edge
+            passthrough: true
+            note: Sem redução de distância
+      - id: basic
+        label: Borda básica
+        summary: Absorve 35% das leituras antes da aplicação e tira 75 ms de Portugal.
+        monthly_cost: 2500
+        effort_to_adopt: 1
+        stages:
+          - component_id: edge
+            capacity: { read: 6500 }
+            base_latency_ms: { read: 5 }
+            absorb_fraction: { read: 0.35 }
+            availability: 0.9985
+            region_rtt_reduction_ms: { br: 10, pt: 75 }
+            note: -75 ms em PT; absorve 35%
+      - id: smart
+        label: Borda completa
+        summary: Absorve 55% das leituras e tira 115 ms em Portugal, mesmo sem servidor local.
+        monthly_cost: 6500
+        effort_to_adopt: 2
+        stages:
+          - component_id: edge
+            capacity: { read: 12000 }
+            base_latency_ms: { read: 4 }
+            absorb_fraction: { read: 0.55 }
+            availability: 0.9995
+            region_rtt_reduction_ms: { br: 10, pt: 115 }
+            note: -115 ms em PT; absorve 55%
+
+  - id: regions
+    title: Regiões de atendimento
+    description: Onde os servidores da Entregaí ficam ligados.
+    structural: true
+    initial_option_id: br_only
+    options:
+      - id: br_only
+        label: Só Brasil
+        summary: Tudo num país só; simples e sem custo fixo extra.
+        monthly_cost: 0
+        effort_to_adopt: 0
+      - id: pt_standby
+        label: Reserva parada em PT
+        summary: Ambiente pronto para assumir em caso de problema; tira 45 ms em Portugal.
+        monthly_cost: 5000
+        effort_to_adopt: 2
+        tags: [eu_region]
+        tag_labels: { eu_region: Presença em Portugal }
+        region_rtt_reduction_ms: { pt: 45 }
+      - id: pt_active
+        label: Duas regiões ativas
+        summary: Servidores atendendo ao vivo em BR e PT (-165 ms). Exige contrato de 2 rodadas.
+        monthly_cost: 14000
+        effort_to_adopt: 3
+        contract_rounds: 2
+        badge: Fidelidade 2 rodadas
+        tags: [eu_region]
+        tag_labels: { eu_region: Presença em Portugal }
+        region_rtt_reduction_ms: { pt: 165 }
+
+  - id: backup_failover
+    title: Cópia e troca automática
+    description: Como o sistema reage quando uma unidade ou fornecedor externo cai.
+    structural: true
+    initial_option_id: manual
+    options:
+      - id: manual
+        label: Cópia manual
+        summary: Se algo cai, alguém restaura na mão. Risco alto de indisponibilidade.
+        monthly_cost: 0
+        effort_to_adopt: 0
+        stages:
+          - component_id: failover
+            availability: 0.992
+            note: Recuperação manual (99,2%)
+      - id: auto
+        label: Troca automática
+        summary: Detecta queda e muda de unidade em segundos, sem intervenção manual.
+        monthly_cost: 4000
+        effort_to_adopt: 2
+        tags: [auto_failover]
+        tag_labels: { auto_failover: Troca automática }
+        stages:
+          - component_id: failover
+            availability: 0.9985
+            note: Troca automática (99,85%)
+      - id: auto_multi
+        label: Troca + fornecedor reserva
+        summary: Além da troca automática, mantém fornecedor alternativo de mapas e alertas.
+        monthly_cost: 8500
+        effort_to_adopt: 2
+        tags: [auto_failover, provider_fallback]
+        tag_labels:
+          auto_failover: Troca automática
+          provider_fallback: Fornecedor reserva
+        stages:
+          - component_id: failover
+            availability: 0.9996
+            note: Fornecedor reserva (99,96%)
+
+  - id: billing
+    title: Contrato de cobrança
+    description: Desconto sobre os itens de infraestrutura em troca de fidelidade em rodadas.
+    structural: false
+    initial_option_id: on_demand
+    options:
+      - id: on_demand
+        label: Por uso
+        summary: Paga o preço cheio, mas pode reduzir ou trocar qualquer peça quando quiser.
+        monthly_cost: 0
+        effort_to_adopt: 0
+        cost_multiplier: 1.0
+        discountable: false
+      - id: reserve_2
+        label: Reservado (−20%)
+        summary: Desconto de 20% na infraestrutura. Trava a troca do contrato por 2 rodadas.
+        monthly_cost: 0
+        effort_to_adopt: 1
+        cost_multiplier: 0.8
+        discountable: false
+        contract_rounds: 2
+        badge: Fidelidade 2 rodadas
+      - id: reserve_3
+        label: Reservado (−30%)
+        summary: Desconto de 30% na infraestrutura. Trava a troca do contrato por 3 rodadas.
+        monthly_cost: 0
+        effort_to_adopt: 1
+        cost_multiplier: 0.7
+        discountable: false
+        contract_rounds: 3
+        badge: Fidelidade 3 rodadas
+
+rounds:
+  - number: 1
+    id: r1_baseline
+    title: Arrumando a casa
+    briefing: >-
+      O app tem 280 leituras/s e 90 escritas/s só no Brasil. A arquitetura atual ainda aguenta
+      o tranco no limite, mas o tempo sobe e qualquer susto derruba o mapa. Aproveite para
+      deixar o custo sob controle: o que sobrar do orçamento vira saldo acumulado.
+    change_summary: Situação inicial — 100% Brasil, 280 leituras/s e 90 escritas/s.
+    effort_limit: 5
+    data_level: 0
+    data_label: Base pequena (nível 0)
+    budget_monthly: 22000
+    use_cash_balance: true
+    flows_rps: { read: 280, write: 90 }
+    regions:
+      - { region_id: br, traffic_share: 1.0, rtt_ms: 25 }
+    requirements:
+      - id: r1_read_lat
+        kind: latency_max
+        label: Tempo de leitura
+        description: Média ponderada das regiões.
+        weight: 30
+        flow_id: read
+        target: 110
+        zero_at: 300
+      - id: r1_write_lat
+        kind: latency_max
+        label: Tempo de escrita
+        description: Atualização enviada pelo entregador.
+        weight: 20
+        flow_id: write
+        target: 140
+        zero_at: 350
+      - id: r1_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 20
+        target: 0.990
+        zero_at: 0.95
+      - id: r1_cost
+        kind: cost_max
+        label: Custo mensal
+        description: Usa saldo acumulado de rodadas anteriores.
+        weight: 30
+        target: 22000
+        zero_at: 38000
+        use_cash_balance: true
+
+  - number: 2
+    id: r2_growth
+    title: Campanha viral (10x de leitura)
+    briefing: >-
+      Um vídeo de entrega virou meme e o rastreamento saltou para 2.400 leituras/s e 320 escritas/s.
+      Os pedidos ainda vêm todos do Brasil. Sem absorver leitura ou ampliar capacidade, a fila
+      satura e o aplicativo começa a devolver erro.
+    change_summary: Leituras foram para 2.400/s e escritas para 320/s. Volume de dados subiu.
+    effort_limit: 6
+    data_level: 1
+    data_label: Base média (nível 1 — +1 esforço em migrações de banco)
+    budget_monthly: 32000
+    use_cash_balance: true
+    flows_rps: { read: 2400, write: 320 }
+    regions:
+      - { region_id: br, traffic_share: 1.0, rtt_ms: 25 }
+    requirements:
+      - id: r2_read_lat
+        kind: latency_max
+        label: Tempo de leitura
+        weight: 25
+        flow_id: read
+        target: 130
+        zero_at: 450
+      - id: r2_write_lat
+        kind: latency_max
+        label: Tempo de escrita
+        weight: 15
+        flow_id: write
+        target: 160
+        zero_at: 450
+      - id: r2_err
+        kind: error_rate_max
+        label: Falhas por saturação
+        weight: 20
+        target: 0.0
+        zero_at: 0.25
+      - id: r2_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 15
+        target: 0.992
+        zero_at: 0.94
+      - id: r2_cost
+        kind: cost_max
+        label: Custo mensal
+        weight: 25
+        target: 32000
+        zero_at: 50000
+        use_cash_balance: true
+
+  - number: 3
+    id: r3_portugal
+    title: Estreia em Portugal
+    briefing: >-
+      A Entregaí abriu operação em Lisboa. Agora 30% do tráfego vem de Portugal, com distância
+      base de 195 ms até o servidor no Brasil. Você pode abrir duas regiões ativas (mas atenção
+      ao contrato de 2 rodadas!) ou usar borda para aproximar a resposta sem se prender.
+    change_summary: 30% do tráfego agora vem de Portugal (RTT base 195 ms).
+    effort_limit: 5
+    data_level: 1
+    data_label: Base média (nível 1 — +1 esforço em migrações de banco)
+    budget_monthly: 38000
+    use_cash_balance: true
+    flows_rps: { read: 2600, write: 380 }
+    regions:
+      - { region_id: br, traffic_share: 0.7, rtt_ms: 25 }
+      - { region_id: pt, traffic_share: 0.3, rtt_ms: 195 }
+    requirements:
+      - id: r3_pt_lat
+        kind: latency_max
+        label: Leitura em Portugal
+        description: Tempo de ponta a ponta para clientes em Lisboa.
+        weight: 25
+        flow_id: read
+        region_id: pt
+        target: 185
+        zero_at: 420
+      - id: r3_read_lat
+        kind: latency_max
+        label: Leitura (média geral)
+        weight: 15
+        flow_id: read
+        target: 140
+        zero_at: 360
+      - id: r3_err
+        kind: error_rate_max
+        label: Falhas por saturação
+        weight: 15
+        target: 0.0
+        zero_at: 0.20
+      - id: r3_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 15
+        target: 0.993
+        zero_at: 0.95
+      - id: r3_cost
+        kind: cost_max
+        label: Custo mensal
+        weight: 30
+        target: 38000
+        zero_at: 58000
+        use_cash_balance: true
+
+  - number: 4
+    id: r4_cost_cut
+    title: Corte de 40% no orçamento
+    briefing: >-
+      A rodada de investimento atrasou e o financeiro cortou o orçamento mensal em cerca de 40%,
+      caindo para R$ 23.000. O tráfego continua parecido, e contratos ainda em vigor não podem
+      ser desfeitos agora. Quem acumulou saldo nas rodadas anteriores respira melhor.
+    change_summary: Orçamento mensal caiu de R$ 38.000 para R$ 23.000.
+    effort_limit: 5
+    data_level: 2
+    data_label: Base grande (nível 2 — +2 esforço em migrações de banco)
+    budget_monthly: 23000
+    use_cash_balance: true
+    flows_rps: { read: 2600, write: 360 }
+    regions:
+      - { region_id: br, traffic_share: 0.7, rtt_ms: 25 }
+      - { region_id: pt, traffic_share: 0.3, rtt_ms: 195 }
+    requirements:
+      - id: r4_cost
+        kind: cost_max
+        label: Custo mensal
+        description: Peso maior nesta rodada; saldo acumulado entra na conta.
+        weight: 45
+        target: 23000
+        zero_at: 44000
+        use_cash_balance: true
+      - id: r4_pt_lat
+        kind: latency_max
+        label: Leitura em Portugal
+        weight: 20
+        flow_id: read
+        region_id: pt
+        target: 210
+        zero_at: 450
+      - id: r4_err
+        kind: error_rate_max
+        label: Falhas por saturação
+        weight: 20
+        target: 0.0
+        zero_at: 0.25
+      - id: r4_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 15
+        target: 0.990
+        zero_at: 0.95
+
+  - number: 5
+    id: r5_outage
+    title: Queda de fornecedor e meta de uptime
+    briefing: >-
+      O principal fornecedor de mapas e notificações teve uma instabilidade séria e o contrato
+      com grandes redes exige contingência ativa, troca automática e disponibilidade acima de
+      99,4%. O orçamento subiu um pouco para você fechar a conta sem derrubar o serviço.
+    change_summary: Exigência de continuidade se o fornecedor cair e disponibilidade >= 99,4%.
+    effort_limit: 6
+    data_level: 2
+    data_label: Base grande (nível 2 — +2 esforço em migrações de banco)
+    budget_monthly: 32000
+    use_cash_balance: true
+    flows_rps: { read: 2900, write: 420 }
+    regions:
+      - { region_id: br, traffic_share: 0.65, rtt_ms: 25 }
+      - { region_id: pt, traffic_share: 0.35, rtt_ms: 195 }
+    requirements:
+      - id: r5_fallback
+        kind: boolean_tag
+        label: Contingência contra queda de fornecedor
+        description: Requer fornecedor reserva ou fila com reprocessamento redundante.
+        weight: 25
+        required_tag: provider_fallback
+      - id: r5_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 20
+        target: 0.994
+        zero_at: 0.96
+      - id: r5_pt_lat
+        kind: latency_max
+        label: Leitura em Portugal
+        weight: 20
+        flow_id: read
+        region_id: pt
+        target: 200
+        zero_at: 430
+      - id: r5_err
+        kind: error_rate_max
+        label: Falhas por saturação
+        weight: 10
+        target: 0.0
+        zero_at: 0.20
+      - id: r5_cost
+        kind: cost_max
+        label: Custo mensal
+        weight: 25
+        target: 32000
+        zero_at: 50000
+        use_cash_balance: true

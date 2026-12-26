@@ -1,1 +1,1 @@
-"""Regras do jogo, sem conhecer HTTP."""
+"""Serviços de domínio do OnCall Arch: simulação, carregamento, balanceamento e jogo."""
