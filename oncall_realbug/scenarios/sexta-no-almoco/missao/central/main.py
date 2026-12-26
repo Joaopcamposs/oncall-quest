@@ -48,10 +48,17 @@ class War:
         self.paused_at = 0.0
         self.verification: str | None = None
         self.was_bad = False
+        self.seen_restarts = 0
+        self.restarted_at = 0.0
         self.history: deque[dict[str, float]] = deque(maxlen=120)
 
     def states(self, now: float) -> set[str]:
         """O que está acontecendo agora, para a conversa reagir."""
+        if self.panel.restarts != self.seen_restarts:
+            # O que aconteceu antes do reinício não diz como o sistema está agora.
+            self.seen_restarts = self.panel.restarts
+            self.restarted_at = now
+            self.metrics.clear()
         total = self.metrics.total(now)
         bad = total.count >= 10 and (total.error_rate >= 0.08 or total.p95 >= 5.0)
         good = total.count >= 50 and total.error_rate < 0.01 and total.p95 < 4.5
@@ -65,9 +72,10 @@ class War:
             states.add("reprovado")
         if bad:
             states.add("ruim")
-        if self.panel.restarts:
-            states.add("reiniciou")
-            if bad:
+        if self.seen_restarts:
+            if total.count >= 10 and not bad:
+                states.add("reiniciou")
+            if bad and now - self.restarted_at > 6:
                 states.add("recaiu")
         if good and self.was_bad:
             states.add("melhorou")

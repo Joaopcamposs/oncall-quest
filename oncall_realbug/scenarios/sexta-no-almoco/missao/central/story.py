@@ -15,7 +15,7 @@ SCRIPT = [
     Line("Dani (dev)", "O frete tá demorando hoje, né? Se for o fornecedor, não tem o que fazer. É terceiro.", "ruim", 150),
     Line("Bia (produto)", "Reclamação em rede social começou. Com print.", "ruim", 210),
     Line("Marcinho (operações)", "Se passar das 13h assim, o almoço acabou. Sem pressão. Mentira, toda a pressão.", "ruim", 300),
-    Line("Dani (dev)", "Vi que reiniciaram. Voltou! Era só isso?", "reiniciou", 2),
+    Line("Dani (dev)", "Vi que reiniciaram. Voltou! Era só isso?", "reiniciou", 1),
     Line("Marcinho (operações)", "Voltou a dar erro. Durou o tempo de eu pegar um café.", "recaiu", 4),
     Line("Dani (dev)", "Opa, verificação rodando. Ninguém mexe em nada por um minuto.", "verificando", 1),
     Line("Marcinho (operações)", "E aí? Ainda não? Tudo bem. Não está tudo bem, mas tudo bem.", "reprovado", 2),
