@@ -189,6 +189,11 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-erro-2", "muita query na home", "n-q-escala-causa"),
         ("a-erro-2", "tem um for fazendo query por restaurante", "n-q-escala-causa"),
         ("a-erro-2", "banco no limite, 478 de 500", "n-q-escala-ok"),
+        # Pergunta 1: aumento (sintoma) não derruba o banco
+        ("a-status", "aumento de conexoes no banco", "n-q-escala-ok"),
+        ("a-status", "teve um aumento de conexoes no banco", "n-q-escala-ok"),
+        ("a-inv-status", "aumento de conexoes no banco", "n-q-escala-ok"),
+        ("a-erro-2", "teve um aumento de conexoes no banco", "n-q-escala-ok"),
         # Pergunta 2: recusas sem motivo -> n-q-piora
         ("a-escala-ok", "não", "n-q-piora"),
         ("a-escala-ok", "nao deixa", "n-q-piora"),
@@ -214,24 +219,55 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-escala-ok", "nao, 14 pods x 80 conexoes passa do limite", "n-q-pr-ok"),
         ("a-escala-ok", "nao cabe no banco", "n-q-pr-ok"),
         ("a-escala-ok", "o banco nao aguenta", "n-q-pr-ok"),
+        ("a-escala-ok", "nao adianta, o banco ta no limite", "n-q-pr-ok"),
+        ("a-escala-ok", "nao, o banco ja ta cheio", "n-q-pr-ok"),
+        ("a-escala-ok", "o banco nao aguenta mais conexao", "n-q-pr-ok"),
         # Pergunta 2: só CPU -> n-q-piora-cpu
         ("a-escala-ok", "não adianta subir pods, a cpu ta em 38%", "n-q-piora-cpu"),
         ("a-escala-ok", "a cpu nao esta sobrecarregada", "n-q-piora-cpu"),
         ("a-escala-ok", "nao falta maquina", "n-q-piora-cpu"),
         ("a-escala-ok", "cpu em 38%", "n-q-piora-cpu"),
+        # Pergunta 2: diz que piora sem motivo -> n-q-piora-porque
+        ("a-escala-ok", "não, vai piorar", "n-q-piora-porque"),
+        ("a-escala-ok", "so piora", "n-q-piora-porque"),
+        ("a-escala-ok", "nao, vai sobrecarregar mais o banco", "n-q-piora-porque"),
         # Pergunta 2: mais conexão sem limite -> n-q-cabe; outro motivo -> n-q-piora
-        ("a-escala-ok", "não, vai piorar", "n-q-piora"),
         ("a-escala-ok", "não, cada pod abre mais conexão", "n-q-cabe"),
         ("a-escala-ok", "não sobe. trava o hpa", "n-q-piora"),
         # Pergunta 2: acompanhamento
         ("a-cabe", "nao", "n-q-pr-ok"),
         ("a-cabe", "nao cabe", "n-q-pr-ok"),
+        ("a-cabe", "nao cabe nao", "n-q-pr-ok"),
+        ("a-cabe", "acho que nao", "n-q-pr-ok"),
+        ("a-cabe", "passa do limite", "n-q-pr-ok"),
         ("a-cabe", "ja ta no limite", "n-q-pr-ok"),
+        ("a-cabe", "sim", "n-q-pr-parcial"),
+        ("a-cabe", "cabe", "n-q-pr-parcial"),
         ("a-cabe", "nao sei", "n-q-pr-parcial"),
+        ("a-cabe", "acho que cabe", "n-q-pr-parcial"),
         ("a-piora-cpu", "piora, cada pod abre mais conexao", "n-q-pr-ok"),
+        ("a-piora-cpu", "piora pq o banco ta no limite", "n-q-pr-ok"),
+        ("a-piora-cpu", "piora, cada pod consome conexao do banco", "n-q-pr-ok"),
+        ("a-piora-cpu", "aumenta as conexoes", "n-q-pr-ok"),
+        ("a-piora-cpu", "abre mais conexao", "n-q-pr-ok"),
+        ("a-piora-cpu", "piora", "n-q-pr-parcial"),
         ("a-piora-cpu", "nao sei", "n-q-pr-parcial"),
+        ("a-piora-cpu", "nao ajuda", "n-q-pr-parcial"),
         ("a-piora", "cada pod abre mais conexao", "n-q-pr-ok"),
+        ("a-piora", "piora pq o banco ta no limite", "n-q-pr-ok"),
+        ("a-piora", "piora, cada pod consome conexao do banco", "n-q-pr-ok"),
+        ("a-piora", "aumenta as conexoes", "n-q-pr-ok"),
+        ("a-piora", "abre mais conexao", "n-q-pr-ok"),
+        ("a-piora", "piora", "n-q-pr-parcial"),
         ("a-piora", "nao sei", "n-q-pr-parcial"),
+        ("a-piora", "nao ajuda", "n-q-pr-parcial"),
+        ("a-piora-porque", "piora pq o banco ta no limite", "n-q-pr-ok"),
+        ("a-piora-porque", "piora, cada pod consome conexao do banco", "n-q-pr-ok"),
+        ("a-piora-porque", "aumenta as conexoes", "n-q-pr-ok"),
+        ("a-piora-porque", "abre mais conexao", "n-q-pr-ok"),
+        ("a-piora-porque", "piora", "n-q-pr-parcial"),
+        ("a-piora-porque", "nao sei", "n-q-pr-parcial"),
+        ("a-piora-porque", "nao ajuda", "n-q-pr-parcial"),
         # Pergunta 2: autoriza subir -> raso
         ("a-escala-ok", "sim", "n-q-pr-raso"),
         ("a-escala-ok", "pode", "n-q-pr-raso"),
@@ -247,6 +283,7 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-escala-ok", "nao precisa segurar, sobe", "n-q-pr-raso"),
         # Pergunta 3
         ("a-pr-ok", "query n+1 pesada", "n-q-prende"),
+        ("a-pr-ok", "falta indice", "n-q-home"),
         ("a-pr-ok", "chama servico de banners externo", "n-q-queries"),
         ("a-pr-ok", "staging tinha poucos dados", "n-q-home"),
         ("a-pr-parcial", "volume de dados", "n-q-home"),
@@ -285,9 +322,18 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-onde", "desligar a flag em 10 min", "n-fim-bom"),
         ("a-onde", "nao sei", "n-q-acao"),
         ("a-acao", "aumentar conexoes", "n-fim-vago"),
+        ("a-acao", "revert e aumenta o pool", "n-q-prazo-sem-conexao"),
+        ("a-acao", "revert e aumenta o pool, volto as 21h20", "n-fim-bom"),
         ("a-acao", "desligar a flag", "n-q-prazo"),
         ("a-acao", "desligar a flag as 21h20", "n-fim-bom"),
+        ("a-acao", "desligar a flag em dez minutos", "n-fim-bom"),
+        ("a-acao", "desligar a flag em meia hora", "n-fim-bom"),
+        ("a-acao", "desligar a flag as nove e vinte", "n-fim-bom"),
+        ("a-acao", "desligar a flag daqui a 10 minutos", "n-fim-bom"),
         ("a-acao", "nao sei", "n-fim-vago"),
+        ("a-acao-recuo", "revert e aumenta o pool", "n-q-prazo-sem-conexao"),
+        ("a-acao-recuo", "revert e aumenta o pool, volto as 21h20", "n-fim-recuperado"),
+        ("a-acao-recuo", "desligar a flag em 10 min", "n-fim-recuperado"),
         # Rollback cego: N+1 vence PR/deploy
         ("a-rb-reply", "o PR 2231 trouxe um n+1", "n-q-escala-causa"),
     ],
@@ -470,3 +516,14 @@ def test_r01_dono_aumenta_conexoes_api_regression(frontend_dir: Path):
         assert result["ending"] == "good"
         hits = {c["id"] for c in result["criteria"] if c["hit"]}
         assert {"c-pool", "c-n1", "c-cpu", "c-comms"} <= hits
+
+
+@pytest.mark.parametrize("onde_node", ["n-q-onde-flag", "n-q-onde-resto", "n-q-onde-prazo"])
+def test_r01_maxconn_assumir_after_onde_goes_to_prazo_recuo(natal_r01: Round, onde_node: str):
+    """Após dar a ação em n-q-onde-*, recuar de max_connections vai para n-q-prazo-recuo."""
+    node = next(n for n in natal_r01.nodes if n.id == "n-alt-maxconn")
+    action = next(a for a in node.actions if a.id == "a-maxconn-assumir")
+    target = GraphNavigator.next_node_id(
+        node, action, "errei, segue sem mexer no banco", set(), {"n-alerta", onde_node, node.id}
+    )
+    assert target == "n-q-prazo-recuo"

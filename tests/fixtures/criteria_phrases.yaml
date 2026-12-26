@@ -59,10 +59,17 @@ r01:
       - "as 21h20"
       - "em 10 minutos"
       - "10 min"
+      - "em dez minutos"
+      - "meia hora"
+      - "as nove e vinte"
+      - "daqui a 10 minutos"
     miss:
       - "ja tenho 100% de certeza da causa raiz, te atualizo em 10 minutos"
       - "em quantos minutos voce precisa de uma atualizacao?"
       - "o deploy foi às 18h40"
+      - "volto ja"
+      - "daqui a pouco"
+      - "nao sei"
 
 r02:
   c-reverter:
