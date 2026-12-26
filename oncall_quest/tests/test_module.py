@@ -33,7 +33,7 @@ def test_published_api_answers_without_redirect(site):
     assert missing.status_code == 404 and missing.json() == {"error": "Recurso não encontrado."}
 
 
-@pytest.mark.parametrize("path", ["/play", "/summary", "/docs", "/openapi.json"])
+@pytest.mark.parametrize("path", ["/play", "/summary", "/docs", "/redoc", "/openapi.json"])
 def test_old_pages_redirect_into_the_module(site, path):
     moved = site.get(f"{path}?a=1")
     assert moved.status_code == 307 and moved.headers["location"] == f"/quest{path}?a=1"

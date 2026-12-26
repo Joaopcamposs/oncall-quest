@@ -10,7 +10,7 @@ from oncall_quest.backend.main import create_app
 
 PREFIX = "/quest"
 # Páginas que existiam na raiz antes da separação em módulos: links salvos continuam valendo.
-LEGACY_PAGES = ("/play", "/summary", "/docs", "/openapi.json")
+LEGACY_PAGES = ("/play", "/summary", "/docs", "/redoc", "/openapi.json")
 
 
 @dataclass(frozen=True, slots=True)

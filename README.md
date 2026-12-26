@@ -49,13 +49,13 @@ make test-int                                  # Postgres (exige POSTGRES_TEST_U
 
 ## Variáveis de ambiente
 
-Todas as variáveis são opcionais (os valores padrão constam em [.env.example](.env.example)):
+Todas são opcionais. As comuns e as do `oncall_quest` constam em [.env.example](.env.example); as próprias dos outros jogos (`REVIEW_*`, `ARCH_*`), no README de cada módulo:
 
 - `DATABASE_URL`: conexão do banco (comum a todos os módulos; `sqlite:///data/oncall.db` por padrão; `postgresql://...` em produção).
 - `DB_SCHEMA`: schema das tabelas do `oncall_quest` no Postgres (`oncall` por padrão; criado na subida; o SQLite ignora).
 - `SCENARIOS_DIR`: pasta dos cenários do `oncall_quest` (`oncall_quest/scenarios` por padrão).
 - `FRONTEND_DIR`: build do front do `oncall_quest` (`oncall_quest/frontend/dist` por padrão).
-- `CORS_ORIGINS`: na API do `oncall_quest`, origens extras liberadas no CORS, separadas por vírgula (vazio = mesma origem).
+- `CORS_ORIGINS`: nas APIs do `oncall_quest` e do `oncall_review`, origens extras liberadas no CORS, separadas por vírgula (vazio = mesma origem).
 - `LLM_KEY_SECRET`: segredo do servidor para cifrar a chave Gemini dos jogadores (vazio desliga o envio de chave pelo jogador).
 - `LLM_DEFAULT_API_KEY`: chave Gemini padrão do servidor (opcional), usada pelo juiz quando o jogador não informa a própria.
 - `LLM_MODEL`: modelo Gemini padrão (`gemini-3.5-flash-lite` por padrão).

@@ -6,7 +6,7 @@ React 19 + Vite + TypeScript estrito + Tailwind v4 + TanStack Query + React Rout
 
 ```bash
 pnpm install
-pnpm dev            # http://localhost:5173, proxy /api -> http://localhost:8000 (API_PROXY_TARGET muda o alvo)
+pnpm dev            # http://localhost:5173/quest/, proxy /api -> http://localhost:8000 (API_PROXY_TARGET muda o alvo)
 pnpm dev:mock       # sem backend: MSW com cenário de exemplo (VITE_USE_MOCKS=true)
 pnpm test           # Vitest + Testing Library
 pnpm typecheck && pnpm lint && pnpm build
@@ -30,4 +30,4 @@ Um 404 de sessão em qualquer tela limpa a sessão salva (e os artefatos abertos
 
 ## Build e produção
 
-`pnpm build` gera `dist/` com assets com hash em `/assets/`. Em produção o FastAPI serve esse `dist` (e a API em `/api`) no mesmo processo; não há serviço de frontend separado no compose. O `mockServiceWorker.js` fica em `mock-public/` e só é servido em `pnpm dev:mock`; o MSW não entra no build.
+`pnpm build` gera `dist/` com assets com hash em `/quest/assets/`. Em produção o FastAPI serve esse `dist` (e a API em `/api`) no mesmo processo; não há serviço de frontend separado no compose. O `mockServiceWorker.js` fica em `mock-public/` e só é servido em `pnpm dev:mock`; o MSW não entra no build.

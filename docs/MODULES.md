@@ -17,6 +17,7 @@ oncall_realbug/   incidente ao vivo, na máquina do jogador
 2. No front, um import relativo não sai de `<modulo>/frontend/`, com uma exceção: `brand/tokens.css`.
 3. Nenhum componente, tipo ou função é compartilhado. Duplicar é aceito.
 4. `app/tests/test_isolation.py` verifica as regras 1 e 2 para qualquer pasta `oncall_*` da raiz, sem lista fixa. `app/tests/test_removal.py` ensaia a remoção de cada módulo: copia o repo, apaga a pasta e a linha do registro e confere que a shell sobe com os outros.
+5. Nada exigido na subida pode se chamar `.env*`, `.gitignore` ou `.venv`: a CLI do FastAPI Cloud nunca envia esses nomes, e o `.fastapicloudignore` não os traz de volta. `app/tests/test_deploy_package.py` sobe a app só com os arquivos que a CLI envia.
 
 **Remover um módulo** é apagar a pasta e a linha dele em `app/registry.py`. CI, Docker, Makefile e deploy descobrem os módulos por `oncall_*`. As dependências que só ele usava podem sair do `pyproject.toml` depois; ficar com elas não quebra nada.
 
