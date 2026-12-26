@@ -7,7 +7,12 @@ from sqlalchemy.pool import StaticPool
 
 from gateway import AnalyticsClient, PaymentDeclinedError, PaymentGateway
 from models import Base, Coupon
-from service import CheckoutError, CheckoutRequest, CheckoutService, CouponUnavailableError
+from service import (
+    CheckoutError,
+    CheckoutRequest,
+    CheckoutService,
+    CouponUnavailableError,
+)
 
 
 class FakeGateway(PaymentGateway):
@@ -74,10 +79,14 @@ def test_checkout_applies_coupon_and_notifies() -> None:
 
 def test_checkout_rejects_exhausted_coupon() -> None:
     service, _, _, _ = _make_service(max_uses=1)
-    service.checkout(CheckoutRequest(customer_id=1, subtotal_cents=2000, coupon_code="BEMVINDO10"))
+    service.checkout(
+        CheckoutRequest(customer_id=1, subtotal_cents=2000, coupon_code="BEMVINDO10")
+    )
     with pytest.raises(CouponUnavailableError):
         service.checkout(
-            CheckoutRequest(customer_id=2, subtotal_cents=2000, coupon_code="BEMVINDO10")
+            CheckoutRequest(
+                customer_id=2, subtotal_cents=2000, coupon_code="BEMVINDO10"
+            )
         )
 
 
@@ -85,7 +94,9 @@ def test_checkout_declined_does_not_consume_coupon() -> None:
     service, factory, _, analytics = _make_service(decline=True, max_uses=1)
     with pytest.raises(CheckoutError):
         service.checkout(
-            CheckoutRequest(customer_id=1, subtotal_cents=2000, coupon_code="BEMVINDO10")
+            CheckoutRequest(
+                customer_id=1, subtotal_cents=2000, coupon_code="BEMVINDO10"
+            )
         )
     assert analytics.events == []
     with factory() as session:

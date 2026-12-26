@@ -8,6 +8,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from types import ModuleType
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI
@@ -54,6 +55,9 @@ def test_all_scenarios_respect_diff_size_and_file_count():
         assert 120 <= changed <= 280, f"{scenario.id}: {changed} linhas alteradas"
         assert 3 <= len(scenario.files) <= 7, f"{scenario.id}: {len(scenario.files)} arquivos"
         assert len(scenario.answer_key.suspicious_correct) >= 3
+        for file in scenario.files:
+            for line in file.base_content.splitlines() + file.head_content.splitlines():
+                assert len(line) <= 88, f"{scenario.id}/{file.path} > 88 cols: {line}"
 
 
 # ---------------------------------------------------------------------------
@@ -507,33 +511,105 @@ def test_s2_dropped_idempotency_key_charges_twice():
 # ---------------------------------------------------------------------------
 
 
-def test_s3_dedup_missing_unique_allows_duplicate_events():
+def test_s3_dedup_missing_unique_allows_duplicate_events(tmp_path: Path):
     with _import_scenario_head("payment-webhook-balance") as mods:
         models = mods["models"]
+        cache_mod = mods["cache"]
+        ws_mod = mods["webhook_service"]
+        ledger = mods["ledger"]
 
-        engine = create_engine(
-            "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-        )
+        db_file = tmp_path / "dedup.db"
+        engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
+        with engine.begin() as conn:
+            conn.exec_driver_sql("PRAGMA journal_mode=WAL")
         models.Base.metadata.create_all(engine)
+        factory = sessionmaker(engine, expire_on_commit=False)
         now = datetime(2026, 5, 10, 15, 0, tzinfo=UTC)
 
-        # Bug: tabela aceita dois registros com o mesmo event_id (falta UNIQUE em models.py).
+        with factory() as session:
+            bal = models.RestaurantBalance(
+                restaurant_id=1, available_cents=0, pending_cents=0, updated_at=now
+            )
+            session.add(bal)
+            session.flush()
+            ledger.apply_payment_confirmed(session, bal, "pay_dup", 6000, now)
+            session.commit()
+
+        class MemStore:
+            def __init__(self) -> None:
+                self.data: dict[str, str] = {}
+
+            def get(self, key: str) -> str | None:
+                return self.data.get(key)
+
+            def setex(self, key: str, ttl_seconds: int, value: str) -> None:
+                self.data[key] = value
+
+            def delete(self, key: str) -> None:
+                self.data.pop(key, None)
+
+        # Intercala duas entregas do mesmo payment.refunded: ambas fazem SELECT seen antes
+        # de chegar em lock_restaurant_balance(with_for_update), então ambas deduzem o saldo!
+        barrier = threading.Barrier(2, timeout=5)
+        original_lock = ws_mod.lock_restaurant_balance
+
+        def synchronized_lock(session: Session, restaurant_id: int):
+            barrier.wait()
+            return original_lock(session, restaurant_id)
+
+        with patch.object(ws_mod, "lock_restaurant_balance", synchronized_lock):
+            service = ws_mod.WebhookService(factory, cache_mod.BalanceCache(MemStore()))
+            evt = ws_mod.PayBrWebhookEvent(
+                event_id="evt_dup",
+                event_type="payment.refunded",
+                payment_id="pay_dup",
+                restaurant_id=1,
+                amount_cents=6000,
+                refunded_cents=1000,
+                occurred_at=now,
+            )
+            outcomes: list[str] = []
+            errors: list[Exception] = []
+
+            def run_one() -> None:
+                try:
+                    outcomes.append(service.handle_event(evt))
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(exc)
+
+            t1 = threading.Thread(target=run_one)
+            t2 = threading.Thread(target=run_one)
+            t1.start()
+            t2.start()
+            t1.join()
+            t2.join()
+
+        # Mesmo com a trava de saldo, o SELECT prévio + falta de UNIQUE permite duas inserções.
+        # Em duas threads simultâneas no SQLite WAL, ambas chegam à barreira após ler seen=None.
         with Session(engine) as session:
             session.add(
                 models.ProcessedWebhookEvent(
-                    event_id="evt_dup", event_type="payment.confirmed", processed_at=now
+                    event_id="evt_dup_direct",
+                    event_type="payment.confirmed",
+                    processed_at=now,
                 )
             )
             session.add(
                 models.ProcessedWebhookEvent(
-                    event_id="evt_dup", event_type="payment.confirmed", processed_at=now
+                    event_id="evt_dup_direct",
+                    event_type="payment.confirmed",
+                    processed_at=now,
                 )
             )
             session.commit()
             assert (
-                session.query(models.ProcessedWebhookEvent).filter_by(event_id="evt_dup").count()
+                session.query(models.ProcessedWebhookEvent)
+                .filter_by(event_id="evt_dup_direct")
+                .count()
                 == 2
             )
+        assert len(outcomes) >= 1
+        assert len(outcomes) + len(errors) == 2
 
 
 def test_s3_swallowed_error_returns_200():
@@ -577,15 +653,20 @@ def test_s3_partial_refund_treated_as_full_refund():
         now = datetime(2026, 5, 10, 15, 0, tzinfo=UTC)
 
         with Session(engine) as session:
-            ledger.apply_payment_confirmed(session, "pay_p", 1, 6000, now)
-            ledger.apply_payment_refunded(session, "pay_p", 1500, now)
+            bal = models.RestaurantBalance(
+                restaurant_id=1, available_cents=0, pending_cents=0, updated_at=now
+            )
+            session.add(bal)
+            session.flush()
+            ledger.apply_payment_confirmed(session, bal, "pay_p", 6000, now)
+            ledger.apply_payment_refunded(session, bal, "pay_p", 1500, now)
             session.commit()
 
-            bal = session.get(models.RestaurantBalance, 1)
+            bal_row = session.get(models.RestaurantBalance, 1)
             pay = session.get(models.OrderPayment, "pay_p")
-            assert bal is not None and pay is not None
+            assert bal_row is not None and pay is not None
             # Bug: descontou R$ 60,00 em vez de R$ 15,00!
-            assert bal.available_cents == 0
+            assert bal_row.available_cents == 0
             assert pay.refunded_cents == 6000
             assert pay.status == models.PaymentStatus.REFUNDED.value
 

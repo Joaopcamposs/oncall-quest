@@ -46,7 +46,9 @@ class CheckoutService:
         if request.idempotency_key is not None:
             with self._session_factory() as session:
                 existing = session.scalar(
-                    select(Order).where(Order.idempotency_key == request.idempotency_key)
+                    select(Order).where(
+                        Order.idempotency_key == request.idempotency_key
+                    )
                 )
                 if existing is not None:
                     return CheckoutResult(

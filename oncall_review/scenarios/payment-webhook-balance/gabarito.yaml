@@ -9,22 +9,25 @@ issues:
     accepted_lines:
       - file: webhook_service.py
         side: new
-        text: "already_processed = session.scalar("
+        text: "seen = session.scalar("
       - file: webhook_service.py
         side: new
-        text: "select(ProcessedWebhookEvent).where(ProcessedWebhookEvent.event_id == event.event_id)"
+        text: "select(ProcessedWebhookEvent).where("
       - file: webhook_service.py
         side: new
-        text: "if already_processed is not None:"
+        text: "ProcessedWebhookEvent.event_id == event.event_id"
       - file: webhook_service.py
         side: new
-        text: "session.add(ProcessedWebhookEvent(event_id=event.event_id, event_type=event.event_type, processed_at=event.occurred_at))"
+        text: "if seen is not None:"
+      - file: webhook_service.py
+        side: new
+        text: "ProcessedWebhookEvent("
     explanation: |
-      O serviço faz `SELECT` seguido de `INSERT` em `processed_webhook_events`, mas em `models.py` (inalterado no PR) `event_id` tem apenas `index=True`, sem `unique=True` nem chave primária. Em `READ COMMITTED`, duas entregas paralelas passam pela verificação ao mesmo tempo.
+      A checagem `seen = session.scalar(...)` acontece antes da trava `with_for_update()` no saldo, e em `models.py` (inalterado no PR) `event_id` tem apenas `index=True`, sem `unique=True` nem chave primária. Em `READ COMMITTED`, duas entregas paralelas do mesmo `event_id` passam pela verificação ao mesmo tempo antes de serializar na trava do saldo.
     production_impact: |
-      Quando o PayBr entrega o mesmo `event_id` em paralelo, ambos os workers creditam o saldo e o extrato diário (ou encontram erro de PK em `order_payments` sem tratar duplicidade de forma limpa) e ambos gravam uma linha em `processed_webhook_events`. Em eventos de estorno, o restaurante pode sofrer dupla dedução real no saldo.
+      Quando o PayBr entrega o mesmo `event_id` em paralelo, os dois workers leem `seen is None` e ambos avançam na fila da trava: um aplica o evento e o segundo também insere em `processed_webhook_events` e aplica novamente. Em eventos de estorno, o restaurante sofre dupla dedução real no saldo.
     fix: |
-      Adicionar restrição `UNIQUE` em `processed_webhook_events.event_id` (ou torná-lo PK) e inserir o evento primeiro com `INSERT ... ON CONFLICT DO NOTHING` / captura de `IntegrityError`.
+      Adicionar restrição `UNIQUE` em `processed_webhook_events.event_id` (ou torná-lo PK) e inserir o evento primeiro com `INSERT ... ON CONFLICT DO NOTHING` / captura de `IntegrityError` (ou mover a checagem para depois de adquirir a trava do saldo, mantendo o `UNIQUE` como garantia no banco).
 
   - id: swallowed-error-returns-200
     title: "Erro engolido no webhook respondendo HTTP 200"
@@ -56,19 +59,19 @@ issues:
     accepted_lines:
       - file: ledger.py
         side: new
-        text: "amount_to_deduct = payment.amount_cents"
+        text: "deduct = pay.amount_cents"
       - file: ledger.py
         side: new
-        text: "payment.refunded_cents = payment.amount_cents"
+        text: "pay.refunded_cents = pay.amount_cents"
       - file: ledger.py
         side: new
-        text: "payment.status = PaymentStatus.REFUNDED.value"
+        text: "pay.status = PaymentStatus.REFUNDED.value"
     explanation: |
-      A função recebe e valida `refunded_cents`, mas ignora o valor na hora de descontar do saldo e do extrato: usa `payment.amount_cents` e marca o pagamento inteiro como `refunded`.
+      A função recebe e valida `refunded`, mas ignora o valor na hora de descontar do saldo e do extrato: usa `pay.amount_cents` e marca o pagamento inteiro como `refunded`.
     production_impact: |
-      Um estorno parcial de R$ 15,00 num pedido de R$ 60,00 desconta R$ 60,00 inteiros do restaurante e impede qualquer estorno parcial subsequente (a validação `payment.refunded_cents + refunded_cents > payment.amount_cents` passa a recusar).
+      Um estorno parcial de R$ 15,00 num pedido de R$ 60,00 desconta R$ 60,00 inteiros do restaurante e impede qualquer estorno parcial subsequente (a validação `pay.refunded_cents + refunded > pay.amount_cents` passa a recusar).
     fix: |
-      Descontar `refunded_cents` (e não `payment.amount_cents`), somar `payment.refunded_cents += refunded_cents` e usar `PARTIALLY_REFUNDED` enquanto `payment.refunded_cents < payment.amount_cents`.
+      Descontar `refunded` (e não `pay.amount_cents`), somar `pay.refunded_cents += refunded` e usar `PARTIALLY_REFUNDED` enquanto `pay.refunded_cents < pay.amount_cents`.
 
   - id: cache-invalidated-before-commit
     title: "Cache invalidado antes do commit no banco"
@@ -80,13 +83,13 @@ issues:
     accepted_lines:
       - file: webhook_service.py
         side: new
-        text: "self._cache.delete(restaurant_id)"
+        text: "self._cache.delete(event.restaurant_id)"
     explanation: |
-      `self._cache.delete(restaurant_id)` é executado ainda dentro do bloco `with session.begin():`, antes de a transação ser confirmada no Postgres.
+      `self._cache.delete(event.restaurant_id)` é executado ainda dentro do bloco `with session.begin():`, antes de a transação ser confirmada no Postgres.
     production_impact: |
       Se uma leitura `GET /balance` acontecer entre o `delete` e o `commit`, ela sofre miss no cache, lê o saldo antigo (pré-commit) no banco e o grava de volta no Redis com TTL de 10 minutos, exibindo valor defasado mesmo depois do commit.
     fix: |
-      Mover `self._cache.delete(restaurant_id)` para fora do bloco `with session.begin():`, executando apenas depois que o commit tiver sido concluído.
+      Mover `self._cache.delete(event.restaurant_id)` para fora do bloco `with session.begin():`, executando apenas depois que o commit tiver sido concluído.
 
   - id: utc-daily-cutoff
     title: "Corte do extrato diário em UTC em vez de horário de Brasília"
@@ -126,6 +129,14 @@ issues:
       Manter `available_cents` no payload (e, se precisar do nome novo, adicioná-lo de forma aditiva em paralelo ou versionar o endpoint até aposentar a versão 3.x).
 
 suspicious_correct:
+  - id: balance-row-lock
+    line:
+      file: webhook_service.py
+      side: new
+      text: "bal = lock_restaurant_balance(session, event.restaurant_id)"
+    reason: |
+      A linha de `restaurant_balances` é criada no cadastro do restaurante e travada com `with_for_update()` antes de atualizar saldo, pagamento e extrato diário. Isso serializa webhooks diferentes do mesmo restaurante e evita `lost update` nessas mutações.
+
   - id: ignored-event-200
     line:
       file: webhook_service.py
@@ -133,14 +144,6 @@ suspicious_correct:
       text: "if event.event_type not in HANDLED_EVENTS:"
     reason: |
       Ignorar tipos de evento fora de `HANDLED_EVENTS` e responder `200` é intencional: o PayBr envia eventos que este serviço não consome (ex.: `payout.scheduled`), e `200` evita retentativas desnecessárias.
-
-  - id: cache-delete-not-set
-    line:
-      file: router.py
-      side: new
-      text: "cache.set(restaurant_id, payload)"
-    reason: |
-      Popular o cache em caso de *miss* na leitura (`GET /balance`) com TTL de 10 minutos é o padrão *cache-aside* esperado pelo contexto. O bug de consistência está no `delete` dentro da transação em `webhook_service.py`.
 
   - id: no-hmac-in-route
     line:
@@ -154,18 +157,46 @@ suspicious_correct:
     line:
       file: ledger.py
       side: new
-      text: "if refunded_cents <= 0 or payment.refunded_cents + refunded_cents > payment.amount_cents:"
+      text: "if refunded <= 0 or pay.refunded_cents + refunded > pay.amount_cents:"
     reason: |
-      Essa guarda de validação está correta (impede estorno negativo, zero ou maior que o restante); o erro acontece logo abaixo, ao ignorar `refunded_cents` e descontar `payment.amount_cents`.
+      Essa guarda de validação está correta (impede estorno negativo, zero ou maior que o restante); o erro acontece logo abaixo, ao ignorar `refunded` e descontar `pay.amount_cents`.
 
 minor_notes:
-  - id: cache-ttl-constant
+  - id: cache-aside-race
     lines:
-      - file: cache.py
+      - file: router.py
         side: new
-        text: "BALANCE_CACHE_TTL_SECONDS = 600"
+        text: "cache.set(restaurant_id, payload)"
     reason: |
-      Deixar o TTL como constante de 600 segundos bate com os 10 minutos do contexto; torná-lo configurável por ambiente é uma melhoria opcional.
+      A corrida clássica do cache-aside (uma leitura antiga gravar no cache logo depois de um `delete`) continua possível mesmo com invalidação pós-commit. Por isso esta linha não é descontada; em geral aceita-se janela curta de TTL ou usa-se chave versionada / lock leve.
+
+  - id: refund-before-confirmation
+    lines:
+      - file: ledger.py
+        side: new
+        text: "raise LookupError(f\"Pagamento não encontrado: {pid}\")"
+    reason: |
+      Se um estorno chegar fora de ordem antes do evento de confirmação, levantar `LookupError` falha o webhook para retentativa posterior (desde que a rota não engula o erro com `200`).
+
+  - id: out-of-order-updated-at
+    lines:
+      - file: ledger.py
+        side: new
+        text: "bal.updated_at = at"
+        occurrence: 1
+      - file: webhook_service.py
+        side: new
+        text: "processed_at=event.occurred_at,"
+    reason: |
+      Usar `occurred_at` do evento em `updated_at` e `processed_at` pode fazer o horário regredir com eventos fora de ordem; usar o relógio de processamento seria mais claro para auditoria.
+
+  - id: negative-payload-amount
+    lines:
+      - file: router.py
+        side: new
+        text: "amount_cents: int"
+    reason: |
+      Validar `amount_cents > 0` (e `refunded_cents > 0` quando presente) no modelo Pydantic evita aceitar valores negativos de um payload inesperado logo na borda.
 
   - id: duplicate-log-missing
     lines:
@@ -174,14 +205,6 @@ minor_notes:
         text: "return \"duplicate\""
     reason: |
       Registrar log estruturado ou métrica para eventos duplicados ajuda na observabilidade, mas não é um defeito funcional.
-
-  - id: refund-none-fallback
-    lines:
-      - file: webhook_service.py
-        side: new
-        text: "restaurant_id = apply_payment_refunded(session, event.payment_id, event.refunded_cents or 0, event.occurred_at)"
-    reason: |
-      `refunded_cents=None` em `payment.refunded` já cai na validação `<= 0` de `apply_payment_refunded`; validar diretamente no payload Pydantic seria apenas mais explícito.
 
 example_reviews:
   - name: revisao-perfeita
@@ -192,7 +215,7 @@ example_reviews:
       - line:
           file: webhook_service.py
           side: new
-          text: "if already_processed is not None:"
+          text: "if seen is not None:"
         category: idempotency
       - line:
           file: router.py
@@ -202,12 +225,12 @@ example_reviews:
       - line:
           file: ledger.py
           side: new
-          text: "amount_to_deduct = payment.amount_cents"
+          text: "deduct = pay.amount_cents"
         category: business_logic
       - line:
           file: webhook_service.py
           side: new
-          text: "self._cache.delete(restaurant_id)"
+          text: "self._cache.delete(event.restaurant_id)"
         category: stale_cache
       - line:
           file: ledger.py
@@ -228,7 +251,7 @@ example_reviews:
       - line:
           file: webhook_service.py
           side: new
-          text: "already_processed = session.scalar("
+          text: "seen = session.scalar("
         category: concurrency
       - line:
           file: router.py
@@ -238,12 +261,12 @@ example_reviews:
       - line:
           file: ledger.py
           side: new
-          text: "payment.refunded_cents = payment.amount_cents"
+          text: "pay.refunded_cents = pay.amount_cents"
         category: money_rounding
       - line:
           file: webhook_service.py
           side: new
-          text: "self._cache.delete(restaurant_id)"
+          text: "self._cache.delete(event.restaurant_id)"
         category: transaction
       - line:
           file: ledger.py
@@ -270,7 +293,7 @@ example_reviews:
       - line:
           file: webhook_service.py
           side: new
-          text: "if already_processed is not None:"
+          text: "if seen is not None:"
         category: idempotency
       - line:
           file: router.py
@@ -280,12 +303,12 @@ example_reviews:
       - line:
           file: ledger.py
           side: new
-          text: "amount_to_deduct = payment.amount_cents"
+          text: "deduct = pay.amount_cents"
         category: business_logic
       - line:
           file: webhook_service.py
           side: new
-          text: "self._cache.delete(restaurant_id)"
+          text: "self._cache.delete(event.restaurant_id)"
         category: stale_cache
       - line:
           file: ledger.py

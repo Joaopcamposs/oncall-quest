@@ -52,7 +52,9 @@ class CheckoutService:
     def checkout(self, request: CheckoutRequest) -> CheckoutResult:
         now = self._clock()
         order_id = uuid.uuid4().hex
-        normalized_code = request.coupon_code.strip().upper() if request.coupon_code else None
+        normalized_code = (
+            request.coupon_code.strip().upper() if request.coupon_code else None
+        )
 
         with self._session_factory() as session:
             with session.begin():

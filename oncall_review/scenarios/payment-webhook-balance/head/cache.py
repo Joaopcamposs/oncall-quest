@@ -11,7 +11,9 @@ class KeyValueStore(Protocol):
 
 
 class BalanceCache:
-    def __init__(self, store: KeyValueStore, ttl_seconds: int = BALANCE_CACHE_TTL_SECONDS) -> None:
+    def __init__(
+        self, store: KeyValueStore, ttl_seconds: int = BALANCE_CACHE_TTL_SECONDS
+    ) -> None:
         self._store = store
         self._ttl_seconds = ttl_seconds
 
@@ -24,7 +26,9 @@ class BalanceCache:
         return None if raw is None else json.loads(raw)
 
     def set(self, restaurant_id: int, payload: dict[str, object]) -> None:
-        self._store.setex(self.key(restaurant_id), self._ttl_seconds, json.dumps(payload))
+        self._store.setex(
+            self.key(restaurant_id), self._ttl_seconds, json.dumps(payload)
+        )
 
     def delete(self, restaurant_id: int) -> None:
         self._store.delete(self.key(restaurant_id))

@@ -41,7 +41,9 @@ class OrderRepository:
         )
         return list(session.scalars(stmt).all())
 
-    def get_couriers_by_ids(self, session: Session, courier_ids: set[int]) -> dict[int, Courier]:
+    def get_couriers_by_ids(
+        self, session: Session, courier_ids: set[int]
+    ) -> dict[int, Courier]:
         if not courier_ids:
             return {}
         stmt = select(Courier).where(Courier.id.in_(courier_ids))

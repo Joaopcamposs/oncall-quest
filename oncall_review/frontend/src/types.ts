@@ -41,6 +41,7 @@ export interface ScoringRules {
   approve_with_severe_penalty: number;
   min_score: number;
   max_comments: number;
+  line_tolerance: number;
   grades: GradeThreshold[];
 }
 

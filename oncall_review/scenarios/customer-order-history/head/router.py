@@ -56,7 +56,11 @@ def list_orders(
     orders: list[OrderSummaryResponse] = []
     for order in page:
         items = repo.list_items_for_order(session, order.id)
-        courier = couriers_by_id.get(order.courier_id) if order.courier_id is not None else None
+        courier = (
+            couriers_by_id.get(order.courier_id)
+            if order.courier_id is not None
+            else None
+        )
         orders.append(
             OrderSummaryResponse(
                 id=order.id,
@@ -92,7 +96,9 @@ def get_order_detail(
     items = repo.list_items_for_order(session, order.id)
     courier = None
     if order.courier_id is not None:
-        courier = repo.get_couriers_by_ids(session, {order.courier_id}).get(order.courier_id)
+        courier = repo.get_couriers_by_ids(session, {order.courier_id}).get(
+            order.courier_id
+        )
 
     return OrderDetailResponse(
         id=order.id,

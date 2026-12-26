@@ -29,6 +29,7 @@ const MOCK_CATEGORIES: CategoriesPayload = {
     approve_with_severe_penalty: 20,
     min_score: 0,
     max_comments: 20,
+    line_tolerance: 3,
     grades: [
       { grade: "S", min_score: 90 },
       { grade: "A", min_score: 75 },

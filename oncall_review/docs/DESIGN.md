@@ -22,8 +22,8 @@ Os problemas de um PR somam 100 pontos, com peso por gravidade.
 
 | Situação | Pontos |
 |---|---|
-| Linha certa e categoria aceita | peso inteiro |
-| Linha certa, categoria errada | metade do peso |
+| Linha certa (ou a até 3 linhas no mesmo trecho do diff) e categoria aceita | peso inteiro |
+| Linha aceita exata, categoria errada | metade do peso |
 | Problema não marcado | 0 |
 | Marcação sem problema | desconta 10 |
 | Observação válida, mas menor (prevista no gabarito) | 0, sem desconto |
@@ -31,7 +31,7 @@ Os problemas de um PR somam 100 pontos, com peso por gravidade.
 | Marcação repetida do mesmo problema, com categoria errada, quando outra já acertou | desconta 10 |
 | Aprovar um PR que tem problema grave | desconta 20 |
 
-Mínimo 0. Faixas: S a partir de 90, A de 75, B de 55, C abaixo. No máximo 20 marcações por revisão. As regras ficam visíveis para o jogador antes de enviar.
+Mínimo 0. Faixas: S a partir de 90, A de 75, B de 55, C abaixo. No máximo 20 marcações por revisão. A tolerância de 3 linhas vale só para acerto com categoria aceita; linhas corretas suspeitas e observações menores nunca são convertidas em acerto por proximidade. As regras ficam visíveis para o jogador antes de enviar.
 
 Consequência que os testes garantem: marcar tudo, marcar uma linha por trecho ou repetir a mesma categoria em toda parte nunca passa de C.
 

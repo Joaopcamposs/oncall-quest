@@ -53,7 +53,7 @@ class ReviewScorer:
     def score(
         self, scenario: Scenario, verdict: Verdict, comments: list[ReviewCommentInput]
     ) -> ReviewResultResponse:
-        """Avalia cada problema e cada marcação e devolve o resultado completo."""
+        """Avalia cada problema e cada marcação (com tolerância de linha para acerto)."""
         answer_key = scenario.answer_key
         issue_by_line: dict[tuple[str, LineSide, int], IssueKey] = {}
         for issue in answer_key.issues:
@@ -68,12 +68,29 @@ class ReviewScorer:
             for ref in note.lines:
                 minor_by_line[ref.key()] = note
 
-        # Agrupa índices das marcações por problema para premiar o melhor acerto sem dupla contagem.
+        # Primeiro vincula marcações em linha exata; depois, tolerância ±N linhas SOMENTE
+        # quando a categoria enviada for aceita pelo problema (evitando metade por proximidade).
         comments_by_issue: dict[str, list[int]] = defaultdict(list)
+        assigned: set[int] = set()
         for idx, comment in enumerate(comments):
             key = (comment.file, comment.side, comment.line)
             if key in issue_by_line:
                 comments_by_issue[issue_by_line[key].id].append(idx)
+                assigned.add(idx)
+
+        diff_positions = self._build_diff_positions(scenario)
+        for idx, comment in enumerate(comments):
+            if idx in assigned:
+                continue
+            key = (comment.file, comment.side, comment.line)
+            if key in minor_by_line or key in suspicious_by_line:
+                continue
+            nearby_issue = self._nearest_issue_for_category(
+                comment, answer_key.issues, diff_positions
+            )
+            if nearby_issue is not None:
+                comments_by_issue[nearby_issue.id].append(idx)
+                assigned.add(idx)
 
         evaluations: dict[int, CommentEvaluationResponse] = {}
         issue_results: list[IssueResultResponse] = []
@@ -156,6 +173,51 @@ class ReviewScorer:
             issues=issue_results,
             comments=ordered_comments,
         )
+
+    @staticmethod
+    def _build_diff_positions(
+        scenario: Scenario,
+    ) -> dict[tuple[str, LineSide, int], tuple[int, int]]:
+        """Mapeia cada linha do diff para `(indice_do_hunk, posicao_no_hunk)`."""
+        positions: dict[tuple[str, LineSide, int], tuple[int, int]] = {}
+        for file in scenario.files:
+            for hunk_idx, hunk in enumerate(file.hunks):
+                for line_idx, diff_line in enumerate(hunk.lines):
+                    ref = diff_line.comment_ref(file.path)
+                    positions[ref.key()] = (hunk_idx, line_idx)
+        return positions
+
+    def _nearest_issue_for_category(
+        self,
+        comment: ReviewCommentInput,
+        issues: tuple[IssueKey, ...],
+        diff_positions: dict[tuple[str, LineSide, int], tuple[int, int]],
+    ) -> IssueKey | None:
+        """Acha o problema mais próximo (≤ tolerância) compatível com a categoria enviada."""
+        comment_pos = diff_positions.get((comment.file, comment.side, comment.line))
+        if comment_pos is None:
+            return None
+
+        best_issue: IssueKey | None = None
+        best_dist = self.rules.line_tolerance + 1
+
+        for issue in issues:
+            if comment.category not in issue.accepted_categories:
+                continue
+            for ref in issue.accepted_lines:
+                if ref.file != comment.file:
+                    continue
+                target_pos = diff_positions.get(ref.key())
+                if target_pos is None:
+                    continue
+                if target_pos[0] != comment_pos[0]:
+                    continue
+                dist = abs(target_pos[1] - comment_pos[1])
+                if 1 <= dist <= self.rules.line_tolerance and dist < best_dist:
+                    best_dist = dist
+                    best_issue = issue
+
+        return best_issue
 
     def _evaluate_issue(
         self,

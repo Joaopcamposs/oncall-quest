@@ -92,7 +92,8 @@ export function ScoringRulesModal({ open, onClose }: Props) {
             </div>
           ))}
         </dl>
-        <p className="mt-3 text-xs text-muted">{r.cap}</p>
+        <p className="mt-3 text-xs leading-relaxed text-fg">{r.tolerance}</p>
+        <p className="mt-2 text-xs text-muted">{r.cap}</p>
         <p className="mt-1 font-code text-xs text-fg">{r.grades}</p>
       </div>
     </div>

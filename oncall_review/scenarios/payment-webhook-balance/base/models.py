@@ -21,7 +21,9 @@ class ProcessedWebhookEvent(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     event_id: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    processed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
 
 class OrderPayment(Base):
@@ -32,7 +34,9 @@ class OrderPayment(Base):
     amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     refunded_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
-    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
 
 class RestaurantBalance(Base):
@@ -41,13 +45,17 @@ class RestaurantBalance(Base):
     restaurant_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     available_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     pending_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
 
 class DailyLedger(Base):
     __tablename__ = "daily_ledger"
     __table_args__ = (
-        UniqueConstraint("restaurant_id", "settlement_date", name="uq_ledger_rest_date"),
+        UniqueConstraint(
+            "restaurant_id", "settlement_date", name="uq_ledger_rest_date"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

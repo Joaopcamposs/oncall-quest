@@ -32,3 +32,12 @@ Decisões tomadas durante a implementação da primeira versão completa do mód
 - **Celular (360 px):** o diff usa `table-layout: fixed` com `<colgroup>` no modo padrão de quebra visual em espaços (evitando corte lateral em linhas longas); botão alterna para rolagem horizontal com números de linha fixos (`position: sticky`). Em paisagem (`740x360`), a barra inferior fixa é ocultada e o cabeçalho principal deixa de ser sticky para priorizar área de leitura do código.
 - **Acessibilidade e teclado:** todas as linhas comentáveis são focáveis (`tabIndex={0}`, `role="button"`, `Enter`/`Space`); `CommentSheet` e `ScoringRulesModal` prendem o foco, fecham com `Escape` e devolvem o foco ao gatilho. `CommentSheet` escuta `visualViewport` para manter o formulário acima do teclado virtual no celular.
 - **Rascunho local:** salvo em `oncall-review:draft:<sessionId>` e partida ativa em `oncall-review:active-session`. Tema compartilhado permanece em `oncall-quest:theme`.
+
+## Revisão hostil e ajustes pré-partidas às cegas
+
+- Passada linha a linha nos três PRs (incluindo arquivos de teste) identificou e tratou 9 pontos adicionais entre correção de código, ampliação de linhas/categorias aceitas, reclassificação para observações menores e fatos de contexto explícitos.
+- Tolerância de linha de ±3 posições dentro do mesmo hunk do diff aplicada apenas para categoria aceita; categoria errada na linha vizinha permanece falso positivo (-10).
+- Arquivos alterados sempre aparecem primeiro na resposta da API e na navegação lateral; arquivos inalterados ficam no fim. No celular, a revisão abre na aba `Contexto`.
+- Todo código Python de `base/` e `head/` dos cenários foi formatado com limite de 88 colunas para leitura confortável no diff.
+- Descrições das 13 categorias reescritas com exemplos de outros domínios e contextos reescritos em prosa contínua sem negrito nas pistas e sem título duplicado.
+- Pacote JS dividido com `lazy()` para a sala de revisão e grupos `react-vendor` / `markdown` no Rolldown, além de Shiki sob demanda apenas para Python.

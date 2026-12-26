@@ -37,6 +37,10 @@ def test_create_get_submit_and_reject_second_submission(client):
     session_body = opened.json()
     assert session_body["result"] is None
     assert session_body["submitted_at"] is None
+    # Arquivos alterados vêm antes dos inalterados.
+    statuses = [f["status"] for f in session_body["files"]]
+    assert statuses[-1] == "unchanged"
+    assert all(status != "unchanged" for status in statuses[:-1])
     serialized = json.dumps(session_body, ensure_ascii=False).lower()
     assert "gabarito" not in serialized
     assert "production_impact" not in serialized

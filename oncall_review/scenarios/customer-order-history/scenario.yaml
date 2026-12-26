@@ -22,14 +22,14 @@ description: |
 
   Testes locais cobrindo listagem, paginação simples e detalhe passaram (`pytest test_orders.py`).
 context: |
-  ## O que você sabe do sistema
+  O serviço roda em FastAPI com SQLAlchemy 2 e Postgres em produção, com logs estruturados em JSON e métricas exportadas para o Grafana. As respostas de `total_cents` e `unit_price_cents` seguem o padrão da plataforma em centavos inteiros; o aplicativo móvel faz a formatação para reais.
 
-  - **Stack:** FastAPI + SQLAlchemy 2 + Postgres em produção.
-  - **Autenticação:** um middleware valida o JWT antes de a rota executar. A dependência `get_current_user` sempre devolve `CustomerUser(id=...)` válido nas rotas autenticadas.
-  - **Permissão:** um cliente só pode consultar os próprios pedidos. Não existe perfil de suporte nem operação usando estas rotas.
-  - **Volume:** `orders` tem cerca de 12 milhões de linhas e `order_items` tem 38 milhões. Existem índices em `(customer_id, created_at DESC, id DESC)` na tabela `orders` e em `order_items(order_id)`.
-  - **Uso real:** clientes recorrentes têm entre 50 e 400 pedidos. O app móvel exibe 20 por página e mostra os itens de cada pedido diretamente no cartão da lista.
-  - **Entregador:** os campos `phone`, `document_number` e `internal_rating` de `Courier` são internos. O app do cliente deve receber apenas `first_name` e `vehicle_type`.
-  - **Valores e datas:** `total_cents` e `unit_price_cents` são inteiros em centavos (o app formata para `R$`). As datas em `orders.created_at` são salvas em UTC com timezone (`DateTime(timezone=True)`).
-  - **Tráfego:** existe rate limit de borda de 120 req/min por IP, mas uma única requisição muito grande já pressiona CPU, memória e tempo de resposta do worker.
-  - **Enumeração:** devolver `404` quando um pedido não está disponível para o cliente é o padrão adotado pela API para não confirmar a existência de IDs.
+  Na borda existe um rate limit de 120 requisições por minuto por IP, mas cada worker do uvicorn atende com memória finita e uma única consulta muito pesada já afeta a latência do pod inteiro. Os deploys são rolling update no Kubernetes, com migrações aplicadas antes da troca de versão.
+
+  A tabela `orders` tem cerca de 12 milhões de linhas e `order_items` passa de 38 milhões. Existem índices em `(customer_id, created_at DESC, id DESC)` na tabela `orders` e em `order_items(order_id)`. As datas em `orders.created_at` são gravadas em UTC com timezone (`DateTime(timezone=True)`).
+
+  Clientes recorrentes costumam acumular entre 50 e 400 pedidos. O app móvel pede 20 por página e exibe os itens diretamente no cartão da lista. Os campos `phone`, `document_number` e `internal_rating` da tabela `couriers` são restritos à operação interna; o cliente só deve ver `first_name` e `vehicle_type`.
+
+  Um middleware valida o JWT antes de a rota executar, e a dependência `get_current_user` sempre devolve um `CustomerUser(id=...)` válido em rotas autenticadas. Não há perfil de suporte nem operação usando estas rotas: cada cliente só pode acessar os próprios pedidos. Quando um pedido não está disponível para o cliente, o padrão da API é responder 404 para não confirmar a existência de IDs.
+
+  A suíte de integração completa roda no CI contra um container Postgres antes do merge, e o time mantém SLO de p99 abaixo de 300 ms para rotas de leitura do app.

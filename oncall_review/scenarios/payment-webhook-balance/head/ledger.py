@@ -10,53 +10,58 @@ def settlement_date_for(occurred_at: datetime) -> date:
     return occurred_at.astimezone(UTC).date()
 
 
-def _add_daily_delta(session: Session, restaurant_id: int, day: date, delta_cents: int) -> None:
-    entry = session.scalar(
-        select(DailyLedger).where(
-            DailyLedger.restaurant_id == restaurant_id,
-            DailyLedger.settlement_date == day,
-        )
+def lock_restaurant_balance(session: Session, restaurant_id: int) -> RestaurantBalance:
+    stmt = (
+        select(RestaurantBalance)
+        .where(RestaurantBalance.restaurant_id == restaurant_id)
+        .with_for_update()
     )
+    bal = session.scalar(stmt)
+    if bal is None:
+        raise LookupError(f"Saldo não encontrado: {restaurant_id}")
+    return bal
+
+
+def _add_daily_delta(session: Session, rid: int, day: date, delta: int) -> None:
+    stmt = select(DailyLedger).where(
+        DailyLedger.restaurant_id == rid, DailyLedger.settlement_date == day
+    )
+    entry = session.scalar(stmt)
     if entry is None:
-        session.add(DailyLedger(restaurant_id=restaurant_id, settlement_date=day, net_cents=delta_cents))
+        entry = DailyLedger(restaurant_id=rid, settlement_date=day, net_cents=delta)
+        session.add(entry)
     else:
-        entry.net_cents += delta_cents
-
-
-def _get_or_create_balance(session: Session, restaurant_id: int, now: datetime) -> RestaurantBalance:
-    balance = session.get(RestaurantBalance, restaurant_id)
-    if balance is None:
-        balance = RestaurantBalance(restaurant_id=restaurant_id, available_cents=0, pending_cents=0, updated_at=now)
-        session.add(balance)
-    return balance
+        entry.net_cents += delta
 
 
 def apply_payment_confirmed(
-    session: Session, payment_id: str, restaurant_id: int, amount_cents: int, occurred_at: datetime
+    session: Session, bal: RestaurantBalance, pid: str, cents: int, at: datetime
 ) -> None:
-    session.add(OrderPayment(
-        payment_id=payment_id, restaurant_id=restaurant_id, amount_cents=amount_cents,
-        refunded_cents=0, status=PaymentStatus.CONFIRMED.value, occurred_at=occurred_at,
-    ))
-    balance = _get_or_create_balance(session, restaurant_id, occurred_at)
-    balance.available_cents += amount_cents
-    balance.updated_at = occurred_at
-    _add_daily_delta(session, restaurant_id, settlement_date_for(occurred_at), amount_cents)
+    pay = OrderPayment(
+        payment_id=pid,
+        restaurant_id=bal.restaurant_id,
+        amount_cents=cents,
+        refunded_cents=0,
+        status=PaymentStatus.CONFIRMED.value,
+        occurred_at=at,
+    )
+    session.add(pay)
+    bal.available_cents += cents
+    bal.updated_at = at
+    _add_daily_delta(session, bal.restaurant_id, settlement_date_for(at), cents)
 
 
-def apply_payment_refunded(session: Session, payment_id: str, refunded_cents: int, occurred_at: datetime) -> int:
-    payment = session.get(OrderPayment, payment_id)
-    if payment is None:
-        raise LookupError(f"Pagamento não encontrado: {payment_id}")
-    if refunded_cents <= 0 or payment.refunded_cents + refunded_cents > payment.amount_cents:
+def apply_payment_refunded(
+    session: Session, bal: RestaurantBalance, pid: str, refunded: int, at: datetime
+) -> None:
+    pay = session.get(OrderPayment, pid)
+    if pay is None:
+        raise LookupError(f"Pagamento não encontrado: {pid}")
+    if refunded <= 0 or pay.refunded_cents + refunded > pay.amount_cents:
         raise ValueError("Valor de estorno inválido para este pagamento.")
-
-    amount_to_deduct = payment.amount_cents
-    payment.refunded_cents = payment.amount_cents
-    payment.status = PaymentStatus.REFUNDED.value
-
-    balance = _get_or_create_balance(session, payment.restaurant_id, occurred_at)
-    balance.available_cents -= amount_to_deduct
-    balance.updated_at = occurred_at
-    _add_daily_delta(session, payment.restaurant_id, settlement_date_for(occurred_at), -amount_to_deduct)
-    return payment.restaurant_id
+    deduct = pay.amount_cents
+    pay.refunded_cents = pay.amount_cents
+    pay.status = PaymentStatus.REFUNDED.value
+    bal.available_cents -= deduct
+    bal.updated_at = at
+    _add_daily_delta(session, bal.restaurant_id, settlement_date_for(at), -deduct)

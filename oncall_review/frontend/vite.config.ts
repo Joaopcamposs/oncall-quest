@@ -17,6 +17,18 @@ export default defineConfig({
       "/review/api": { target: process.env.API_PROXY_TARGET ?? "http://localhost:8102", changeOrigin: true },
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "react-vendor", test: /node_modules[\\/](react|react-dom|react-router|@tanstack)/ },
+            { name: "markdown", test: /node_modules[\\/](react-markdown|remark-|unified|mdast-|micromark|hast-)/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,

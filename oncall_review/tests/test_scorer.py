@@ -82,6 +82,98 @@ def test_scoring_table_covers_every_rule(scenarios):
     assert result.score == 75
     assert result.grade == Grade.A
 
+
+def test_line_tolerance_accepts_nearby_only_with_accepted_category(scenarios):
+    scorer = ReviewScorer()
+    medium = scenarios["coupon-checkout"]
+    issues = {item.id: item for item in medium.answer_key.issues}
+
+    # Em pricing.py, a linha `if discount_percent == 0:` está a 2 linhas antes de `subtotal_reais`
+    # (que pertence ao problema `money-in-float`, peso 20).
+    money_issue = issues["money-in-float"]
+    exact_line = money_issue.accepted_lines[0]
+    nearby_line = exact_line.line - 2
+
+    # Com categoria aceita a <= 3 linhas: acerto inteiro (20 pts).
+    hit_nearby = scorer.score(
+        medium,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=exact_line.file,
+                side=exact_line.side,
+                line=nearby_line,
+                category=CategoryId.MONEY_ROUNDING,
+            )
+        ],
+    )
+    assert hit_nearby.breakdown.issues_earned == 20
+    assert hit_nearby.breakdown.false_positive_penalties == 0
+
+    # Com categoria errada na linha vizinha (não exata): falso positivo (-10), sem metade do peso.
+    wrong_nearby = scorer.score(
+        medium,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=exact_line.file,
+                side=exact_line.side,
+                line=nearby_line,
+                category=CategoryId.BUSINESS_LOGIC,
+            )
+        ],
+    )
+    assert wrong_nearby.breakdown.issues_earned == 0
+    assert wrong_nearby.breakdown.false_positive_penalties == -10
+
+    # Com categoria aceita fora da tolerância (> 3 linhas): falso positivo (-10).
+    too_far = scorer.score(
+        medium,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=exact_line.file,
+                side=exact_line.side,
+                line=exact_line.line - 5,
+                category=CategoryId.MONEY_ROUNDING,
+            )
+        ],
+    )
+    assert too_far.breakdown.issues_earned == 0
+    assert too_far.breakdown.false_positive_penalties == -10
+
+    # Linha suspeita correta / observação menor dentro de 3 linhas de um problema NÃO é capturada.
+    hard = scenarios["payment-webhook-balance"]
+    minor_refund_guard = next(
+        s for s in hard.answer_key.suspicious_correct if s.id == "refund-validation-positive"
+    )
+    suspicious_hit = scorer.score(
+        hard,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=minor_refund_guard.line.file,
+                side=minor_refund_guard.line.side,
+                line=minor_refund_guard.line.line,
+                category=CategoryId.BUSINESS_LOGIC,
+            )
+        ],
+    )
+    assert suspicious_hit.breakdown.issues_earned == 0
+    assert suspicious_hit.breakdown.false_positive_penalties == -10
+
+
+def test_scoring_table_duplicates_verdict_and_floor(scenarios):
+    scorer = ReviewScorer()
+    easy = scenarios["customer-order-history"]
+    issues = {item.id: item for item in easy.answer_key.issues}
+
+    idor_ref_1 = issues["idor-order-detail"].accepted_lines[0]
+    idor_ref_2 = issues["idor-order-detail"].accepted_lines[2]
+    n1_ref = issues["n-plus-one-order-items"].accepted_lines[1]
+    limit_ref = issues["unbounded-limit"].accepted_lines[0]
+    suspicious_ref = easy.answer_key.suspicious_correct[0].line
+
     # Duplicata errada depois de outra marcação já ter acertado: desconta 10 (mesmo fora de ordem).
     dup_wrong = scorer.score(
         easy,

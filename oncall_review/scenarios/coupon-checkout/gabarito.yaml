@@ -78,16 +78,17 @@ issues:
     weight: 16
     accepted_categories:
       - transaction
+      - error_handling
     accepted_lines:
       - file: service.py
         side: new
         text: "self._analytics.notify_coupon_redeemed(coupon.code, order_id)"
     explanation: |
-      `notify_coupon_redeemed` é chamado ainda dentro de `with session.begin():`, antes da confirmação do commit no Postgres.
+      `notify_coupon_redeemed` é chamado ainda dentro de `with session.begin():`, antes da confirmação do commit no Postgres — e sem isolar falha do envio.
     production_impact: |
-      Se o `commit()` falhar (queda momentânea, erro de constraint, deadlock), o pedido sofre rollback mas o e-mail de marketing já foi disparado para o cliente informando o resgate de um cupom que não concluiu o pedido.
+      Se o `commit()` falhar, o pedido sofre rollback mas o e-mail de marketing já foi disparado. E se `notify_coupon_redeemed` lançar exceção, a transação sofre rollback depois de o cartão do cliente já ter sido cobrado.
     fix: |
-      Mover a chamada para depois do bloco `with session.begin():` (ou gravar um evento numa tabela de outbox dentro da mesma transação para publicação confiável pós-commit).
+      Mover a chamada para depois do bloco `with session.begin():` e tratar falhas do analytics sem desfazer o pedido (ou gravar um evento numa tabela de outbox dentro da transação para publicação confiável pós-commit).
 
   - id: dropped-idempotency-key
     title: "Remoção do controle de `idempotency_key`"
@@ -101,13 +102,22 @@ issues:
         text: "if request.idempotency_key is not None:"
       - file: service.py
         side: old
-        text: "select(Order).where(Order.idempotency_key == request.idempotency_key)"
+        text: "Order.idempotency_key == request.idempotency_key"
       - file: service.py
         side: old
         text: "idempotency_key=request.idempotency_key,"
       - file: service.py
         side: new
+        text: "idempotency_key: str | None = None"
+      - file: service.py
+        side: new
+        text: "def checkout(self, request: CheckoutRequest) -> CheckoutResult:"
+      - file: service.py
+        side: new
         text: "order = Order("
+      - file: service.py
+        side: new
+        text: "session.add(order)"
     explanation: |
       O campo `idempotency_key` continua no `CheckoutRequest` e na tabela `orders` (com índice `UNIQUE` em `models.py`), mas a consulta inicial e o preenchimento do campo foram removidos na refatoração do `service.py`.
     production_impact: |
@@ -144,7 +154,7 @@ suspicious_correct:
     line:
       file: service.py
       side: new
-      text: "normalized_code = request.coupon_code.strip().upper() if request.coupon_code else None"
+      text: "normalized_code = ("
     reason: |
       Normalizar espaços e caixa alta antes de buscar o código do cupom evita falhas bobas de digitação no app; a chave primária é string em maiúsculas.
 
@@ -163,7 +173,15 @@ minor_notes:
         side: new
         text: "if discount_percent < 0 or discount_percent > 100:"
     reason: |
-      Checar os limites do percentual é uma validação defensiva boa e não causa erro aqui.
+      Checar os limites do percentual é uma validação defensiva boa e, conforme o contexto, o gateway trata cobrança de 0 centavos normalmente.
+
+  - id: whitespace-coupon-code
+    lines:
+      - file: service.py
+        side: new
+        text: "request.coupon_code.strip().upper() if request.coupon_code else None"
+    reason: |
+      Um `coupon_code` contendo apenas espaços (`"   "`) vira string vazia e falha como cupom inválido em vez de ser ignorado como ausência de cupom.
 
 example_reviews:
   - name: revisao-perfeita
@@ -197,7 +215,7 @@ example_reviews:
           text: "idempotency_key=request.idempotency_key,"
         category: idempotency
 
-  - name: recursos-em-vez-de-transacao
+  - name: categorias-alternativas-aceitas
     verdict: request_changes
     expected_score: 100
     expected_grade: S
@@ -221,11 +239,11 @@ example_reviews:
           file: service.py
           side: new
           text: "self._analytics.notify_coupon_redeemed(coupon.code, order_id)"
-        category: transaction
+        category: error_handling
       - line:
           file: service.py
           side: new
-          text: "order = Order("
+          text: "session.add(order)"
         category: idempotency
 
   - name: aprovar-sem-marcar

@@ -70,6 +70,7 @@ export const strings = {
     dupWrongValue: "-10",
     approveSevere: "Aprovar PR com problema grave",
     approveSevereValue: "-20",
+    tolerance: "Tolerância de linha: marcação com categoria aceita a até 3 linhas (no mesmo trecho do diff) de uma linha aceita conta como acerto. Categoria errada só vale metade na linha aceita exata.",
     cap: "Limite máximo de marcações por revisão: 20.",
     grades: "Faixas: S ≥ 90 · A ≥ 75 · B ≥ 55 · C < 55. Mínimo 0.",
   },

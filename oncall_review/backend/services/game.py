@@ -80,6 +80,7 @@ class ReviewGameService:
                 approve_with_severe_penalty=rules.approve_with_severe_penalty,
                 min_score=rules.min_score,
                 max_comments=rules.max_comments,
+                line_tolerance=rules.line_tolerance,
                 grades=[
                     GradeThresholdResponse(grade=Grade(g.grade), min_score=g.min_score)
                     for g in rules.grades
@@ -160,7 +161,10 @@ class ReviewGameService:
                     ],
                     head_content=file.head_content,
                 )
-                for file in scenario.files
+                for file in sorted(
+                    scenario.files,
+                    key=lambda item: (item.status == FileStatus.UNCHANGED,),
+                )
             ],
             created_at=row.created_at,
             submitted_at=row.submitted_at,

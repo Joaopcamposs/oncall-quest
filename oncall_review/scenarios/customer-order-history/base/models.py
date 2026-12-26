@@ -30,23 +30,31 @@ class Courier(Base):
 
 class Order(Base):
     __tablename__ = "orders"
-    __table_args__ = (Index("ix_orders_customer_created_id", "customer_id", "created_at", "id"),)
+    __table_args__ = (
+        Index("ix_orders_customer_created_id", "customer_id", "created_at", "id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     customer_id: Mapped[int] = mapped_column(Integer, nullable=False)
     restaurant_name: Mapped[str] = mapped_column(String(120), nullable=False)
-    courier_id: Mapped[int | None] = mapped_column(ForeignKey("couriers.id"), nullable=True)
+    courier_id: Mapped[int | None] = mapped_column(
+        ForeignKey("couriers.id"), nullable=True
+    )
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     delivery_address: Mapped[str] = mapped_column(String(240), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
 
 
 class OrderItem(Base):
     __tablename__ = "order_items"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True, nullable=False)
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("orders.id"), index=True, nullable=False
+    )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)

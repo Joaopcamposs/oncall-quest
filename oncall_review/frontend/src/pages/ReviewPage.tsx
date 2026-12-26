@@ -52,7 +52,7 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
 
   const [draft, setDraft] = useState<DraftState>(() => loadDraft(sessionId));
   const [selectedFile, setSelectedFile] = useState<string>("");
-  const [mobileTab, setMobileTab] = useState<MobileTab>("diff");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("context");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [contextOpenDesktop, setContextOpenDesktop] = useState(true);
   const [sheetLine, setSheetLine] = useState<{ ref: LineRef; content: string } | null>(null);

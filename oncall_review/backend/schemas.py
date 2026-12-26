@@ -71,6 +71,7 @@ class ScoringRulesResponse(BaseModel):
     approve_with_severe_penalty: int
     min_score: int
     max_comments: int
+    line_tolerance: int
     grades: list[GradeThresholdResponse]
 
 

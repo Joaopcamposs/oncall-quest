@@ -23,9 +23,19 @@ issues:
         text: "order = repo.get_order_for_customer(session, order_id, customer_id)"
       - file: router.py
         side: new
+        text: "def get_order_detail("
+      - file: router.py
+        side: new
+        text: "current_user: Annotated[CustomerUser, Depends(get_current_user)],"
+        occurrence: 2
+      - file: router.py
+        side: new
         text: "order = repo.get_order_by_id(session, order_id)"
+      - file: router.py
+        side: new
+        text: "if order is None:"
     explanation: |
-      Ao trocar `get_order_for_customer` por `get_order_by_id`, o filtro `Order.customer_id == customer_id` foi removido. A rota continua autenticada, mas não verifica se o pedido pertence ao usuário da sessão.
+      Ao trocar `get_order_for_customer` por `get_order_by_id`, o filtro `Order.customer_id == customer_id` foi removido. A rota continua autenticada (`current_user` nem é usado), mas não verifica se o pedido pertence ao usuário da sessão.
     production_impact: |
       Qualquer cliente logado pode chamar `GET /v1/orders/1`, `GET /v1/orders/2`, etc. e ler endereço de entrega, restaurante, valor e itens de pedidos de outras pessoas (IDOR).
     fix: |
@@ -112,18 +122,17 @@ minor_notes:
     lines:
       - file: router.py
         side: new
-        text: "courier = repo.get_couriers_by_ids(session, {order.courier_id}).get(order.courier_id)"
+        text: "courier = repo.get_couriers_by_ids(session, {order.courier_id}).get("
     reason: |
       Reaproveitar `get_couriers_by_ids` com um conjunto de 1 item funciona e usa o índice da PK, embora `session.get(Courier, order.courier_id)` deixasse a leitura do detalhe mais direta.
 
-  - id: unused-current-user
+  - id: cursor-naive-datetime
     lines:
       - file: router.py
         side: new
-        text: "current_user: Annotated[CustomerUser, Depends(get_current_user)],"
-        occurrence: 2
+        text: "before_created_at: Annotated[datetime | None, Query()] = None,"
     reason: |
-      O parâmetro `current_user` fica sem uso só porque o filtro por dono foi removido na linha seguinte; o problema principal está na falta de checagem de propriedade no repositório e na chamada dele.
+      Exigir `tzinfo` no parâmetro `before_created_at` (ou normalizar explicitamente para UTC) evita surpresas quando um cliente envia data sem fuso, embora o app móvel devolva sempre o cursor recebido da própria API.
 
   - id: total-cents-int
     lines:
@@ -144,6 +153,28 @@ example_reviews:
           file: repository.py
           side: old
           text: "Order.customer_id == customer_id,"
+        category: auth_and_leak
+      - line:
+          file: router.py
+          side: new
+          text: "items = repo.list_items_for_order(session, order.id)"
+        category: query_performance
+      - line:
+          file: router.py
+          side: new
+          text: "limit: Annotated[int, Query(ge=1)] = 20,"
+        category: resources_limits
+
+  - name: acerto-com-current-user
+    verdict: request_changes
+    expected_score: 100
+    expected_grade: S
+    comments:
+      - line:
+          file: router.py
+          side: new
+          text: "current_user: Annotated[CustomerUser, Depends(get_current_user)],"
+          occurrence: 2
         category: auth_and_leak
       - line:
           file: router.py
@@ -232,31 +263,5 @@ example_reviews:
       - line:
           file: router.py
           side: new
-          text: "courier = repo.get_couriers_by_ids(session, {order.courier_id}).get(order.courier_id)"
+          text: "courier = repo.get_couriers_by_ids(session, {order.courier_id}).get("
         category: query_performance
-
-  - name: repetida-errada-depois-de-acertar
-    verdict: request_changes
-    expected_score: 90
-    expected_grade: S
-    comments:
-      - line:
-          file: repository.py
-          side: old
-          text: "Order.customer_id == customer_id,"
-        category: auth_and_leak
-      - line:
-          file: router.py
-          side: new
-          text: "order = repo.get_order_by_id(session, order_id)"
-        category: business_logic
-      - line:
-          file: router.py
-          side: new
-          text: "items = repo.list_items_for_order(session, order.id)"
-        category: query_performance
-      - line:
-          file: router.py
-          side: new
-          text: "limit: Annotated[int, Query(ge=1)] = 20,"
-        category: resources_limits

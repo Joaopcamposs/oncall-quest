@@ -26,12 +26,14 @@ description: |
 
   Testes locais do cenário feliz, cupom esgotado e pagamento recusado passaram (`pytest test_checkout.py`).
 context: |
-  ## O que você sabe do sistema
+  O serviço de checkout roda em produção com 6 réplicas atrás de um load balancer, todas acessando o mesmo Postgres no isolamento padrão `READ COMMITTED`. Cada réplica opera com pool SQLAlchemy de 10 conexões e métricas de latência e saturação de pool enviadas ao Prometheus.
 
-  - **Topologia:** o serviço de checkout roda com **6 réplicas** atrás de um load balancer, todas no mesmo Postgres (isolamento padrão `READ COMMITTED`).
-  - **Pool de banco:** cada réplica tem um pool SQLAlchemy de **10 conexões**.
-  - **Repetição do cliente:** o app móvel pode reenviar o fechamento em caso de timeout de rede usando o mesmo `idempotency_key`. O contrato da API garante que a mesma chave não cria dois pedidos nem cobra duas vezes (a coluna `orders.idempotency_key` já possui restrição `UNIQUE`).
-  - **Pagamento:** `PaymentGateway.charge` recebe o valor em centavos inteiros e leva entre **200 ms e 3 s** por chamada. Quando a cobrança é recusada, levanta `PaymentDeclinedError`.
-  - **Analytics / CRM:** `AnalyticsClient.notify_coupon_redeemed` publica um evento externo que dispara e-mails de marketing. Esse evento **não pode** ser enviado se o pedido falhar ou sofrer rollback no banco.
-  - **Dinheiro e arredondamento:** `subtotal_cents` já chega calculado pelo servidor a partir do catálogo (nunca vem do cliente). Os pedidos variam de R$ 10,00 a R$ 500,00. O financeiro exige arredondamento **meio para cima (`ROUND_HALF_UP`)** no centavo mais próximo.
-  - **Datas:** `Coupon.expires_at` é salvo em UTC com timezone (`DateTime(timezone=True)`), e `clock` sempre retorna `datetime` UTC com timezone.
+  O campo `subtotal_cents` já chega calculado pelo servidor a partir do catálogo antes de entrar neste serviço e nunca é aceito diretamente do cliente. Os valores dos pedidos variam de R$ 10,00 a R$ 500,00, e o financeiro exige arredondamento meio para cima (`ROUND_HALF_UP`) no centavo mais próximo. As datas em `coupons.expires_at` são salvas em UTC com timezone (`DateTime(timezone=True)`), e `clock` sempre retorna `datetime` UTC com timezone.
+
+  O `PaymentGateway.charge` recebe o valor em centavos inteiros, leva entre 200 ms e 3 s por chamada e levanta `PaymentDeclinedError` quando a cobrança é recusada. Para pedidos com total de 0 centavos (por exemplo, cupom de 100%), o gateway aceita a chamada e devolve imediatamente uma confirmação interna sem cobrar cartão.
+
+  O `AnalyticsClient.notify_coupon_redeemed` publica um evento externo que dispara e-mails de marketing. Esse evento não pode ser enviado se o pedido falhar ou sofrer rollback no banco. Os códigos de cupom são sempre armazenados em maiúsculas na chave primária da tabela `coupons`.
+
+  O aplicativo móvel pode reenviar o fechamento após timeout de rede usando o mesmo `idempotency_key`. O contrato da API garante que a mesma chave não cria dois pedidos nem cobra duas vezes, e a coluna `orders.idempotency_key` já tem restrição `UNIQUE` no banco.
+
+  Alertas de erro HTTP e logs de correlação por `order_id` são coletados pelo agente de observabilidade no mesmo cluster; as migrações de schema passam por revisão separada antes do deploy.
