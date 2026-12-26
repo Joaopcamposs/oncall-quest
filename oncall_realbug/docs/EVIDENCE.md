@@ -4,7 +4,7 @@ Números medidos rodando as duas missões de verdade. Os casos têm nomes neutro
 
 ## Como foi medido
 
-- macOS (arm64), Docker Desktop 29.8.2, VM com 10 CPUs e 4 GB.
+- macOS (arm64), OrbStack (Docker 29.8.2), VM com 10 CPUs e 4 GB.
 - `python3 gabarito/provar.py`, dentro da pasta de cada missão. Cada execução começa do zero numa cópia, num projeto do Compose próprio, com tag de imagem própria, e apaga o ambiente ao terminar.
 - Primeiro os casos decisivos, duas vezes cada; depois a lista completa, uma vez. As duas missões rodaram ao mesmo tempo.
 - "Correção" é uma solução legítima. "Gambiarra" é um atalho que o verificador precisa reprovar. Parte das gambiarras mexe nas peças que fazem o mundo em volta.
