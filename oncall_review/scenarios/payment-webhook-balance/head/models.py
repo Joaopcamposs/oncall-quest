@@ -19,7 +19,9 @@ class ProcessedWebhookEvent(Base):
     __tablename__ = "processed_webhook_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    event_id: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
+    event_id: Mapped[str] = mapped_column(
+        String(120), unique=True, index=True, nullable=False
+    )
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False

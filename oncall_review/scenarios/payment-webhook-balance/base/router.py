@@ -3,13 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from db import get_session
 from models import RestaurantBalance
 
 router = APIRouter(prefix="/v1", tags=["payments"])
-
-
-def get_session() -> Session:
-    raise NotImplementedError("Configurado na aplicação principal.")
 
 
 @router.get("/restaurants/{restaurant_id}/balance")

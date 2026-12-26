@@ -1,6 +1,6 @@
 id: coupon-checkout
 title: "feat: aplicação de cupom com limite de usos no fechamento"
-summary: "Integra validação de cupom, cálculo de desconto e notificação de resgate ao fluxo de fechamento de pedido."
+summary: "Integra reserva de cupom, cálculo de desconto e notificação de resgate ao fluxo de fechamento de pedido."
 difficulty: medium
 estimated_minutes: 15
 pr:
@@ -15,25 +15,18 @@ files:
   - pricing.py
   - service.py
   - test_checkout.py
+  - guides/checkout-rules.md
 description: |
   Adiciona suporte a cupons percentuais com limite global de usos no fechamento de pedidos (`CheckoutService.checkout`).
 
   Principais mudanças:
-  - Novo módulo `pricing.py` para calcular desconto e valor final em reais com duas casas decimais.
-  - Validação de vigência, status ativo e teto de usos do cupom antes da cobrança.
-  - Notificação para o serviço de analytics/CRM quando um cupom é resgatado.
-  - Reorganização do fluxo de `checkout` em uma única transação para manter tudo junto.
+  - Novo módulo `pricing.py` com validação de subtotal, cálculo do desconto em centavos inteiros e formatação para logs.
+  - Fluxo em duas transações: a primeira reserva o cupom antes da cobrança externa e a segunda grava o pedido pago e dispara a notificação de resgate.
+  - Consulta de idempotência e fallback de `IntegrityError` mantendo o retorno do pedido já existente.
+  - Log estruturado com os totais calculados para facilitar auditoria.
 
-  Testes locais do cenário feliz, cupom esgotado e pagamento recusado passaram (`pytest test_checkout.py`).
+  Testes locais cobrindo cupom válido, replay sequencial, cupom esgotado, pagamento recusado e formatação passaram (`pytest test_checkout.py`).
 context: |
-  O serviço de checkout roda em produção com 6 réplicas atrás de um load balancer, todas acessando o mesmo Postgres no isolamento padrão `READ COMMITTED`. Cada réplica opera com pool SQLAlchemy de 10 conexões e métricas de latência e saturação de pool enviadas ao Prometheus.
+  Serviço de checkout da Entregaí, chamado pelo app móvel no fechamento de pedidos pagos por cartão ou cupom integral. Opera em múltiplas réplicas sobre Postgres com integração síncrona a um gateway de pagamentos externo.
 
-  O campo `subtotal_cents` já chega calculado pelo servidor a partir do catálogo antes de entrar neste serviço e nunca é aceito diretamente do cliente. Os valores dos pedidos variam de R$ 10,00 a R$ 500,00, e o financeiro exige arredondamento meio para cima (`ROUND_HALF_UP`) no centavo mais próximo. As datas em `coupons.expires_at` são salvas em UTC com timezone (`DateTime(timezone=True)`), e `clock` sempre retorna `datetime` UTC com timezone.
-
-  O `PaymentGateway.charge` recebe o valor em centavos inteiros, leva entre 200 ms e 3 s por chamada e levanta `PaymentDeclinedError` quando a cobrança é recusada. Para pedidos com total de 0 centavos (por exemplo, cupom de 100%), o gateway aceita a chamada e devolve imediatamente uma confirmação interna sem cobrar cartão.
-
-  O `AnalyticsClient.notify_coupon_redeemed` publica um evento externo que dispara e-mails de marketing. Esse evento não pode ser enviado se o pedido falhar ou sofrer rollback no banco. Os códigos de cupom são sempre armazenados em maiúsculas na chave primária da tabela `coupons`.
-
-  O aplicativo móvel pode reenviar o fechamento após timeout de rede usando o mesmo `idempotency_key`. O contrato da API garante que a mesma chave não cria dois pedidos nem cobra duas vezes, e a coluna `orders.idempotency_key` já tem restrição `UNIQUE` no banco.
-
-  Alertas de erro HTTP e logs de correlação por `order_id` são coletados pelo agente de observabilidade no mesmo cluster; as migrações de schema passam por revisão separada antes do deploy.
+  As regras financeiras, de banco, de observabilidade e de integração estão documentadas em `guides/checkout-rules.md` e nos contratos de `gateway.py`.

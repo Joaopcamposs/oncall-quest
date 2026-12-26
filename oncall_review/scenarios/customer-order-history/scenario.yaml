@@ -1,6 +1,6 @@
 id: customer-order-history
 title: "feat: histórico e detalhe de pedidos do cliente"
-summary: "Adiciona listagem paginada com itens e resumo do entregador e refatora a consulta de detalhe do pedido."
+summary: "Adiciona listagem paginada com itens e resumo do entregador e reorganiza a consulta de detalhe do pedido."
 difficulty: easy
 estimated_minutes: 10
 pr:
@@ -15,21 +15,14 @@ files:
   - repository.py
   - router.py
   - test_orders.py
+  - guides/orders-api.md
 description: |
   Entrega o novo endpoint de histórico de pedidos do app do cliente (`GET /v1/orders`) com paginação por cursor e os itens de cada pedido no mesmo payload, evitando chamadas extras do aplicativo na abertura da aba "Meus pedidos".
 
-  Aproveitei para limpar o repositório de pedidos e simplificar a busca por identificador usada no detalhe (`GET /v1/orders/{order_id}`), já que o `id` é único na tabela.
+  Aproveitei para reorganizar o repositório de pedidos usado na listagem e no detalhe (`GET /v1/orders/{order_id}`) e incluir o índice de apoio para a ordenação por cliente e data.
 
   Testes locais cobrindo listagem, paginação simples e detalhe passaram (`pytest test_orders.py`).
 context: |
-  O serviço roda em FastAPI com SQLAlchemy 2 e Postgres em produção, com logs estruturados em JSON e métricas exportadas para o Grafana. As respostas de `total_cents` e `unit_price_cents` seguem o padrão da plataforma em centavos inteiros; o aplicativo móvel faz a formatação para reais.
+  API de pedidos do app móvel da Entregaí, escrita em FastAPI e SQLAlchemy 2 sobre Postgres. Atende clientes finais consultando pedidos no histórico, com tabelas na casa de dezenas de milhões de linhas.
 
-  Na borda existe um rate limit de 120 requisições por minuto por IP, mas cada worker do uvicorn atende com memória finita e uma única consulta muito pesada já afeta a latência do pod inteiro. Os deploys são rolling update no Kubernetes, com migrações aplicadas antes da troca de versão.
-
-  A tabela `orders` tem cerca de 12 milhões de linhas e `order_items` passa de 38 milhões. Existem índices em `(customer_id, created_at DESC, id DESC)` na tabela `orders` e em `order_items(order_id)`. As datas em `orders.created_at` são gravadas em UTC com timezone (`DateTime(timezone=True)`).
-
-  Clientes recorrentes costumam acumular entre 50 e 400 pedidos. O app móvel pede 20 por página e exibe os itens diretamente no cartão da lista. Os campos `phone`, `document_number` e `internal_rating` da tabela `couriers` são restritos à operação interna; o cliente só deve ver `first_name` e `vehicle_type`.
-
-  Um middleware valida o JWT antes de a rota executar, e a dependência `get_current_user` sempre devolve um `CustomerUser(id=...)` válido em rotas autenticadas. Não há perfil de suporte nem operação usando estas rotas: cada cliente só pode acessar os próprios pedidos. Quando um pedido não está disponível para o cliente, o padrão da API é responder 404 para não confirmar a existência de IDs.
-
-  A suíte de integração completa roda no CI contra um container Postgres antes do merge, e o time mantém SLO de p99 abaixo de 300 ms para rotas de leitura do app.
+  O serviço roda em Kubernetes com rolling update, rate limit na borda e métricas no Grafana. As convenções de API, autenticação, dados e operação estão em `guides/orders-api.md`.

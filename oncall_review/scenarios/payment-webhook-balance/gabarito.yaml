@@ -1,210 +1,242 @@
 issues:
-  - id: webhook-dedup-race
-    title: "Deduplicação de webhook perde a corrida por falta de UNIQUE"
+  - id: event-committed-before-apply
+    title: "Deduplicação confirmada em transação separada antes de aplicar o efeito"
     severity: high
     weight: 20
     accepted_categories:
       - idempotency
-      - concurrency
+      - transaction
+      - error_handling
     accepted_lines:
       - file: webhook_service.py
         side: new
-        text: "seen = session.scalar("
+        text: "if not self._record_event_delivery(event, processed_at):"
       - file: webhook_service.py
         side: new
-        text: "select(ProcessedWebhookEvent).where("
+        text: "self._apply_event(event, processed_at)"
       - file: webhook_service.py
         side: new
-        text: "ProcessedWebhookEvent.event_id == event.event_id"
+        text: "def _record_event_delivery("
       - file: webhook_service.py
         side: new
-        text: "if seen is not None:"
-      - file: webhook_service.py
-        side: new
-        text: "ProcessedWebhookEvent("
+        text: "return _insert_event_if_new("
     explanation: |
-      A checagem `seen = session.scalar(...)` acontece antes da trava `with_for_update()` no saldo, e em `models.py` (inalterado no PR) `event_id` tem apenas `index=True`, sem `unique=True` nem chave primária. Em `READ COMMITTED`, duas entregas paralelas do mesmo `event_id` passam pela verificação ao mesmo tempo antes de serializar na trava do saldo.
+      `_record_event_delivery` faz `INSERT ... ON CONFLICT DO NOTHING` e comita o `event_id` numa transação própria antes de `_apply_event` atualizar pagamento, saldo e extrato.
     production_impact: |
-      Quando o PayBr entrega o mesmo `event_id` em paralelo, os dois workers leem `seen is None` e ambos avançam na fila da trava: um aplica o evento e o segundo também insere em `processed_webhook_events` e aplica novamente. Em eventos de estorno, o restaurante sofre dupla dedução real no saldo.
+      Se `_apply_event` falhar (queda momentânea, timeout de lock, erro inesperado), a rota devolve `500` e o PayBr reenvia o evento. Na segunda entrega, o `event_id` já está gravado, `handle_event` devolve `"duplicate"` com HTTP `200`, e o pagamento ou estorno é perdido para sempre.
     fix: |
-      Adicionar restrição `UNIQUE` em `processed_webhook_events.event_id` (ou torná-lo PK) e inserir o evento primeiro com `INSERT ... ON CONFLICT DO NOTHING` / captura de `IntegrityError` (ou mover a checagem para depois de adquirir a trava do saldo, mantendo o `UNIQUE` como garantia no banco).
+      Inserir `ProcessedWebhookEvent` e aplicar o efeito no pagamento, saldo e extrato dentro da mesma transação. Se a aplicação falhar, o rollback remove o registro de deduplicação e permite o retry real.
 
-  - id: swallowed-error-returns-200
-    title: "Erro engolido no webhook respondendo HTTP 200"
+  - id: cumulative-refund-summed
+    title: "`refunded_cents` acumulado somado como se fosse o valor do evento"
     severity: high
     weight: 20
     accepted_categories:
-      - error_handling
-    accepted_lines:
-      - file: router.py
-        side: new
-        text: "except Exception:"
-      - file: router.py
-        side: new
-        text: "return JSONResponse({\"status\": \"ok\"}, status_code=200)"
-    explanation: |
-      Qualquer exceção durante o processamento do webhook é capturada, logada e devolvida como `200 OK` com `{"status": "ok"}`. O contexto deixa explícito que o PayBr nunca reenvia eventos que recebem `2xx`.
-    production_impact: |
-      Uma falha transitória de banco, timeout ou bug em `handle_event` faz o pagamento ou estorno desaparecer silenciosamente para sempre, deixando o saldo do restaurante errado sem nenhuma retentativa automática.
-    fix: |
-      Deixar falhas inesperadas retornarem `500` (ou capturar apenas erros permanentes conhecidos que não devem retentar) para que o PayBr acione as retentativas com backoff.
-
-  - id: partial-refund-as-full
-    title: "Estorno parcial tratado como estorno total"
-    severity: high
-    weight: 18
-    accepted_categories:
       - business_logic
+      - contract_compat
       - money_rounding
     accepted_lines:
       - file: ledger.py
         side: new
-        text: "deduct = pay.amount_cents"
+        text: "deduct = refunded_cents"
       - file: ledger.py
         side: new
-        text: "pay.refunded_cents = pay.amount_cents"
+        text: "new_refunded = payment.refunded_cents + deduct"
       - file: ledger.py
         side: new
-        text: "pay.status = PaymentStatus.REFUNDED.value"
+        text: "if payment.refunded_cents + refunded_cents > payment.amount_cents:"
     explanation: |
-      A função recebe e valida `refunded`, mas ignora o valor na hora de descontar do saldo e do extrato: usa `pay.amount_cents` e marca o pagamento inteiro como `refunded`.
+      Conforme `guides/paybr.md`, `refunded_cents` em `payment.refunded` é o total acumulado já estornado do pagamento, não o valor isolado do evento. O código trata o campo como delta incremental.
     production_impact: |
-      Um estorno parcial de R$ 15,00 num pedido de R$ 60,00 desconta R$ 60,00 inteiros do restaurante e impede qualquer estorno parcial subsequente (a validação `pay.refunded_cents + refunded > pay.amount_cents` passa a recusar).
+      Em um pedido de R$ 60,00 com primeiro estorno de R$ 15,00 (`refunded_cents: 1500`) e segundo de R$ 20,00 (`refunded_cents: 3500`), o saldo sofre débito de `1500 + 3500 = 5000` centavos (R$ 50,00) em vez de R$ 35,00 — cobrando o primeiro estorno duas vezes.
     fix: |
-      Descontar `refunded` (e não `pay.amount_cents`), somar `pay.refunded_cents += refunded` e usar `PARTIALLY_REFUNDED` enquanto `pay.refunded_cents < pay.amount_cents`.
+      Calcular `delta = refunded_cents - payment.refunded_cents`, validar que `delta > 0` (ou ignorar eventos atrasados com `delta <= 0`) e `refunded_cents <= payment.amount_cents`, debitar `delta` e gravar `refunded_cents = refunded_cents`.
 
-  - id: cache-invalidated-before-commit
-    title: "Cache invalidado antes do commit no banco"
-    severity: medium
-    weight: 16
+  - id: payment-read-before-lock
+    title: "Pagamento lido antes da trava de saldo e usado depois"
+    severity: high
+    weight: 18
     accepted_categories:
-      - stale_cache
+      - concurrency
       - transaction
     accepted_lines:
       - file: webhook_service.py
         side: new
-        text: "self._cache.delete(event.restaurant_id)"
+        text: "payment = load_payment_snapshot(session, event.payment_id)"
+      - file: webhook_service.py
+        side: new
+        text: "bal = lock_restaurant_balance(session, event.restaurant_id)"
+        occurrence: 2
+      - file: ledger.py
+        side: new
+        text: "def load_payment_snapshot(session: Session, payment_id: str) -> PaymentSnapshot:"
     explanation: |
-      `self._cache.delete(event.restaurant_id)` é executado ainda dentro do bloco `with session.begin():`, antes de a transação ser confirmada no Postgres.
+      `load_payment_snapshot` lê `order_payments.refunded_cents` antes de `lock_restaurant_balance` adquirir `FOR UPDATE` em `restaurant_balances`, e esse snapshot velho é passado para `apply_payment_refunded`.
     production_impact: |
-      Se uma leitura `GET /balance` acontecer entre o `delete` e o `commit`, ela sofre miss no cache, lê o saldo antigo (pré-commit) no banco e o grava de volta no Redis com TTL de 10 minutos, exibindo valor defasado mesmo depois do commit.
+      Mesmo com o cálculo acumulado corrigido, dois eventos de estorno diferentes do mesmo pagamento (`1500` e `3500`) em paralelo leem `refunded_cents = 0` antes da trava. O primeiro desconta `1500`; o segundo entra na trava com o snapshot `0` e desconta `3500`, totalizando `5000` descontados em vez de `3500`.
     fix: |
-      Mover `self._cache.delete(event.restaurant_id)` para fora do bloco `with session.begin():`, executando apenas depois que o commit tiver sido concluído.
+      Ler o pagamento depois de adquirir o lock de `restaurant_balances` (e/ou com `SELECT ... FOR UPDATE` em `order_payments`), garantindo que o segundo worker enxergue o `refunded_cents` já confirmado pelo primeiro.
 
-  - id: utc-daily-cutoff
-    title: "Corte do extrato diário em UTC em vez de horário de Brasília"
+  - id: balance-caches-stale-replica
+    title: "Consulta de saldo lê réplica atrasada e grava no cache por 10 minutos"
+    severity: medium
+    weight: 16
+    accepted_categories:
+      - stale_cache
+    accepted_lines:
+      - file: router.py
+        side: new
+        text: "read_session: Annotated[Session, Depends(get_read_session)],"
+      - file: router.py
+        side: new
+        text: "balance = read_session.get(RestaurantBalance, restaurant_id)"
+      - file: router.py
+        side: new
+        text: "cache.set(restaurant_id, payload)"
+    explanation: |
+      Em caso de cache miss, `GET /restaurants/{restaurant_id}/balance` consulta `get_read_session` (réplica com atraso de 500 ms a 3 s descrito em `db.py`) e persiste o resultado no Redis com TTL de 10 minutos.
+    production_impact: |
+      Logo após um webhook confirmar escrita no primário e apagar a chave do Redis, a próxima consulta sofre cache miss, lê o saldo antigo da réplica e fixa esse valor desatualizado no cache pelos próximos 10 minutos.
+    fix: |
+      No cache miss de dados invalidados imediatamente após escrita, ler do banco primário (`get_session`) — ou reduzir drasticamente o TTL / propagar o novo saldo via atualização coordenada com versão.
+
+  - id: ledger-uses-processing-clock
+    title: "Data do extrato calculada pelo relógio de processamento"
     severity: medium
     weight: 14
     accepted_categories:
       - date_timezone
+      - business_logic
     accepted_lines:
       - file: ledger.py
         side: new
-        text: "return occurred_at.astimezone(UTC).date()"
+        text: "day = settlement_date_for(processed_at)"
+        occurrence: 1
+      - file: ledger.py
+        side: new
+        text: "day = settlement_date_for(processed_at)"
+        occurrence: 2
+      - file: webhook_service.py
+        side: new
+        text: "processed_at = self._clock()"
     explanation: |
-      `settlement_date_for` converte o timestamp para `UTC` antes de extrair a data, mas a regra financeira fecha o dia em `America/Sao_Paulo` (UTC-3).
+      A conversão para horário de Brasília (`UTC-3`) está correta, mas `apply_payment_confirmed` e `apply_payment_refunded` passam `processed_at` (relógio atual do worker) em vez de `occurred_at`.
     production_impact: |
-      Todo pedido ou estorno ocorrido entre 21:00 e 23:59 no horário de Brasília (00:00 a 02:59 UTC do dia seguinte) entra no extrato diário errado, gerando divergência na conciliação financeira dos restaurantes.
+      Como o PayBr pode atrasar ou reenviar eventos por até 24 horas (`guides/paybr.md`), um pagamento ocorrido às 23:50 BRT do dia 10 e reprocessado às 00:10 BRT do dia 11 cai no extrato diário do dia 11.
     fix: |
-      Converter com `occurred_at.astimezone(ZoneInfo("America/Sao_Paulo")).date()` antes de calcular `settlement_date`.
+      Usar `settlement_date_for(occurred_at)` para determinar `DailyLedger.settlement_date`, reservando `processed_at` apenas para colunas de auditoria do processamento.
 
-  - id: breaking-balance-contract
-    title: "Renomeação de `available_cents` quebra o app 3.x"
-    severity: high
+  - id: payload-requires-payment-fields
+    title: "Payload exige `payment_id` e `amount_cents` para eventos que não os enviam"
+    severity: medium
     weight: 12
     accepted_categories:
       - contract_compat
+      - error_handling
+      - injection_input
     accepted_lines:
       - file: router.py
-        side: old
-        text: "\"available_cents\": balance.available_cents,"
-      - file: router.py
         side: new
-        text: "\"available_balance_cents\": balance.available_cents,"
-    explanation: |
-      O campo `available_cents` foi removido da resposta de `GET /v1/restaurants/{restaurant_id}/balance` e substituído por `available_balance_cents`, mas ~70% dos restaurantes ainda usam o app 3.x sem atualização forçada.
-    production_impact: |
-      Assim que o deploy subir, a tela de saldo quebra para a maioria dos parceiros ativos por ausência da chave `available_cents`.
-    fix: |
-      Manter `available_cents` no payload (e, se precisar do nome novo, adicioná-lo de forma aditiva em paralelo ou versionar o endpoint até aposentar a versão 3.x).
-
-suspicious_correct:
-  - id: balance-row-lock
-    line:
-      file: webhook_service.py
-      side: new
-      text: "bal = lock_restaurant_balance(session, event.restaurant_id)"
-    reason: |
-      A linha de `restaurant_balances` é criada no cadastro do restaurante e travada com `with_for_update()` antes de atualizar saldo, pagamento e extrato diário. Isso serializa webhooks diferentes do mesmo restaurante e evita `lost update` nessas mutações.
-
-  - id: ignored-event-200
-    line:
-      file: webhook_service.py
-      side: new
-      text: "if event.event_type not in HANDLED_EVENTS:"
-    reason: |
-      Ignorar tipos de evento fora de `HANDLED_EVENTS` e responder `200` é intencional: o PayBr envia eventos que este serviço não consome (ex.: `payout.scheduled`), e `200` evita retentativas desnecessárias.
-
-  - id: no-hmac-in-route
-    line:
-      file: router.py
-      side: new
-      text: "@router.post(\"/webhooks/paybr\")"
-    reason: |
-      A assinatura HMAC do webhook já é validada pelo middleware `verify_paybr_signature` antes de a requisição entrar na rota, conforme descrito no contexto.
-
-  - id: refund-validation-positive
-    line:
-      file: ledger.py
-      side: new
-      text: "if refunded <= 0 or pay.refunded_cents + refunded > pay.amount_cents:"
-    reason: |
-      Essa guarda de validação está correta (impede estorno negativo, zero ou maior que o restante); o erro acontece logo abaixo, ao ignorar `refunded` e descontar `pay.amount_cents`.
-
-minor_notes:
-  - id: cache-aside-race
-    lines:
-      - file: router.py
-        side: new
-        text: "cache.set(restaurant_id, payload)"
-    reason: |
-      A corrida clássica do cache-aside (uma leitura antiga gravar no cache logo depois de um `delete`) continua possível mesmo com invalidação pós-commit. Por isso esta linha não é descontada; em geral aceita-se janela curta de TTL ou usa-se chave versionada / lock leve.
-
-  - id: refund-before-confirmation
-    lines:
-      - file: ledger.py
-        side: new
-        text: "raise LookupError(f\"Pagamento não encontrado: {pid}\")"
-    reason: |
-      Se um estorno chegar fora de ordem antes do evento de confirmação, levantar `LookupError` falha o webhook para retentativa posterior (desde que a rota não engula o erro com `200`).
-
-  - id: out-of-order-updated-at
-    lines:
-      - file: ledger.py
-        side: new
-        text: "bal.updated_at = at"
-        occurrence: 1
-      - file: webhook_service.py
-        side: new
-        text: "processed_at=event.occurred_at,"
-    reason: |
-      Usar `occurred_at` do evento em `updated_at` e `processed_at` pode fazer o horário regredir com eventos fora de ordem; usar o relógio de processamento seria mais claro para auditoria.
-
-  - id: negative-payload-amount
-    lines:
+        text: "payment_id: str"
       - file: router.py
         side: new
         text: "amount_cents: int"
-    reason: |
-      Validar `amount_cents > 0` (e `refunded_cents > 0` quando presente) no modelo Pydantic evita aceitar valores negativos de um payload inesperado logo na borda.
-
-  - id: duplicate-log-missing
-    lines:
-      - file: webhook_service.py
+      - file: router.py
         side: new
-        text: "return \"duplicate\""
+        text: "class WebhookPayload(BaseModel):"
+    explanation: |
+      `guides/paybr.md` especifica que eventos como `payout.scheduled` e `dispute.opened` chegam no mesmo endpoint sem `payment_id` nem `amount_cents`. O modelo Pydantic os exige como obrigatórios.
+    production_impact: |
+      Qualquer entrega real de `payout.scheduled` ou `dispute.opened` falha na validação do FastAPI com HTTP `422`. Como o PayBr retenta respostas `4xx` por 24 horas, a fila de webhooks acumula entregas fadadas ao erro.
+    fix: |
+      Tornar `payment_id: str | None = None` e `amount_cents: int | None = None` no modelo (ou usar união discriminada por `event_type`) e validar a presença apenas quando `event_type` exigir.
+
+suspicious_correct:
+  - id: fixed-brt-offset
+    line:
+      file: ledger.py
+      side: new
+      text: "BRT = timezone(timedelta(hours=-3))"
     reason: |
-      Registrar log estruturado ou métrica para eventos duplicados ajuda na observabilidade, mas não é um defeito funcional.
+      O deslocamento fixo `UTC-3` está correto: o Brasil não adota horário de verão desde 2019 e `guides/paybr.md` define o fechamento em `UTC-3`. O bug de data está em usar `processed_at` em vez de `occurred_at`.
+
+  - id: negative-balance-allowed
+    line:
+      file: ledger.py
+      side: new
+      text: "bal.available_cents -= deduct"
+    reason: |
+      Permitir `available_cents` negativo é uma regra explícita de negócio em `guides/paybr.md`: após o repasse semanal, um estorno tardio deixa legitimamente o saldo negativo até os próximos pedidos.
+
+  - id: status-200-for-duplicate-and-ignored
+    line:
+      file: router.py
+      side: new
+      text: "return JSONResponse({\"status\": status}, status_code=200)"
+    reason: |
+      Responder `200` para `"duplicate"` e `"ignored"` é o comportamento correto: evita retentativas desnecessárias no provedor para eventos já tratados ou fora de escopo.
+
+  - id: cache-delete-after-commit
+    line:
+      file: webhook_service.py
+      side: new
+      text: "self._cache.delete(event.restaurant_id)"
+    reason: |
+      A invalidação agora roda fora da transação de `_apply_event`, depois do commit no primário. Isso é correto; o problema de cache velho vem da leitura na réplica atrasada no cache miss (`router.py`).
+
+  - id: balance-for-update-lock
+    line:
+      file: ledger.py
+      side: new
+      text: ".with_for_update()"
+    reason: |
+      Travar a linha de `restaurant_balances` com `FOR UPDATE` serializa corretamente as atualizações concorrentes de saldo do mesmo restaurante. O bug está em ler `order_payments` antes dessa trava.
+
+  - id: error-returns-500
+    line:
+      file: router.py
+      side: new
+      text: "return JSONResponse({\"status\": \"error\"}, status_code=500)"
+    reason: |
+      Devolver `500` em falha inesperada é o certo para acionar o backoff do PayBr. A perda do evento acontece porque o `event_id` já foi comitado numa transação separada antes da falha.
+
+minor_notes:
+  - id: missing-restaurant-match
+    lines:
+      - file: ledger.py
+        side: new
+        text: "restaurant_id=pay.restaurant_id,"
+    reason: |
+      Conferir `payment.restaurant_id == bal.restaurant_id` no estorno adiciona defesa em profundidade contra payloads inconsistentes entre pagamento e restaurante.
+
+  - id: updated-at-regression
+    lines:
+      - file: ledger.py
+        side: new
+        text: "bal.updated_at = occurred_at"
+        occurrence: 1
+      - file: ledger.py
+        side: new
+        text: "bal.updated_at = occurred_at"
+        occurrence: 2
+    reason: |
+      Em eventos entregues fora de ordem, atribuir `occurred_at` diretamente pode fazer `updated_at` regredir no tempo; `max(bal.updated_at, occurred_at)` mantém a monotonicidade.
+
+  - id: non-positive-amount
+    lines:
+      - file: ledger.py
+        side: new
+        text: "amount_cents=amount_cents,"
+    reason: |
+      Validar `amount_cents > 0` em `apply_payment_confirmed` evita registrar pagamentos zerados ou negativos caso um payload inesperado chegue do provedor.
+
+  - id: redis-failure-no-fallback
+    lines:
+      - file: router.py
+        side: new
+        text: "cached = cache.get(restaurant_id)"
+    reason: |
+      Tratar indisponibilidade do Redis com fallback para o Postgres evita que uma falha temporária de cache derrube o endpoint de consulta de saldo.
 
 example_reviews:
   - name: revisao-perfeita
@@ -215,77 +247,73 @@ example_reviews:
       - line:
           file: webhook_service.py
           side: new
-          text: "if seen is not None:"
+          text: "if not self._record_event_delivery(event, processed_at):"
         category: idempotency
-      - line:
-          file: router.py
-          side: new
-          text: "except Exception:"
-        category: error_handling
       - line:
           file: ledger.py
           side: new
-          text: "deduct = pay.amount_cents"
+          text: "deduct = refunded_cents"
         category: business_logic
       - line:
           file: webhook_service.py
           side: new
-          text: "self._cache.delete(event.restaurant_id)"
-        category: stale_cache
-      - line:
-          file: ledger.py
-          side: new
-          text: "return occurred_at.astimezone(UTC).date()"
-        category: date_timezone
-      - line:
-          file: router.py
-          side: old
-          text: "\"available_cents\": balance.available_cents,"
-        category: contract_compat
-
-  - name: categorias-alternativas-aceitas
-    verdict: request_changes
-    expected_score: 100
-    expected_grade: S
-    comments:
-      - line:
-          file: webhook_service.py
-          side: new
-          text: "seen = session.scalar("
+          text: "payment = load_payment_snapshot(session, event.payment_id)"
         category: concurrency
       - line:
           file: router.py
           side: new
-          text: "return JSONResponse({\"status\": \"ok\"}, status_code=200)"
-        category: error_handling
+          text: "balance = read_session.get(RestaurantBalance, restaurant_id)"
+        category: stale_cache
       - line:
           file: ledger.py
           side: new
-          text: "pay.refunded_cents = pay.amount_cents"
-        category: money_rounding
-      - line:
-          file: webhook_service.py
-          side: new
-          text: "self._cache.delete(event.restaurant_id)"
-        category: transaction
-      - line:
-          file: ledger.py
-          side: new
-          text: "return occurred_at.astimezone(UTC).date()"
+          text: "day = settlement_date_for(processed_at)"
+          occurrence: 1
         category: date_timezone
       - line:
           file: router.py
           side: new
-          text: "\"available_balance_cents\": balance.available_cents,"
+          text: "payment_id: str"
         category: contract_compat
 
-  - name: aprovar-sem-marcar
-    verdict: approve
-    expected_score: 0
+  - name: categoria-errada-em-tudo
+    verdict: request_changes
+    expected_score: 50
     expected_grade: C
-    comments: []
+    comments:
+      - line:
+          file: webhook_service.py
+          side: new
+          text: "if not self._record_event_delivery(event, processed_at):"
+        category: stale_cache
+      - line:
+          file: ledger.py
+          side: new
+          text: "deduct = refunded_cents"
+        category: date_timezone
+      - line:
+          file: webhook_service.py
+          side: new
+          text: "payment = load_payment_snapshot(session, event.payment_id)"
+        category: money_rounding
+      - line:
+          file: router.py
+          side: new
+          text: "balance = read_session.get(RestaurantBalance, restaurant_id)"
+        category: query_performance
+      - line:
+          file: ledger.py
+          side: new
+          text: "day = settlement_date_for(processed_at)"
+          occurrence: 1
+        category: auth_and_leak
+      - line:
+          file: router.py
+          side: new
+          text: "payment_id: str"
+        category: resources_limits
 
-  - name: acertou-tudo-mas-aprovou
+  - name: acertou-mas-aprovou
     verdict: approve
     expected_score: 80
     expected_grade: A
@@ -293,30 +321,37 @@ example_reviews:
       - line:
           file: webhook_service.py
           side: new
-          text: "if seen is not None:"
-        category: idempotency
-      - line:
-          file: router.py
-          side: new
-          text: "except Exception:"
-        category: error_handling
+          text: "if not self._record_event_delivery(event, processed_at):"
+        category: transaction
       - line:
           file: ledger.py
           side: new
-          text: "deduct = pay.amount_cents"
-        category: business_logic
+          text: "deduct = refunded_cents"
+        category: contract_compat
       - line:
           file: webhook_service.py
           side: new
-          text: "self._cache.delete(event.restaurant_id)"
+          text: "payment = load_payment_snapshot(session, event.payment_id)"
+        category: transaction
+      - line:
+          file: router.py
+          side: new
+          text: "balance = read_session.get(RestaurantBalance, restaurant_id)"
         category: stale_cache
       - line:
           file: ledger.py
           side: new
-          text: "return occurred_at.astimezone(UTC).date()"
-        category: date_timezone
+          text: "day = settlement_date_for(processed_at)"
+          occurrence: 1
+        category: business_logic
       - line:
           file: router.py
-          side: old
-          text: "\"available_cents\": balance.available_cents,"
-        category: contract_compat
+          side: new
+          text: "payment_id: str"
+        category: error_handling
+
+  - name: aprovar-sem-marcar
+    verdict: approve
+    expected_score: 0
+    expected_grade: C
+    comments: []

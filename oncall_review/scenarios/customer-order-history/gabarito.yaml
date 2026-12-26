@@ -115,7 +115,23 @@ suspicious_correct:
       side: new
       text: "raise HTTPException(status_code=404, detail=\"Pedido não encontrado.\")"
     reason: |
-      Devolver `404` (e não `403`) é a política descrita no contexto para evitar que clientes confirmem se um determinado `order_id` existe. O problema da rota é não filtrar por `customer_id` antes dessa verificação.
+      Devolver `404` (e não `403`) é a política descrita em `guides/orders-api.md` para evitar que clientes confirmem se um determinado `order_id` existe. O problema da rota é não filtrar por `customer_id` antes dessa verificação.
+
+  - id: partial-cursor-guard
+    line:
+      file: router.py
+      side: new
+      text: "if (before_created_at is None) != (before_id is None):"
+    reason: |
+      Exigir `before_created_at` e `before_id` juntos evita uma paginação ambígua ou incompleta no cursor composto. Responder `422` nesse caso é intencional e seguro.
+
+  - id: next-cursor-only-when-has-more
+    line:
+      file: router.py
+      side: new
+      text: "last = page[-1] if has_more and page else None"
+    reason: |
+      Devolver cursor nulo na última página impede que o app dispare uma requisição vazia extra depois de esgotar o histórico.
 
 minor_notes:
   - id: detail-courier-in-one
@@ -134,6 +150,22 @@ minor_notes:
     reason: |
       Exigir `tzinfo` no parâmetro `before_created_at` (ou normalizar explicitamente para UTC) evita surpresas quando um cliente envia data sem fuso, embora o app móvel devolva sempre o cursor recebido da própria API.
 
+  - id: ascending-index-order
+    lines:
+      - file: models.py
+        side: new
+        text: "Index(\"ix_orders_customer_created_id\", \"customer_id\", \"created_at\", \"id\"),"
+    reason: |
+      O índice foi criado em ordem ascendente enquanto a consulta ordena por `created_at DESC, id DESC`. O Postgres atende a leitura com backward index scan, mas declarar `DESC` explicitamente deixa a intenção alinhada à query.
+
+  - id: or-instead-of-tuple
+    lines:
+      - file: repository.py
+        side: new
+        text: "or_("
+    reason: |
+      A comparação com `or_` funciona corretamente, mas a comparação de tupla `(Order.created_at, Order.id) < (before_created_at, before_id)` costuma gerar plano de busca mais direto no índice composto do Postgres.
+
   - id: total-cents-int
     lines:
       - file: schemas.py
@@ -141,7 +173,7 @@ minor_notes:
         text: "total_cents: int"
         occurrence: 1
     reason: |
-      Devolver valores monetários em centavos inteiros segue o contrato descrito no contexto (o app formata para `R$`).
+      Devolver valores monetários em centavos inteiros segue o contrato descrito em `guides/orders-api.md` (o app formata para `R$`).
 
 example_reviews:
   - name: revisao-perfeita

@@ -11,24 +11,20 @@ pr:
   commits: 5
 files:
   - models.py
+  - db.py
   - cache.py
   - ledger.py
   - webhook_service.py
   - router.py
   - test_webhooks.py
+  - guides/paybr.md
 description: |
-  Conclui a integração de webhooks do provedor `PayBr` (`payment.confirmed` e `payment.refunded`), adiciona cache Redis de 10 minutos na consulta de saldo dos restaurantes e ajusta o nome da chave de saldo disponível no retorno do endpoint para `available_balance_cents`.
+  Conclui a integração de webhooks do provedor `PayBr` (`payment.confirmed` e `payment.refunded`) com deduplicação persistente por `event_id`, atualização do extrato diário e invalidação do cache Redis após a confirmação da escrita.
 
-  Testes cobrindo confirmação, estorno, duplicidade sequencial e consulta do saldo passaram (`pytest test_webhooks.py`).
+  Também liga o cache de 10 minutos na rota de consulta de saldo (`GET /v1/restaurants/{restaurant_id}/balance`), aliviando o banco primário nos picos de acesso do app dos parceiros.
+
+  Testes cobrindo confirmação, estorno parcial inicial, duplicidade sequencial, evento ignorado e consulta de saldo passaram (`pytest test_webhooks.py`).
 context: |
-  O serviço atende múltiplas réplicas contra o mesmo Postgres (`READ COMMITTED`) e um Redis gerenciado para cache. Os logs de processamento vão para o agregador central com `event_id` e `restaurant_id`, e o esquema atual das tabelas está em `models.py` (inalterado neste PR).
+  Serviço financeiro da Entregaí que mantém saldo disponível e extrato diário dos restaurantes parceiros. Roda em múltiplas réplicas sobre Postgres com Redis gerenciado para cache e recebe notificações externas do provedor PayBr.
 
-  Toda vez que um restaurante é cadastrado no sistema, sua linha correspondente em `restaurant_balances` é criada na mesma transação com saldos zerados. Após o repasse semanal, o saldo `available_cents` pode ficar legitimamente negativo se chegar um estorno tardio.
-
-  O acesso às rotas autenticadas dos parceiros, incluindo `GET /v1/restaurants/{restaurant_id}/balance`, é protegido por um middleware no gateway de API que valida o JWT e confere se o token pertence ao `restaurant_id` da URL (fora deste PR). Da mesma forma, a assinatura HMAC dos webhooks é verificada no middleware `verify_paybr_signature` antes da entrada na rota.
-
-  O provedor PayBr entrega webhooks em paralelo a partir de múltiplos workers no modelo at-least-once, podendo enviar o mesmo `event_id` mais de uma vez ao mesmo tempo. Qualquer resposta `2xx` marca o evento como entregue e ele nunca mais é reenviado; respostas `5xx` disparam retentativas com backoff por 24 horas. Eventos fora do escopo de confirmação e estorno (como `payout.scheduled`) também chegam nesse endpoint e devem ser confirmados para não gerar fila de reenvio.
-
-  Eventos `payment.refunded` informam `refunded_cents` em centavos inteiros. Um pedido pode receber múltiplos estornos parciais ao longo do tempo (por exemplo, falta de um item devolve R$ 15,00 de um pedido de R$ 60,00). Os webhooks sempre trazem `occurred_at` em UTC (`Z`), e os timestamps de auditoria no banco permanecem em UTC; já o extrato diário (`DailyLedger.settlement_date`) fecha no horário de Brasília (`America/Sao_Paulo`, UTC-3), das 00:00:00 às 23:59:59 locais.
-
-  O `BalanceCache` usa TTL de 10 minutos, e leituras de `GET /balance` buscam no cache e gravam o resultado do banco em caso de miss. O aplicativo do restaurante versão 3.x (cerca de 70% dos parceiros ativos) consome esse endpoint esperando as chaves `{restaurant_id, available_cents, pending_cents, updated_at}`, sem atualização forçada agendada no momento.
+  Os contratos do provedor, topologia de banco e comportamento esperado das rotas estão documentados em `guides/paybr.md`, `db.py`, `models.py` e `cache.py`.
