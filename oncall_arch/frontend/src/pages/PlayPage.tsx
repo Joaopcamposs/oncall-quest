@@ -416,7 +416,17 @@ export function PlayPage() {
                               )}
                             </td>
                             <td className="py-1.5 pr-2 font-code text-fg">
-                              {req.target_display}
+                              <div>{req.target_display}</div>
+                              {req.kind === "boolean_tag" && quote && (() => {
+                                const tagId = req.required_tag ?? req.forbidden_tag;
+                                if (!tagId) return null;
+                                const present = quote.active_tags.includes(tagId);
+                                return (
+                                  <div className="mt-0.5 text-[11px] text-muted">
+                                    Na proposta: {present ? "etiqueta ativa" : "etiqueta ausente"}
+                                  </div>
+                                );
+                              })()}
                             </td>
                             <td className="hidden py-1.5 pr-2 font-code whitespace-nowrap text-muted sm:table-cell">
                               {req.kind === "boolean_tag" ? "—" : req.zero_at_display}
@@ -486,6 +496,21 @@ export function PlayPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                  <span className="font-code text-[11px]">Etiquetas ativas no ensaio:</span>
+                  {rehearsal.active_tags.length > 0 ? (
+                    rehearsal.active_tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] text-fg"
+                      >
+                        {session.tags_legend[tag] ?? tag}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="font-code text-[11px]">nenhuma</span>
+                  )}
                 </div>
               </section>
             )}

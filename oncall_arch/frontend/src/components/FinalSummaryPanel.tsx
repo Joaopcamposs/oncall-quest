@@ -94,7 +94,7 @@ export function FinalSummaryPanel({
             <article key={path.id} className="flex flex-col border-l-2 border-accent pl-3">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-code text-sm font-bold text-fg">{path.title}</h4>
-                <span className="rounded-full border border-ok bg-ok-soft px-2 py-0.5 font-code text-xs font-bold text-ok">
+                <span className="shrink-0 whitespace-nowrap rounded-full border border-ok bg-ok-soft px-2 py-0.5 font-code text-xs font-bold text-ok">
                   {path.grade} · {formatScore(path.final_score)}
                 </span>
               </div>

@@ -11,8 +11,9 @@ situation: >-
   Você responde pela arquitetura da Bilheteria Já, plataforma fictícia de venda de ingressos
   com escolha de assento. O fluxo mistura consultas à vitrine e reservas de assento com
   pagamento. O jurídico mencionou regras futuras de residência de dados na União Europeia e
-  uma auditoria financeira prevista para os próximos trimestres. Hoje o sistema roda num
-  conjunto pequeno no Brasil, com banco único e recuperação manual.
+  uma auditoria financeira prevista para os próximos trimestres. A receita acompanha a agenda
+  de shows e costuma ter meses mais fracos. Hoje o sistema roda num conjunto pequeno no Brasil,
+  com banco único e recuperação manual.
 currency: R$
 
 tags_legend:
@@ -695,9 +696,10 @@ rounds:
     title: Corte de {variacao_orcamento} na entressafra
     briefing: >-
       A agenda trimestral caiu e a diretoria reduziu o orçamento mensal de {orcamento_anterior} para
-      {orcamento} (queda de {variacao_orcamento}). As obrigações de auditoria, dados na UE e
-      consistência seguem valendo. Tráfego em {carga_browse} na vitrine e {carga_reserve} de
-      reservas ({pct_br} Brasil, {pct_pt} Portugal).
+      {orcamento} (queda de {variacao_orcamento}). O tráfego quase não cedeu por causa da venda
+      antecipada do próximo festival: {carga_browse} na vitrine e {carga_reserve} de reservas
+      ({pct_br} Brasil, {pct_pt} Portugal). As obrigações de auditoria, dados na UE e consistência
+      seguem valendo.
     change_summary: Orçamento caiu de {orcamento_anterior} para {orcamento}; regras legais mantidas.
     effort_limit: 5
     data_level: 2
@@ -771,8 +773,8 @@ rounds:
     briefing: >-
       Abertura simultânea no Brasil ({pct_br}) e em Portugal ({pct_pt}): {carga_browse} na vitrine
       e {carga_reserve} de reservas. Seguem obrigatórios consistência de assentos, dados na UE e
-      histórico imutável, com disponibilidade mínima de 99,4% e orçamento de {orcamento}.
-    change_summary: Pico de {carga_browse} vitrine e {carga_reserve} reservas; disponibilidade >= 99,4%.
+      histórico imutável, com disponibilidade mínima de {meta_disp} e orçamento de {orcamento}.
+    change_summary: Pico de {carga_browse} vitrine e {carga_reserve} reservas; disponibilidade >= {meta_disp}.
     effort_limit: 6
     data_level: 2
     data_label: Base grande (nível 2)

@@ -9,6 +9,7 @@ from oncall_arch.backend.domain.scenario import (
     GabaritoDef,
     LoadedScenario,
     RequirementDef,
+    RequirementKind,
     RoundDef,
     ScenarioDef,
 )
@@ -20,6 +21,8 @@ from oncall_arch.backend.services.engine import (
 
 _MANUAL_CURRENCY = re.compile(r"R\$\s*[\d.]")
 _MANUAL_RPS = re.compile(r"\d[\d.,]*\s*/s\b")
+_MANUAL_PERCENT = re.compile(r"\d[\d.,]*\s*%")
+_MANUAL_MS = re.compile(r"\d[\d.,]*\s*ms\b")
 _TEMPLATE_VAR = re.compile(r"\{([a-z0-9_]+)\}")
 
 
@@ -42,7 +45,7 @@ class ScenarioLoader:
 
     @staticmethod
     def _reject_manual_numbers(scenario: ScenarioDef) -> None:
-        """Recusa valores de dinheiro ou pedidos/s digitados à mão em textos de rodada."""
+        """Recusa moeda, pedidos/s, % ou ms digitados à mão em textos de rodada."""
         for rnd in scenario.rounds:
             fields = [
                 ("title", rnd.title),
@@ -59,6 +62,17 @@ class ScenarioLoader:
                     raise ScenarioLoadError(
                         f"Cenário '{scenario.id}', rodada {rnd.number} ({field_name}): "
                         "use {carga_<fluxo>} em vez de '/s' manual."
+                    )
+                if _MANUAL_PERCENT.search(text):
+                    raise ScenarioLoadError(
+                        f"Cenário '{scenario.id}', rodada {rnd.number} ({field_name}): "
+                        "use {pct_<regiao>}, {variacao_orcamento} ou {meta_disp} "
+                        "em vez de '%' manual."
+                    )
+                if _MANUAL_MS.search(text):
+                    raise ScenarioLoadError(
+                        f"Cenário '{scenario.id}', rodada {rnd.number} ({field_name}): "
+                        "use {rtt_<regiao>} ou {meta_lat_<fluxo>} em vez de 'ms' manual."
                     )
 
     @staticmethod
@@ -99,6 +113,26 @@ class ScenarioLoader:
             for rl in rnd.regions:
                 values[f"pct_{rl.region_id}"] = f"{round(rl.traffic_share * 100)}%"
                 values[f"rtt_{rl.region_id}"] = f"{round(rl.rtt_ms)} ms"
+            for req in rnd.requirements:
+                if req.target is None:
+                    continue
+                if req.kind == RequirementKind.AVAILABILITY_MIN:
+                    formatted = NumberFormatter.percent(req.target, 2)
+                    values["meta_disp"] = formatted
+                    values[f"meta_{req.id}"] = formatted
+                elif req.kind == RequirementKind.LATENCY_MAX and req.flow_id is not None:
+                    formatted = NumberFormatter.latency(req.target)
+                    values[f"meta_{req.id}"] = formatted
+                    if req.region_id is not None:
+                        values[f"meta_lat_{req.flow_id}_{req.region_id}"] = formatted
+                    else:
+                        values[f"meta_lat_{req.flow_id}"] = formatted
+                elif req.kind == RequirementKind.ERROR_RATE_MAX:
+                    values[f"meta_{req.id}"] = NumberFormatter.percent(req.target, 1)
+                elif req.kind == RequirementKind.COST_MAX:
+                    values[f"meta_{req.id}"] = NumberFormatter.currency(
+                        req.target, scenario.currency
+                    )
 
             ctx = f"{scenario.id} R{rnd.number}"
             safe_reqs: list[RequirementDef] = []

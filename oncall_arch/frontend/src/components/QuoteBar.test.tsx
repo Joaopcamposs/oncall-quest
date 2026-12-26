@@ -38,6 +38,11 @@ const invalidQuote: QuoteResponse = {
   stage_loads: [],
   violations: ["Esforço total (7) passa do limite da rodada (5)."],
   is_valid: false,
+  active_tags: [],
+  cost_target_effective: 21600,
+  cost_zero_at_effective: 26600,
+  exceeds_cost_target: false,
+  exceeds_cost_zero_at: false,
   missing_to_estimate: ["Tempo de resposta por fluxo e região."],
 };
 

@@ -87,6 +87,11 @@ class QuoteResult:
     stage_loads: list[StageLoadPreview]
     violations: list[str]
     is_valid: bool
+    active_tags: list[str]
+    cost_target_effective: float | None = None
+    cost_zero_at_effective: float | None = None
+    exceeds_cost_target: bool = False
+    exceeds_cost_zero_at: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -607,6 +612,23 @@ class SimulationEngine:
             round_def, cash_balance
         )
         effective_budget = round(round_def.budget_monthly + applied_cash, 0)
+        active_tags = sorted({tag for opt in selected.values() for tag in opt.tags})
+        cost_target_eff: float | None = None
+        cost_zero_eff: float | None = None
+        exceeds_cost_target = False
+        exceeds_cost_zero_at = False
+        for req in round_def.requirements:
+            if req.kind == RequirementKind.COST_MAX and req.target is not None:
+                cost_target_eff = round(
+                    req.target + (applied_cash if req.use_cash_balance else 0.0), 0
+                )
+                exceeds_cost_target = billed_cost > cost_target_eff + 1e-6
+                if req.zero_at is not None:
+                    cost_zero_eff = round(
+                        req.zero_at + (applied_cash if req.use_cash_balance else 0.0), 0
+                    )
+                    exceeds_cost_zero_at = billed_cost >= cost_zero_eff - 1e-6
+                break
         stage_loads = SimulationEngine._preview_stage_loads(scenario, round_def, selected)
         return QuoteResult(
             base_cost=base_cost,
@@ -630,6 +652,11 @@ class SimulationEngine:
             stage_loads=stage_loads,
             violations=violations,
             is_valid=len(violations) == 0,
+            active_tags=active_tags,
+            cost_target_effective=cost_target_eff,
+            cost_zero_at_effective=cost_zero_eff,
+            exceeds_cost_target=exceeds_cost_target,
+            exceeds_cost_zero_at=exceeds_cost_zero_at,
         )
 
     @staticmethod

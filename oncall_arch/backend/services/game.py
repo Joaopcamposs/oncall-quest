@@ -224,6 +224,8 @@ class PayloadMapper:
                         scenario, req, req.zero_at, applied_cash
                     ),
                     use_cash_balance=req.use_cash_balance,
+                    required_tag=req.required_tag,
+                    forbidden_tag=req.forbidden_tag,
                     eliminatory_cap=req.eliminatory_cap,
                     eliminatory_note=PayloadMapper._eliminatory_note(req),
                 )
@@ -757,6 +759,11 @@ class GameService:
             ],
             violations=q.violations,
             is_valid=q.is_valid,
+            active_tags=list(q.active_tags),
+            cost_target_effective=q.cost_target_effective,
+            cost_zero_at_effective=q.cost_zero_at_effective,
+            exceeds_cost_target=q.exceeds_cost_target,
+            exceeds_cost_zero_at=q.exceeds_cost_zero_at,
             missing_to_estimate=list(MISSING_TO_ESTIMATE),
         )
 
@@ -819,6 +826,7 @@ class GameService:
             infra_availability=sim.infra_availability,
             saturation_error_rate=sim.saturation_error_rate,
             effective_availability=sim.effective_availability,
+            active_tags=list(sim.active_tags),
             flows=PayloadMapper.flows(sim),
         )
         row = ArchRoundRehearsalRow(

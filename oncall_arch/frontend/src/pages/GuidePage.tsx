@@ -74,12 +74,14 @@ export function GuidePage() {
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">
                   custo_calculado = infra_descontável × multiplicador + itens_fixos
                 </code>
-                . Com contrato reservado ativo, o desconto vale apenas até a base descontável assinada
-                (crescimento acima dela paga preço cheio), e o valor faturado nunca fica abaixo do{" "}
-                <strong>piso contratual</strong> (100% da conta assinada). Não é permitido assinar contrato
-                cujo prazo passe do fim do jogo; ao vencer, volta sozinho para preço por uso e renovar custa
-                esforço. Do saldo acumulado, o ajuste por rodada é limitado de forma simétrica a{" "}
-                <strong>±20% do orçamento da rodada</strong>.
+                . O desconto do contrato vale também para <strong>regiões</strong> (que entram como
+                infraestrutura descontável). Com contrato reservado ativo, o desconto vale apenas até a
+                base descontável assinada (crescimento acima dela paga preço cheio), e o valor faturado
+                nunca fica abaixo do <strong>piso contratual</strong> (100% da conta assinada). Não é
+                permitido assinar contrato cujo prazo passe do fim do jogo; ao vencer, volta sozinho para
+                preço por uso e renovar custa esforço. A <strong>dívida (saldo negativo) acumula de rodada
+                para rodada</strong>; no cálculo do teto efetivo de cada rodada, o ajuste do saldo é limitado
+                de forma simétrica a <strong>±20% do orçamento da rodada</strong>.
               </dd>
             </div>
             <div className="border-b border-line pb-3">

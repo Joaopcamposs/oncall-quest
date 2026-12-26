@@ -676,10 +676,10 @@ rounds:
     title: Queda de fornecedor e meta de disponibilidade
     briefing: >-
       Um fornecedor crítico de mapas e alertas sofreu instabilidade e um grande cliente exigiu
-      em contrato plano de continuidade e disponibilidade mínima de 99,4%. O tráfego está em
+      em contrato plano de continuidade e disponibilidade mínima de {meta_disp}. O tráfego está em
       {carga_read} de leitura e {carga_write} de escrita ({pct_br} Brasil, {pct_pt} Portugal),
       com orçamento de {orcamento}.
-    change_summary: Exigência de continuidade se o fornecedor cair e disponibilidade >= 99,4%.
+    change_summary: Exigência de continuidade se o fornecedor cair e disponibilidade >= {meta_disp}.
     effort_limit: 6
     data_level: 2
     data_label: Base grande (nível 2)

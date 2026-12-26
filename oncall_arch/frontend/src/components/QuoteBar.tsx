@@ -178,6 +178,16 @@ export function QuoteBar({
           </p>
         )}
 
+        {quote && quote.exceeds_cost_zero_at && quote.cost_zero_at_effective !== null ? (
+          <p className="mt-3 rounded-token border border-danger bg-danger-soft p-2.5 font-code text-[11px] text-danger">
+            O custo faturado passa da faixa &quot;zera em&quot; ({formatCurrency(quote.cost_zero_at_effective, currency)}) — pontuação de custo seria zero.
+          </p>
+        ) : quote && quote.exceeds_cost_target && quote.cost_target_effective !== null ? (
+          <p className="mt-3 rounded-token border border-warn bg-warn-soft p-2.5 font-code text-[11px] text-warn">
+            O custo faturado passa da meta ({formatCurrency(quote.cost_target_effective, currency)}).
+          </p>
+        ) : null}
+
         <button
           type="button"
           disabled={!canSubmit || rehearsalUsed || rehearsing}

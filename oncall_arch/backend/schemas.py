@@ -166,6 +166,8 @@ class RequirementBriefPayload(BaseModel):
     target_display: str
     zero_at_display: str
     use_cash_balance: bool
+    required_tag: str | None = None
+    forbidden_tag: str | None = None
     eliminatory_cap: float | None = None
     eliminatory_note: str = ""
 
@@ -246,6 +248,11 @@ class QuoteResponse(BaseModel):
     stage_loads: list[StageLoadPreviewPayload]
     violations: list[str]
     is_valid: bool
+    active_tags: list[str] = Field(default_factory=list)
+    cost_target_effective: float | None = None
+    cost_zero_at_effective: float | None = None
+    exceeds_cost_target: bool = False
+    exceeds_cost_zero_at: bool = False
     missing_to_estimate: list[str]
 
 
@@ -260,6 +267,7 @@ class RehearsalResponse(BaseModel):
     infra_availability: float
     saturation_error_rate: float
     effective_availability: float
+    active_tags: list[str] = Field(default_factory=list)
     flows: dict[str, FlowResultPayload]
 
 

@@ -56,6 +56,14 @@ Busca automática validada em `oncall_arch/tests/test_balance.py` (semente fixa 
 | Dois caminhos S (≥ 2 estruturais) | Sim (96,8 / 96,8) | Sim (94,7 / 94,0) |
 | Opções inúteis / obrigatórias | 0 / 0 | 0 / 0 |
 
+## Correções da rodada 4 às cegas (itens 1 a 5)
+
+1. **Marcadores de `%` e `ms` obrigatórios nos textos de rodada:** corrigido `99,4% → 99,20%` na R5 da Entregaí via `{meta_disp}` (também aplicado na R6 da Bilheteria). `ScenarioLoader` passou a recusar números seguidos de `%` ou `ms` digitados à mão em `title`, `briefing` e `change_summary`.
+2. **Contexto honesto da Bilheteria:** situação inicial agora informa que a receita acompanha a agenda de shows e tem meses mais fracos; R5 explica que o tráfego quase não cai devido à venda antecipada do próximo festival.
+3. **Prévia e ensaio mais claros:** `/quote` avisa em texto quando o custo faturado passa da meta ou da faixa `"zera em"` e exibe o estado neutro das etiquetas exigidas/proibidas da proposta; o ensaio também lista as etiquetas ativas.
+4. **Selo no fechamento mobile:** adicionados `shrink-0 whitespace-nowrap` para impedir que `"S · 94,7"` quebre em duas linhas em 360 px.
+5. **Página do modelo:** explícito que a dívida (saldo negativo) acumula de rodada para rodada e que o desconto do contrato vale também para regiões (infra descontável).
+
 ## Limitações conhecidas
 
 - A busca por feixe é heurística (limite inferior do ótimo global).

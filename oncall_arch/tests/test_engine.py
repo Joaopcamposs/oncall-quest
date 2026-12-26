@@ -141,15 +141,30 @@ def test_manual_numbers_in_scenario_text_are_rejected():
     with pytest.raises(ScenarioLoadError, match="R\\$"):
         ScenarioLoader._format_scenario_texts(bad_sc)
 
+    def _blank_texts(base_data):
+        """Remove textos já renderizados para isolar um único campo inválido."""
+        for rnd in base_data["rounds"]:
+            rnd["title"] = "Teste"
+            rnd["briefing"] = "Texto neutro."
+            rnd["change_summary"] = "Resumo neutro."
+
     data2 = sc.model_dump()
-    for rnd in data2["rounds"]:
-        rnd["title"] = "Teste"
-        rnd["briefing"] = "Texto sem moeda."
-        rnd["change_summary"] = "Sem moeda."
+    _blank_texts(data2)
     data2["rounds"][0]["change_summary"] = "Carga subiu para 500/s."
-    bad_sc2 = sc.model_validate(data2)
     with pytest.raises(ScenarioLoadError, match="/s"):
-        ScenarioLoader._format_scenario_texts(bad_sc2)
+        ScenarioLoader._format_scenario_texts(sc.model_validate(data2))
+
+    data3 = sc.model_dump()
+    _blank_texts(data3)
+    data3["rounds"][0]["briefing"] = "Disponibilidade mínima de 99,4%."
+    with pytest.raises(ScenarioLoadError, match="%"):
+        ScenarioLoader._format_scenario_texts(sc.model_validate(data3))
+
+    data4 = sc.model_dump()
+    _blank_texts(data4)
+    data4["rounds"][0]["title"] = "Meta de 120 ms"
+    with pytest.raises(ScenarioLoadError, match="ms"):
+        ScenarioLoader._format_scenario_texts(sc.model_validate(data4))
 
 
 def test_every_round_measures_availability_all_flows_and_caps_cost_weight():
@@ -279,6 +294,22 @@ def test_tradeoff_reports_eliminatory_violation_on_eu_data_round():
     tr = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r5, prev, prev, {}, 0.0, sim, {})
     if tr.available and tr.to_option_id == "br_only":
         assert "eliminatório" in tr.summary.lower()
+
+
+def test_quote_flags_cost_target_and_zero_at_and_active_tags():
+    sc = _load("bilheteria").scenario
+    r3 = sc.rounds[2]  # budget 54.000, zero_at 63.000
+    cur = sc.initial_choices()
+    over_target = dict(cur)
+    over_target["app_tier"] = "large"  # 29.000
+    over_target["db_shape"] = "sharded"  # 34.000 -> 63.000
+    over_target["regions"] = "eu_vault"  # 7.500 -> 70.500 (> 63.000)
+    q = SimulationEngine.quote(sc, r3, cur, {}, 0.0, over_target, {})
+    assert q.exceeds_cost_target is True
+    assert q.exceeds_cost_zero_at is True
+    assert q.cost_target_effective == 54000.0
+    assert q.cost_zero_at_effective == 63000.0
+    assert "data_in_eu" in q.active_tags
 
 
 def test_grade_scale_thresholds():

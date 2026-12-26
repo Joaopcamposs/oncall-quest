@@ -167,6 +167,7 @@ def test_rehearsal_persists_once_and_invalid_does_not_spend(client):
     for forbidden in ("score", "raw_score", "grade", "requirements", "met", "bottleneck"):
         assert forbidden not in body
     assert "effective_availability" in body
+    assert "active_tags" in body
     assert "flows" in body
 
     # Sobrevive ao recarregar.

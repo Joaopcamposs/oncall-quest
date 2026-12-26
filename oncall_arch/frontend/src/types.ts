@@ -117,6 +117,8 @@ export interface RequirementBrief {
   target_display: string;
   zero_at_display: string;
   use_cash_balance: boolean;
+  required_tag: string | null;
+  forbidden_tag: string | null;
   eliminatory_cap: number | null;
   eliminatory_note: string;
 }
@@ -189,6 +191,11 @@ export interface QuoteResponse {
   stage_loads: StageLoadPreview[];
   violations: string[];
   is_valid: boolean;
+  active_tags: string[];
+  cost_target_effective: number | null;
+  cost_zero_at_effective: number | null;
+  exceeds_cost_target: boolean;
+  exceeds_cost_zero_at: boolean;
   missing_to_estimate: string[];
 }
 
@@ -201,6 +208,7 @@ export interface RehearsalResponse {
   infra_availability: number;
   saturation_error_rate: number;
   effective_availability: number;
+  active_tags: string[];
   flows: Record<string, FlowResult>;
 }
 

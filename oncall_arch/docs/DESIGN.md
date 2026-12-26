@@ -17,16 +17,16 @@ Infra é conceitual. Nenhum termo de Kubernetes, nenhum produto de nuvem especí
 
 Simples o bastante para caber numa página dentro do jogo, com conta de exemplo. Tudo em dados do cenário; o motor não conhece nomes de componentes.
 
-- **Textos orientados a dados:** títulos, briefings e resumos das rodadas usam marcadores (`{orcamento}`, `{orcamento_anterior}`, `{variacao_orcamento}`, `{limite_esforco}`, `{nivel_dados}`, `{carga_<fluxo>}`, `{pct_<regiao>}`, `{rtt_<regiao>}`). O carregador recusa `"R$"` ou `"/s"` manual.
+- **Textos orientados a dados:** títulos, briefings e resumos das rodadas usam marcadores (`{orcamento}`, `{orcamento_anterior}`, `{variacao_orcamento}`, `{limite_esforco}`, `{nivel_dados}`, `{carga_<fluxo>}`, `{pct_<regiao>}`, `{rtt_<regiao>}`, `{meta_disp}`, `{meta_lat_<fluxo>}`). O carregador recusa `"R$"`, `"/s"`, `"%"` ou `"ms"` manual.
 - **Fluxos** (leitura, escrita ou equivalentes) percorrem componentes na ordem **Borda → Aplicação → Cache / Fila → Banco**. A borda fica antes da aplicação (alivia aplicação e banco no fluxo que atende); cache e fila ficam depois da aplicação (aliviam apenas o banco no fluxo que atendem). Toda rodada mede disponibilidade e o tempo de todos os fluxos.
 - **Carga e absorção:** `u = carga / capacidade`. Cache, borda e fila absorvem parte da carga antes das etapas seguintes e entram na disponibilidade como etapa própria.
 - **Tempo:** soma de `tempo_base / (1 - u)` por etapa ativa (com teto de 5.000 ms), mais a distância efetiva de rede do fluxo e da região. Com `u >= 1`, a etapa satura e o excedente falha.
 - **Distância de rede (regra única):** `max(15 ms, distância_base - redução_de_regiões - reduções_das_etapas_deste_fluxo)`. Reduções de borda/etapa valem somente para os fluxos que aquela etapa atende.
 - **Disponibilidade:** produto das disponibilidades de cada etapa ativa (uma vez por etapa); cópias independentes dão `1 - (1 - a)^n`; falhas por saturação descontam (`× (1 - taxa_de_falha)`).
 - **Arredondamento direcional:** disponibilidade sempre arredonda **para baixo** (2 casas); tempo (ms inteiro) e taxa de falha (1 casa) sempre arredondam **para cima**.
-- **Contrato reservado:** prazo fixo que precisa caber nas rodadas restantes (não pode passar do fim do jogo). Vale para qualquer decisão com fidelidade (cobrança ou regiões); manter uma opção não-reversível após o término do prazo não reabre contrato nem gera aviso falso de trava. Durante a vigência de cobrança há **piso mínimo** (100% da conta assinada) e o desconto vale **somente até a base descontável assinada** (excesso paga preço cheio). Ao vencer, volta sozinho para `Por uso` com aviso na rodada; renovar custa esforço.
+- **Contrato reservado:** prazo fixo que precisa caber nas rodadas restantes (não pode passar do fim do jogo). Vale para qualquer decisão com fidelidade (cobrança ou regiões); manter uma opção não-reversível após o término do prazo não reabre contrato nem gera aviso falso de trava. O desconto vale para **toda infraestrutura descontável, inclusive regiões**. Durante a vigência de cobrança há **piso mínimo** (100% da conta assinada) e o desconto vale **somente até a base descontável assinada** (excesso paga preço cheio). Ao vencer, volta sozinho para `Por uso` com aviso na rodada; renovar custa esforço.
 - **Esforço:** toda mudança (inclusive desligar ou reduzir etapas) custa pontos da equipe, com extra proporcional ao volume de dados.
-- **Saldo acumulado (limite simétrico):** economia ou estouro ajustam o teto efetivo da rodada em no máximo **±20% do orçamento da rodada**.
+- **Saldo acumulado (limite simétrico):** economia ou dívida (saldo negativo) **acumulam de rodada para rodada**; no teto efetivo de cada rodada, o ajuste é limitado em no máximo **±20% do orçamento da rodada**.
 
 ## Nota
 
