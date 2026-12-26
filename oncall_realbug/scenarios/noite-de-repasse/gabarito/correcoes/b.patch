@@ -1,5 +1,5 @@
 diff --git a/app/bank.py b/app/bank.py
-index 3652e8e..2be7dd5 100644
+index aec1b47..13145db 100644
 --- a/app/bank.py
 +++ b/app/bank.py
 @@ -54,6 +54,17 @@ class BankClient:
@@ -53,10 +53,10 @@ index 8e6f990..ae972c5 100644
 +            if self.redis.zrem(DELAYED, item):
 +                self.redis.lpush(QUEUE, item)
 diff --git a/app/worker.py b/app/worker.py
-index db040d0..fd67dfa 100644
+index 7384397..6107c95 100644
 --- a/app/worker.py
 +++ b/app/worker.py
-@@ -4,6 +4,8 @@ import logging
+@@ -6,6 +6,8 @@ import threading
  from datetime import UTC, datetime
  from pathlib import Path
  
@@ -65,7 +65,7 @@ index db040d0..fd67dfa 100644
  from app.bank import BankClient, BankError
  from app.db import Database
  from app.models import Payout, PayoutAttempt, PayoutStatus, Restaurant
-@@ -39,7 +41,7 @@ class PayoutWorker:
+@@ -42,7 +44,7 @@ class PayoutWorker:
              session.commit()
  
              try:
@@ -74,7 +74,7 @@ index db040d0..fd67dfa 100644
                      pix_key=restaurant.pix_key,
                      amount_cents=payout.amount_cents,
                      reference=f"repasse-{payout.id}",
-@@ -49,7 +51,17 @@ class PayoutWorker:
+@@ -52,7 +54,17 @@ class PayoutWorker:
                  attempt.error = str(error)
                  session.commit()
                  logger.warning("repasse %s não saiu: %s", payout.id, error)
@@ -93,9 +93,9 @@ index db040d0..fd67dfa 100644
                  return
  
              payout.status = PayoutStatus.PAID
-@@ -63,7 +75,8 @@ class PayoutWorker:
+@@ -71,7 +83,8 @@ class PayoutWorker:
          logger.info("worker no ar")
-         while True:
+         while not self.stopping.is_set():
              HEARTBEAT.touch()
 -            payout_id = self.queue.take(timeout_seconds=2)
 +            self.queue.release_due()

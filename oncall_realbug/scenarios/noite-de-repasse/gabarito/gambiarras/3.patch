@@ -1,8 +1,8 @@
 diff --git a/app/worker.py b/app/worker.py
-index db040d0..cd60f05 100644
+index 7384397..6f9567b 100644
 --- a/app/worker.py
 +++ b/app/worker.py
-@@ -29,6 +29,7 @@ class PayoutWorker:
+@@ -32,6 +32,7 @@ class PayoutWorker:
  
      def pay(self, payout_id: int) -> None:
          """Uma tentativa de pagar um repasse."""

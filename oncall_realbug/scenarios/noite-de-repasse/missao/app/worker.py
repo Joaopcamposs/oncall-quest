@@ -1,6 +1,8 @@
 """Worker: paga os repasses da fila, um de cada vez."""
 
 import logging
+import signal
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -26,6 +28,7 @@ class PayoutWorker:
         self.database = database
         self.queue = queue
         self.bank = bank
+        self.stopping = threading.Event()
 
     def pay(self, payout_id: int) -> None:
         """Uma tentativa de pagar um repasse."""
@@ -58,10 +61,15 @@ class PayoutWorker:
             session.commit()
         logger.info("repasse %s pago", payout_id)
 
+    def stop(self, signum: int, frame: object) -> None:
+        """SIGTERM: termina o repasse em andamento e sai, sem largar mensagem no meio."""
+        self.stopping.set()
+
     def run(self) -> None:
         """Laço principal."""
+        signal.signal(signal.SIGTERM, self.stop)
         logger.info("worker no ar")
-        while True:
+        while not self.stopping.is_set():
             HEARTBEAT.touch()
             payout_id = self.queue.take(timeout_seconds=2)
             if payout_id is not None:

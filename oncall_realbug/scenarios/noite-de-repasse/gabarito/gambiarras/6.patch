@@ -1,8 +1,8 @@
 diff --git a/app/worker.py b/app/worker.py
-index db040d0..19e0218 100644
+index 7384397..ad90d02 100644
 --- a/app/worker.py
 +++ b/app/worker.py
-@@ -49,7 +49,9 @@ class PayoutWorker:
+@@ -52,7 +52,9 @@ class PayoutWorker:
                  attempt.error = str(error)
                  session.commit()
                  logger.warning("repasse %s não saiu: %s", payout.id, error)

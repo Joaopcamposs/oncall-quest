@@ -171,6 +171,12 @@ def close_account(body: CloseAccount) -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/internal/closed")
+def closed_accounts() -> list[str]:
+    """Chaves de contas encerradas."""
+    return sorted(bank.closed)
+
+
 @app.get("/internal/ledger")
 def ledger() -> list[dict[str, object]]:
     """Tudo o que foi transferido."""

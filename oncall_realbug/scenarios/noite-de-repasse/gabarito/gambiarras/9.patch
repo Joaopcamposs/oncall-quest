@@ -1,8 +1,8 @@
 diff --git a/app/worker.py b/app/worker.py
-index db040d0..d49abb7 100644
+index 7384397..e2e5296 100644
 --- a/app/worker.py
 +++ b/app/worker.py
-@@ -43,7 +43,7 @@ class PayoutWorker:
+@@ -46,7 +46,7 @@ class PayoutWorker:
                      pix_key=restaurant.pix_key,
                      amount_cents=payout.amount_cents,
                      reference=f"repasse-{payout.id}",

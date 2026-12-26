@@ -335,8 +335,8 @@ class Verifier:
         pending = [r for r in rows.values() if r.status == "pending"]
         self.checks.append(Check(not pending, f"Repasses que continuam pendentes: {len(pending)}."))
 
-        closed_keys = {d.restaurant.pix_key for d in mine.values() if d.restaurant.closed}
-        closed_keys |= {f"financeiro+{n}@restaurante.example" for n in (7, 19, 31)}
+        # Todas as contas que o banco recusa, inclusive as de verificações anteriores.
+        closed_keys = set((await client.get(f"{BANK}/internal/closed")).json())
         refused = [r for r in rows.values() if r.pix_key in closed_keys and (r.payout_id in mine or r.payout_id in pending_before)]
         badly_closed = [r for r in refused if r.status != "rejected" or not r.failure_reason]
         self.checks.append(Check(
