@@ -22,7 +22,7 @@ Todos os eventos trazem `event_id` (único por ocorrência lógica), `event_type
 | `payout.scheduled` | `payout_id`, `scheduled_for` (não envia `payment_id` nem `amount_cents`) |
 | `dispute.opened` | `dispute_id`, `reason_code` |
 
-Em `payment.refunded`, `refunded_cents` informa o total acumulado já estornado daquele pagamento até o momento do evento, não apenas o valor da parcela estornada agora. Exemplo: em um pagamento de `6000` centavos, o primeiro estorno de R$ 15,00 chega com `refunded_cents: 1500`; um segundo estorno de R$ 20,00 chega com `refunded_cents: 3500`.
+Em `payment.refunded`, `refunded_cents` informa o total acumulado já estornado daquele pagamento até o momento do evento, não apenas o valor da parcela estornada agora.
 
 ## Regras financeiras e fechamento
 

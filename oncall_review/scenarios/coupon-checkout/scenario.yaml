@@ -25,7 +25,7 @@ description: |
   - Consulta de idempotência e fallback de `IntegrityError` mantendo o retorno do pedido já existente.
   - Log estruturado com os totais calculados para facilitar auditoria.
 
-  Testes locais cobrindo cupom válido, replay sequencial, cupom esgotado, pagamento recusado e formatação passaram (`pytest test_checkout.py`).
+  Testes locais cobrindo cupom válido, cupom esgotado, pagamento recusado e formatação passaram (`pytest test_checkout.py`).
 context: |
   Serviço de checkout da Entregaí, chamado pelo app móvel no fechamento de pedidos pagos por cartão ou cupom integral. Opera em múltiplas réplicas sobre Postgres com integração síncrona a um gateway de pagamentos externo.
 

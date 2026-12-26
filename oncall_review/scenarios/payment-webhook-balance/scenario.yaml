@@ -23,7 +23,7 @@ description: |
 
   Também liga o cache de 10 minutos na rota de consulta de saldo (`GET /v1/restaurants/{restaurant_id}/balance`), aliviando o banco primário nos picos de acesso do app dos parceiros.
 
-  Testes cobrindo confirmação, estorno parcial inicial, duplicidade sequencial, evento ignorado e consulta de saldo passaram (`pytest test_webhooks.py`).
+  Testes locais cobrindo o fluxo principal, evento ignorado e consulta de saldo passaram (`pytest test_webhooks.py`).
 context: |
   Serviço financeiro da Entregaí que mantém saldo disponível e extrato diário dos restaurantes parceiros. Roda em múltiplas réplicas sobre Postgres com Redis gerenciado para cache e recebe notificações externas do provedor PayBr.
 

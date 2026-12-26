@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 
 from gateway import AnalyticsClient, PaymentDeclinedError, PaymentGateway
 from models import Coupon, Order, OrderStatus
-from pricing import CheckoutTotals, calculate_totals, describe_totals
+from pricing import (
+    CheckoutTotals,
+    calculate_totals,
+    describe_totals,
+    validate_subtotal,
+)
 
 logger = logging.getLogger("entregai.checkout")
 
@@ -111,6 +116,7 @@ class CheckoutService:
         )
 
     def checkout(self, request: CheckoutRequest) -> CheckoutResult:
+        validate_subtotal(request.subtotal_cents)
         now = self._clock()
         coupon_code = _normalize_coupon_code(request.coupon_code)
 

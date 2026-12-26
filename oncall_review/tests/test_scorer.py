@@ -163,6 +163,110 @@ def test_line_tolerance_accepts_nearby_only_with_accepted_category(scenarios):
     assert suspicious_hit.breakdown.false_positive_penalties == -10
 
 
+def test_minor_note_within_tolerance_converts_only_with_accepted_category(scenarios):
+    scorer = ReviewScorer()
+    medium = scenarios["coupon-checkout"]
+    # `update-missing-active-expiry` fica 3 linhas acima de `session.execute(stmt)`
+    # (problema `coupon-reserve-unchecked-rowcount`, peso 26).
+    minor = next(m for m in medium.answer_key.minor_notes if m.id == "update-missing-active-expiry")
+    minor_ref = minor.lines[0]
+
+    # Com categoria aceita a <= 3 linhas: converte em acerto inteiro (26 pts).
+    converted = scorer.score(
+        medium,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=minor_ref.file,
+                side=minor_ref.side,
+                line=minor_ref.line,
+                category=CategoryId.CONCURRENCY,
+            )
+        ],
+    )
+    assert converted.breakdown.issues_earned == 26
+    assert converted.comments[0].outcome == "hit"
+
+    # Com categoria não aceita pelo problema próximo: segue observação menor (0 pt, sem desconto).
+    kept_minor = scorer.score(
+        medium,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=minor_ref.file,
+                side=minor_ref.side,
+                line=minor_ref.line,
+                category=CategoryId.AUTH_AND_LEAK,
+            )
+        ],
+    )
+    assert kept_minor.breakdown.issues_earned == 0
+    assert kept_minor.breakdown.false_positive_penalties == 0
+    assert kept_minor.comments[0].outcome == "minor_note"
+
+
+def test_near_miss_hint_on_false_positive(scenarios):
+    scorer = ReviewScorer()
+    easy = scenarios["customer-order-history"]
+    limit_issue = next(i for i in easy.answer_key.issues if i.id == "unbounded-limit")
+    target_ref = limit_issue.primary_line
+
+    # 5 linhas acima no mesmo arquivo, mesma categoria aceita, problema não achado -> dica "Perto:".
+    near_fp = scorer.score(
+        easy,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=target_ref.file,
+                side=target_ref.side,
+                line=target_ref.line - 5,
+                category=CategoryId.RESOURCES_LIMITS,
+            )
+        ],
+    )
+    assert near_fp.breakdown.false_positive_penalties == -10
+    assert near_fp.score == 0
+    assert f"Perto: o problema está na linha {target_ref.line}." in near_fp.comments[0].explanation
+
+    # Categoria diferente não recebe a dica.
+    diff_cat = scorer.score(
+        easy,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=target_ref.file,
+                side=target_ref.side,
+                line=target_ref.line - 5,
+                category=CategoryId.STALE_CACHE,
+            )
+        ],
+    )
+    assert "Perto:" not in diff_cat.comments[0].explanation
+
+    # Se o problema já foi achado em outra marcação, não exibe a dica "Perto:".
+    already_hit = scorer.score(
+        easy,
+        Verdict.REQUEST_CHANGES,
+        [
+            ReviewCommentInput(
+                file=target_ref.file,
+                side=target_ref.side,
+                line=target_ref.line,
+                category=CategoryId.RESOURCES_LIMITS,
+            ),
+            ReviewCommentInput(
+                file=target_ref.file,
+                side=target_ref.side,
+                line=target_ref.line - 5,
+                category=CategoryId.RESOURCES_LIMITS,
+            ),
+        ],
+    )
+    assert already_hit.breakdown.issues_earned == 30
+    assert already_hit.breakdown.false_positive_penalties == -10
+    assert "Perto:" not in already_hit.comments[1].explanation
+
+
 def test_scoring_table_duplicates_verdict_and_floor(scenarios):
     scorer = ReviewScorer()
     easy = scenarios["customer-order-history"]

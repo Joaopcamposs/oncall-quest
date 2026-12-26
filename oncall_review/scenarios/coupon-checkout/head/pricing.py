@@ -13,8 +13,8 @@ class CheckoutTotals:
 
 
 def validate_subtotal(subtotal_cents: int) -> None:
-    if subtotal_cents < 0:
-        raise ValueError("Subtotal não pode ser negativo.")
+    if subtotal_cents < MIN_ORDER_SUBTOTAL_CENTS:
+        raise ValueError("Subtotal abaixo do valor mínimo permitido para checkout.")
     if subtotal_cents > MAX_ORDER_SUBTOTAL_CENTS:
         raise ValueError("Subtotal excede o limite permitido para checkout.")
 

@@ -359,6 +359,46 @@ def test_s2_random_order_ref_charges_twice_on_concurrent_retry(tmp_path: Path):
         assert derive_ref("retry-concurrent") == derive_ref("retry-concurrent")
 
 
+def test_s2_subtotal_validated_min_and_before_reservation(tmp_path: Path):
+    with _import_scenario_head("coupon-checkout") as mods:
+        models = mods["models"]
+        pricing = mods["pricing"]
+        service_mod = mods["service"]
+        gateway_mod = mods["gateway"]
+
+        now = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
+        factory = _make_coupon_db(tmp_path, models, now, max_uses=1)
+
+        class NeverCalledGateway(gateway_mod.PaymentGateway):
+            def charge(self, amount_cents: int, order_ref: str) -> str:
+                raise AssertionError("gateway não deveria ser chamado")
+
+        service = service_mod.CheckoutService(factory, NeverCalledGateway(), clock=lambda: now)
+
+        # Mínimo de R$ 10,00 (1000) e máximo de R$ 500,00 (50000) validados em pricing.py.
+        for bad_subtotal in (0, 999, 50001):
+            try:
+                pricing.validate_subtotal(bad_subtotal)
+                raise AssertionError(f"esperava ValueError para {bad_subtotal}")
+            except ValueError:
+                pass
+
+            try:
+                service.checkout(
+                    service_mod.CheckoutRequest(
+                        customer_id=1, subtotal_cents=bad_subtotal, coupon_code="UNICO"
+                    )
+                )
+                raise AssertionError(f"esperava ValueError para {bad_subtotal}")
+            except ValueError:
+                pass
+
+        # Nenhuma tentativa inválida consumiu o cupom.
+        with factory() as session:
+            coupon = session.get(models.Coupon, "UNICO")
+            assert coupon is not None and coupon.used_count == 0
+
+
 def test_s2_declined_payment_leaks_coupon_reservation(tmp_path: Path):
     with _import_scenario_head("coupon-checkout") as mods:
         models = mods["models"]
@@ -411,6 +451,42 @@ def test_s2_declined_payment_leaks_coupon_reservation(tmp_path: Path):
             service_mod.CheckoutRequest(customer_id=1, subtotal_cents=2000, coupon_code="UNICO")
         )
         assert retry_ok.discount_cents == 200
+
+        # Também vaza uso quando duas requisições com a mesma chave caem no IntegrityError.
+        with factory() as session:
+            with session.begin():
+                session.execute(
+                    update(models.Coupon)
+                    .where(models.Coupon.code == "UNICO")
+                    .values(max_uses=5, used_count=0)
+                )
+        barrier = threading.Barrier(2, timeout=5)
+
+        class BarrierOkGateway(gateway_mod.PaymentGateway):
+            def charge(self, amount_cents: int, order_ref: str) -> str:
+                barrier.wait()
+                return f"pay_{order_ref[:6]}"
+
+        concurrent_svc = service_mod.CheckoutService(factory, BarrierOkGateway(), clock=lambda: now)
+        req = service_mod.CheckoutRequest(
+            customer_id=1,
+            subtotal_cents=2000,
+            idempotency_key="dup-with-coupon",
+            coupon_code="UNICO",
+        )
+        t1 = threading.Thread(target=lambda: concurrent_svc.checkout(req))
+        t2 = threading.Thread(target=lambda: concurrent_svc.checkout(req))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+        with factory() as session:
+            coupon = session.get(models.Coupon, "UNICO")
+            assert coupon is not None and coupon.used_count == 2
+            assert (
+                session.query(models.Order).filter_by(idempotency_key="dup-with-coupon").count()
+                == 1
+            )
 
 
 def test_s2_integer_floor_division_truncates_cents():

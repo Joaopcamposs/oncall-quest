@@ -175,6 +175,22 @@ minor_notes:
     reason: |
       Devolver valores monetários em centavos inteiros segue o contrato descrito em `guides/orders-api.md` (o app formata para `R$`).
 
+  - id: order-id-without-bounds
+    lines:
+      - file: router.py
+        side: new
+        text: "order_id: int,"
+    reason: |
+      Adicionar faixa válida (por exemplo, `Path(ge=1, le=2_147_483_647)`) evita erro de inteiro fora de faixa no Postgres em vez de `404`/`422`.
+
+  - id: index-without-concurrently
+    lines:
+      - file: models.py
+        side: new
+        text: "__table_args__ = ("
+    reason: |
+      Em `orders` (cerca de 12 milhões de linhas), a migração correspondente deve criar o índice com `CREATE INDEX CONCURRENTLY` para não travar escritas em produção.
+
 example_reviews:
   - name: revisao-perfeita
     verdict: request_changes

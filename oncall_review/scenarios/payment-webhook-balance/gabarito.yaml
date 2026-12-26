@@ -176,14 +176,6 @@ suspicious_correct:
     reason: |
       Responder `200` para `"duplicate"` e `"ignored"` é o comportamento correto: evita retentativas desnecessárias no provedor para eventos já tratados ou fora de escopo.
 
-  - id: cache-delete-after-commit
-    line:
-      file: webhook_service.py
-      side: new
-      text: "self._cache.delete(event.restaurant_id)"
-    reason: |
-      A invalidação agora roda fora da transação de `_apply_event`, depois do commit no primário. Isso é correto; o problema de cache velho vem da leitura na réplica atrasada no cache miss (`router.py`).
-
   - id: balance-for-update-lock
     line:
       file: ledger.py
@@ -205,9 +197,51 @@ minor_notes:
     lines:
       - file: ledger.py
         side: new
+        text: "pay = session.get(OrderPayment, payment_id)"
+      - file: ledger.py
+        side: new
         text: "restaurant_id=pay.restaurant_id,"
+      - file: ledger.py
+        side: new
+        text: "def lock_restaurant_balance(session: Session, restaurant_id: int) -> RestaurantBalance:"
+      - file: ledger.py
+        side: new
+        text: "def apply_payment_refunded("
+      - file: ledger.py
+        side: new
+        text: "payment: PaymentSnapshot,"
+      - file: ledger.py
+        side: new
+        text: "update(OrderPayment)"
+      - file: webhook_service.py
+        side: new
+        text: "apply_payment_refunded("
     reason: |
       Conferir `payment.restaurant_id == bal.restaurant_id` no estorno adiciona defesa em profundidade contra payloads inconsistentes entre pagamento e restaurante.
+
+  - id: refunded-cents-or-zero
+    lines:
+      - file: webhook_service.py
+        side: new
+        text: "event.refunded_cents or 0,"
+    reason: |
+      Converter `None` em `0` com `or 0` mascara a ausência de `refunded_cents` em um erro de valor positivo em vez de rejeitar explicitamente o campo faltante na entrada.
+
+  - id: cache-delete-redis-failure
+    lines:
+      - file: webhook_service.py
+        side: new
+        text: "self._cache.delete(event.restaurant_id)"
+    reason: |
+      Invalidar o cache depois do commit está correto; porém, não tratar indisponibilidade do Redis aqui faz a rota devolver `500` e provocar retry desnecessário mesmo com a escrita já confirmada no banco.
+
+  - id: deterministic-error-returns-500
+    lines:
+      - file: router.py
+        side: new
+        text: "except Exception:"
+    reason: |
+      Capturar qualquer `Exception` como `500` também reenvia por 24 horas erros determinísticos de validação (como `ValueError`). Separar falhas transitórias das definitivas evita ruído na fila de retry.
 
   - id: updated-at-regression
     lines:

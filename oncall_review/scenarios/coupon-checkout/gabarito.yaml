@@ -48,7 +48,7 @@ issues:
       Derivar `order_ref` de forma determinística a partir de `request.idempotency_key` (restaurando `_derive_order_ref`) sempre que a chave estiver presente.
 
   - id: declined-payment-leaks-coupon
-    title: "Pagamento recusado não libera a reserva do cupom"
+    title: "Reserva do cupom não é devolvida quando não há pedido"
     severity: medium
     weight: 18
     accepted_categories:
@@ -58,16 +58,30 @@ issues:
     accepted_lines:
       - file: service.py
         side: new
+        text: "with self._session_factory() as session:"
+        occurrence: 1
+      - file: service.py
+        side: new
+        text: "discount_percent = self._reserve_coupon(session, coupon_code, now)"
+      - file: service.py
+        side: new
         text: "except PaymentDeclinedError as exc:"
       - file: service.py
         side: new
         text: "raise CheckoutError(\"Pagamento recusado.\") from exc"
+      - file: service.py
+        side: new
+        text: "except IntegrityError:"
+      - file: service.py
+        side: new
+        text: "return _result_from_order(existing)"
+        occurrence: 2
     explanation: |
-      A transação 1 já confirmou `used_count = used_count + 1`. Quando `gateway.charge` levanta `PaymentDeclinedError`, o serviço apenas registra log e lança `CheckoutError` sem desfazer a reserva.
+      A transação 1 já confirmou `used_count = used_count + 1` antes da cobrança. Qualquer saída posterior sem criar um novo pedido deixa o uso consumido: recusa do cartão (`PaymentDeclinedError`), timeout/erro inesperado do gateway ou `IntegrityError` na transação 2 devolvendo um pedido já existente para a mesma `idempotency_key`.
     production_impact: |
-      Cada cartão recusado queima definitivamente um uso do cupom. Numa campanha com limite pequeno (ou cupom de uso único), um único erro de cartão impede o cliente de tentar novamente com outro meio de pagamento.
+      Cada recusa de cartão, timeout de rede ou reenvio concorrente queima definitivamente um uso do cupom. Numa campanha com limite pequeno (ou cupom de uso único), uma única falha impede o cliente de tentar novamente com outro meio de pagamento.
     fix: |
-      Executar uma transação de compensação decrementando `used_count` (`max(0, used_count - 1)` ou `WHERE used_count > 0`) quando a cobrança for recusada.
+      Executar uma transação de compensação decrementando `used_count` (`WHERE used_count > 0`) em toda saída sem novo pedido após a reserva: recusa, erro/timeout do gateway e `IntegrityError` no insert de `Order`.
 
   - id: discount-truncates-cents
     title: "Cálculo de desconto trunca com `//` em vez de arredondar"
@@ -102,7 +116,7 @@ issues:
     explanation: |
       `notify_coupon_redeemed` é chamado dentro de `with session.begin():` da transação 2, após `session.flush()`, mas antes de o commit ser efetivado no Postgres.
     production_impact: |
-      Se ocorrer erro no commit (ou `IntegrityError` numa disputa por `idempotency_key`), o pedido é desfeito ou ignorado, mas o e-mail de marketing/CRM já saiu para o cliente como se o cupom tivesse sido resgatado.
+      Se ocorrer erro no commit, o pedido é desfeito, mas o e-mail de marketing/CRM já saiu para o cliente como se o cupom tivesse sido resgatado. Além disso, se o próprio `notify_coupon_redeemed` levantar exceção, a transação 2 sofre rollback e um pedido já cobrado no cartão deixa de ser gravado.
     fix: |
       Chamar `notify_coupon_redeemed` somente depois que o bloco `with session.begin():` concluir o commit sem erro (ou gravar em tabela de outbox na mesma transação).
 
@@ -139,22 +153,22 @@ suspicious_correct:
     reason: |
       Mesmo quando o cupom é de 100% e o total dá zero, chamar `gateway.charge(0, order_ref)` é intencional e documentado em `gateway.py`: o gateway devolve confirmação interna imediata para auditoria sem acionar cartão.
 
-  - id: integrity-error-replay
+  - id: zero-discount-early-return
     line:
-      file: service.py
+      file: pricing.py
       side: new
-      text: "except IntegrityError:"
+      text: "if discount_percent == 0:"
     reason: |
-      Capturar `IntegrityError` no insert de `Order`, dar `rollback()` e devolver o pedido existente pelo `idempotency_key` é o padrão correto de deduplicação no banco. A cobrança dupla acontece antes, pelo `order_ref` aleatório.
+      Quando não há desconto (`0%`), retornar o próprio subtotal sem fazer contas evita trabalho desnecessário e preserva o valor exato em centavos.
 
 minor_notes:
-  - id: subtotal-min-not-enforced
+  - id: update-missing-active-expiry
     lines:
-      - file: pricing.py
+      - file: service.py
         side: new
-        text: "MIN_ORDER_SUBTOTAL_CENTS = 1000"
+        text: ".where(Coupon.code == coupon.code, Coupon.used_count < Coupon.max_uses)"
     reason: |
-      `MIN_ORDER_SUBTOTAL_CENTS` está declarado mas não é checado em `validate_subtotal`; como o catálogo já valida o valor antes do checkout, fica apenas como observação menor de limpeza.
+      Revalidar `active` e `expires_at` diretamente no `WHERE` do `UPDATE` protege contra um cupom ser desativado ou vencer entre a leitura e a escrita, embora seja raro fora de virada de campanha.
 
   - id: release-vs-analytics-failure
     lines:
