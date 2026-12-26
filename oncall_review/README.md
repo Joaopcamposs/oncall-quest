@@ -1,6 +1,8 @@
 # OnCall Review
 
-Code review às cegas. Você recebe um pull request fictício de backend Python (FastAPI, SQLAlchemy 2, Postgres), lê o contexto do sistema, marca as linhas com problema no diff (ou consulta os arquivos inteiros) e escolhe entre pedir mudanças ou aprovar.
+Code review às cegas. Você recebe um pull request fictício de backend Python (FastAPI, SQLAlchemy 2, Postgres), consulta o contexto curto e os arquivos de referência sem mudança no PR (inclusive documentos Markdown), marca as linhas com problema no diff e escolhe entre pedir mudanças ou aprovar.
+
+O resultado revela as explicações e permite jogar de novo para treino; a tela inicial exibe, por navegador (`localStorage`), a nota da primeira revisão de cada PR.
 
 Contrato de módulo: [docs/MODULES.md](../docs/MODULES.md). Regras do jogo, formato e API: [docs/DESIGN.md](docs/DESIGN.md). Decisões de implementação: [DIARIO.md](DIARIO.md).
 
@@ -29,6 +31,7 @@ Variáveis de ambiente reconhecidas pelo módulo:
 ```bash
 make check M=oncall_review
 make test M=oncall_review
+POSTGRES_TEST_URL=postgresql+psycopg://postgres:x@127.0.0.1:55432/postgres make test-int M=oncall_review
 make front-check M=oncall_review
 make front-build M=oncall_review
 make test T=app/tests

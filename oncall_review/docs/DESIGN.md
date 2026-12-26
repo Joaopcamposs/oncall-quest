@@ -4,13 +4,13 @@ Code review às cegas. O jogador recebe um pull request de backend Python, marca
 
 ## Como se joga
 
-1. **Escolher o PR.** A lista mostra título, dificuldade, tempo estimado e tamanho do diff. Nunca diz quantos problemas existem nem de que tipo.
-2. **Ler o contexto.** Descrição do PR, escrita pelo autor, e "O que você sabe do sistema": tráfego, banco, regras de negócio, garantias que já existem. Tudo que a correção usa está aqui ou no código. Se um problema só existe por causa de um fato, o fato está escrito.
-3. **Revisar.** Diff unificado por arquivo, com o arquivo inteiro à disposição. Tocar numa linha abre o painel: categoria (obrigatória) e anotação livre (opcional, só para a própria pessoa comparar depois; não vale nota). Uma marcação por linha; dá para editar e apagar.
+1. **Escolher o PR.** A lista mostra título, dificuldade, tempo estimado e tamanho do diff (arquivos alterados, fora os arquivos de referência). Quando o PR já foi jogado neste navegador, mostra também a nota da primeira revisão (`Primeira revisão: 62, B`). Nunca diz quantos problemas existem nem de que tipo.
+2. **Ler o contexto.** Descrição curta e honesta do PR, escrita pelo autor, um contexto breve e neutro sobre o serviço e os arquivos de referência sem mudança neste PR (como `docs/*.md`, modelos e contratos de clientes). Tudo que a correção usa está nesses arquivos ou no código.
+3. **Revisar.** Diff unificado por arquivo, com o arquivo inteiro à disposição. Documentos Markdown de referência exibem o rótulo "Referência, sem mudança neste PR.", ficam fora do contador do diff e não aceitam marcação. Tocar numa linha do diff abre o painel: categoria (obrigatória) e anotação livre (opcional, só para a própria pessoa comparar depois; não vale nota). Uma marcação por linha; dá para editar e apagar.
 4. **Enviar.** Escolher o veredito (aprovar, ou pedir mudanças) e confirmar. Uma revisão por partida.
 5. **Resultado.** Nota, contas da nota, o diff anotado e, por problema: o que é, como quebra em produção (sequência concreta) e como corrigir. Marcação sem problema recebe o motivo de a linha estar certa, quando o cenário tem um.
 
-Partida em andamento e rascunho sobrevivem a recarregar a página.
+O resultado revela o gabarito e permite abrir outra partida do mesmo PR: é modo de treino e permanece assim por decisão de produto. Para preservar a avaliação inicial, o navegador guarda em `localStorage` (`oncall-review:first-results`) a nota e o conceito da **primeira** revisão concluída de cada PR, exibindo-a na lista sem sobrescrevê-la em tentativas posteriores. Partida em andamento e rascunho sobrevivem a recarregar a página.
 
 ## Categorias
 
@@ -72,6 +72,6 @@ O gabarito, a quantidade de problemas e a palavra "gabarito" não aparecem em re
 
 ## Aceite
 
-- Três PRs de dificuldades diferentes (fácil, médio, difícil), com código que roda e problemas demonstrados por teste.
+- Três PRs de dificuldades diferentes (fácil, médio, difícil), com código que roda e problemas demonstrados por teste (unitário e de integração em Postgres quando envolve concorrência/travas).
 - Testes: nota (tabela acima inteira), estratégias de burla, vazamento de gabarito, sessão única, validação de conteúdo, e as revisões de exemplo.
 - Partida completa no navegador em desktop e celular (retrato e paisagem), sem erro de console ou HTTP.

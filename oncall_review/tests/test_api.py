@@ -118,7 +118,7 @@ def test_error_responses_404_and_422_without_leaking_values(client):
             "verdict": "request_changes",
             "comments": [
                 {
-                    "file": "models.py",
+                    "file": "guides/orders-api.md",
                     "side": "new",
                     "line": 1,
                     "category": "business_logic",

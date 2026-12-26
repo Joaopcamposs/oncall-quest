@@ -41,3 +41,13 @@ Decisões tomadas durante a implementação da primeira versão completa do mód
 - Todo código Python de `base/` e `head/` dos cenários foi formatado com limite de 88 colunas para leitura confortável no diff.
 - Descrições das 13 categorias reescritas com exemplos de outros domínios e contextos reescritos em prosa contínua sem negrito nas pistas e sem título duplicado.
 - Pacote JS dividido com `lazy()` para a sala de revisão e grupos `react-vendor` / `markdown` no Rolldown, além de Shiki sob demanda apenas para Python.
+
+## Ajustes pós-rodada 1 às cegas
+
+- **Contexto neutro e documentos de referência:** os contextos dos três cenários foram reduzidos a dois parágrafos curtos e neutros. Os contratos técnicos e regras de negócio passaram a viver em arquivos de referência inalterados (`docs/*.md`, clientes e modelos), junto com regras sem falha associada.
+- **Interface para referência e histórico local:** arquivos sem mudança aparecem separados do contador de diff (seção própria na sidebar e `<optgroup>` no seletor mobile), com rótulo `"Referência, sem mudança neste PR."`, sem permitir marcação de linha. Arquivos `.md` de referência abrem renderizados em Markdown (com alternância para o código fonte e estilos de tabela/citação). O resultado permanece de treino (gabarito visível e retry livre), mas a nota da primeira revisão de cada PR fica gravada em `oncall-review:first-results` sem sobrescrita e é exibida na lista (`Primeira revisão: <nota>, <conceito>`).
+- **Novos tamanhos de diff e provas:** cenários médio e difícil foram redesenhados com mais mudanças corretas ao redor e pelo menos 5 trechos suspeitos corretos cada:
+  - `customer-order-history` (fácil): 272 linhas alteradas, 5 arquivos alterados + 1 referência (`guides/orders-api.md`), 6 trechos suspeitos corretos e 5 observações menores.
+  - `coupon-checkout` (médio): 307 linhas alteradas, 3 arquivos alterados + 3 referências (`models.py`, `gateway.py`, `guides/checkout-rules.md`), 5 trechos suspeitos corretos e 2 observações menores.
+  - `payment-webhook-balance` (difícil): 423 linhas alteradas, 4 arquivos alterados + 4 referências (`models.py`, `db.py`, `cache.py`, `guides/paybr.md`), 6 trechos suspeitos corretos e 4 observações menores.
+- **Integração com Postgres real:** adicionado `oncall_review/tests/test_postgres.py` (`@pytest.mark.integration`), validando criação de tabelas somente no schema próprio temporário, fluxo completo com recusa da segunda revisão (`409`) e provas de concorrência contra Postgres 17 real (limpando apenas o schema temporário ao final).
