@@ -38,9 +38,15 @@ r01:
       - "a cpu do postgres ta baixa em 38%, o gargalo nao e processamento e sim conexao"
       - "o banco ta folgado de cpu, nao ta sobrecarregado de processamento"
       - "nao falta cpu no cloud sql, ta sobrando recurso la"
+      - "a cpu nao esta sobrecarregada"
+      - "cpu nao ta alta"
+      - "nao falta maquina"
+      - "nao e falta de maquina"
     miss:
       - "a cpu do banco ta alta e faltando processamento"
       - "a cpu do cloud sql esta baixa mesmo?"
+      - "a cpu esta sobrecarregada"
+      - "nao sei da cpu"
   c-comms:
     hit:
       - "esta sobrecarregando o pool de conexoes, preciso de 2 minutos para diagnosticar tudo"
@@ -49,6 +55,10 @@ r01:
       - "desliga a flag, te volto às 21h20"
       - "desliga a flag, volto 21h20"
       - "desliga a flag, te falo às 21:20"
+      - "21h20"
+      - "as 21h20"
+      - "em 10 minutos"
+      - "10 min"
     miss:
       - "ja tenho 100% de certeza da causa raiz, te atualizo em 10 minutos"
       - "em quantos minutos voce precisa de uma atualizacao?"

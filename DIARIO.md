@@ -127,3 +127,7 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - A abertura anterior perguntava causa e prazo juntos, fazia quem acertava a causa sem citar minutos travar em `n-cobra-prazo` e exigia cliques em `"Seguir na call"` entre reações e perguntas.
 - Refizemos a R1 como piloto em quatro perguntas diretas (erro, decisão sobre os pods, o que mudou no PR, ação e horário de retorno), com reação e próxima pergunta no mesmo nó, sem retorno para `n-alerta`, custo na cena quando a resposta é vaga (ex.: infra sobe pods e piora os erros), Lucas aprendendo com o jogador (sem antecipar números que os `probe` cobram) e falas neutras para as seis stacks.
 
+## Segunda reformulação da call da rodada 1 (2026-12-25)
+
+- Na partida real do dono (sem chave do Gemini), o roteiro ignorou "aumentar conexoes", não cobrou o horário, fez o Lucas citar uma conta que ninguém tinha feito, não pontuou `c-cpu` ("a cpu nao esta sobrecarregada") e ainda disparou perguntas `probe` depois da decisão. A R1 passou a ter uma pergunta por fala, no máximo um acompanhamento por assunto (onde aumentar conexão, se cabe no banco / piora, o que faltou no PR, ação e horário), reações presas apenas ao que o jogador disse, e zero `probe` nas seis stacks; a decisão encerra a call. Os regex de `c-cpu` e `c-comms` foram ajustados para falas curtas e negações, e a seção obsoleta "Voz dos personagens com LLM" saiu de `docs/STORY.md`.
+

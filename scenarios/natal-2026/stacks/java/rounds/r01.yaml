@@ -283,7 +283,7 @@ nodes:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
 
-        **Você conduziu a triagem e a call até a causa raiz e um plano imediato.** Identificar o esgotamento do pool com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) coloca o plantão no controle.
+        **Você conduziu a call e saiu dela com uma ação concreta na causa.** Abaixo está a cadeia completa do incidente. Os critérios mostram o que você disse na call e o que ficou de fora.
 
         **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
 
@@ -308,7 +308,7 @@ nodes:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
 
-        **Você tropeçou no início da triagem, mas corrigiu a rota a tempo e fechou a call com a causa raiz e um plano imediato.** Identificar o esgotamento do pool com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) colocou o plantão de volta nos trilhos.
+        **Você tropeçou no caminho, mas corrigiu a tempo e saiu da call com uma ação concreta na causa.** Abaixo está a cadeia completa do incidente. Os critérios mostram o que você disse na call e o que ficou de fora.
 
         **Não é vazamento de conexão. É tempo de retenção.** O Spring devolve a conexão ao pool no fim da transação. O problema é que o `@Transactional` de `/home` mantém a conexão emprestada durante **toda** a requisição, e agora cada requisição:
 
@@ -386,10 +386,16 @@ golden_paths:
         text: "O pool de conexões do HikariCP está esgotado."
       - action: a-escala-ok
         text: "Acho que escalar não resolve agora."
-      - action: a-pr-raso
+      - action: a-piora
+        text: "Não sei bem."
+      - action: a-pr-parcial
         text: "Subiu uma mudança na home hoje que deixou tudo bem mais lento."
+      - action: a-home
+        text: "Não sei."
       - action: a-agora-raso
         text: "Vamos continuar monitorando os gráficos e investigar os logs antes de mexer."
+      - action: a-acao
+        text: "Ainda não sei o que executar."
     expected_ending: medium
     expected_hits: [c-pool, e-opened]
     expected_misses: [c-n1, c-math, c-hold, c-cpu, c-comms, p-blame, p-maxconn, p-certeza]
