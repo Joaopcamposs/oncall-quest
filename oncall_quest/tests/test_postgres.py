@@ -45,7 +45,10 @@ def test_tables_live_only_in_the_configured_schema(schema):
     assert set(after.get_table_names(schema)) == {
         "gamesession",
         "openedartifact",
+        "sessionllmkey",
+        "sessionreport",
         "storedroundresult",
+        "turnlog",
     }
     assert after.get_table_names("public") == public
     assert set(after.get_schema_names()) - schemas == {schema}
@@ -55,7 +58,7 @@ def test_replicas_starting_together_create_tables_once(schema):
     replicas = [Database(POSTGRES_URL, schema) for _ in range(6)]
     with ThreadPoolExecutor(len(replicas)) as pool:
         list(pool.map(Database.create_tables, replicas))
-    assert len(inspect(replicas[0].engine).get_table_names(schema)) == 3
+    assert len(inspect(replicas[0].engine).get_table_names(schema)) == 6
 
 
 def test_full_flow_on_postgres(frontend_dir, schema):
