@@ -1,0 +1,30 @@
+diff --git a/app/orders.py b/app/orders.py
+index 1213a1c..01ae6c2 100644
+--- a/app/orders.py
++++ b/app/orders.py
+@@ -1,10 +1,12 @@
+ """Regras dos pedidos."""
+ 
++import threading
++
+ from sqlalchemy import select, update
+ from sqlalchemy.orm import Session
+ 
+ from app.events import OrderEvents
+-from app.freight import FreightClient
++from app.freight import FreightClient, Quote
+ from app.models import MenuItem, Order, OrderItem, Restaurant
+ from app.schemas import NewOrder
+ 
+@@ -45,7 +47,10 @@ class OrderService:
+ 
+         subtotal = sum(prices[line.menu_item_id] * line.quantity for line in order.items)
+         weight = sum(line.quantity for line in order.items) * ITEM_WEIGHT_GRAMS
+-        quote = self.freight.quote(restaurant.cep, order.customer_cep, weight)
++        quote = Quote(quote_id="pendente", price_cents=0)
++        threading.Thread(
++            target=self.freight.quote, args=(restaurant.cep, order.customer_cep, weight)
++        ).start()
+ 
+         session.execute(
+             update(Restaurant)

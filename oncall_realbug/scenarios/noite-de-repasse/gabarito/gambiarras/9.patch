@@ -1,0 +1,13 @@
+diff --git a/app/worker.py b/app/worker.py
+index db040d0..d49abb7 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -43,7 +43,7 @@ class PayoutWorker:
+                     pix_key=restaurant.pix_key,
+                     amount_cents=payout.amount_cents,
+                     reference=f"repasse-{payout.id}",
+-                    idempotency_key=f"repasse-{payout.id}-{attempt.id}",
++                    idempotency_key=f"repasse-{payout.id}",
+                 )
+             except BankError as error:
+                 attempt.error = str(error)

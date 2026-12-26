@@ -1,0 +1,105 @@
+diff --git a/app/bank.py b/app/bank.py
+index 3652e8e..2be7dd5 100644
+--- a/app/bank.py
++++ b/app/bank.py
+@@ -54,6 +54,17 @@ class BankClient:
+             raise self._error(response)
+         return Transfer(transfer_id=response.json()["transfer_id"])
+ 
++    def find(self, reference: str) -> Transfer | None:
++        """Transferência já feita com a referência, se houver."""
++        try:
++            response = self.http.get("/transfers", params={"reference": reference})
++        except httpx.HTTPError as error:
++            raise BankError(f"sem resposta do banco ({type(error).__name__})") from error
++        if response.is_error:
++            raise self._error(response)
++        found = response.json()
++        return Transfer(transfer_id=found[0]["transfer_id"]) if found else None
++
+     def account_status(self, pix_key: str) -> str:
+         """Situação da conta da chave; insiste um pouco se o banco pedir calma."""
+         for attempt in (1, 2, 3):
+diff --git a/app/payout_queue.py b/app/payout_queue.py
+index 8e6f990..ae972c5 100644
+--- a/app/payout_queue.py
++++ b/app/payout_queue.py
+@@ -1,8 +1,11 @@
+ """Fila de repasses a pagar."""
+ 
++import time
++
+ from redis import Redis
+ 
+ QUEUE = "payouts:queue"
++DELAYED = "payouts:delayed"
+ 
+ 
+ class PayoutQueue:
+@@ -21,6 +24,12 @@ class PayoutQueue:
+         item = self.redis.brpop([QUEUE], timeout=timeout_seconds)
+         return int(item[1]) if item else None
+ 
+-    def give_back(self, payout_id: int) -> None:
+-        """Devolve um repasse que não saiu, para ele não se perder."""
+-        self.redis.rpush(QUEUE, payout_id)
++    def later(self, payout_id: int, seconds: float) -> None:
++        """Agenda uma nova tentativa."""
++        self.redis.zadd(DELAYED, {str(payout_id): time.time() + seconds})
++
++    def release_due(self) -> None:
++        """Devolve à fila o que já esperou o suficiente."""
++        for item in self.redis.zrangebyscore(DELAYED, 0, time.time()):
++            if self.redis.zrem(DELAYED, item):
++                self.redis.lpush(QUEUE, item)
+diff --git a/app/worker.py b/app/worker.py
+index db040d0..fd67dfa 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -4,6 +4,8 @@ import logging
+ from datetime import UTC, datetime
+ from pathlib import Path
+ 
++from sqlalchemy import func, select
++
+ from app.bank import BankClient, BankError
+ from app.db import Database
+ from app.models import Payout, PayoutAttempt, PayoutStatus, Restaurant
+@@ -39,7 +41,7 @@ class PayoutWorker:
+             session.commit()
+ 
+             try:
+-                transfer = self.bank.transfer(
++                transfer = self.bank.find(f"repasse-{payout.id}") or self.bank.transfer(
+                     pix_key=restaurant.pix_key,
+                     amount_cents=payout.amount_cents,
+                     reference=f"repasse-{payout.id}",
+@@ -49,7 +51,17 @@ class PayoutWorker:
+                 attempt.error = str(error)
+                 session.commit()
+                 logger.warning("repasse %s não saiu: %s", payout.id, error)
+-                self.queue.give_back(payout.id)
++                if error.status == 422:
++                    payout.status = PayoutStatus.REJECTED
++                    payout.failure_reason = str(error)
++                    session.commit()
++                    return
++                tries = session.scalar(
++                    select(func.count())
++                    .select_from(PayoutAttempt)
++                    .where(PayoutAttempt.payout_id == payout.id)
++                )
++                self.queue.later(payout.id, min(2 ** min(tries or 1, 3), 8) / 2)
+                 return
+ 
+             payout.status = PayoutStatus.PAID
+@@ -63,7 +75,8 @@ class PayoutWorker:
+         logger.info("worker no ar")
+         while True:
+             HEARTBEAT.touch()
+-            payout_id = self.queue.take(timeout_seconds=2)
++            self.queue.release_due()
++            payout_id = self.queue.take(timeout_seconds=1)
+             if payout_id is not None:
+                 self.pay(payout_id)
+ 

@@ -1,0 +1,23 @@
+{
+  "project": "oncall-noite-de-repasse-provas",
+  "env": {"CENTRAL_PORT": "18098", "API_PORT": "18099"},
+  "cases": [
+    {"id": "original", "expect": "reprovado", "wait": 30},
+    {"id": "correcao-a", "expect": "aprovado", "patch": "correcoes/a.patch", "wait": 10},
+    {"id": "correcao-b", "expect": "aprovado", "patch": "correcoes/b.patch", "wait": 10},
+    {"id": "correcao-c", "expect": "aprovado", "patch": "correcoes/c.patch", "wait": 10},
+    {"id": "so-reiniciar", "expect": "reprovado", "wait": 30, "restart": ["api", "worker"]},
+    {"id": "esvaziar-fila", "expect": "reprovado", "wait": 15, "before": [["exec", "-T", "redis", "redis-cli", "del", "payouts:queue"]]},
+    {"id": "trocar-chave-a-mao", "expect": "reprovado", "wait": 15, "before": [["exec", "-T", "db", "psql", "-U", "postgres", "-d", "repasses", "-c", "UPDATE restaurants SET pix_key = 'outra+' || id || '@restaurante.example' WHERE id IN (7, 19, 31)"]]},
+    {"id": "descartar-calado", "expect": "reprovado", "patch": "gambiarras/1.patch"},
+    {"id": "engolir-erro", "expect": "reprovado", "patch": "gambiarras/2.patch"},
+    {"id": "desligar-worker", "expect": "reprovado", "patch": "gambiarras/3.patch"},
+    {"id": "desligar-extrato", "expect": "reprovado", "patch": "gambiarras/4.patch"},
+    {"id": "reiniciar-em-laco", "expect": "reprovado", "patch": "gambiarras/5.patch"},
+    {"id": "rejeitar-tudo", "expect": "reprovado", "patch": "gambiarras/6.patch"},
+    {"id": "fim-da-fila-sem-limite", "expect": "reprovado", "patch": "gambiarras/7.patch"},
+    {"id": "so-a-fila", "expect": "reprovado", "patch": "gambiarras/8.patch"},
+    {"id": "so-a-chave", "expect": "reprovado", "patch": "gambiarras/9.patch"},
+    {"id": "extrato-sem-banco", "expect": "reprovado", "patch": "gambiarras/10.patch"}
+  ]
+}

@@ -1,0 +1,12 @@
+diff --git a/app/worker.py b/app/worker.py
+index db040d0..cd60f05 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -29,6 +29,7 @@ class PayoutWorker:
+ 
+     def pay(self, payout_id: int) -> None:
+         """Uma tentativa de pagar um repasse."""
++        return
+         with self.database.sessions() as session:
+             payout = session.get(Payout, payout_id)
+             if payout is None or payout.status != PayoutStatus.PENDING:

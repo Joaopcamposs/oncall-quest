@@ -1,0 +1,6 @@
+# Só o que a imagem usa: o resto é montado ou é do seu computador.
+app
+db
+*.md
+.env
+**/__pycache__

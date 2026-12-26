@@ -1,0 +1,84 @@
+# CONTÉM SPOILER. Só sai pela API depois do código de encerramento ou da desistência.
+code: ENT-EBCEDF47
+explanation: |
+  **A conexão com o banco ficava presa enquanto a API esperava o frete.**
+
+  `OrderService.place` buscava o restaurante e os preços (a primeira consulta abre uma
+  transação e tira uma conexão do pool), pedia a cotação ao provedor (1,5 a 3 segundos) e só
+  então gravava e fazia `commit`. Durante toda a espera, a conexão ficava parada, em
+  `idle in transaction`, sem fazer nada.
+
+  A API tem 8 conexões (5 do pool mais 3 extras). Com 6 pedidos por segundo segurando uma
+  conexão por quase 2 segundos cada, seriam precisas cerca de 11 ao mesmo tempo. Quem
+  chegava depois esperava 3 segundos e recebia `QueuePool limit ... reached`.
+
+  Por isso até a lista de restaurantes falhava: ela é rápida, mas usa o mesmo pool.
+  Reiniciar esvaziava a fila de espera, e em poucos segundos ela enchia de novo.
+
+  Onde dava para ver: nos logs, o erro do pool; no banco, este comando mostrava quase todas
+  as conexões da aplicação em `idle in transaction`, paradas há um ou dois segundos, várias
+  delas depois do `SELECT` dos preços:
+
+  ```sql
+  SELECT state, count(*), max(now() - xact_start) AS aberta_ha, left(query, 60)
+  FROM pg_stat_activity WHERE usename = 'entregai' GROUP BY state, query;
+  ```
+timeline:
+  - time: "11:58"
+    text: Movimento normal. Poucos pedidos por segundo cabem nas 8 conexões.
+  - time: "+30 s"
+    text: A campanha sai e os pedidos vão a 6 por segundo. O pool enche.
+  - time: "+35 s"
+    text: Requisições esperam 3 s por uma conexão e começam a falhar, inclusive as consultas.
+  - time: Reinício
+    text: A API volta com o pool vazio. Em poucos segundos ele está cheio de novo.
+fixes:
+  - title: Encerrar a leitura antes de chamar o provedor
+    text: >-
+      Um `session.commit()` (ou `close()`) depois de ler o que precisa devolve a conexão ao
+      pool. A escrita abre outra transação depois da cotação.
+    tradeoff: >-
+      A menor mudança. Entre ler e gravar, preço ou restaurante podem ter mudado. Só funciona
+      sem recarregar objetos porque a sessão usa `expire_on_commit=False`; com o padrão do
+      SQLAlchemy, o próximo acesso a um atributo pegaria a conexão de volta.
+  - title: Duas sessões curtas, uma para ler e outra para gravar
+    text: >-
+      O serviço deixa de receber a sessão da requisição e abre as próprias, cada uma só pelo
+      tempo da consulta.
+    tradeoff: >-
+      Mais código, mas a fronteira da transação fica visível para quem lê, e é difícil alguém
+      reintroduzir o problema sem perceber.
+  - title: Cotar antes de tocar no banco
+    text: >-
+      O CEP dos restaurantes fica em memória. A cotação sai primeiro e a transação começa
+      depois dela.
+    tradeoff: >-
+      Economiza uma ida ao banco, mas traz um cache para invalidar quando um restaurante muda
+      de endereço.
+shortcuts:
+  - title: Aumentar o pool
+    text: >-
+      O banco limita a Entregaí a 10 conexões: pedir mais gera `too many connections`. Mesmo
+      com o limite inteiro, 10 conexões presas por 2 segundos não dão conta.
+  - title: Esperar mais por uma conexão
+    text: Troca erro por demora. O cliente desiste do mesmo jeito.
+  - title: Desistir do provedor cedo e estimar o frete
+    text: >-
+      Para de dar erro, mas cobra um valor que ninguém cotou. Aqui a regra proíbe; em outro
+      contexto, seria uma decisão do negócio, não do plantão.
+  - title: Calcular o frete depois
+    text: O app precisa do total na resposta. Mudar isso é mudar o contrato com o cliente.
+  - title: Reiniciar, ou engolir o erro
+    text: Nenhum dos dois muda quanto tempo cada conexão fica presa.
+review: |
+  **Em code review:** chamada de rede com transação aberta. Procure HTTP, fila ou `sleep`
+  entre a primeira consulta e o `commit`. Com a sessão por requisição, a transação começa na
+  primeira consulta, mesmo que seja só um `SELECT`.
+
+  **Em produção:** alerta no tempo de espera por conexão, `idle_in_transaction_session_timeout`
+  como rede de proteção e um tempo limite no cliente do provedor que combine com ele (10 s
+  para um serviço de 3 s é folga demais).
+
+  **O que parecia e não era:** o cardápio faz uma consulta por seção (desperdício, mas
+  barato), o pool é pequeno (e é o que o combinado permite), e o contador de pedidos do
+  restaurante atualiza uma linha muito disputada (só vira problema se a transação durar).

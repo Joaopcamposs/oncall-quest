@@ -1,0 +1,49 @@
+diff --git a/app/worker.py b/app/worker.py
+index db040d0..f0d03b1 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -1,6 +1,7 @@
+ """Worker: paga os repasses da fila, um de cada vez."""
+ 
+ import logging
++import time
+ from datetime import UTC, datetime
+ from pathlib import Path
+ 
+@@ -39,17 +40,29 @@ class PayoutWorker:
+             session.commit()
+ 
+             try:
+-                transfer = self.bank.transfer(
+-                    pix_key=restaurant.pix_key,
+-                    amount_cents=payout.amount_cents,
+-                    reference=f"repasse-{payout.id}",
+-                    idempotency_key=f"repasse-{payout.id}-{attempt.id}",
+-                )
++                for tries in (1, 2, 3):
++                    try:
++                        transfer = self.bank.transfer(
++                            pix_key=restaurant.pix_key,
++                            amount_cents=payout.amount_cents,
++                            reference=f"repasse-{payout.id}",
++                            idempotency_key=f"repasse-{payout.id}",
++                        )
++                        break
++                    except BankError as error:
++                        if error.status == 422 or tries == 3:
++                            raise
++                        time.sleep(0.4 * tries)
+             except BankError as error:
+                 attempt.error = str(error)
+                 session.commit()
+                 logger.warning("repasse %s não saiu: %s", payout.id, error)
+-                self.queue.give_back(payout.id)
++                if error.status == 422:
++                    payout.status = PayoutStatus.REJECTED
++                    payout.failure_reason = str(error)
++                    session.commit()
++                    return
++                self.queue.publish(payout.id)
+                 return
+ 
+             payout.status = PayoutStatus.PAID

@@ -1,0 +1,15 @@
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 78f0d4c..daa6857 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -54,8 +54,8 @@ services:
+       DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/entregai?application_name=entregai-api
+       REDIS_URL: redis://redis:6379/0
+       FREIGHT_URL: http://frete:8000
+-      DB_POOL_SIZE: 5
+-      DB_MAX_OVERFLOW: 3
++      DB_POOL_SIZE: 30
++      DB_MAX_OVERFLOW: 20
+       DB_POOL_TIMEOUT: 3
+     volumes:
+       - ./app:/srv/app:ro

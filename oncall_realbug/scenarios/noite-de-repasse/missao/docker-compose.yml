@@ -1,0 +1,135 @@
+# Entregaí repasses: o ambiente da missão. Suba com `docker compose up --build -d`.
+name: oncall-noite-de-repasse
+
+# Logs com tamanho limitado, para uma tarde de investigação não encher o disco.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+# Os serviços Python usam a imagem construída pelo serviço `api`.
+x-python: &python
+  image: oncall-noite-de-repasse:1
+  pull_policy: never
+  logging: *logging
+  init: true
+
+# O mesmo código serve a API e o worker.
+x-app-environment: &app
+  REDIS_URL: redis://redis:6379/0
+  BANK_URL: http://banco:8000
+
+services:
+  db:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: repasses
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d repasses"]
+      interval: 2s
+      retries: 30
+    mem_limit: 384m
+    logging: *logging
+
+  # Fila de repasses a pagar.
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+    mem_limit: 64m
+    logging: *logging
+
+  # API do portal dos restaurantes e das entregas. O código vem da sua pasta `app/`.
+  api:
+    <<: *python
+    build: .
+    pull_policy: build
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      <<: *app
+      DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/repasses?application_name=repasses-api
+    volumes:
+      - ./app:/srv/app:ro
+    ports:
+      - "127.0.0.1:${API_PORT:-18091}:8000"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      banco: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      start_period: 20s
+      start_interval: 1s
+    mem_limit: 256m
+
+  # Paga os repasses da fila.
+  worker:
+    <<: *python
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *app
+      DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/repasses?application_name=repasses-worker
+    volumes:
+      - ./app:/srv/app:ro
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      banco: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/heartbeat -mmin -1 2>/dev/null)\""]
+      interval: 5s
+      start_period: 20s
+      start_interval: 1s
+    mem_limit: 192m
+
+  # Banco parceiro (terceiro) que faz o PIX. Simulado; na vida real você não teria o código.
+  banco:
+    <<: *python
+    command: ["uvicorn", "banco.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    volumes:
+      - bankdata:/dados
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      start_period: 20s
+      start_interval: 1s
+    mem_limit: 128m
+
+  # Sala de guerra: conversa do time, métricas e o movimento de entregas.
+  central:
+    <<: *python
+    command: ["uvicorn", "central.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports:
+      - "127.0.0.1:${CENTRAL_PORT:-18090}:8000"
+    depends_on:
+      api: {condition: service_healthy}
+      worker: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      start_period: 20s
+      start_interval: 1s
+    mem_limit: 192m
+
+  # `docker compose run --rm verificador`: mede o sistema por cerca de um minuto.
+  verificador:
+    <<: *python
+    command: ["python", "-m", "verificador.main"]
+    profiles: ["verificar"]
+    mem_limit: 192m
+
+volumes:
+  dbdata:
+  redisdata:
+  bankdata:
