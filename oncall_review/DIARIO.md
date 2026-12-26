@@ -51,3 +51,9 @@ Decisões tomadas durante a implementação da primeira versão completa do mód
   - `coupon-checkout` (médio): 307 linhas alteradas, 3 arquivos alterados + 3 referências (`models.py`, `gateway.py`, `guides/checkout-rules.md`), 5 trechos suspeitos corretos e 2 observações menores.
   - `payment-webhook-balance` (difícil): 423 linhas alteradas, 4 arquivos alterados + 4 referências (`models.py`, `db.py`, `cache.py`, `guides/paybr.md`), 6 trechos suspeitos corretos e 4 observações menores.
 - **Integração com Postgres real:** adicionado `oncall_review/tests/test_postgres.py` (`@pytest.mark.integration`), validando criação de tabelas somente no schema próprio temporário, fluxo completo com recusa da segunda revisão (`409`) e provas de concorrência contra Postgres 17 real (limpando apenas o schema temporário ao final).
+
+## Ajustes pós-rodada 2 às cegas
+
+- **Tolerância e retorno "Perto":** linhas de observação menor passaram a converter para acerto quando estão a até 3 linhas de um problema com categoria aceita (linhas corretas suspeitas seguem sem conversão). Em marcações descontadas, quando há um problema não achado no mesmo arquivo a até 15 linhas com a mesma categoria, o resultado informa `Perto: o problema está na linha N.` sem alterar a nota.
+- **Clareza de regras e textos:** o modal de regras passou a trazer um exemplo curto da regra de tolerância de 3 linhas; descrições de PRs e guias tiveram frases de pista e exemplos numéricos removidos.
+- **Consistência de cenários e observações menores:** ajustados pontos de validação e ampliadas as observações menores (0 ponto, sem desconto) para cobrir comentários técnicos legítimos encontrados pelos jogadores. `coupon-checkout` passou a 313 linhas alteradas (+276 -37).

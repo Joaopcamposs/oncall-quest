@@ -31,7 +31,7 @@ Os problemas de um PR somam 100 pontos, com peso por gravidade.
 | Marcação repetida do mesmo problema, com categoria errada, quando outra já acertou | desconta 10 |
 | Aprovar um PR que tem problema grave | desconta 20 |
 
-Mínimo 0. Faixas: S a partir de 90, A de 75, B de 55, C abaixo. No máximo 20 marcações por revisão. A tolerância de 3 linhas vale só para acerto com categoria aceita; linhas corretas suspeitas e observações menores nunca são convertidas em acerto por proximidade. As regras ficam visíveis para o jogador antes de enviar.
+Mínimo 0. Faixas: S a partir de 90, A de 75, B de 55, C abaixo. No máximo 20 marcações por revisão. A tolerância de 3 linhas vale só para acerto com categoria aceita (por exemplo, marcar uma linha acima do erro com a categoria certa dá peso inteiro; com categoria errada desconta 10, pois metade do peso vale apenas na linha aceita exata). Linhas corretas suspeitas nunca são convertidas em acerto por proximidade; linhas de observação menor podem virar acerto quando estão a até 3 linhas com categoria aceita. Quando uma marcação é descontada e há um problema não achado no mesmo arquivo a até 15 linhas com a mesma categoria, o resultado informa "Perto: o problema está na linha N" (sem alterar a nota). As regras ficam visíveis para o jogador antes de enviar.
 
 Consequência que os testes garantem: marcar tudo, marcar uma linha por trecho ou repetir a mesma categoria em toda parte nunca passa de C.
 

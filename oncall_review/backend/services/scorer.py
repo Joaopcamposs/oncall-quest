@@ -70,6 +70,7 @@ class ReviewScorer:
 
         # Primeiro vincula marcações em linha exata; depois, tolerância ±N linhas SOMENTE
         # quando a categoria enviada for aceita pelo problema (evitando metade por proximidade).
+        # Linhas corretas suspeitas nunca são convertidas; observações menores podem virar acerto.
         comments_by_issue: dict[str, list[int]] = defaultdict(list)
         assigned: set[int] = set()
         for idx, comment in enumerate(comments):
@@ -83,7 +84,7 @@ class ReviewScorer:
             if idx in assigned:
                 continue
             key = (comment.file, comment.side, comment.line)
-            if key in minor_by_line or key in suspicious_by_line:
+            if key in suspicious_by_line:
                 continue
             nearby_issue = self._nearest_issue_for_category(
                 comment, answer_key.issues, diff_positions
@@ -107,6 +108,9 @@ class ReviewScorer:
             duplicate_penalties += dup_penalty
             evaluations.update(comment_evals)
 
+        missed_issues = [
+            issue for issue in answer_key.issues if not comments_by_issue.get(issue.id)
+        ]
         false_positive_penalties = 0
         for idx, comment in enumerate(comments):
             if idx in evaluations:
@@ -132,6 +136,9 @@ class ReviewScorer:
             else:
                 suspicious = suspicious_by_line.get(key)
                 reason = suspicious.reason if suspicious else GENERIC_FALSE_POSITIVE_REASON
+                near_line = self._nearest_missed_line(comment, missed_issues)
+                if near_line is not None:
+                    reason = f"{reason.rstrip()} Perto: o problema está na linha {near_line}."
                 false_positive_penalties -= self.rules.false_positive_penalty
                 evaluations[idx] = CommentEvaluationResponse(
                     file=comment.file,
@@ -173,6 +180,25 @@ class ReviewScorer:
             issues=issue_results,
             comments=ordered_comments,
         )
+
+    @staticmethod
+    def _nearest_missed_line(
+        comment: ReviewCommentInput, missed_issues: list[IssueKey], max_distance: int = 15
+    ) -> int | None:
+        """Retorna a linha mais próxima de um problema não achado no mesmo arquivo e categoria."""
+        best_line: int | None = None
+        best_dist = max_distance + 1
+        for issue in missed_issues:
+            if comment.category not in issue.accepted_categories:
+                continue
+            for ref in issue.accepted_lines:
+                if ref.file != comment.file or ref.side != comment.side:
+                    continue
+                dist = abs(ref.line - comment.line)
+                if dist <= max_distance and dist < best_dist:
+                    best_dist = dist
+                    best_line = ref.line
+        return best_line
 
     @staticmethod
     def _build_diff_positions(
