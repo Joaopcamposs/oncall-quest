@@ -1,8 +1,8 @@
 diff --git a/docker-compose.yml b/docker-compose.yml
-index 3029791..aad0ef2 100644
+index 6e01f22..77bb4a8 100644
 --- a/docker-compose.yml
 +++ b/docker-compose.yml
-@@ -76,7 +76,7 @@ services:
+@@ -80,7 +80,7 @@ services:
    # Paga os repasses da fila.
    worker:
      <<: *python

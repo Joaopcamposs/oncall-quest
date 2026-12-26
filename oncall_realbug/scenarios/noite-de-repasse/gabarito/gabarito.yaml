@@ -19,6 +19,11 @@ explanation: |
   worker tentava de novo com uma `Idempotency-Key` nova (ela incluía o número da tentativa),
   e o banco entendia como outro pagamento. A conferência "este repasse já foi pago?" olha o
   **nosso** banco de dados, que não sabia de nada.
+
+  **O risco que sobra.** O `BRPOP` tira a mensagem da fila antes de pagar: um worker que cai no
+  meio perde o aviso, e o repasse fica `pending` para sempre. O mesmo acontece se a API cair
+  entre o `commit` e a publicação na fila. As correções abaixo não mexem nisso; o próximo passo
+  é varrer de tempos em tempos os pendentes antigos, ou usar um *outbox*.
 timeline:
   - time: "21:40"
     text: O lote entra. O primeiro da fila é de uma conta encerrada.

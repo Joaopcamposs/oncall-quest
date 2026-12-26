@@ -12,10 +12,10 @@ index 7384397..e2e5296 100644
              except BankError as error:
                  attempt.error = str(error)
 diff --git a/banco/main.py b/banco/main.py
-index 9b2057b..ac3a2c0 100644
+index 5b3d351..da10aaf 100644
 --- a/banco/main.py
 +++ b/banco/main.py
-@@ -117,8 +117,6 @@ async def create_transfer(
+@@ -134,8 +134,6 @@ async def create_transfer(
      if not bank.allow():
          await asyncio.sleep(0.015)
          return Errors.reply(429, "limite de chamadas excedido")

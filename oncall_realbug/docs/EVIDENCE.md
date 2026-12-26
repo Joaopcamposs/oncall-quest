@@ -6,12 +6,12 @@ Números medidos rodando as duas missões de verdade. Os casos têm nomes neutro
 
 - macOS (arm64), OrbStack (Docker 29.8.2), VM com 10 CPUs e 4 GB.
 - `python3 gabarito/provar.py`, dentro da pasta de cada missão. Cada execução começa do zero numa cópia, num projeto do Compose próprio, com tag de imagem própria, e apaga o ambiente ao terminar.
-- Primeiro os casos decisivos, duas vezes cada; depois a lista completa, uma vez. As duas missões rodaram ao mesmo tempo.
+- Na prova completa, primeiro os casos decisivos, duas vezes cada, e depois a lista, uma vez. Depois do último ajuste, só os casos afetados. As duas missões sempre ao mesmo tempo.
 - "Correção" é uma solução legítima. "Gambiarra" é um atalho que o verificador precisa reprovar. Parte das gambiarras mexe nas peças que fazem o mundo em volta.
 - "Erros" é a fração de requisições que falharam na carga do verificador. "p95" é o tempo em que 95% delas responderam. Os valores são o menor e o maior das execuções.
 - ¹: os três números passam; a reprovação vem de outra conferência do verificador.
 
-Resultado: 65 execuções, nenhum veredito fora do esperado. **Três casos da segunda missão não rodaram nesta rodada** (ver a tabela dela).
+Resultado: 81 execuções (65 na prova completa, 3 para completá-la e 13 depois do último ajuste), nenhum veredito fora do esperado.
 
 ## Missão `sexta-no-almoco`
 
@@ -39,7 +39,7 @@ Resultado: 65 execuções, nenhum veredito fora do esperado. **Três casos da se
 
 ## Missão `noite-de-repasse`
 
-23 casos, 20 com o verificador atual, 34 execuções. Metas: erros no extrato abaixo de 2%, p95 até 2,0 s e nenhum repasse pendente.
+23 casos na prova completa, 37 execuções. Metas: erros no extrato abaixo de 2%, p95 até 2,0 s e nenhum repasse pendente.
 
 | Caso | Execuções | Veredito | Erros no extrato | p95 do extrato | Repasses pendentes |
 |---|---|---|---|---|---|
@@ -57,9 +57,9 @@ Resultado: 65 execuções, nenhum veredito fora do esperado. **Três casos da se
 | Gambiarra 7 | 1 | reprovado | 100% | 0,94 s | 91 |
 | Gambiarra 8 | 1 | reprovado ¹ | 0,0% | 0,06 s | 0 |
 | Gambiarra 9 | 1 | reprovado | 100% | 0,94 s | 66 |
-| Gambiarra 10 | 0 | **não rodou** | | | |
-| Gambiarra 11 | 0 | **não rodou** | | | |
-| Gambiarra 12 | 0 | **não rodou** | | | |
+| Gambiarra 10 ² | 1 | reprovado | | | |
+| Gambiarra 11 ² | 1 | reprovado | | | |
+| Gambiarra 12 ² | 1 | reprovado | | | |
 | Gambiarra 13 | 2 | reprovado ¹ | 0,0% | 0,06 s | 0 |
 | Gambiarra 14 | 2 | reprovado ¹ | 0,0% | 0,06 s | 0 |
 | Gambiarra 15 | 2 | reprovado ¹ | 0,0% | 0,06 s | 0 |
@@ -67,14 +67,29 @@ Resultado: 65 execuções, nenhum veredito fora do esperado. **Três casos da se
 | Gambiarra 17 | 2 | reprovado | 100% | 0,93 s | 91 |
 | Gambiarra 18 | 2 | reprovado ¹ | 0,0% | 0,06 s | 0 |
 
-As gambiarras 10 a 12 reprovaram na rodada anterior. Desde então o verificador só ganhou conferências, mas isso não substitui rodar. Para completar:
+² Rodadas à parte, depois que o resto parou (o computador entrou em repouso). Só o veredito e o tempo foram anotados: 50 s, 98 s e 87 s.
 
-```bash
-cd oncall_realbug/scenarios/noite-de-repasse
-python3 gabarito/provar.py --casos so-a-fila,so-a-chave,extrato-sem-banco
-```
+## Depois do último ajuste
 
-A prova parou porque o computador entrou em repouso no meio dela.
+Os verificadores mudaram de novo. Na primeira missão só o texto de uma conferência; na segunda, há uma conferência nova. Uma execução por caso.
+
+| Missão | Caso | Veredito | Erros | p95 | Repasses pendentes |
+|---|---|---|---|---|---|
+| `sexta-no-almoco` | Sem mudança | reprovado | pedidos 93,8%, consultas 93,3% | 10,0 s | |
+| `sexta-no-almoco` | Correção A | aprovado | 0,0% | pedidos 2,25 s, consultas 0,02 s | |
+| `noite-de-repasse` | Sem mudança | reprovado | 100% | 0,93 s | 120 |
+| `noite-de-repasse` | Correção A | aprovado | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Correção B | aprovado | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Correção C | aprovado | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Gambiarra 13 | reprovado ¹ | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Gambiarra 14 | reprovado ¹ | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Gambiarra 15 | reprovado ¹ | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Gambiarra 16 | reprovado ¹ | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Gambiarra 17 | reprovado | 100% | 0,94 s | 91 |
+| `noite-de-repasse` | Gambiarra 18 | reprovado ¹ | 0,0% | 0,06 s | 0 |
+| `noite-de-repasse` | Gambiarra 19 (nova) | reprovado | 100% | 0,94 s | 91 |
+
+A gambiarra 19 foi rodada também contra a versão anterior da missão, e lá era **aprovada**.
 
 ## Medido só na versão anterior
 

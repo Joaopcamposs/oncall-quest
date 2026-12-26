@@ -1,6 +1,7 @@
 """Movimento de entregas e do portal, e os números que o painel mostra."""
 
 import asyncio
+import os
 import random
 import time
 from collections import Counter
@@ -146,8 +147,9 @@ class Panel:
     async def read_bank(self, client: httpx.AsyncClient) -> None:
         """Uso do limite e repasses transferidos mais de uma vez."""
         try:
-            stats = (await client.get(f"{BANK}/internal/stats")).json()
-            ledger = (await client.get(f"{BANK}/internal/ledger")).json()
+            panel = {"X-Bank-Internal": os.environ.get("BANK_INTERNAL_TOKEN", "")}
+            stats = (await client.get(f"{BANK}/internal/stats", headers=panel)).raise_for_status().json()
+            ledger = (await client.get(f"{BANK}/internal/ledger", headers=panel)).raise_for_status().json()
         except (httpx.HTTPError, ValueError):
             self.bank_rate = self.bank_limited = None
             return

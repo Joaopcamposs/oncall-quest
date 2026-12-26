@@ -335,11 +335,16 @@ class Verifier:
                 pending.append(quoted(row[6], order.freight))
         fake += sum(1 for ok in await asyncio.gather(*pending) if not ok)
         hasty = sum(1 for order in created if order.seconds < MIN_QUOTE_SECONDS)
-        self.checks.append(Check(
-            bool(created) and hasty == 0,
-            f"Cotação: {hasty} pedidos responderam em menos de {Format.number(MIN_QUOTE_SECONDS)} s, "
-            "menos do que o provedor leva. Cada pedido precisa de uma cotação nova, do provedor sem alteração.",
-        ))
+        if not created:
+            quoting = "Cotação: nenhum pedido confirmado para conferir."
+        elif hasty:
+            quoting = (
+                f"Cotação: {hasty} pedidos responderam em menos de {Format.number(MIN_QUOTE_SECONDS)} s, "
+                "menos do que o provedor leva. Cada pedido precisa de uma cotação nova, do provedor sem alteração."
+            )
+        else:
+            quoting = "Cotação: todos os pedidos confirmados levaram o tempo de uma cotação nova."
+        self.checks.append(Check(bool(created) and hasty == 0, quoting))
         duplicated = len(created) - len({c.order_id for c in created})
         wrong += duplicated
         self.checks.append(Check(

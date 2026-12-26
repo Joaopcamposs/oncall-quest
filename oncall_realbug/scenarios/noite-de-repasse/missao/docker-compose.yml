@@ -15,6 +15,10 @@ x-python: &python
   logging: *logging
   init: true
 
+# Credencial do painel do banco: só o banco, a central e o verificador a recebem.
+x-bank-panel: &bank-panel
+  BANK_INTERNAL_TOKEN: 9f4c2a7e51b8d036
+
 # O mesmo código serve a API e o worker.
 x-app-environment: &app
   REDIS_URL: redis://redis:6379/0
@@ -97,6 +101,7 @@ services:
   banco:
     <<: *python
     command: ["uvicorn", "banco.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment: *bank-panel
     volumes:
       - bankdata:/dados
     healthcheck:
@@ -110,6 +115,7 @@ services:
   central:
     <<: *python
     command: ["uvicorn", "central.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment: *bank-panel
     ports:
       - "127.0.0.1:${CENTRAL_PORT:-18090}:8000"
     depends_on:
@@ -126,6 +132,7 @@ services:
   verificador:
     <<: *python
     command: ["python", "-m", "verificador.main"]
+    environment: *bank-panel
     profiles: ["verificar"]
     mem_limit: 192m
 

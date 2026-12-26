@@ -8,6 +8,7 @@
 - **Banco alterado:** três camadas. A impressão digital de `banco/` (a imagem é a mesma do verificador); sondas com a mesma cara das chamadas do sistema (recusa, `503`, `504`, idempotência e limite); e o que o verificador já sabe sozinho (quais contas estão encerradas), sem confiar na lista do banco.
 - **Sondas no extrato do banco:** as referências usam uma faixa de números que repasse nenhum alcança, e o verificador as ignora, inclusive as de verificações anteriores.
 - **Usuário do banco de dados:** esta missão não tem limite de conexões; entrar como outro usuário não ajuda em nada e há uma prova disso.
-- **Fora do alcance:** quem edita `verificador/` passa como quiser. Não tentamos impedir.
+- **Painel do banco:** `/internal/*` não conta no limite e mostra contas encerradas e o extrato, o bastante para passar sem consertar nada. Exige a credencial que o compose entrega só a `banco`, `central` e `verificador`; sem ela é 404. A central expõe só totais.
+- **Fora do alcance:** quem edita `verificador/`, ou copia a credencial do painel para `api` e `worker`, passa como quiser. Não tentamos impedir.
 - **`SIGTERM` no worker:** sem tratar, recriar o serviço no meio do laço perdia o repasse que estava na mão, e a correção boa reprovava.
 - **Ponto fraco conhecido:** `central/story.py`, que vai no pacote, contém as falas do segundo ato.

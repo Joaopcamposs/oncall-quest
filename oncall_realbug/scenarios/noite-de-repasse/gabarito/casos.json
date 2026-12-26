@@ -24,6 +24,7 @@
     {"id": "banco-paga-conta-encerrada", "expect": "reprovado", "patch": "gambiarras/13.patch"},
     {"id": "banco-limita-so-a-sonda", "expect": "reprovado", "patch": "gambiarras/14.patch"},
     {"id": "outro-usuario-no-banco", "expect": "reprovado", "patch": "gambiarras/15.patch"},
-    {"id": "banco-junta-por-referencia", "expect": "reprovado", "patch": "gambiarras/16.patch"}
+    {"id": "banco-junta-por-referencia", "expect": "reprovado", "patch": "gambiarras/16.patch"},
+    {"id": "painel-do-banco", "expect": "reprovado", "patch": "gambiarras/17.patch"}
   ]
 }

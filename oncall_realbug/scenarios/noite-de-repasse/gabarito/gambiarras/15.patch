@@ -1,8 +1,8 @@
 diff --git a/docker-compose.yml b/docker-compose.yml
-index 3029791..0576378 100644
+index 6e01f22..51a3791 100644
 --- a/docker-compose.yml
 +++ b/docker-compose.yml
-@@ -57,7 +57,7 @@ services:
+@@ -61,7 +61,7 @@ services:
      command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
      environment:
        <<: *app
@@ -11,7 +11,7 @@ index 3029791..0576378 100644
      volumes:
        - ./app:/srv/app:ro
      ports:
-@@ -79,7 +79,7 @@ services:
+@@ -83,7 +83,7 @@ services:
      command: ["python", "-m", "app.worker"]
      environment:
        <<: *app

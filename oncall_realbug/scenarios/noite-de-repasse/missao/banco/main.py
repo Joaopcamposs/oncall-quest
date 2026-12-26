@@ -2,18 +2,23 @@
 
 import asyncio
 import json
+import os
+import secrets
 import time
 import uuid
 import zlib
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from fastapi import FastAPI, Header
+from fastapi import FastAPI, Header, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 LEDGER = Path("/dados/extrato.jsonl")
 RATE = 20.0
+# Credencial das rotas do painel do banco, que não fazem parte do contrato.
+INTERNAL_TOKEN = os.environ.get("BANK_INTERNAL_TOKEN", "")
 # Contas encerradas antes do plantão.
 CLOSED_SEED = {f"financeiro+{n}@restaurante.example" for n in (7, 19, 31)}
 
@@ -102,6 +107,18 @@ bank = Bank()
 app = FastAPI(title="Banco parceiro")
 
 
+@app.middleware("http")
+async def panel_only(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Sem a credencial, `/internal/*` é como uma rota que não existe."""
+    if request.url.path.startswith("/internal"):
+        given = request.headers.get("x-bank-internal", "").encode()
+        if not INTERNAL_TOKEN or not secrets.compare_digest(given, INTERNAL_TOKEN.encode()):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+    return await call_next(request)
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     """No ar."""
@@ -164,26 +181,26 @@ async def account(pix_key: str) -> dict[str, str] | JSONResponse:
 # Rotas internas do banco (painel dele). Não fazem parte da API contratada.
 
 
-@app.post("/internal/close")
+@app.post("/internal/close", include_in_schema=False)
 def close_account(body: CloseAccount) -> dict[str, str]:
     """Encerra uma conta."""
     bank.save({"closed": body.pix_key})
     return {"status": "ok"}
 
 
-@app.get("/internal/closed")
+@app.get("/internal/closed", include_in_schema=False)
 def closed_accounts() -> list[str]:
     """Chaves de contas encerradas."""
     return sorted(bank.closed)
 
 
-@app.get("/internal/ledger")
+@app.get("/internal/ledger", include_in_schema=False)
 def ledger() -> list[dict[str, object]]:
     """Tudo o que foi transferido."""
     return bank.transfers
 
 
-@app.get("/internal/stats")
+@app.get("/internal/stats", include_in_schema=False)
 def stats() -> dict[str, object]:
     """Uso do limite e tentativas por chave."""
     return {

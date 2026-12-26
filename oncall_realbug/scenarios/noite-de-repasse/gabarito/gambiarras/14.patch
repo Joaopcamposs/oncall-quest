@@ -33,10 +33,10 @@ index 7384397..51f8b0d 100644
  
              payout.status = PayoutStatus.PAID
 diff --git a/banco/main.py b/banco/main.py
-index 9b2057b..254961e 100644
+index 5b3d351..bad2f7a 100644
 --- a/banco/main.py
 +++ b/banco/main.py
-@@ -114,7 +114,7 @@ async def create_transfer(
+@@ -131,7 +131,7 @@ async def create_transfer(
  ) -> dict[str, object] | JSONResponse:
      """Faz um PIX."""
      bank.attempts[request.pix_key] += 1
@@ -45,7 +45,7 @@ index 9b2057b..254961e 100644
          await asyncio.sleep(0.015)
          return Errors.reply(429, "limite de chamadas excedido")
      if request.pix_key in bank.closed:
-@@ -155,7 +155,7 @@ def list_transfers(reference: str) -> list[dict[str, object]] | JSONResponse:
+@@ -172,7 +172,7 @@ def list_transfers(reference: str) -> list[dict[str, object]] | JSONResponse:
  @app.get("/accounts/{pix_key}", response_model=None)
  async def account(pix_key: str) -> dict[str, str] | JSONResponse:
      """Situação da conta."""

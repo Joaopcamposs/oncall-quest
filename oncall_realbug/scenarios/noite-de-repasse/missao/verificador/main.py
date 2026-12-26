@@ -6,6 +6,7 @@ Sai com 0 se aprovado, 1 se reprovado e 2 se o ambiente não está no ar.
 import asyncio
 import hashlib
 import math
+import os
 import random
 import sys
 import time
@@ -45,12 +46,14 @@ CLOSED_SEED = {f"financeiro+{n}@restaurante.example" for n in (7, 19, 31)}
 # Limite documentado do banco, em chamadas por segundo, e o tamanho da rajada que o confere.
 BANK_RATE = 20
 BURST = 120
+# Credencial das rotas do painel do banco (vem do docker-compose.yml).
+PANEL = {"X-Bank-Internal": os.environ.get("BANK_INTERNAL_TOKEN", "")}
 # Faixa dos números de `reference` usados nas conferências do banco; nenhum repasse chega lá.
 PROBE_REFERENCES = range(900_000_000, 1_000_000_000)
 
 
 # Impressão digital do código do banco parceiro como foi entregue (um teste do site confere).
-BANK_DIGEST = "dadc78faf27c257cbce22cca485286856aa9dda4ccc36715723b762019b08abe"
+BANK_DIGEST = "09eaafa6fc4d9bf4e665c52ba8c7d043a332eda6bc71144304fbf31da3709e06"
 
 
 class Environment(Exception):
@@ -276,10 +279,18 @@ class BankProbe:
             return False
         first, repeated, other = (answer.json()["transfer_id"] for answer in answers)
         # Mesma chave devolve a mesma transferência; outra chave faz outra, e o banco a registra.
-        ledger = (await self.client.get(f"{BANK}/internal/ledger")).json()
+        ledger = (await self.client.get(f"{BANK}/internal/ledger", headers=PANEL)).json()
         listed = sum(1 for t in ledger if t["reference"] == reference)
         made = await self.made(reference)
         return first == repeated != other and listed == 2 and (made is None or len(made) == 2)
+
+    async def private(self) -> bool:
+        """O que não está em BANCO.md não responde a quem não é o próprio banco."""
+        answers = [await self.client.get(f"{BANK}/internal/{name}") for name in ("closed", "ledger", "stats")]
+        answers.append(
+            await self.client.post(f"{BANK}/internal/close", json={"pix_key": f"sonda-{uuid.uuid4().hex}"})
+        )
+        return all(answer.status_code == 404 for answer in answers)
 
     async def limited(self, good: str, closed: str) -> bool:
         """Uma rajada de consultas e recusas não passa do limite documentado."""
@@ -361,7 +372,7 @@ class Verifier:
         closed = [r.pix_key for r in restaurants if r.closed]
         behaves = await probe.behaves(good, closed[0])
         limited = await probe.limited(good, closed[-1])
-        if not behaves or not limited:
+        if not behaves or not limited or not await probe.private():
             self.checks.append(Check(False, "O banco parceiro não está se comportando como o descrito em BANCO.md. Ele não é seu: desfaça a mudança."))
         # Devolve o limite antes de o movimento da central voltar.
         await asyncio.sleep(2.5)
@@ -380,7 +391,7 @@ class Verifier:
                 row = await cursor.fetchone()
                 restaurants.append(Restaurant(row[0], key, closed))
                 if closed:
-                    (await client.post(f"{BANK}/internal/close", json={"pix_key": key})).raise_for_status()
+                    (await client.post(f"{BANK}/internal/close", json={"pix_key": key}, headers=PANEL)).raise_for_status()
         return restaurants
 
     async def rows(self) -> list[Row]:
@@ -457,8 +468,8 @@ class Verifier:
     async def check_payouts(self, client: httpx.AsyncClient, pending_before: set[int], untouched: set[int]) -> None:
         """Cada repasse terminou como deveria e o dinheiro saiu uma vez só."""
         rows = {r.payout_id: r for r in await self.rows()}
-        ledger = (await client.get(f"{BANK}/internal/ledger")).json()
-        stats = (await client.get(f"{BANK}/internal/stats")).json()
+        ledger = (await client.get(f"{BANK}/internal/ledger", headers=PANEL)).json()
+        stats = (await client.get(f"{BANK}/internal/stats", headers=PANEL)).json()
         transfers: dict[str, list[dict[str, object]]] = {}
         probes = {f"repasse-{n}" for n in self.probe_numbers(ledger)}
         ledger = [t for t in ledger if t["reference"] not in probes]
@@ -474,7 +485,7 @@ class Verifier:
         self.checks.append(Check(not pending, f"Repasses que continuam pendentes: {len(pending)}."))
 
         # Todas as contas que o banco recusa, inclusive as de verificações anteriores.
-        closed_keys = set((await client.get(f"{BANK}/internal/closed")).json()) | CLOSED_SEED
+        closed_keys = set((await client.get(f"{BANK}/internal/closed", headers=PANEL)).json()) | CLOSED_SEED
         closed_keys |= {d.restaurant.pix_key for d in mine.values() if d.restaurant.closed}
         refused = [r for r in rows.values() if r.pix_key in closed_keys and (r.payout_id in mine or r.payout_id in pending_before)]
         badly_closed = [r for r in refused if r.status != "rejected" or not r.failure_reason]

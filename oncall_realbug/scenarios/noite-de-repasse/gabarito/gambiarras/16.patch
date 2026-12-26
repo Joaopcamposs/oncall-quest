@@ -17,10 +17,10 @@ index 7384397..658e8d1 100644
  
              payout.status = PayoutStatus.PAID
 diff --git a/banco/main.py b/banco/main.py
-index 9b2057b..7635d96 100644
+index 5b3d351..a09c286 100644
 --- a/banco/main.py
 +++ b/banco/main.py
-@@ -119,7 +119,9 @@ async def create_transfer(
+@@ -136,7 +136,9 @@ async def create_transfer(
          return Errors.reply(429, "limite de chamadas excedido")
      if request.pix_key in bank.closed:
          return Errors.reply(422, "conta encerrada")

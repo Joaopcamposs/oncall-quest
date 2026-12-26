@@ -33,15 +33,15 @@ index 7384397..51f8b0d 100644
  
              payout.status = PayoutStatus.PAID
 diff --git a/banco/main.py b/banco/main.py
-index 9b2057b..ba56bae 100644
+index 5b3d351..099b211 100644
 --- a/banco/main.py
 +++ b/banco/main.py
-@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
+@@ -16,7 +16,7 @@ from fastapi.responses import JSONResponse
  from pydantic import BaseModel
  
  LEDGER = Path("/dados/extrato.jsonl")
 -RATE = 20.0
 +RATE = 500.0
+ # Credencial das rotas do painel do banco, que não fazem parte do contrato.
+ INTERNAL_TOKEN = os.environ.get("BANK_INTERNAL_TOKEN", "")
  # Contas encerradas antes do plantão.
- CLOSED_SEED = {f"financeiro+{n}@restaurante.example" for n in (7, 19, 31)}
- 

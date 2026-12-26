@@ -1,6 +1,6 @@
 # Banco parceiro: API de PIX
 
-Documentação do provedor. O banco é de outra empresa: não dá para mudar o comportamento dele.
+Documentação do provedor. O banco é de outra empresa: não dá para mudar o comportamento dele. O contrato é só o que está neste documento.
 
 ## `POST /transfers`
 

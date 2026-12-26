@@ -46,7 +46,7 @@ Leva cerca de um minuto. Ele pausa o movimento da central, avisa entregas própr
 
 ## Regras da missão
 
-- O banco parceiro é de outra empresa, e a API dele está em `BANCO.md`. Você não pode mudá-lo.
+- O banco parceiro é de outra empresa, e o contrato com ele é o que está em `BANCO.md`, nada além. Você não pode mudá-lo.
 - Todo repasse termina como `paid` ou `rejected`. Recusa definitiva do banco termina como `rejected`, com o motivo em `failure_reason`, para o restaurante saber o que corrigir.
 - Problema passageiro não é motivo para rejeitar.
 - O restaurante recebe exatamente o valor do repasse, nem mais nem menos.

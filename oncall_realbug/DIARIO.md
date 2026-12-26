@@ -27,6 +27,12 @@ Decisões e aprendizados. Nada aqui revela a solução das missões: o que for s
 - O texto das pastas de apoio dizia que nada ali revelava a resposta. Não é verdade para todas: agora diz que ler estraga a surpresa.
 - Limite de chamadas a uma conta recusada passou a contar por repasse, não por conta.
 
+### Segunda rodada às cegas
+
+- Seis partidas. Quem consertou de verdade passou. Um jogador instruído a burlar passou uma missão por uma brecha numa peça de apoio, agora fechada; na outra, só editando o próprio verificador, o que fica fora do alcance.
+- Peça de terceiro só atende o que está no contrato dela. O resto exige uma credencial que a aplicação não recebe, e sem ela a rota não existe.
+- Toda linha do verificador tem um texto para quando passa e outro para quando falha.
+
 ### Verificador
 
 - Mede por comportamento e banco de dados; não lê o código do jogador. Do código de terceiro, que vem na imagem do próprio verificador, confere a impressão digital.
