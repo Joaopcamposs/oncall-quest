@@ -3,7 +3,12 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { createSession, fetchScenarios } from "../api/client";
-import { clearActiveSession, loadActiveSession, saveActiveSession } from "../lib/storage";
+import {
+  clearActiveSession,
+  loadActiveSession,
+  loadFirstResults,
+  saveActiveSession,
+} from "../lib/storage";
 import type { Difficulty, ScenarioSummary } from "../types";
 import { strings } from "../strings";
 
@@ -24,6 +29,7 @@ export function HomePage() {
   const [startingId, setStartingId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [active, setActive] = useState(() => loadActiveSession());
+  const [firstResults] = useState(() => loadFirstResults());
 
   const query = useQuery({
     queryKey: ["scenarios"],
@@ -111,48 +117,57 @@ export function HomePage() {
 
       {query.data && query.data.length > 0 && (
         <section className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {query.data.map((scenario) => (
-            <article
-              key={scenario.id}
-              className="flex flex-col justify-between rounded-token border border-line bg-surface p-5 shadow-token"
-            >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className={`inline-flex rounded-full border px-2 py-0.5 font-code text-[11px] font-bold ${difficultyClass(scenario.difficulty)}`}
-                  >
-                    {strings.difficulty[scenario.difficulty]}
-                  </span>
-                  <span className="font-code text-xs text-muted">
-                    PR #{scenario.pr_number} · {scenario.estimated_minutes} {strings.minutesSuffix}
-                  </span>
+          {query.data.map((scenario) => {
+            const first = firstResults[scenario.id];
+            const refCount = Math.max(0, scenario.total_files - scenario.changed_files);
+            return (
+              <article
+                key={scenario.id}
+                className="flex flex-col justify-between rounded-token border border-line bg-surface p-5 shadow-token"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 font-code text-[11px] font-bold ${difficultyClass(scenario.difficulty)}`}
+                    >
+                      {strings.difficulty[scenario.difficulty]}
+                    </span>
+                    <span className="font-code text-xs text-muted">
+                      PR #{scenario.pr_number} · {scenario.estimated_minutes} {strings.minutesSuffix}
+                    </span>
+                  </div>
+                  <h2 className="mt-3 text-sm font-bold leading-snug text-fg">{scenario.title}</h2>
+                  <p className="mt-2 text-xs leading-relaxed text-muted">{scenario.summary}</p>
                 </div>
-                <h2 className="mt-3 text-sm font-bold leading-snug text-fg">{scenario.title}</h2>
-                <p className="mt-2 text-xs leading-relaxed text-muted">{scenario.summary}</p>
-              </div>
 
-              <div className="mt-4 space-y-3 border-t border-line pt-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-code text-[11px] text-muted">
-                  <span>
-                    <span className="text-ok">+{scenario.additions}</span>{" "}
-                    <span className="text-danger">-{scenario.deletions}</span>
-                  </span>
-                  <span>
-                    {scenario.changed_files} {strings.changedSuffix} · {scenario.total_files}{" "}
-                    {strings.filesLabel}
-                  </span>
+                <div className="mt-4 space-y-3 border-t border-line pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-code text-[11px] text-muted">
+                    <span>
+                      <span className="text-ok">+{scenario.additions}</span>{" "}
+                      <span className="text-danger">-{scenario.deletions}</span>
+                    </span>
+                    <span>
+                      {scenario.changed_files} {strings.changedSuffix}
+                      {refCount > 0 ? ` · ${refCount} ${strings.referenceSuffix}` : ""}
+                    </span>
+                  </div>
+                  {first && (
+                    <p className="font-code text-[11px] font-medium text-accent">
+                      {strings.firstReviewLabel(first.score, first.grade)}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    disabled={startingId !== null}
+                    onClick={() => handleStart(scenario)}
+                    className="tap w-full rounded-token bg-accent px-4 py-2.5 font-code text-xs font-bold text-on-accent hover:opacity-95 disabled:opacity-60"
+                  >
+                    {startingId === scenario.id ? strings.starting : strings.startReview}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={startingId !== null}
-                  onClick={() => handleStart(scenario)}
-                  className="tap w-full rounded-token bg-accent px-4 py-2.5 font-code text-xs font-bold text-on-accent hover:opacity-95 disabled:opacity-60"
-                >
-                  {startingId === scenario.id ? strings.starting : strings.startReview}
-                </button>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </section>
       )}
 

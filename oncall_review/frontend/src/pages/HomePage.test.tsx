@@ -71,3 +71,48 @@ test("mostra aviso de retomada quando há partida salva no navegador", async () 
     "/sessions/abc123",
   );
 });
+
+test("exibe a nota da primeira revisão gravada por PR e separa arquivos de referência", async () => {
+  localStorage.setItem(
+    "oncall-review:first-results",
+    JSON.stringify({
+      "customer-order-history": {
+        score: 62,
+        grade: "B",
+        submittedAt: "2026-12-25T10:00:00Z",
+      },
+    }),
+  );
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(
+      JSON.stringify([
+        {
+          id: "customer-order-history",
+          title: "feat: histórico de pedidos",
+          summary: "Listagem paginada.",
+          difficulty: "easy",
+          estimated_minutes: 10,
+          additions: 120,
+          deletions: 10,
+          changed_files: 4,
+          total_files: 6,
+          pr_number: 418,
+          author: "camila.santos",
+        },
+      ]),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(await screen.findByText("Primeira revisão: 62, B")).toBeVisible();
+  expect(screen.getByText(/4 alterados · 2 ref\./i)).toBeVisible();
+});

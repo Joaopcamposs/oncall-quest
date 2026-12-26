@@ -22,6 +22,7 @@ import {
   loadDraft,
   saveActiveSession,
   saveDraft,
+  saveFirstResult,
 } from "../lib/storage";
 import type { DraftState, LineRef, ReviewCommentInput, Verdict } from "../types";
 import { strings } from "../strings";
@@ -88,6 +89,9 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
     onSuccess: (result) => {
       clearDraft(sessionId);
       clearActiveSession(sessionId);
+      if (session) {
+        saveFirstResult(session.scenario_id, result.score, result.grade);
+      }
       queryClient.setQueryData(["session", sessionId], (prev: typeof session) =>
         prev ? { ...prev, result, submitted_at: new Date().toISOString() } : prev,
       );
@@ -315,10 +319,7 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
       >
         {/* Arquivos: sidebar no desktop */}
         <aside className="hidden lg:block">
-          <div className="sticky top-[calc(var(--header-h)+1rem)] space-y-2">
-            <h2 className="font-code text-xs font-bold uppercase tracking-wide text-muted">
-              {strings.tabs.diff} ({session.files.length})
-            </h2>
+          <div className="sticky top-[calc(var(--header-h)+1rem)]">
             <FileList
               files={session.files}
               selectedPath={activeFile?.path ?? ""}
@@ -345,24 +346,38 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
             }}
             className="tap w-full rounded-token border border-line bg-surface px-3 py-2 font-code text-xs text-fg"
           >
-            {session.files.map((file) => {
-              const count = commentCounts.get(file.path) ?? 0;
-              const stats =
-                file.status === "unchanged"
-                  ? strings.unchangedBadge
-                  : `+${file.additions} -${file.deletions}`;
-              return (
-                <option key={file.path} value={file.path}>
-                  {file.path} ({stats}){count > 0 ? ` · ${count} marc.` : ""}
-                </option>
-              );
-            })}
+            <optgroup label={strings.changedFilesTitle}>
+              {session.files
+                .filter((file) => file.status !== "unchanged")
+                .map((file) => {
+                  const count = commentCounts.get(file.path) ?? 0;
+                  return (
+                    <option key={file.path} value={file.path}>
+                      {file.path} (+{file.additions} -{file.deletions})
+                      {count > 0 ? ` · ${count} marc.` : ""}
+                    </option>
+                  );
+                })}
+            </optgroup>
+            {session.files.some((file) => file.status === "unchanged") && (
+              <optgroup label={strings.referenceFilesTitle}>
+                {session.files
+                  .filter((file) => file.status === "unchanged")
+                  .map((file) => (
+                    <option key={file.path} value={file.path}>
+                      {file.path} ({strings.unchangedBadge})
+                    </option>
+                  ))}
+              </optgroup>
+            )}
           </select>
         </div>
 
         {/* Diff / Arquivo inteiro */}
         <div className="min-w-0 space-y-2">
-          <p className="text-xs text-muted">{strings.addCommentHint}</p>
+          {activeFile && activeFile.status !== "unchanged" && (
+            <p className="text-xs text-muted">{strings.addCommentHint}</p>
+          )}
           {activeFile && (
             <DiffViewer
               key={activeFile.path}

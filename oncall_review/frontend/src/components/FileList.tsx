@@ -22,11 +22,17 @@ function statusBadge(status: ScenarioFile["status"]): { text: string; cls: strin
   }
 }
 
-/** Lista de arquivos para a barra lateral no desktop e seletor rápido no celular. */
+/** Lista de arquivos para a barra lateral no desktop, separando alterados e referência. */
 export function FileList({ files, selectedPath, commentCounts, onSelect }: Props) {
-  return (
-    <nav aria-label={strings.filePickerLabel} className="space-y-1">
-      {files.map((file) => {
+  const changed = files.filter((file) => file.status !== "unchanged");
+  const reference = files.filter((file) => file.status === "unchanged");
+
+  const renderGroup = (title: string, items: ScenarioFile[]) => (
+    <div className="space-y-1">
+      <h2 className="px-1 font-code text-[11px] font-bold uppercase tracking-wide text-muted">
+        {title} ({items.length})
+      </h2>
+      {items.map((file) => {
         const active = file.path === selectedPath;
         const count = commentCounts.get(file.path) ?? 0;
         const badge = statusBadge(file.status);
@@ -65,6 +71,13 @@ export function FileList({ files, selectedPath, commentCounts, onSelect }: Props
           </button>
         );
       })}
+    </div>
+  );
+
+  return (
+    <nav aria-label={strings.filePickerLabel} className="space-y-4">
+      {changed.length > 0 && renderGroup(strings.changedFilesTitle, changed)}
+      {reference.length > 0 && renderGroup(strings.referenceFilesTitle, reference)}
     </nav>
   );
 }

@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ThemedToken } from "shiki/core";
 import { diffLineRef, diffNewLinesForFile, lineKey } from "../lib/diff";
 import { highlightLines, tokenStyle } from "../lib/highlight";
+import { Markdown } from "./Markdown";
 import type {
   CategoryDefinition,
   CommentEvaluation,
@@ -52,9 +53,11 @@ export function DiffViewer({
   resultComments,
   onSelectLine,
 }: Props) {
+  const isMarkdownDoc = file.status === "unchanged" && file.language === "markdown";
   const [mode, setMode] = useState<"diff" | "full">(
     file.status === "unchanged" ? "full" : "diff",
   );
+  const [mdView, setMdView] = useState<"rendered" | "source">("rendered");
   // Padrão no celular: quebra em espaços com recuo; botão alterna para rolagem horizontal.
   const [wrap, setWrap] = useState<boolean>(true);
   const [tokenState, setTokenState] = useState<{
@@ -157,6 +160,28 @@ export function DiffViewer({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
+          {isMarkdownDoc && (
+            <div className="inline-flex rounded-token border border-line bg-surface p-0.5" role="group">
+              <button
+                type="button"
+                onClick={() => setMdView("rendered")}
+                className={`tap rounded-[6px] px-2.5 py-1 font-code text-[11px] ${
+                  mdView === "rendered" ? "bg-accent font-bold text-on-accent" : "text-muted hover:text-fg"
+                }`}
+              >
+                {strings.viewMode.rendered}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMdView("source")}
+                className={`tap rounded-[6px] px-2.5 py-1 font-code text-[11px] ${
+                  mdView === "source" ? "bg-accent font-bold text-on-accent" : "text-muted hover:text-fg"
+                }`}
+              >
+                {strings.viewMode.source}
+              </button>
+            </div>
+          )}
           {file.status !== "unchanged" && (
             <div className="inline-flex rounded-token border border-line bg-surface p-0.5" role="group">
               <button
@@ -179,13 +204,15 @@ export function DiffViewer({
               </button>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => setWrap((prev) => !prev)}
-            className="tap rounded-token border border-line bg-surface px-2.5 py-1 font-code text-[11px] text-muted hover:border-accent hover:text-fg"
-          >
-            {wrap ? strings.wrapMode.scroll : strings.wrapMode.wrap}
-          </button>
+          {!(isMarkdownDoc && mdView === "rendered") && (
+            <button
+              type="button"
+              onClick={() => setWrap((prev) => !prev)}
+              className="tap rounded-token border border-line bg-surface px-2.5 py-1 font-code text-[11px] text-muted hover:border-accent hover:text-fg"
+            >
+              {wrap ? strings.wrapMode.scroll : strings.wrapMode.wrap}
+            </button>
+          )}
         </div>
       </div>
 
@@ -200,6 +227,11 @@ export function DiffViewer({
         </p>
       )}
 
+      {isMarkdownDoc && mdView === "rendered" ? (
+        <div className="p-4 sm:p-5">
+          <Markdown>{file.head_content}</Markdown>
+        </div>
+      ) : (
       <div className={`overflow-x-auto ${wrap ? "diff-wrap" : "diff-scroll"}`}>
         {mode === "diff" && file.hunks.length > 0 ? (
           <table className="diff-table">
@@ -423,6 +455,7 @@ export function DiffViewer({
           </table>
         )}
       </div>
+      )}
     </section>
   );
 }

@@ -205,6 +205,76 @@ test("marca linha, fecha com Esc, salva rascunho e envia revisão exibindo nota"
     expect.stringContaining("/sessions/sid-1/review"),
     expect.objectContaining({ method: "POST" }),
   );
-  // Rascunho limpo após envio.
+  // Rascunho limpo após envio e primeira revisão registrada no navegador.
   expect(localStorage.getItem("oncall-review:draft:sid-1")).toBeNull();
+  const firstResults = JSON.parse(localStorage.getItem("oncall-review:first-results") ?? "{}");
+  expect(firstResults["customer-order-history"].score).toBe(100);
+  expect(firstResults["customer-order-history"].grade).toBe("S");
+});
+
+test("não sobrescreve a primeira revisão e exibe Markdown de referência sem marcação", async () => {
+  localStorage.setItem(
+    "oncall-review:first-results",
+    JSON.stringify({
+      "customer-order-history": {
+        score: 62,
+        grade: "B",
+        submittedAt: "2026-12-25T10:00:00Z",
+      },
+    }),
+  );
+  const sessionWithDoc: SessionDetail = {
+    ...MOCK_SESSION,
+    files: [
+      ...MOCK_SESSION.files,
+      {
+        path: "docs/regras.md",
+        language: "markdown",
+        status: "unchanged",
+        additions: 0,
+        deletions: 0,
+        hunks: [],
+        head_content: "# Regras\n\nTexto **importante** de consulta.",
+      },
+    ],
+  };
+
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/review") && init?.method === "POST") {
+      return new Response(JSON.stringify(MOCK_RESULT), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.includes("/categories")) {
+      return new Response(JSON.stringify(MOCK_CATEGORIES), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify(sessionWithDoc), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  const user = userEvent.setup();
+  renderPage();
+
+  const docButton = await screen.findByRole("button", { name: /docs\/regras\.md/i });
+  await user.click(docButton);
+
+  expect(screen.getByText(strings.unchangedNotice)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Regras" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /docs\/regras\.md, linha/i })).not.toBeInTheDocument();
+
+  const submitButtons = screen.getAllByRole("button", { name: strings.commentsPanel.submitCta });
+  await user.click(submitButtons[0]!);
+  await user.click(screen.getByRole("button", { name: strings.commentsPanel.submitConfirmAction }));
+
+  expect(await screen.findByText("Consulta N+1")).toBeVisible();
+  const firstResults = JSON.parse(localStorage.getItem("oncall-review:first-results") ?? "{}");
+  expect(firstResults["customer-order-history"].score).toBe(62);
+  expect(firstResults["customer-order-history"].grade).toBe("B");
 });
