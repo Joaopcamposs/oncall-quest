@@ -1,6 +1,8 @@
-"""Motor puro de simulação, orçamento, nota e comparação de vizinhas do OnCall Arch."""
+"""Motor puro de simulação, orçamento, ensaio, nota e comparação de vizinhas do OnCall Arch."""
 
+import math
 from dataclasses import dataclass
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 
 from oncall_arch.backend.domain.scenario import (
     GabaritoDef,
@@ -50,6 +52,14 @@ class StageLoadPreview:
 
 
 @dataclass(frozen=True, slots=True)
+class ContractCommitment:
+    """Piso mínimo e base descontável congelada de um contrato ativo."""
+
+    floor: float
+    discountable_cap: float
+
+
+@dataclass(frozen=True, slots=True)
 class QuoteResult:
     """Orçamento e carga/uso antes de submeter (sem tempo, disponibilidade nem nota)."""
 
@@ -57,6 +67,10 @@ class QuoteResult:
     discount_amount: float
     calculated_cost: float
     committed_floor: float
+    proposed_contract_floor: float
+    proposed_contract_end_round: int | None
+    proposed_contract_label: str | None
+    discountable_cap: float | None
     monthly_cost: float
     cost_multiplier: float
     budget_monthly: float
@@ -175,12 +189,12 @@ class RoundSimulation:
     bottleneck: BottleneckInfo | None
     active_tags: list[str]
     new_locks: dict[str, int]
-    new_commitments: dict[str, float]
+    new_commitments: dict[str, ContractCommitment]
 
 
 @dataclass(frozen=True, slots=True)
 class TradeoffResult:
-    """Comparação real da proposta submetida com uma vizinha válida de uma decisão."""
+    """Comparação neutra da proposta submetida com uma vizinha válida (sem exibir nota)."""
 
     available: bool
     has_better_neighbor: bool
@@ -192,9 +206,6 @@ class TradeoffResult:
     from_option_label: str | None = None
     to_option_id: str | None = None
     to_option_label: str | None = None
-    score_from: float | None = None
-    score_to: float | None = None
-    score_delta: float | None = None
     cost_from: float | None = None
     cost_to: float | None = None
     cost_delta: float | None = None
@@ -204,6 +215,8 @@ class TradeoffResult:
     latency_delta_ms: float | None = None
     availability_from: float | None = None
     availability_to: float | None = None
+    contract_rounds: int | None = None
+    contract_floor: float | None = None
     effort_used: int | None = None
     editorial_comment: str | None = None
 
@@ -224,7 +237,7 @@ class GradeScale:
 
 
 class NumberFormatter:
-    """Formatação em português brasileiro para metas e valores obtidos."""
+    """Formatação direcional em português brasileiro (nunca mascara meta não cumprida)."""
 
     @staticmethod
     def currency(value: float, symbol: str = "R$") -> str:
@@ -236,8 +249,9 @@ class NumberFormatter:
 
     @staticmethod
     def latency(value_ms: float) -> str:
-        """Formata tempo de resposta em milissegundos."""
-        return f"{round(value_ms):,} ms".replace(",", ".")
+        """Formata tempo de resposta arredondando sempre para cima (ms inteiro)."""
+        ceiled = math.ceil(value_ms - 1e-9) if value_ms > 0 else 0
+        return f"{ceiled:,} ms".replace(",", ".")
 
     @staticmethod
     def percent(ratio: float, decimals: int = 2) -> str:
@@ -245,11 +259,22 @@ class NumberFormatter:
         return f"{ratio * 100:.{decimals}f}%".replace(".", ",")
 
     @staticmethod
+    def error_rate(ratio: float) -> str:
+        """Formata taxa de falha arredondando sempre para cima com 1 casa decimal."""
+        quant = Decimal("0.1")
+        pct = (Decimal(str(max(0.0, ratio))) * Decimal("100")).quantize(
+            quant, rounding=ROUND_CEILING
+        )
+        return f"{pct:.1f}%".replace(".", ",")
+
+    @staticmethod
     def availability(ratio: float) -> str:
-        """Formata disponibilidade sem arredondar valores abaixo de 100% para '100,00%'."""
-        if ratio < 1.0 and ratio >= 0.99995:
-            return "99,99%"
-        return NumberFormatter.percent(ratio, 2)
+        """Formata disponibilidade arredondando sempre para baixo com 2 casas decimais."""
+        clamped = max(0.0, min(1.0, ratio))
+        pct = (Decimal(str(clamped)) * Decimal("100")).quantize(
+            Decimal("0.01"), rounding=ROUND_FLOOR
+        )
+        return f"{pct:.2f}%".replace(".", ",")
 
 
 class SimulationEngine:
@@ -268,13 +293,13 @@ class SimulationEngine:
 
     @staticmethod
     def compute_applied_cash(round_def: RoundDef, cash_balance: float) -> tuple[float, float]:
-        """Devolve `(saldo_aplicado, teto_positivo)` respeitando limite de uso positivo."""
+        """Devolve `(saldo_aplicado, teto)` com limite simétrico de ±20% do orçamento."""
         cap = round(round_def.budget_monthly * round_def.cash_carryover_cap_ratio, 0)
         if not round_def.use_cash_balance:
             return 0.0, cap
-        if cash_balance > 0:
+        if cash_balance >= 0:
             return round(min(cash_balance, cap), 0), cap
-        return round(cash_balance, 0), cap
+        return round(max(cash_balance, -cap), 0), cap
 
     @staticmethod
     def advance_round_state(
@@ -282,12 +307,12 @@ class SimulationEngine:
         next_round_number: int,
         prev_choices: dict[str, str],
         prev_locks: dict[str, int],
-        prev_commitments: dict[str, float],
-    ) -> tuple[dict[str, str], dict[str, int], dict[str, float], list[str]]:
+        prev_commitments: dict[str, ContractCommitment],
+    ) -> tuple[dict[str, str], dict[str, int], dict[str, ContractCommitment], list[str]]:
         """Aplica expiração automática de contratos ao abrir a próxima rodada."""
         choices = dict(prev_choices)
         active_locks: dict[str, int] = {}
-        active_commitments: dict[str, float] = {}
+        active_commitments: dict[str, ContractCommitment] = {}
         notices: list[str] = []
 
         for dec in scenario.decisions:
@@ -309,12 +334,10 @@ class SimulationEngine:
         return choices, active_locks, active_commitments, notices
 
     @staticmethod
-    def compute_cost(
-        scenario: ScenarioDef,
-        choices: dict[str, str],
-        commitments: dict[str, float] | None = None,
-    ) -> tuple[float, float, float, float, float]:
-        """Devolve `(base_cost, discount_amount, calculated_cost, committed_floor, billed_cost)`."""
+    def _discountable_and_fixed(
+        scenario: ScenarioDef, choices: dict[str, str]
+    ) -> tuple[float, float, float]:
+        """Devolve `(soma_descontável, soma_fixa, multiplicador)`."""
         selected = SimulationEngine.option_map(scenario, choices)
         discountable = 0.0
         fixed = 0.0
@@ -325,20 +348,50 @@ class SimulationEngine:
             else:
                 fixed += opt.monthly_cost
             multiplier *= opt.cost_multiplier
+        return discountable, fixed, multiplier
+
+    @staticmethod
+    def compute_cost(
+        scenario: ScenarioDef,
+        choices: dict[str, str],
+        commitments: dict[str, ContractCommitment] | None = None,
+    ) -> tuple[float, float, float, float, float, float | None]:
+        """Devolve `(base, desconto, calculado, piso, faturado, teto_base_descontavel)`.
+
+        Se houver contrato ativo com `discountable_cap`, o desconto vale apenas até essa base
+        assinada; qualquer gasto extra acima dela é cobrado sem desconto.
+        """
+        discountable, fixed, multiplier = SimulationEngine._discountable_and_fixed(
+            scenario, choices
+        )
         base_cost = round(discountable + fixed, 0)
-        calculated_cost = round(discountable * multiplier + fixed, 0)
-        committed_floor = round(max((commitments or {}).values(), default=0.0), 0)
+        active = commitments or {}
+        cap_candidates = [c.discountable_cap for c in active.values() if c.discountable_cap > 0]
+        discountable_cap = min(cap_candidates) if cap_candidates else None
+
+        if multiplier < 1.0 and discountable_cap is not None:
+            discounted_part = min(discountable, discountable_cap)
+            excess_part = max(0.0, discountable - discountable_cap)
+            calculated_cost = round(discounted_part * multiplier + excess_part + fixed, 0)
+        else:
+            calculated_cost = round(discountable * multiplier + fixed, 0)
+
+        committed_floor = round(max((c.floor for c in active.values()), default=0.0), 0)
         billed_cost = max(calculated_cost, committed_floor)
         discount_amount = round(base_cost - calculated_cost, 0)
-        return base_cost, discount_amount, calculated_cost, committed_floor, billed_cost
+        return (
+            base_cost,
+            discount_amount,
+            calculated_cost,
+            committed_floor,
+            billed_cost,
+            discountable_cap,
+        )
 
     @staticmethod
     def compute_multiplier(scenario: ScenarioDef, choices: dict[str, str]) -> float:
         """Retorna o multiplicador combinado de cobrança."""
-        selected = SimulationEngine.option_map(scenario, choices)
-        multiplier = 1.0
-        for opt in selected.values():
-            multiplier *= opt.cost_multiplier
+        _, _, multiplier = SimulationEngine._discountable_and_fixed(scenario, choices)
         return multiplier
 
     @staticmethod
@@ -360,13 +413,16 @@ class SimulationEngine:
         round_number: int,
         current_choices: dict[str, str],
         current_locks: dict[str, int],
-        current_commitments: dict[str, float],
+        current_commitments: dict[str, ContractCommitment],
         new_choices: dict[str, str],
-    ) -> tuple[dict[str, int], dict[str, float]]:
-        """Atualiza contratos ativos e piso mínimo de cobrança após aplicar as escolhas."""
-        _, _, calculated_cost, _, _ = SimulationEngine.compute_cost(scenario, new_choices)
+    ) -> tuple[dict[str, int], dict[str, ContractCommitment]]:
+        """Atualiza contratos ativos, piso mínimo e base descontável congelada."""
+        discountable, fixed, multiplier = SimulationEngine._discountable_and_fixed(
+            scenario, new_choices
+        )
+        signed_cost = round(discountable * multiplier + fixed, 0)
         next_locks: dict[str, int] = {}
-        next_commitments: dict[str, float] = {}
+        next_commitments: dict[str, ContractCommitment] = {}
         for dec in scenario.decisions:
             prev_lock = current_locks.get(dec.id, 0)
             new_opt_id = new_choices[dec.id]
@@ -376,8 +432,9 @@ class SimulationEngine:
                 if opt.contract_rounds > 1:
                     next_locks[dec.id] = round_number + opt.contract_rounds - 1
                     if opt.commit_floor_ratio > 0:
-                        next_commitments[dec.id] = round(
-                            calculated_cost * opt.commit_floor_ratio, 0
+                        next_commitments[dec.id] = ContractCommitment(
+                            floor=round(signed_cost * opt.commit_floor_ratio, 0),
+                            discountable_cap=round(discountable, 0),
                         )
             elif prev_lock >= round_number:
                 next_locks[dec.id] = prev_lock
@@ -478,18 +535,22 @@ class SimulationEngine:
         current_locks: dict[str, int],
         cash_balance: float,
         proposed_choices: dict[str, str],
-        current_commitments: dict[str, float] | None = None,
+        current_commitments: dict[str, ContractCommitment] | None = None,
     ) -> QuoteResult:
-        """Calcula custo, piso de contrato, saldo aplicado, esforço e carga/uso ao vivo."""
+        """Calcula custo, piso ativo/proposto, saldo aplicado, esforço e carga/uso ao vivo."""
         active_commitments = current_commitments or {}
+        total_rounds = len(scenario.rounds)
         selected = SimulationEngine.option_map(scenario, proposed_choices)
-        base_cost, discount_amount, calculated_cost, committed_floor, billed_cost = (
+        base_cost, discount_amount, calculated_cost, committed_floor, billed_cost, disc_cap = (
             SimulationEngine.compute_cost(scenario, proposed_choices, active_commitments)
         )
         multiplier = SimulationEngine.compute_multiplier(scenario, proposed_choices)
         breakdown: list[EffortItem] = []
         violations: list[str] = []
         effort_used = 0
+        proposed_floor = 0.0
+        proposed_end_round: int | None = None
+        proposed_label: str | None = None
 
         for dec in scenario.decisions:
             cur_id = current_choices[dec.id]
@@ -504,6 +565,17 @@ class SimulationEngine:
                     f"Contrato ativo em '{dec.title}': '{cur_opt.label}' só pode ser trocada "
                     f"após a rodada {locked_through}."
                 )
+            if new_opt.contract_rounds > 1:
+                end_round = round_def.number + new_opt.contract_rounds - 1
+                if end_round > total_rounds:
+                    violations.append(
+                        f"O contrato '{new_opt.label}' ({new_opt.contract_rounds} rodadas) "
+                        f"passaria do fim do jogo (rodada {total_rounds})."
+                    )
+                elif new_opt.commit_floor_ratio > 0:
+                    proposed_floor = round(calculated_cost * new_opt.commit_floor_ratio, 0)
+                    proposed_end_round = end_round
+                    proposed_label = new_opt.label
             base_eff, data_extra, total_eff = SimulationEngine.compute_effort_for_option(
                 cur_id, new_opt, round_def.data_level
             )
@@ -538,6 +610,10 @@ class SimulationEngine:
             discount_amount=discount_amount,
             calculated_cost=calculated_cost,
             committed_floor=committed_floor,
+            proposed_contract_floor=proposed_floor,
+            proposed_contract_end_round=proposed_end_round,
+            proposed_contract_label=proposed_label,
+            discountable_cap=disc_cap,
             monthly_cost=billed_cost,
             cost_multiplier=multiplier,
             budget_monthly=round_def.budget_monthly,
@@ -604,6 +680,11 @@ class SimulationEngine:
         return (actual - zero_at) / (target - zero_at)
 
     @staticmethod
+    def _tag_label(scenario: ScenarioDef, tag: str) -> str:
+        """Nome legível da etiqueta booleana cadastrada no cenário."""
+        return scenario.tags_legend.get(tag, tag)
+
+    @staticmethod
     def _evaluate_requirement(
         scenario: ScenarioDef,
         req: RequirementDef,
@@ -618,13 +699,15 @@ class SimulationEngine:
         if req.kind == RequirementKind.BOOLEAN_TAG:
             if req.required_tag is not None:
                 met = req.required_tag in active_tags
-                target_disp = "Sim"
-                actual_disp = "Sim" if met else "Não"
+                tag_name = SimulationEngine._tag_label(scenario, req.required_tag)
+                target_disp = tag_name
+                actual_disp = "Atendido" if met else "Ausente"
             else:
                 assert req.forbidden_tag is not None
                 met = req.forbidden_tag not in active_tags
-                target_disp = "Não pode ocorrer"
-                actual_disp = "Sem conflito" if met else "Violado"
+                tag_name = SimulationEngine._tag_label(scenario, req.forbidden_tag)
+                target_disp = f"Sem: {tag_name}"
+                actual_disp = "Sem conflito" if met else f"Presente: {tag_name}"
             ratio = 1.0 if met else 0.0
             triggered = req.eliminatory_cap is not None and not met
             return RequirementResult(
@@ -725,13 +808,13 @@ class SimulationEngine:
                 eliminatory_cap=req.eliminatory_cap,
                 eliminatory_triggered=triggered,
                 target_display=f"até {NumberFormatter.percent(req.target, 1)}",
-                actual_display=NumberFormatter.percent(saturation_error_rate, 1),
+                actual_display=NumberFormatter.error_rate(saturation_error_rate),
                 actual_value=round(saturation_error_rate, 5),
                 target_value=req.target,
                 unit="pct",
             )
 
-        # COST_MAX: usa somente o saldo efetivamente aplicado (teto de 20% se positivo).
+        # COST_MAX: usa saldo aplicado simétrico (±20% do orçamento da rodada).
         target_cost = req.target + (applied_cash if req.use_cash_balance else 0.0)
         zero_cost = req.zero_at + (applied_cash if req.use_cash_balance else 0.0)
         ratio = SimulationEngine._score_ratio_lower_better(monthly_cost, target_cost, zero_cost)
@@ -763,13 +846,13 @@ class SimulationEngine:
         current_choices: dict[str, str],
         current_locks: dict[str, int],
         cash_balance_before: float,
-        current_commitments: dict[str, float] | None = None,
+        current_commitments: dict[str, ContractCommitment] | None = None,
     ) -> RoundSimulation:
         """Executa a simulação completa da rodada para as escolhas informadas."""
         active_commitments = current_commitments or {}
         selected = SimulationEngine.option_map(scenario, choices)
         stages = SimulationEngine._collect_stages(selected)
-        _, _, calculated_cost, committed_floor, monthly_cost = SimulationEngine.compute_cost(
+        _, _, calculated_cost, committed_floor, monthly_cost, _ = SimulationEngine.compute_cost(
             scenario, choices, active_commitments
         )
         applied_cash, cash_cap_amount = SimulationEngine.compute_applied_cash(
@@ -1014,7 +1097,7 @@ class SimulationEngine:
 
 
 class TradeoffAnalyzer:
-    """Compara a proposta submetida com vizinhas válidas (uma decisão diferente)."""
+    """Compara a proposta submetida com vizinhas válidas sem revelar nota da alternativa."""
 
     @staticmethod
     def _find_comment(
@@ -1044,9 +1127,9 @@ class TradeoffAnalyzer:
         previous_locks: dict[str, int],
         cash_balance_before: float,
         submitted_sim: RoundSimulation,
-        previous_commitments: dict[str, float] | None = None,
+        previous_commitments: dict[str, ContractCommitment] | None = None,
     ) -> TradeoffResult:
-        """Encontra a vizinha válida mais instrutiva respeitando contratos e esforço."""
+        """Encontra a vizinha válida mais instrutiva mostrando só tempo, disp., custo e contrato."""
         primary_flow = sorted(scenario.flows, key=lambda f: f.order)[0]
         better: list[tuple[float, float, str, str, str, RoundSimulation]] = []
         cheaper: list[tuple[float, float, str, str, str, RoundSimulation]] = []
@@ -1106,18 +1189,19 @@ class TradeoffAnalyzer:
                 has_better_neighbor=False,
                 headline="Nenhuma vizinha válida nesta rodada.",
                 summary=(
-                    "Os contratos ativos e o limite de esforço bloquearam qualquer troca "
-                    "isolada diferente do que você colocou no ar."
+                    "Os contratos ativos, o prazo restante e o limite de esforço bloquearam "
+                    "qualquer troca isolada diferente do que você colocou no ar."
                 ),
             )
 
         from_opt = scenario.option_for(dec_id, submitted_choices[dec_id])
         to_opt = scenario.option_for(dec_id, opt_id)
-        score_delta = round(alt.score - submitted_sim.score, 1)
         cost_delta = round(alt.monthly_cost - submitted_sim.monthly_cost, 0)
         lat_from = submitted_sim.flows[primary_flow.id].weighted_latency_ms
         lat_to = alt.flows[primary_flow.id].weighted_latency_ms
         lat_delta = round(lat_to - lat_from, 1)
+        avail_from = NumberFormatter.availability(submitted_sim.effective_availability)
+        avail_to = NumberFormatter.availability(alt.effective_availability)
 
         if cost_delta > 0:
             cost_phrase = (
@@ -1146,17 +1230,30 @@ class TradeoffAnalyzer:
                 f"{NumberFormatter.latency(lat_from)}"
             )
 
-        score_delta_str = f"{score_delta:.1f}".replace(".", ",")
-        score_from_str = f"{submitted_sim.score:.1f}".replace(".", ",")
-        score_to_str = f"{alt.score:.1f}".replace(".", ",")
-        if has_better:
-            headline = f"Com '{to_opt.label}' em {dec_title}, a nota subiria +{score_delta_str}."
-        else:
-            headline = f"Comparação próxima: '{to_opt.label}' em {dec_title}."
+        contract_rounds: int | None = None
+        contract_floor: float | None = None
+        contract_phrase = ""
+        if to_opt.contract_rounds > 1:
+            contract_rounds = to_opt.contract_rounds
+            end_r = round_def.number + to_opt.contract_rounds - 1
+            if to_opt.commit_floor_ratio > 0:
+                contract_floor = round(alt.calculated_cost * to_opt.commit_floor_ratio, 0)
+                contract_phrase = (
+                    f" Atenção: exige fidelidade de {to_opt.contract_rounds} rodadas "
+                    f"(até o fim da R{end_r}), com piso mínimo de "
+                    f"{NumberFormatter.currency(contract_floor, scenario.currency)}/mês."
+                )
+            else:
+                contract_phrase = (
+                    f" Atenção: exige fidelidade de {to_opt.contract_rounds} rodadas "
+                    f"(até o fim da R{end_r})."
+                )
 
+        headline = f"Alternativa válida: '{to_opt.label}' em {dec_title}."
         summary = (
-            f"Com '{to_opt.label}' no lugar de '{from_opt.label}', {cost_phrase} "
-            f"e {lat_phrase}. Nota iria de {score_from_str} para {score_to_str}."
+            f"Com '{to_opt.label}' no lugar de '{from_opt.label}', {cost_phrase}, "
+            f"{lat_phrase} e a disponibilidade iria de {avail_from} para {avail_to}."
+            f"{contract_phrase}"
         )
         comment = TradeoffAnalyzer._find_comment(gabarito, round_def.id, dec_id, opt_id)
 
@@ -1171,9 +1268,6 @@ class TradeoffAnalyzer:
             from_option_label=from_opt.label,
             to_option_id=to_opt.id,
             to_option_label=to_opt.label,
-            score_from=submitted_sim.score,
-            score_to=alt.score,
-            score_delta=score_delta,
             cost_from=submitted_sim.monthly_cost,
             cost_to=alt.monthly_cost,
             cost_delta=cost_delta,
@@ -1183,6 +1277,8 @@ class TradeoffAnalyzer:
             latency_delta_ms=lat_delta,
             availability_from=submitted_sim.effective_availability,
             availability_to=alt.effective_availability,
+            contract_rounds=contract_rounds,
+            contract_floor=contract_floor,
             effort_used=alt.effort_used,
             editorial_comment=comment,
         )

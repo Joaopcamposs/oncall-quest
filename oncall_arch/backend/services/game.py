@@ -1,4 +1,4 @@
-"""Serviço de partidas: estado da sessão, orçamento, submissão e relatório final."""
+"""Serviço de partidas: estado da sessão, orçamento, ensaio, submissão e relatório final."""
 
 import json
 import uuid
@@ -7,7 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from oncall_arch.backend.db.database import Database
-from oncall_arch.backend.db.tables import ArchRoundResultRow, ArchSessionRow
+from oncall_arch.backend.db.tables import (
+    ArchRoundRehearsalRow,
+    ArchRoundResultRow,
+    ArchSessionRow,
+)
 from oncall_arch.backend.domain.scenario import (
     LoadedScenario,
     RequirementDef,
@@ -34,6 +38,7 @@ from oncall_arch.backend.schemas import (
     OptionPayload,
     QuoteResponse,
     RegionPayload,
+    RehearsalResponse,
     RequirementBriefPayload,
     RequirementResultPayload,
     RoundBriefPayload,
@@ -48,6 +53,7 @@ from oncall_arch.backend.schemas import (
     TradeoffPayload,
 )
 from oncall_arch.backend.services.engine import (
+    ContractCommitment,
     GradeScale,
     NumberFormatter,
     RoundSimulation,
@@ -57,10 +63,40 @@ from oncall_arch.backend.services.engine import (
 )
 
 MISSING_TO_ESTIMATE = [
-    "Tempo de resposta por fluxo e região (soma de tempo base ÷ (1 - uso) + distância de rede).",
+    "Tempo de resposta por fluxo e região (use o único ensaio da rodada ou estime pela fórmula).",
     "Disponibilidade efetiva (produto das etapas ativas × cópias independentes × falhas).",
     "Nota da rodada e onde está o gargalo.",
 ]
+
+
+class CommitmentCodec:
+    """Serializa e desserializa pisos e tetos de base descontável de contratos ativos."""
+
+    @staticmethod
+    def encode(commitments: dict[str, ContractCommitment]) -> str:
+        """Converte `dict[str, ContractCommitment]` em JSON."""
+        raw = {
+            dec_id: {"floor": c.floor, "discountable_cap": c.discountable_cap}
+            for dec_id, c in commitments.items()
+        }
+        return json.dumps(raw)
+
+    @staticmethod
+    def decode(raw_json: str | None) -> dict[str, ContractCommitment]:
+        """Lê JSON aceitando formato novo `{floor, discountable_cap}` ou legado numérico."""
+        if not raw_json:
+            return {}
+        data = json.loads(raw_json)
+        result: dict[str, ContractCommitment] = {}
+        for dec_id, value in data.items():
+            if isinstance(value, dict):
+                result[dec_id] = ContractCommitment(
+                    floor=float(value.get("floor", 0.0)),
+                    discountable_cap=float(value.get("discountable_cap", 0.0)),
+                )
+            else:
+                result[dec_id] = ContractCommitment(floor=float(value), discountable_cap=0.0)
+        return result
 
 
 class PayloadMapper:
@@ -76,8 +112,9 @@ class PayloadMapper:
         """Formata um limite (`target` ou `zero_at`) da meta em PT-BR."""
         if req.kind == RequirementKind.BOOLEAN_TAG:
             if req.required_tag is not None:
-                return "Sim"
-            return "Não pode ocorrer"
+                return scenario.tags_legend.get(req.required_tag, req.required_tag)
+            assert req.forbidden_tag is not None
+            return f"Sem: {scenario.tags_legend.get(req.forbidden_tag, req.forbidden_tag)}"
         assert value is not None
         if req.kind == RequirementKind.LATENCY_MAX:
             return NumberFormatter.latency(value)
@@ -98,6 +135,43 @@ class PayloadMapper:
             pct = NumberFormatter.percent(req.eliminatory_above, 1)
             return f"Acima de {pct}, limita a nota da rodada a {cap}."
         return f"Se descumprido, limita a nota da rodada a {cap}."
+
+    @staticmethod
+    def flows(sim: RoundSimulation) -> dict[str, FlowResultPayload]:
+        """Converte fluxos calculados pelo motor em payload JSON."""
+        return {
+            fid: FlowResultPayload(
+                flow_id=fr.flow_id,
+                flow_label=fr.flow_label,
+                initial_rps=fr.initial_rps,
+                dropped_rps=fr.dropped_rps,
+                error_rate=fr.error_rate,
+                stage_latency_ms=fr.stage_latency_ms,
+                region_rtt_ms=dict(fr.region_rtt_ms),
+                region_latency_ms=dict(fr.region_latency_ms),
+                weighted_latency_ms=fr.weighted_latency_ms,
+                stages=[
+                    StageMetricPayload(
+                        component_id=st.component_id,
+                        component_label=st.component_label,
+                        flow_id=st.flow_id,
+                        passthrough=st.passthrough,
+                        load_in_rps=st.load_in_rps,
+                        capacity_rps=st.capacity_rps,
+                        utilization=st.utilization,
+                        base_latency_ms=st.base_latency_ms,
+                        stage_latency_ms=st.stage_latency_ms,
+                        absorb_fraction=st.absorb_fraction,
+                        dropped_rps=st.dropped_rps,
+                        saturated=st.saturated,
+                        stage_availability=st.stage_availability,
+                        replicas=st.replicas,
+                    )
+                    for st in fr.stages
+                ],
+            )
+            for fid, fr in sim.flows.items()
+        }
 
     @staticmethod
     def round_brief(
@@ -183,39 +257,7 @@ class PayloadMapper:
             infra_availability=sim.infra_availability,
             saturation_error_rate=sim.saturation_error_rate,
             effective_availability=sim.effective_availability,
-            flows={
-                fid: FlowResultPayload(
-                    flow_id=fr.flow_id,
-                    flow_label=fr.flow_label,
-                    initial_rps=fr.initial_rps,
-                    dropped_rps=fr.dropped_rps,
-                    error_rate=fr.error_rate,
-                    stage_latency_ms=fr.stage_latency_ms,
-                    region_rtt_ms=dict(fr.region_rtt_ms),
-                    region_latency_ms=dict(fr.region_latency_ms),
-                    weighted_latency_ms=fr.weighted_latency_ms,
-                    stages=[
-                        StageMetricPayload(
-                            component_id=st.component_id,
-                            component_label=st.component_label,
-                            flow_id=st.flow_id,
-                            passthrough=st.passthrough,
-                            load_in_rps=st.load_in_rps,
-                            capacity_rps=st.capacity_rps,
-                            utilization=st.utilization,
-                            base_latency_ms=st.base_latency_ms,
-                            stage_latency_ms=st.stage_latency_ms,
-                            absorb_fraction=st.absorb_fraction,
-                            dropped_rps=st.dropped_rps,
-                            saturated=st.saturated,
-                            stage_availability=st.stage_availability,
-                            replicas=st.replicas,
-                        )
-                        for st in fr.stages
-                    ],
-                )
-                for fid, fr in sim.flows.items()
-            },
+            flows=PayloadMapper.flows(sim),
             region_rtt_ms=dict(sim.region_rtt_ms),
             requirements=[
                 RequirementResultPayload(
@@ -253,12 +295,12 @@ class PayloadMapper:
             ),
             active_tags=list(sim.active_tags),
             new_locks=dict(sim.new_locks),
-            new_commitments=dict(sim.new_commitments),
+            new_commitments={k: v.floor for k, v in sim.new_commitments.items()},
         )
 
     @staticmethod
     def tradeoff(tradeoff: TradeoffResult) -> TradeoffPayload:
-        """Converte `TradeoffResult` em payload JSON."""
+        """Converte `TradeoffResult` em payload JSON sem expor nota da alternativa."""
         return TradeoffPayload(
             available=tradeoff.available,
             has_better_neighbor=tradeoff.has_better_neighbor,
@@ -270,9 +312,6 @@ class PayloadMapper:
             from_option_label=tradeoff.from_option_label,
             to_option_id=tradeoff.to_option_id,
             to_option_label=tradeoff.to_option_label,
-            score_from=tradeoff.score_from,
-            score_to=tradeoff.score_to,
-            score_delta=tradeoff.score_delta,
             cost_from=tradeoff.cost_from,
             cost_to=tradeoff.cost_to,
             cost_delta=tradeoff.cost_delta,
@@ -282,13 +321,15 @@ class PayloadMapper:
             latency_delta_ms=tradeoff.latency_delta_ms,
             availability_from=tradeoff.availability_from,
             availability_to=tradeoff.availability_to,
+            contract_rounds=tradeoff.contract_rounds,
+            contract_floor=tradeoff.contract_floor,
             effort_used=tradeoff.effort_used,
             editorial_comment=tradeoff.editorial_comment,
         )
 
 
 class GameService:
-    """Orquestra partidas do OnCall Arch com persistência e isolamento de gabarito."""
+    """Orquestra partidas do OnCall Arch com persistência, ensaio único e isolamento."""
 
     def __init__(self, scenarios: dict[str, LoadedScenario], database: Database) -> None:
         """Recebe cenários validados e conexão com o banco."""
@@ -324,8 +365,13 @@ class GameService:
 
     def _load_session_and_rows(
         self, session_id: str
-    ) -> tuple[ArchSessionRow, LoadedScenario, list[ArchRoundResultRow]]:
-        """Carrega sessão, cenário correspondente e rodadas já concluídas em ordem."""
+    ) -> tuple[
+        ArchSessionRow,
+        LoadedScenario,
+        list[ArchRoundResultRow],
+        list[ArchRoundRehearsalRow],
+    ]:
+        """Carrega sessão, cenário, rodadas concluídas e ensaios persistidos."""
         with self.database.session() as db:
             row = db.get(ArchSessionRow, session_id)
             if row is None:
@@ -337,17 +383,31 @@ class GameService:
                     .order_by(ArchRoundResultRow.round_number)
                 )
             )
+            rehearsals = list(
+                db.scalars(
+                    select(ArchRoundRehearsalRow)
+                    .where(ArchRoundRehearsalRow.session_id == session_id)
+                    .order_by(ArchRoundRehearsalRow.round_number)
+                )
+            )
         loaded = self.scenarios.get(row.scenario_id)
         if loaded is None:
             raise NotFoundError("Cenário desta partida não está mais disponível.")
-        return row, loaded, history
+        return row, loaded, history, rehearsals
 
     @staticmethod
     def _current_state_from_history(
         scenario: ScenarioDef,
         history_rows: list[ArchRoundResultRow],
-    ) -> tuple[dict[str, str], dict[str, int], dict[str, float], float, int, list[str]]:
-        """Reconstrói escolhas, travas, pisos de contrato, saldo e avisos da próxima rodada."""
+    ) -> tuple[
+        dict[str, str],
+        dict[str, int],
+        dict[str, ContractCommitment],
+        float,
+        int,
+        list[str],
+    ]:
+        """Reconstrói escolhas, travas, compromissos, saldo e avisos da próxima rodada."""
         if not history_rows:
             return (
                 scenario.initial_choices(),
@@ -360,7 +420,7 @@ class GameService:
         last = history_rows[-1]
         prev_choices: dict[str, str] = json.loads(last.choices_json)
         prev_locks: dict[str, int] = json.loads(last.locks_json)
-        prev_commitments: dict[str, float] = json.loads(last.commitments_json or "{}")
+        prev_commitments = CommitmentCodec.decode(last.commitments_json)
         cash_balance = float(last.cash_balance_after)
         next_round_number = len(history_rows) + 1
         if next_round_number > len(scenario.rounds):
@@ -404,7 +464,7 @@ class GameService:
         for ex in gabarito.example_paths:
             cur_choices = scenario.initial_choices()
             cur_locks = scenario.initial_locks()
-            cur_commitments: dict[str, float] = {}
+            cur_commitments: dict[str, ContractCommitment] = {}
             cash = 0.0
             r_scores: list[float] = []
             for rnd, chosen in zip(scenario.rounds, ex.choices_by_round, strict=True):
@@ -450,6 +510,7 @@ class GameService:
         session_row: ArchSessionRow,
         loaded: LoadedScenario,
         history_rows: list[ArchRoundResultRow],
+        rehearsal_rows: list[ArchRoundRehearsalRow],
     ) -> SessionStateResponse:
         """Monta o estado público completo da partida sem vazar rodadas futuras."""
         scenario = loaded.scenario
@@ -466,9 +527,16 @@ class GameService:
         finished = next_round_number > total_rounds
         current_round_def = None if finished else scenario.rounds[next_round_number - 1]
         data_level = current_round_def.data_level if current_round_def is not None else 0
-        _, _, _, committed_floor, cur_monthly_cost = SimulationEngine.compute_cost(
+        _, _, _, committed_floor, cur_monthly_cost, disc_cap = SimulationEngine.compute_cost(
             scenario, cur_choices, active_commitments
         )
+
+        current_rehearsal: RehearsalResponse | None = None
+        if not finished:
+            for reh in rehearsal_rows:
+                if reh.round_number == next_round_number:
+                    current_rehearsal = RehearsalResponse.model_validate_json(reh.rehearsal_json)
+                    break
 
         decisions_payload: list[DecisionPayload] = []
         for dec in scenario.decisions:
@@ -479,6 +547,19 @@ class GameService:
                 base_eff, data_extra, total_eff = SimulationEngine.compute_effort_for_option(
                     cur_opt_id, opt, data_level
                 )
+                exceeds_end = False
+                disabled_reason = ""
+                if (
+                    not finished
+                    and opt.id != cur_opt_id
+                    and opt.contract_rounds > 1
+                    and next_round_number + opt.contract_rounds - 1 > total_rounds
+                ):
+                    exceeds_end = True
+                    disabled_reason = (
+                        f"Prazo de {opt.contract_rounds} rodadas passa do fim do jogo "
+                        f"(rodada {total_rounds})."
+                    )
                 opts_payload.append(
                     OptionPayload(
                         id=opt.id,
@@ -498,6 +579,8 @@ class GameService:
                         data_extra_from_current=data_extra,
                         total_effort_from_current=total_eff,
                         is_current=opt.id == cur_opt_id,
+                        exceeds_game_end=exceeds_end,
+                        disabled_reason=disabled_reason,
                         tags=list(opt.tags),
                         tag_labels=dict(opt.tag_labels),
                         region_rtt_reduction_ms=dict(opt.region_rtt_reduction_ms),
@@ -558,9 +641,11 @@ class GameService:
             current_monthly_cost=cur_monthly_cost,
             current_choices=cur_choices,
             current_locks=active_locks,
-            current_commitments=active_commitments,
+            current_commitments={k: v.floor for k, v in active_commitments.items()},
             committed_floor=committed_floor,
+            discountable_cap=disc_cap,
             expired_notices=expired_notices,
+            current_rehearsal=current_rehearsal,
             tags_legend=dict(scenario.tags_legend),
             glossary=list(scenario.glossary),
             flows=[
@@ -593,12 +678,12 @@ class GameService:
 
     def get_session(self, session_id: str) -> SessionStateResponse:
         """Retorna o estado atual da partida sem expor rodadas futuras nem gabarito."""
-        row, loaded, history = self._load_session_and_rows(session_id)
-        return self._assemble_state(row, loaded, history)
+        row, loaded, history, rehearsals = self._load_session_and_rows(session_id)
+        return self._assemble_state(row, loaded, history, rehearsals)
 
     def quote(self, session_id: str, choices: dict[str, str]) -> QuoteResponse:
-        """Calcula custo, piso contratual, saldo aplicado, esforço e carga/uso ao vivo."""
-        _, loaded, history = self._load_session_and_rows(session_id)
+        """Calcula custo, piso ativo/proposto, saldo aplicado, esforço e carga/uso ao vivo."""
+        _, loaded, history, _ = self._load_session_and_rows(session_id)
         scenario = loaded.scenario
         (
             cur_choices,
@@ -627,6 +712,10 @@ class GameService:
             discount_amount=q.discount_amount,
             calculated_cost=q.calculated_cost,
             committed_floor=q.committed_floor,
+            proposed_contract_floor=q.proposed_contract_floor,
+            proposed_contract_end_round=q.proposed_contract_end_round,
+            proposed_contract_label=q.proposed_contract_label,
+            discountable_cap=q.discountable_cap,
             monthly_cost=q.monthly_cost,
             cost_multiplier=q.cost_multiplier,
             budget_monthly=q.budget_monthly,
@@ -671,11 +760,87 @@ class GameService:
             missing_to_estimate=list(MISSING_TO_ESTIMATE),
         )
 
+    def rehearse_round(
+        self, session_id: str, round_number: int, choices: dict[str, str]
+    ) -> RehearsalResponse:
+        """Executa o único ensaio da rodada atual sem devolver nota nem veredito de metas."""
+        _, loaded, history, rehearsals = self._load_session_and_rows(session_id)
+        scenario = loaded.scenario
+        (
+            cur_choices,
+            cur_locks,
+            cur_commitments,
+            cash_balance,
+            next_round_number,
+            _,
+        ) = self._current_state_from_history(scenario, history)
+
+        if round_number < 1 or round_number > len(scenario.rounds):
+            raise NotFoundError("Rodada inexistente neste cenário.")
+        if round_number < next_round_number:
+            raise ConflictError(f"A rodada {round_number} já foi jogada nesta partida.")
+        if round_number > next_round_number:
+            raise ConflictError(
+                f"Ainda não é possível ensaiar a rodada {round_number}. "
+                f"A rodada atual é a {next_round_number}."
+            )
+        if any(r.round_number == round_number for r in rehearsals):
+            raise ConflictError(f"Você já usou o ensaio da rodada {round_number}.")
+
+        self._validate_choices(scenario, choices)
+        round_def = scenario.rounds[round_number - 1]
+        quote = SimulationEngine.quote(
+            scenario=scenario,
+            round_def=round_def,
+            current_choices=cur_choices,
+            current_locks=cur_locks,
+            cash_balance=cash_balance,
+            proposed_choices=choices,
+            current_commitments=cur_commitments,
+        )
+        if not quote.is_valid:
+            raise InvalidChoiceError(" ".join(quote.violations))
+
+        sim = SimulationEngine.simulate(
+            scenario=scenario,
+            round_def=round_def,
+            choices=choices,
+            current_choices=cur_choices,
+            current_locks=cur_locks,
+            cash_balance_before=cash_balance,
+            current_commitments=cur_commitments,
+        )
+        payload = RehearsalResponse(
+            round_number=round_number,
+            choices=dict(choices),
+            calculated_cost=sim.calculated_cost,
+            committed_floor=sim.committed_floor,
+            monthly_cost=sim.monthly_cost,
+            infra_availability=sim.infra_availability,
+            saturation_error_rate=sim.saturation_error_rate,
+            effective_availability=sim.effective_availability,
+            flows=PayloadMapper.flows(sim),
+        )
+        row = ArchRoundRehearsalRow(
+            session_id=session_id,
+            round_number=round_number,
+            choices_json=json.dumps(choices),
+            rehearsal_json=payload.model_dump_json(),
+        )
+        with self.database.session() as db:
+            db.add(row)
+            try:
+                db.commit()
+            except IntegrityError as exc:
+                db.rollback()
+                raise ConflictError(f"Você já usou o ensaio da rodada {round_number}.") from exc
+        return payload
+
     def submit_round(
         self, session_id: str, round_number: int, choices: dict[str, str]
     ) -> SubmitRoundResponse:
         """Aplica as escolhas da rodada atual, salva o resultado e devolve o trade-off."""
-        session_row, loaded, history = self._load_session_and_rows(session_id)
+        session_row, loaded, history, rehearsals = self._load_session_and_rows(session_id)
         scenario = loaded.scenario
         (
             cur_choices,
@@ -744,7 +909,7 @@ class GameService:
             tradeoff_json=tradeoff_payload.model_dump_json(),
             cash_balance_after=sim.cash_balance_after,
             locks_json=json.dumps(sim.new_locks),
-            commitments_json=json.dumps(sim.new_commitments),
+            commitments_json=CommitmentCodec.encode(sim.new_commitments),
             expired_notices_json=json.dumps(expired_notices),
         )
         with self.database.session() as db:
@@ -758,7 +923,7 @@ class GameService:
                 ) from exc
 
         updated_history = [*history, new_row]
-        state_response = self._assemble_state(session_row, loaded, updated_history)
+        state_response = self._assemble_state(session_row, loaded, updated_history, rehearsals)
         return SubmitRoundResponse(
             result=result_payload,
             tradeoff=tradeoff_payload,

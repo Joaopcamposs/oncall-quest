@@ -1,11 +1,26 @@
-"""Carregamento e validação dos cenários e gabaritos a partir do diretório de dados."""
+"""Carregamento e validação dos cenários, marcadores de texto e gabaritos na subida."""
 
+import re
 from pathlib import Path
 
 import yaml
 
-from oncall_arch.backend.domain.scenario import GabaritoDef, LoadedScenario, ScenarioDef
-from oncall_arch.backend.services.engine import SimulationEngine
+from oncall_arch.backend.domain.scenario import (
+    GabaritoDef,
+    LoadedScenario,
+    RequirementDef,
+    RoundDef,
+    ScenarioDef,
+)
+from oncall_arch.backend.services.engine import (
+    ContractCommitment,
+    NumberFormatter,
+    SimulationEngine,
+)
+
+_MANUAL_CURRENCY = re.compile(r"R\$\s*[\d.]")
+_MANUAL_RPS = re.compile(r"\d[\d.,]*\s*/s\b")
+_TEMPLATE_VAR = re.compile(r"\{([a-z0-9_]+)\}")
 
 
 class ScenarioLoadError(ValueError):
@@ -24,6 +39,90 @@ class ScenarioLoader:
         if not isinstance(raw, dict):
             raise ScenarioLoadError(f"YAML inválido (esperado objeto na raiz): {path}")
         return raw
+
+    @staticmethod
+    def _reject_manual_numbers(scenario: ScenarioDef) -> None:
+        """Recusa valores de dinheiro ou pedidos/s digitados à mão em textos de rodada."""
+        for rnd in scenario.rounds:
+            fields = [
+                ("title", rnd.title),
+                ("briefing", rnd.briefing),
+                ("change_summary", rnd.change_summary),
+            ]
+            for field_name, text in fields:
+                if _MANUAL_CURRENCY.search(text):
+                    raise ScenarioLoadError(
+                        f"Cenário '{scenario.id}', rodada {rnd.number} ({field_name}): "
+                        "use {orcamento} ou {orcamento_anterior} em vez de 'R$' manual."
+                    )
+                if _MANUAL_RPS.search(text):
+                    raise ScenarioLoadError(
+                        f"Cenário '{scenario.id}', rodada {rnd.number} ({field_name}): "
+                        "use {carga_<fluxo>} em vez de '/s' manual."
+                    )
+
+    @staticmethod
+    def _render_template(text: str, values: dict[str, str], context: str) -> str:
+        """Substitui marcadores `{chave}` exigindo que todos existam nos dados da rodada."""
+
+        def replace(match: re.Match[str]) -> str:
+            """Devolve o valor formatado do marcador ou falha com mensagem clara."""
+            key = match.group(1)
+            if key not in values:
+                raise ScenarioLoadError(f"Marcador desconhecido '{{{key}}}' em {context}.")
+            return values[key]
+
+        return _TEMPLATE_VAR.sub(replace, text)
+
+    @staticmethod
+    def _format_scenario_texts(scenario: ScenarioDef) -> ScenarioDef:
+        """Preenche marcadores numéricos nas rodadas a partir dos dados reais do YAML."""
+        ScenarioLoader._reject_manual_numbers(scenario)
+        formatted_rounds: list[RoundDef] = []
+        prev_budget = scenario.rounds[0].budget_monthly
+
+        for rnd in scenario.rounds:
+            pct_diff = (
+                round(abs(rnd.budget_monthly - prev_budget) / prev_budget * 100)
+                if prev_budget > 0
+                else 0
+            )
+            values: dict[str, str] = {
+                "orcamento": NumberFormatter.currency(rnd.budget_monthly, scenario.currency),
+                "orcamento_anterior": NumberFormatter.currency(prev_budget, scenario.currency),
+                "variacao_orcamento": f"{pct_diff}%",
+                "limite_esforco": str(rnd.effort_limit),
+                "nivel_dados": str(rnd.data_level),
+            }
+            for flow_id, rps in rnd.flows_rps.items():
+                values[f"carga_{flow_id}"] = f"{round(rps):,}".replace(",", ".") + "/s"
+            for rl in rnd.regions:
+                values[f"pct_{rl.region_id}"] = f"{round(rl.traffic_share * 100)}%"
+                values[f"rtt_{rl.region_id}"] = f"{round(rl.rtt_ms)} ms"
+
+            ctx = f"{scenario.id} R{rnd.number}"
+            safe_reqs: list[RequirementDef] = []
+            for req in rnd.requirements:
+                data = req.model_dump()
+                data["description"] = ScenarioLoader._render_template(
+                    req.description, values, f"{ctx} req {req.id}"
+                )
+                safe_reqs.append(RequirementDef.model_validate(data))
+            rnd_data = rnd.model_dump()
+            rnd_data["title"] = ScenarioLoader._render_template(rnd.title, values, f"{ctx} title")
+            rnd_data["briefing"] = ScenarioLoader._render_template(
+                rnd.briefing, values, f"{ctx} briefing"
+            )
+            rnd_data["change_summary"] = ScenarioLoader._render_template(
+                rnd.change_summary, values, f"{ctx} change_summary"
+            )
+            rnd_data["requirements"] = [r.model_dump() for r in safe_reqs]
+            formatted_rounds.append(RoundDef.model_validate(rnd_data))
+            prev_budget = rnd.budget_monthly
+
+        sc_data = scenario.model_dump()
+        sc_data["rounds"] = [r.model_dump() for r in formatted_rounds]
+        return ScenarioDef.model_validate(sc_data)
 
     @staticmethod
     def _validate_gabarito(scenario: ScenarioDef, gabarito: GabaritoDef) -> None:
@@ -73,7 +172,7 @@ class ScenarioLoader:
                 )
             cur_choices = scenario.initial_choices()
             cur_locks = scenario.initial_locks()
-            cur_commitments: dict[str, float] = {}
+            cur_commitments: dict[str, ContractCommitment] = {}
             cash = 0.0
             for rnd, chosen in zip(scenario.rounds, path.choices_by_round, strict=True):
                 cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
@@ -118,7 +217,9 @@ class ScenarioLoader:
                 continue
             scenario_raw = ScenarioLoader._load_yaml(entry / "scenario.yaml")
             gabarito_raw = ScenarioLoader._load_yaml(entry / "gabarito.yaml")
-            scenario = ScenarioDef.model_validate(scenario_raw)
+            scenario = ScenarioLoader._format_scenario_texts(
+                ScenarioDef.model_validate(scenario_raw)
+            )
             gabarito = GabaritoDef.model_validate(gabarito_raw)
             if scenario.id in loaded:
                 raise ScenarioLoadError(f"Cenário duplicado: '{scenario.id}'.")

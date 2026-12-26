@@ -123,6 +123,8 @@ class OptionPayload(BaseModel):
     data_extra_from_current: int
     total_effort_from_current: int
     is_current: bool
+    exceeds_game_end: bool = False
+    disabled_reason: str = ""
     tags: list[str]
     tag_labels: dict[str, str]
     region_rtt_reduction_ms: dict[str, float]
@@ -221,12 +223,16 @@ class StageLoadPreviewPayload(BaseModel):
 
 
 class QuoteResponse(BaseModel):
-    """Resposta de `/quote`: custo, piso, saldo aplicado, esforço e carga/uso por etapa."""
+    """Resposta de `/quote`: custo, piso ativo/proposto, saldo aplicado, esforço e carga/uso."""
 
     base_cost: float
     discount_amount: float
     calculated_cost: float
     committed_floor: float
+    proposed_contract_floor: float
+    proposed_contract_end_round: int | None
+    proposed_contract_label: str | None
+    discountable_cap: float | None
     monthly_cost: float
     cost_multiplier: float
     budget_monthly: float
@@ -241,6 +247,20 @@ class QuoteResponse(BaseModel):
     violations: list[str]
     is_valid: bool
     missing_to_estimate: list[str]
+
+
+class RehearsalResponse(BaseModel):
+    """Resultado do único ensaio por rodada: tempo, disp. e falhas, sem nota nem veredito."""
+
+    round_number: int
+    choices: dict[str, str]
+    calculated_cost: float
+    committed_floor: float
+    monthly_cost: float
+    infra_availability: float
+    saturation_error_rate: float
+    effective_availability: float
+    flows: dict[str, FlowResultPayload]
 
 
 class StageMetricPayload(BaseModel):
@@ -345,7 +365,7 @@ class RoundSimulationPayload(BaseModel):
 
 
 class TradeoffPayload(BaseModel):
-    """Comparação com a melhor vizinha válida (uma decisão diferente)."""
+    """Comparação neutra com uma vizinha válida (tempo, disp., custo e contrato — sem nota)."""
 
     available: bool
     has_better_neighbor: bool
@@ -357,9 +377,6 @@ class TradeoffPayload(BaseModel):
     from_option_label: str | None = None
     to_option_id: str | None = None
     to_option_label: str | None = None
-    score_from: float | None = None
-    score_to: float | None = None
-    score_delta: float | None = None
     cost_from: float | None = None
     cost_to: float | None = None
     cost_delta: float | None = None
@@ -369,6 +386,8 @@ class TradeoffPayload(BaseModel):
     latency_delta_ms: float | None = None
     availability_from: float | None = None
     availability_to: float | None = None
+    contract_rounds: int | None = None
+    contract_floor: float | None = None
     effort_used: int | None = None
     editorial_comment: str | None = None
 
@@ -424,7 +443,9 @@ class SessionStateResponse(BaseModel):
     current_locks: dict[str, int]
     current_commitments: dict[str, float]
     committed_floor: float
+    discountable_cap: float | None = None
     expired_notices: list[str]
+    current_rehearsal: RehearsalResponse | None = None
     tags_legend: dict[str, str]
     glossary: list[GlossaryEntry]
     flows: list[FlowPayload]

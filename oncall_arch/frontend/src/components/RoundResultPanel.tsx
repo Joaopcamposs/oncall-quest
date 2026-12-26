@@ -3,6 +3,7 @@ import {
   formatAvailability,
   formatCurrency,
   formatCurrencyDelta,
+  formatErrorRate,
   formatMs,
   formatPercent,
   formatRps,
@@ -103,7 +104,7 @@ export function RoundResultPanel({
           <div>
             <dt className="text-muted">{strings.saturationFailLabel}</dt>
             <dd className={`mt-0.5 font-code text-sm font-bold ${result.saturation_error_rate > 0 ? "text-danger" : "text-ok"}`}>
-              {formatPercent(result.saturation_error_rate, 1)}
+              {formatErrorRate(result.saturation_error_rate)}
             </dd>
           </div>
         </dl>
@@ -137,22 +138,32 @@ export function RoundResultPanel({
                 </dd>
               </div>
             )}
-            {tradeoff.score_from !== null && tradeoff.score_to !== null && (
+            {tradeoff.availability_from !== null && tradeoff.availability_to !== null && (
               <div>
-                <dt className="text-muted">Nota</dt>
+                <dt className="text-muted">Disponibilidade</dt>
                 <dd className="font-bold text-fg">
-                  {formatScore(tradeoff.score_from)} → {formatScore(tradeoff.score_to)}
+                  {formatAvailability(tradeoff.availability_from)} → {formatAvailability(tradeoff.availability_to)}
                 </dd>
               </div>
             )}
-            {tradeoff.effort_used !== null && (
+            {tradeoff.contract_rounds !== null && tradeoff.contract_rounds > 1 ? (
+              <div>
+                <dt className="text-muted">Fidelidade</dt>
+                <dd className="font-bold text-warn">
+                  {tradeoff.contract_rounds} rod.
+                  {tradeoff.contract_floor !== null
+                    ? ` (piso ${formatCurrency(tradeoff.contract_floor, currency)})`
+                    : ""}
+                </dd>
+              </div>
+            ) : tradeoff.effort_used !== null ? (
               <div>
                 <dt className="text-muted">Esforço da alternativa</dt>
                 <dd className="font-bold text-fg">
                   {tradeoff.effort_used} / {result.effort_limit}
                 </dd>
               </div>
-            )}
+            ) : null}
           </dl>
         )}
       </section>

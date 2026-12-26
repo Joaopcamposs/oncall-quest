@@ -124,7 +124,7 @@ function DecisionCard({
       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
         {decision.options.map((opt) => {
           const isSelected = selectedId === opt.id;
-          const isBlocked = decision.is_locked && !opt.is_current;
+          const isBlocked = (decision.is_locked && !opt.is_current) || opt.exceeds_game_end;
           const costDelta = opt.monthly_cost - currentCost;
           const metrics = optionMetricsLines(opt, flows, regions);
           const lockEnd =
@@ -195,18 +195,29 @@ function DecisionCard({
                       : opt.total_effort_from_current}
                 </span>
               </div>
+              {!opt.is_current && opt.base_effort_from_current !== opt.effort_to_adopt && (
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Base de migração a partir da opção atual: {opt.base_effort_from_current} (padrão {opt.effort_to_adopt}).
+                </p>
+              )}
               {!opt.is_current && opt.remove_reason && (
                 <p className="mt-1 text-[11px] text-muted">{opt.remove_reason}</p>
               )}
+              {opt.disabled_reason && (
+                <p className="mt-2 rounded border border-danger bg-danger-soft px-2 py-1 font-code text-[11px] text-danger">
+                  {opt.disabled_reason}
+                </p>
+              )}
 
-              {/* Aviso antecipado de contrato / fidelidade / piso */}
-              {opt.contract_rounds > 1 && (
+              {/* Aviso antecipado de contrato / fidelidade / piso / base congelada */}
+              {opt.contract_rounds > 1 && !opt.exceeds_game_end && (
                 <div className="mt-2 space-y-0.5 rounded border border-warn bg-warn-soft px-2 py-1.5 font-code text-[11px] text-warn">
                   <p>
                     {strings.contractWarning} {opt.contract_rounds} {strings.roundsWord}
                     {lockEnd !== null ? ` (${strings.contractAppliesNote}${lockEnd})` : ""}
                   </p>
                   {opt.commit_floor_ratio > 0 && <p>{strings.contractFloorNote}</p>}
+                  {opt.commit_floor_ratio > 0 && <p>{strings.contractDiscountCapNote}</p>}
                   {opt.auto_revert_to_initial && <p>{strings.contractAutoRevertNote}</p>}
                 </div>
               )}

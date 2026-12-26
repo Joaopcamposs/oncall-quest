@@ -9,7 +9,10 @@ interface QuoteBarProps {
   currency: string;
   hasChanges: boolean;
   submitting: boolean;
+  rehearsing: boolean;
+  rehearsalUsed: boolean;
   onReset: () => void;
+  onRehearse: () => void;
   onSubmit: () => void;
 }
 
@@ -19,7 +22,10 @@ export function QuoteBar({
   currency,
   hasChanges,
   submitting,
+  rehearsing,
+  rehearsalUsed,
   onReset,
+  onRehearse,
   onSubmit,
 }: QuoteBarProps) {
   const [expanded, setExpanded] = useState(false);
@@ -77,6 +83,18 @@ export function QuoteBar({
             className="tap shrink-0 cursor-pointer rounded-token border border-line bg-surface-2 px-3 py-2 font-code text-xs text-fg lg:hidden"
           >
             {expanded ? strings.close : strings.mobileSummaryTap}
+          </button>
+          <button
+            type="button"
+            disabled={!canSubmit || rehearsalUsed || rehearsing}
+            onClick={onRehearse}
+            className="tap hidden cursor-pointer rounded-token border border-accent bg-accent-soft px-3 py-2 font-code text-xs font-bold text-accent hover:bg-accent hover:text-on-accent disabled:cursor-not-allowed disabled:opacity-50 lg:block"
+          >
+            {rehearsing
+              ? strings.rehearsing
+              : rehearsalUsed
+                ? strings.rehearsalUsed
+                : strings.rehearseButton}
           </button>
           <button
             type="button"
@@ -142,8 +160,36 @@ export function QuoteBar({
                 </dd>
               </div>
             )}
+            {quote.discountable_cap !== null && quote.discountable_cap > 0 && (
+              <div className="flex justify-between gap-2 text-[11px] text-muted">
+                <dt>Base com desconto</dt>
+                <dd className="font-code text-fg">
+                  até {formatCurrency(quote.discountable_cap, currency)}
+                </dd>
+              </div>
+            )}
           </dl>
         )}
+
+        {quote && quote.proposed_contract_floor > 0 && quote.proposed_contract_end_round !== null && (
+          <p className="mt-3 rounded-token border border-warn bg-warn-soft p-2.5 font-code text-[11px] text-warn">
+            Você pagará no mínimo {formatCurrency(quote.proposed_contract_floor, currency)} por mês
+            até o fim da rodada {quote.proposed_contract_end_round}.
+          </p>
+        )}
+
+        <button
+          type="button"
+          disabled={!canSubmit || rehearsalUsed || rehearsing}
+          onClick={onRehearse}
+          className="tap mt-3 w-full cursor-pointer rounded-token border border-accent bg-accent-soft px-3 py-2 font-code text-xs font-bold text-accent disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
+        >
+          {rehearsing
+            ? strings.rehearsing
+            : rehearsalUsed
+              ? strings.rehearsalUsed
+              : strings.rehearseButton}
+        </button>
 
         {quote && quote.effort_breakdown.length > 0 && (
           <div className="mt-3 border-t border-line pt-2.5">

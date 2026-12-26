@@ -425,7 +425,7 @@ decisions:
         discountable: false
       - id: reserve_2
         label: Reservado (−20%)
-        summary: 20% de desconto na infra. Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
+        summary: 20% de desconto na infra até a base assinada (excesso paga preço cheio). Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
         monthly_cost: 0
         effort_to_adopt: 1
         cost_multiplier: 0.8
@@ -436,7 +436,7 @@ decisions:
         badge: Fidelidade 2 rodadas
       - id: reserve_3
         label: Reservado (−30%)
-        summary: 30% de desconto na infra. Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
+        summary: 30% de desconto na infra até a base assinada (excesso paga preço cheio). Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
         monthly_cost: 0
         effort_to_adopt: 1
         cost_multiplier: 0.7
@@ -451,10 +451,10 @@ rounds:
     id: r1_baseline
     title: Arrumando a casa
     briefing: >-
-      O rastreamento registra 420 leituras/s e 130 escritas/s, 100% no Brasil.
+      O rastreamento registra {carga_read} de leitura e {carga_write} de escrita, {pct_br} no Brasil.
       O time de atendimento cobrou respostas mais rápidas e menos quedas neste trimestre.
-      O orçamento mensal é R$ 22.000 e o limite de esforço da equipe é 5 pontos.
-    change_summary: Início — 420 leituras/s, 130 escritas/s, 100% Brasil.
+      O orçamento mensal é {orcamento} e o limite de esforço da equipe é {limite_esforco} pontos.
+    change_summary: Início — {carga_read} leitura, {carga_write} escrita, {pct_br} Brasil.
     effort_limit: 5
     data_level: 0
     data_label: Base pequena (nível 0)
@@ -499,10 +499,10 @@ rounds:
     id: r2_growth
     title: Campanha viral (tráfego multiplicado)
     briefing: >-
-      Um vídeo de entrega viralizou e a operação subiu para 2.400 leituras/s e 340 escritas/s,
-      ainda 100% no Brasil. O volume de dados subiu para nível 1 e o orçamento mensal foi ajustado
-      para R$ 31.000.
-    change_summary: Leituras em 2.400/s, escritas em 340/s e volume de dados nível 1.
+      Um vídeo de entrega viralizou e a operação subiu para {carga_read} de leitura e
+      {carga_write} de escrita, ainda {pct_br} no Brasil. O volume de dados subiu para
+      nível {nivel_dados} e o orçamento mensal foi ajustado para {orcamento}.
+    change_summary: Leitura em {carga_read}, escrita em {carga_write} e dados nível {nivel_dados}.
     effort_limit: 6
     data_level: 1
     data_label: Base média (nível 1)
@@ -553,14 +553,14 @@ rounds:
     id: r3_portugal
     title: Estreia em Portugal
     briefing: >-
-      A operação começou em Lisboa. Agora 30% do tráfego vem de Portugal (distância base de rede
-      de 195 ms até o Brasil) e 70% continua no Brasil. O volume total foi para 2.700 leituras/s e
-      380 escritas/s, com orçamento de R$ 37.000.
-    change_summary: 30% do tráfego em Portugal (distância base 195 ms).
+      A operação começou em Lisboa. Agora {pct_pt} do tráfego vem de Portugal (distância base de rede
+      de {rtt_pt} até o Brasil) e {pct_br} continua no Brasil. O volume total foi para {carga_read}
+      de leitura e {carga_write} de escrita, com orçamento de {orcamento}.
+    change_summary: "{pct_pt} do tráfego em Portugal (distância base {rtt_pt})."
     effort_limit: 5
     data_level: 1
     data_label: Base média (nível 1)
-    budget_monthly: 42000
+    budget_monthly: 48000
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { read: 2700, write: 380 }
@@ -572,18 +572,25 @@ rounds:
         kind: latency_max
         label: Leitura em Portugal
         description: Tempo de ponta a ponta para clientes em Lisboa.
-        weight: 30
+        weight: 40
         flow_id: read
         region_id: pt
-        target: 145
-        zero_at: 200
+        target: 110
+        zero_at: 195
       - id: r3_read_lat
         kind: latency_max
         label: Leitura (média geral)
-        weight: 15
+        weight: 5
         flow_id: read
         target: 125
         zero_at: 175
+      - id: r3_write_lat
+        kind: latency_max
+        label: Escrita (média geral)
+        weight: 5
+        flow_id: write
+        target: 200
+        zero_at: 280
       - id: r3_err
         kind: error_rate_max
         label: Falhas por saturação
@@ -601,23 +608,24 @@ rounds:
       - id: r3_cost
         kind: cost_max
         label: Custo mensal
-        weight: 25
-        target: 42000
-        zero_at: 50000
+        weight: 20
+        target: 48000
+        zero_at: 56000
         use_cash_balance: true
 
   - number: 4
     id: r4_cost_cut
-    title: Corte de 40% no orçamento
+    title: Corte de {variacao_orcamento} no orçamento
     briefing: >-
-      A rodada de investimento atrasou e o financeiro reduziu o orçamento mensal de R$ 42.000
-      para R$ 19.000. O tráfego segue em 2.700 leituras/s e 370 escritas/s (70% Brasil, 30%
-      Portugal) e o volume de dados subiu para nível 2.
-    change_summary: Orçamento mensal caiu para R$ 19.000 e dados subiram para nível 2.
+      A rodada de investimento atrasou e o financeiro reduziu o orçamento mensal de
+      {orcamento_anterior} para {orcamento} (queda de {variacao_orcamento}). O tráfego segue em
+      {carga_read} de leitura e {carga_write} de escrita ({pct_br} Brasil, {pct_pt} Portugal) e o
+      volume de dados subiu para nível {nivel_dados}.
+    change_summary: Orçamento mensal caiu de {orcamento_anterior} para {orcamento}; dados nível {nivel_dados}.
     effort_limit: 5
     data_level: 2
     data_label: Base grande (nível 2)
-    budget_monthly: 19000
+    budget_monthly: 21000
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { read: 2700, write: 370 }
@@ -628,19 +636,26 @@ rounds:
       - id: r4_cost
         kind: cost_max
         label: Custo mensal
-        description: Até 20% do orçamento da rodada pode ser coberto por saldo positivo acumulado.
-        weight: 65
-        target: 19000
-        zero_at: 23000
+        description: Até 20% do orçamento da rodada pode ser ajustado pelo saldo acumulado.
+        weight: 50
+        target: 21000
+        zero_at: 29000
         use_cash_balance: true
       - id: r4_pt_lat
         kind: latency_max
         label: Leitura em Portugal
-        weight: 10
+        weight: 15
         flow_id: read
         region_id: pt
         target: 205
         zero_at: 275
+      - id: r4_write_lat
+        kind: latency_max
+        label: Escrita (média geral)
+        weight: 5
+        flow_id: write
+        target: 215
+        zero_at: 300
       - id: r4_err
         kind: error_rate_max
         label: Falhas por saturação
@@ -652,7 +667,7 @@ rounds:
       - id: r4_avail
         kind: availability_min
         label: Disponibilidade
-        weight: 10
+        weight: 15
         target: 0.990
         zero_at: 0.980
 
@@ -662,12 +677,13 @@ rounds:
     briefing: >-
       Um fornecedor crítico de mapas e alertas sofreu instabilidade e um grande cliente exigiu
       em contrato plano de continuidade e disponibilidade mínima de 99,4%. O tráfego está em
-      2.900 leituras/s e 420 escritas/s (65% Brasil, 35% Portugal), com orçamento de R$ 31.000.
+      {carga_read} de leitura e {carga_write} de escrita ({pct_br} Brasil, {pct_pt} Portugal),
+      com orçamento de {orcamento}.
     change_summary: Exigência de continuidade se o fornecedor cair e disponibilidade >= 99,4%.
     effort_limit: 6
     data_level: 2
     data_label: Base grande (nível 2)
-    budget_monthly: 31000
+    budget_monthly: 35000
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { read: 2900, write: 420 }
@@ -691,11 +707,18 @@ rounds:
       - id: r5_pt_lat
         kind: latency_max
         label: Leitura em Portugal
-        weight: 20
+        weight: 15
         flow_id: read
         region_id: pt
         target: 195
         zero_at: 255
+      - id: r5_write_lat
+        kind: latency_max
+        label: Escrita (média geral)
+        weight: 5
+        flow_id: write
+        target: 215
+        zero_at: 300
       - id: r5_err
         kind: error_rate_max
         label: Falhas por saturação
@@ -708,6 +731,6 @@ rounds:
         kind: cost_max
         label: Custo mensal
         weight: 30
-        target: 31000
-        zero_at: 35000
+        target: 35000
+        zero_at: 40000
         use_cash_balance: true

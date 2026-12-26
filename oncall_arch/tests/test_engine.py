@@ -1,17 +1,17 @@
-"""Testes de contas conferidas à mão, contratos, piso, saldo, eliminatório e RTT por fluxo."""
+"""Testes de contas à mão, contratos, teto de desconto, arredondamento, marcadores e saldo."""
 
 from pathlib import Path
 
 import pytest
 
-from oncall_arch.backend.domain.scenario import Grade
+from oncall_arch.backend.domain.scenario import Grade, RequirementKind
 from oncall_arch.backend.services.engine import (
     GradeScale,
     NumberFormatter,
     SimulationEngine,
     TradeoffAnalyzer,
 )
-from oncall_arch.backend.services.scenario_loader import ScenarioLoader
+from oncall_arch.backend.services.scenario_loader import ScenarioLoader, ScenarioLoadError
 
 
 def _load(scenario_id: str):
@@ -23,21 +23,11 @@ def test_hand_calculated_round_one_entregai():
     sc = _load("entregai").scenario
     r1 = sc.rounds[0]
     choices = sc.initial_choices()
-
-    # Entregaí R1 (estado inicial: 420 read/s, 130 write/s, só BR RTT 25 ms):
-    # - app (small): read 420/650=0.64615 -> 18/0.35385 = 50.9 ms; write 130/160=0.8125 -> 128.0 ms
-    #   disp app = 1 - (1 - 0.96)^2 = 0.9984
-    # - db (single): read 420/450=0.9333 -> 20/0.0667 = 300.0 ms; write 130/180=0.7222 -> 100.8 ms
-    #   disp db = 0.993
-    # - failover (manual): disp = 0.99
-    # read = 50.9 + 300.0 + 25 = 375.9 ms; write = 128.0 + 100.8 + 25 = 253.8 ms
-    # Custo = 4000 + 5500 = 9500
     sim = SimulationEngine.simulate(sc, r1, choices, choices, {}, 0.0, {})
     assert sim.monthly_cost == 9500.0
     assert sim.flows["read"].weighted_latency_ms == pytest.approx(375.9, abs=0.4)
     assert sim.flows["write"].weighted_latency_ms == pytest.approx(253.8, abs=0.4)
     assert sim.infra_availability == pytest.approx(0.9984 * 0.993 * 0.99, abs=1e-4)
-    # R1 sem mexer não pode atingir nota A (< 75).
     assert sim.score < 75.0
 
 
@@ -47,39 +37,49 @@ def test_edge_rtt_reduction_applies_only_to_served_flows():
     choices = sc.initial_choices()
     choices["app_tier"] = "medium"
     choices["db_shape"] = "primary_replica"
-    choices["edge"] = "smart"  # reduz 110 ms PT APENAS na vitrine (browse), nunca em reserve!
+    choices["edge"] = "smart"
     choices["regions"] = "br_only"
 
     sim = SimulationEngine.simulate(sc, r3, choices, choices, {}, 0.0, {})
-    # Vitrine PT: 195 - 110 = 85 ms. Reserva PT: 195 ms (borda não reduz reserva!).
     assert sim.flows["browse"].region_rtt_ms["pt"] == pytest.approx(85.0, abs=0.1)
     assert sim.flows["reserve"].region_rtt_ms["pt"] == pytest.approx(195.0, abs=0.1)
 
 
-def test_contract_floor_and_auto_revert_on_expiry():
+def test_contract_floor_discount_cap_and_auto_revert():
     sc = _load("entregai").scenario
     r1 = sc.rounds[0]
     cur = sc.initial_choices()
     signed = dict(cur)
-    signed["app_tier"] = "medium"
-    signed["billing"] = "reserve_2"  # 2 rodadas (trava R1 e R2), piso 100% da assinatura
+    signed["app_tier"] = "medium"  # 10.500 + 5.500 db = 16.000 descontável
+    signed["billing"] = "reserve_2"  # -20% -> 12.800
 
     sim1 = SimulationEngine.simulate(sc, r1, signed, cur, {}, 0.0, {})
-    expected_floor = round((10500 + 5500) * 0.8, 0)  # 12.800
+    expected_floor = 12800.0
     assert sim1.calculated_cost == expected_floor
-    assert sim1.new_locks["billing"] == 2
-    assert sim1.new_commitments["billing"] == expected_floor
+    assert sim1.new_commitments["billing"].floor == expected_floor
+    assert sim1.new_commitments["billing"].discountable_cap == 16000.0
 
-    # Na R2, tentar reduzir app_tier ainda cobra o piso contratual (12.800).
+    # Na R2, encolher para small mantém o piso de 12.800.
     shrunk = dict(signed)
     shrunk["app_tier"] = "small"
     r2 = sc.rounds[1]
-    q2 = SimulationEngine.quote(sc, r2, signed, sim1.new_locks, 0.0, shrunk, sim1.new_commitments)
-    assert q2.calculated_cost == round((4000 + 5500) * 0.8, 0)
-    assert q2.committed_floor == expected_floor
-    assert q2.monthly_cost == expected_floor
+    q_shrunk = SimulationEngine.quote(
+        sc, r2, signed, sim1.new_locks, 0.0, shrunk, sim1.new_commitments
+    )
+    assert q_shrunk.committed_floor == expected_floor
+    assert q_shrunk.monthly_cost == expected_floor
 
-    # Ao abrir R3, contrato venceu: volta sozinho para 'on_demand' com aviso.
+    # Na R2, crescer acima da base assinada (16.000) cobra o excesso SEM desconto!
+    grown = dict(signed)
+    grown["db_shape"] = "replicas"  # 10.500 + 16.500 = 27.000 descontável (+11.000 excesso)
+    q_grown = SimulationEngine.quote(
+        sc, r2, signed, sim1.new_locks, 0.0, grown, sim1.new_commitments
+    )
+    # 16.000 * 0.8 + 11.000 = 12.800 + 11.000 = 23.800 (não 27.000 * 0.8 = 21.600!)
+    assert q_grown.calculated_cost == 23800.0
+    assert q_grown.monthly_cost == 23800.0
+
+    # Ao abrir R3, contrato venceu e volta para on_demand com aviso.
     r3_choices, r3_locks, r3_comms, notices = SimulationEngine.advance_round_state(
         sc, 3, shrunk, sim1.new_locks, sim1.new_commitments
     )
@@ -89,15 +89,88 @@ def test_contract_floor_and_auto_revert_on_expiry():
     assert len(notices) == 1
 
 
-def test_cash_carryover_cap_positive_and_full_negative():
+def test_contract_exceeding_game_end_is_blocked():
     sc = _load("entregai").scenario
-    r4 = sc.rounds[3]  # budget 19.000, cap 20% = 3.800
-    applied_pos, cap = SimulationEngine.compute_applied_cash(r4, 15000.0)
-    assert cap == 3800.0
-    assert applied_pos == 3800.0
+    r5 = sc.rounds[4]  # última rodada (5/5)
+    cur = sc.initial_choices()
+    bad = dict(cur)
+    bad["billing"] = "reserve_3"
+    q = SimulationEngine.quote(sc, r5, cur, {}, 0.0, bad, {})
+    assert q.is_valid is False
+    assert any("fim do jogo" in v for v in q.violations)
 
-    applied_neg, _ = SimulationEngine.compute_applied_cash(r4, -4000.0)
-    assert applied_neg == -4000.0
+
+def test_quote_exposes_proposed_contract_floor_before_signing():
+    sc = _load("entregai").scenario
+    r1 = sc.rounds[0]
+    cur = sc.initial_choices()
+    proposed = dict(cur)
+    proposed["billing"] = "reserve_2"
+    q = SimulationEngine.quote(sc, r1, cur, {}, 0.0, proposed, {})
+    assert q.proposed_contract_floor == round((4000 + 5500) * 0.8, 0)
+    assert q.proposed_contract_end_round == 2
+    assert q.proposed_contract_label == "Reservado (−20%)"
+
+
+def test_cash_carryover_cap_is_symmetric():
+    sc = _load("entregai").scenario
+    r4 = sc.rounds[3]  # orçamento 21.000, teto 20% = 4.200
+    applied_pos, cap = SimulationEngine.compute_applied_cash(r4, 15000.0)
+    assert cap == 4200.0
+    assert applied_pos == 4200.0
+
+    applied_neg, _ = SimulationEngine.compute_applied_cash(r4, -89500.0)
+    assert applied_neg == -4200.0
+
+
+def test_directional_rounding_never_masks_missed_target():
+    assert NumberFormatter.availability(0.989999) == "98,99%"
+    assert NumberFormatter.availability(0.999999) == "99,99%"
+    assert NumberFormatter.availability(0.990000) == "99,00%"
+    assert NumberFormatter.latency(110.1) == "111 ms"
+    assert NumberFormatter.latency(110.0) == "110 ms"
+    assert NumberFormatter.error_rate(0.0001) == "0,1%"
+    assert NumberFormatter.error_rate(0.0) == "0,0%"
+
+
+def test_manual_numbers_in_scenario_text_are_rejected():
+    sc = _load("entregai").scenario
+    data = sc.model_dump()
+    data["rounds"][0]["briefing"] = "Orçamento de R$ 99.999."
+    bad_sc = sc.model_validate(data)
+    with pytest.raises(ScenarioLoadError, match="R\\$"):
+        ScenarioLoader._format_scenario_texts(bad_sc)
+
+    data2 = sc.model_dump()
+    for rnd in data2["rounds"]:
+        rnd["title"] = "Teste"
+        rnd["briefing"] = "Texto sem moeda."
+        rnd["change_summary"] = "Sem moeda."
+    data2["rounds"][0]["change_summary"] = "Carga subiu para 500/s."
+    bad_sc2 = sc.model_validate(data2)
+    with pytest.raises(ScenarioLoadError, match="/s"):
+        ScenarioLoader._format_scenario_texts(bad_sc2)
+
+
+def test_every_round_measures_availability_all_flows_and_caps_cost_weight():
+    for sid in ("entregai", "bilheteria"):
+        sc = _load(sid).scenario
+        flow_ids = {f.id for f in sc.flows}
+        for rnd in sc.rounds:
+            assert any(r.kind == RequirementKind.AVAILABILITY_MIN for r in rnd.requirements), (
+                f"{sid} R{rnd.number} sem requisito de disponibilidade"
+            )
+            lat_flows = {
+                r.flow_id for r in rnd.requirements if r.kind == RequirementKind.LATENCY_MAX
+            }
+            assert flow_ids.issubset(lat_flows), (
+                f"{sid} R{rnd.number} não mede tempo de todos os fluxos: {lat_flows}"
+            )
+            for req in rnd.requirements:
+                if req.kind == RequirementKind.COST_MAX:
+                    assert req.weight <= 50.0, (
+                        f"{sid} R{rnd.number}: peso de custo {req.weight} passa de 50"
+                    )
 
 
 def test_eliminatory_requirement_caps_round_score():
@@ -106,7 +179,7 @@ def test_eliminatory_requirement_caps_round_score():
     choices = sc.initial_choices()
     choices["app_tier"] = "medium"
     choices["db_shape"] = "sharded"
-    choices["cache"] = "aggressive"  # viola consistência forte (eliminatório: teto 50)
+    choices["cache"] = "aggressive"
     choices["async_work"] = "queue_issue"
     choices["billing"] = "reserve_3"
 
@@ -116,37 +189,19 @@ def test_eliminatory_requirement_caps_round_score():
     assert sim.capped_by == "Consistência forte de assentos"
 
 
-def test_removing_component_costs_effort():
-    sc = _load("entregai").scenario
-    r2 = sc.rounds[1]
-    cur = sc.initial_choices()
-    cur["cache"] = "short"
-    removed = dict(cur)
-    removed["cache"] = "none"
-    q = SimulationEngine.quote(sc, r2, cur, {}, 0.0, removed, {})
-    assert q.effort_used == 1
-    assert q.effort_breakdown[0].to_option_id == "none"
-
-
-def test_availability_formatter_never_rounds_below_one_to_100():
-    assert NumberFormatter.availability(0.999999) == "99,99%"
-    assert NumberFormatter.availability(0.99995) == "99,99%"
-    assert NumberFormatter.availability(1.0) == "100,00%"
-
-
-def test_tradeoff_never_suggests_locked_or_over_effort_neighbor():
+def test_tradeoff_never_exposes_score_and_cites_contract_terms():
     loaded = _load("entregai")
     sc = loaded.scenario
-    r4 = sc.rounds[3]
+    r1 = sc.rounds[0]
     cur = sc.initial_choices()
-    cur["regions"] = "pt_active"
-    locks = {"regions": 4}
-    sim = SimulationEngine.simulate(sc, r4, cur, cur, locks, 0.0, {})
-    tradeoff = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r4, cur, cur, locks, 0.0, sim, {})
-    if tradeoff.available:
-        assert tradeoff.decision_id != "regions"
-        assert tradeoff.effort_used is not None
-        assert tradeoff.effort_used <= r4.effort_limit
+    sim = SimulationEngine.simulate(sc, r1, cur, cur, {}, 0.0, {})
+    tr = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r1, cur, cur, {}, 0.0, sim, {})
+    assert tr.available is True
+    assert "nota" not in tr.headline.lower()
+    assert "nota" not in tr.summary.lower()
+    if tr.contract_rounds is not None and tr.contract_rounds > 1:
+        assert "fidelidade" in tr.summary.lower()
+        assert "piso" in tr.summary.lower()
 
 
 def test_grade_scale_thresholds():

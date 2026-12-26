@@ -416,7 +416,7 @@ decisions:
         discountable: false
       - id: reserve_2
         label: Reservado (−20%)
-        summary: 20% de desconto na infra. Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
+        summary: 20% de desconto na infra até a base assinada (excesso paga preço cheio). Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
         monthly_cost: 0
         effort_to_adopt: 1
         cost_multiplier: 0.8
@@ -427,7 +427,7 @@ decisions:
         badge: Fidelidade 2 rodadas
       - id: reserve_3
         label: Reservado (−30%)
-        summary: 30% de desconto na infra. Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
+        summary: 30% de desconto na infra até a base assinada (excesso paga preço cheio). Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
         monthly_cost: 0
         effort_to_adopt: 1
         cost_multiplier: 0.7
@@ -442,9 +442,9 @@ rounds:
     id: r1_launch
     title: Lançamento com agenda inicial
     briefing: >-
-      A venda começou com 680 consultas/s na vitrine e 210 reservas/s, 100% no Brasil.
-      O orçamento mensal é R$ 26.000 e o limite de esforço da equipe é 6 pontos.
-    change_summary: Início — 680 vitrine/s, 210 reservas/s, 100% Brasil.
+      A venda começou com {carga_browse} na vitrine e {carga_reserve} de reservas, {pct_br} no Brasil.
+      O orçamento mensal é {orcamento} e o limite de esforço da equipe é {limite_esforco} pontos.
+    change_summary: Início — {carga_browse} vitrine, {carga_reserve} reservas, {pct_br} Brasil.
     effort_limit: 6
     data_level: 0
     data_label: Base pequena (nível 0)
@@ -495,10 +495,11 @@ rounds:
     id: r2_big_show
     title: Abertura do show grande
     briefing: >-
-      Uma turnê internacional abriu vendas às 10h: 2.800 consultas/s na vitrine e 820 reservas/s
-      no Brasil. O jurídico formalizou que venda duplicada de assento é inaceitável. O orçamento
-      mensal subiu para R$ 40.000, volume de dados nível 1 e limite de esforço de 7 pontos.
-    change_summary: Reservas em 820/s, vitrine em 2.800/s e consistência obrigatória de assentos.
+      Uma turnê internacional abriu vendas às 10h: {carga_browse} na vitrine e {carga_reserve} de
+      reservas no Brasil. O jurídico formalizou que venda duplicada de assento é inaceitável.
+      O orçamento mensal subiu para {orcamento}, volume de dados nível {nivel_dados} e limite de
+      esforço de {limite_esforco} pontos.
+    change_summary: Reservas em {carga_reserve}, vitrine em {carga_browse} e consistência obrigatória.
     effort_limit: 7
     data_level: 1
     data_label: Base média (nível 1)
@@ -523,10 +524,17 @@ rounds:
         flow_id: reserve
         target: 175
         zero_at: 245
+      - id: r2_browse_lat
+        kind: latency_max
+        label: Tempo de vitrine
+        weight: 10
+        flow_id: browse
+        target: 140
+        zero_at: 210
       - id: r2_err
         kind: error_rate_max
         label: Falhas por saturação
-        weight: 20
+        weight: 15
         target: 0.0
         zero_at: 0.05
         eliminatory_cap: 50
@@ -540,7 +548,7 @@ rounds:
       - id: r2_cost
         kind: cost_max
         label: Custo mensal
-        weight: 30
+        weight: 25
         target: 40000
         zero_at: 47000
         use_cash_balance: true
@@ -549,10 +557,11 @@ rounds:
     id: r3_eu_law
     title: Entrada em Portugal com lei de dados
     briefing: >-
-      A operação passou a atender Portugal: 30% do público em Lisboa (distância base de rede
-      de 195 ms) e 70% no Brasil. A legislação local passou a exigir dados pessoais mantidos
-      na União Europeia. Carga total em 3.000 vitrine/s e 860 reservas/s; orçamento de R$ 48.000.
-    change_summary: 30% em Portugal e obrigação legal de dados na União Europeia.
+      A operação passou a atender Portugal: {pct_pt} do público em Lisboa (distância base de rede
+      de {rtt_pt}) e {pct_br} no Brasil. A legislação local passou a exigir dados pessoais mantidos
+      na União Europeia. Carga total em {carga_browse} na vitrine e {carga_reserve} de reservas;
+      orçamento de {orcamento}.
+    change_summary: "{pct_pt} em Portugal e obrigação legal de dados na União Europeia."
     effort_limit: 5
     data_level: 1
     data_label: Base média (nível 1)
@@ -580,19 +589,32 @@ rounds:
       - id: r3_pt_browse
         kind: latency_max
         label: Vitrine em Portugal
-        weight: 25
+        weight: 15
         flow_id: browse
         region_id: pt
         target: 175
         zero_at: 230
+      - id: r3_res_lat
+        kind: latency_max
+        label: Tempo de reserva (média)
+        weight: 10
+        flow_id: reserve
+        target: 230
+        zero_at: 320
       - id: r3_err
         kind: error_rate_max
         label: Falhas por saturação
-        weight: 15
+        weight: 10
         target: 0.0
         zero_at: 0.05
         eliminatory_cap: 50
         eliminatory_above: 0.03
+      - id: r3_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 5
+        target: 0.992
+        zero_at: 0.980
       - id: r3_cost
         kind: cost_max
         label: Custo mensal
@@ -606,13 +628,13 @@ rounds:
     title: Auditoria financeira
     briefing: >-
       Um fundo entrou na sociedade e passou a exigir histórico imutável de reservas e pagamentos.
-      O volume subiu para 3.200 vitrine/s e 960 reservas/s (70% Brasil, 30% Portugal), dados em
-      nível 2 e orçamento mensal de R$ 50.000.
-    change_summary: Exigência de histórico imutável; reservas em 960/s e dados nível 2.
+      O volume subiu para {carga_browse} na vitrine e {carga_reserve} de reservas ({pct_br} Brasil,
+      {pct_pt} Portugal), dados em nível {nivel_dados} e orçamento mensal de {orcamento}.
+    change_summary: Exigência de histórico imutável; reservas em {carga_reserve} e dados nível {nivel_dados}.
     effort_limit: 5
     data_level: 2
     data_label: Base grande (nível 2)
-    budget_monthly: 54000
+    budget_monthly: 56000
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 3200, reserve: 960 }
@@ -630,7 +652,7 @@ rounds:
       - id: r4_eu_data
         kind: boolean_tag
         label: Dados europeus na UE
-        weight: 15
+        weight: 10
         required_tag: data_in_eu
         eliminatory_cap: 50
       - id: r4_consistency
@@ -642,10 +664,18 @@ rounds:
       - id: r4_res_lat
         kind: latency_max
         label: Tempo de reserva (média)
-        weight: 25
+        weight: 20
         flow_id: reserve
         target: 190
-        zero_at: 255
+        zero_at: 260
+      - id: r4_browse_lat
+        kind: latency_max
+        label: Vitrine em Portugal
+        weight: 10
+        flow_id: browse
+        region_id: pt
+        target: 195
+        zero_at: 265
       - id: r4_avail
         kind: availability_min
         label: Disponibilidade
@@ -656,18 +686,19 @@ rounds:
         kind: cost_max
         label: Custo mensal
         weight: 20
-        target: 54000
-        zero_at: 64000
+        target: 56000
+        zero_at: 66000
         use_cash_balance: true
 
   - number: 5
     id: r5_cost_cut
-    title: Corte de orçamento na entressafra
+    title: Corte de {variacao_orcamento} na entressafra
     briefing: >-
-      A agenda trimestral caiu e a diretoria reduziu o orçamento mensal de R$ 50.000 para
-      R$ 32.000. As obrigações de auditoria, dados na UE e consistência seguem valendo.
-      Tráfego em 3.000 vitrine/s e 900 reservas/s (70% Brasil, 30% Portugal).
-    change_summary: Orçamento mensal caiu para R$ 32.000; regras legais mantidas.
+      A agenda trimestral caiu e a diretoria reduziu o orçamento mensal de {orcamento_anterior} para
+      {orcamento} (queda de {variacao_orcamento}). As obrigações de auditoria, dados na UE e
+      consistência seguem valendo. Tráfego em {carga_browse} na vitrine e {carga_reserve} de
+      reservas ({pct_br} Brasil, {pct_pt} Portugal).
+    change_summary: Orçamento caiu de {orcamento_anterior} para {orcamento}; regras legais mantidas.
     effort_limit: 5
     data_level: 2
     data_label: Base grande (nível 2)
@@ -682,10 +713,10 @@ rounds:
       - id: r5_cost
         kind: cost_max
         label: Custo mensal
-        description: Até 20% do orçamento da rodada pode ser coberto por saldo positivo acumulado.
-        weight: 55
+        description: Até 20% do orçamento da rodada pode ser ajustado pelo saldo acumulado.
+        weight: 48
         target: 30000
-        zero_at: 36000
+        zero_at: 39000
         use_cash_balance: true
       - id: r5_audit
         kind: boolean_tag
@@ -702,13 +733,33 @@ rounds:
       - id: r5_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
-        weight: 15
+        weight: 10
         forbidden_tag: stale_seats
         eliminatory_cap: 50
+      - id: r5_browse_lat
+        kind: latency_max
+        label: Tempo de vitrine (média)
+        weight: 5
+        flow_id: browse
+        target: 185
+        zero_at: 260
+      - id: r5_res_lat
+        kind: latency_max
+        label: Tempo de reserva (média)
+        weight: 5
+        flow_id: reserve
+        target: 225
+        zero_at: 315
+      - id: r5_avail
+        kind: availability_min
+        label: Disponibilidade
+        weight: 7
+        target: 0.992
+        zero_at: 0.982
       - id: r5_err
         kind: error_rate_max
         label: Falhas por saturação
-        weight: 10
+        weight: 5
         target: 0.0
         zero_at: 0.05
         eliminatory_cap: 50
@@ -718,10 +769,10 @@ rounds:
     id: r6_festival
     title: O maior festival do ano
     briefing: >-
-      Abertura simultânea no Brasil (65%) e em Portugal (35%): 4.500 consultas/s na vitrine e
-      1.400 reservas/s. Seguem obrigatórios consistência de assentos, dados na UE e histórico
-      imutável, com disponibilidade mínima de 99,4% e orçamento de R$ 58.000.
-    change_summary: Pico de 4.500 vitrine/s e 1.400 reservas/s; disponibilidade >= 99,4%.
+      Abertura simultânea no Brasil ({pct_br}) e em Portugal ({pct_pt}): {carga_browse} na vitrine
+      e {carga_reserve} de reservas. Seguem obrigatórios consistência de assentos, dados na UE e
+      histórico imutável, com disponibilidade mínima de 99,4% e orçamento de {orcamento}.
+    change_summary: Pico de {carga_browse} vitrine e {carga_reserve} reservas; disponibilidade >= 99,4%.
     effort_limit: 6
     data_level: 2
     data_label: Base grande (nível 2)
@@ -736,7 +787,7 @@ rounds:
       - id: r6_err
         kind: error_rate_max
         label: Falhas por saturação
-        weight: 15
+        weight: 10
         target: 0.0
         zero_at: 0.05
         eliminatory_cap: 50
@@ -754,10 +805,17 @@ rounds:
         flow_id: reserve
         target: 230
         zero_at: 310
+      - id: r6_browse_lat
+        kind: latency_max
+        label: Tempo de vitrine (média)
+        weight: 5
+        flow_id: browse
+        target: 180
+        zero_at: 260
       - id: r6_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
-        weight: 15
+        weight: 10
         forbidden_tag: stale_seats
         eliminatory_cap: 50
       - id: r6_eu_data
@@ -775,7 +833,7 @@ rounds:
       - id: r6_cost
         kind: cost_max
         label: Custo mensal
-        weight: 20
+        weight: 25
         target: 58000
         zero_at: 67000
         use_cash_balance: true

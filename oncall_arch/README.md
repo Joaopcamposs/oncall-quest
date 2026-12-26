@@ -75,7 +75,8 @@ oncall_arch/
 | `GET /scenarios` | Lista pública de cenários |
 | `POST /sessions` | Cria partida (`201 {session_id}`) |
 | `GET /sessions/{sid}` | Estado atual, piso contratual, avisos de contrato vencido, rodada corrente, decisões e histórico (sem rodadas futuras nem gabarito antecipado) |
-| `POST /sessions/{sid}/quote` | Custo (calculado, piso, faturado), desconto, saldo aplicado, esforço, violações e carga/uso (`u`) por etapa e fluxo (nunca devolve tempo, disponibilidade nem nota) |
+| `POST /sessions/{sid}/quote` | Custo (calculado, piso ativo/proposto, base com desconto), saldo aplicado (±20%), esforço, violações e carga/uso (`u`) por etapa |
+| `POST /sessions/{sid}/rounds/{n}/rehearsal` | Único ensaio da rodada: tempo por fluxo/região, disponibilidade e falhas (sem nota nem veredito; `409` repetida, `422` inválida sem gastar) |
 | `POST /sessions/{sid}/rounds/{n}` | Aplica escolhas da rodada atual, avalia requisitos e devolve trade-off (`409` se repetida ou fora de ordem) |
 
 ## Criar cenários

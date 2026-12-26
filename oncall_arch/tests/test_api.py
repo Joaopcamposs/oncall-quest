@@ -147,10 +147,42 @@ def test_invalid_proposal_rejected_with_400_and_malformed_with_422(client):
     assert invalid.status_code == 422
 
 
+def test_rehearsal_persists_once_and_invalid_does_not_spend(client):
+    sid = client.post("/api/sessions", json={"scenario_id": "entregai"}).json()["session_id"]
+    state = client.get(f"/api/sessions/{sid}").json()
+    choices = dict(state["current_choices"])
+
+    # Proposta inválida (esforço acima do limite) -> 422 e NÃO gasta o ensaio.
+    over = dict(choices)
+    over["db_shape"] = "sharded"
+    over["regions"] = "pt_active"
+    bad = client.post(f"/api/sessions/{sid}/rounds/1/rehearsal", json={"choices": over})
+    assert bad.status_code == 422
+
+    # Proposta válida gasta o único ensaio da rodada e não devolve nota/veredito.
+    choices["cache"] = "short"
+    ok = client.post(f"/api/sessions/{sid}/rounds/1/rehearsal", json={"choices": choices})
+    assert ok.status_code == 200
+    body = ok.json()
+    for forbidden in ("score", "raw_score", "grade", "requirements", "met", "bottleneck"):
+        assert forbidden not in body
+    assert "effective_availability" in body
+    assert "flows" in body
+
+    # Sobrevive ao recarregar.
+    reloaded = client.get(f"/api/sessions/{sid}").json()
+    assert reloaded["current_rehearsal"] is not None
+    assert reloaded["current_rehearsal"]["choices"]["cache"] == "short"
+
+    # Segunda chamada na mesma rodada -> 409.
+    again = client.post(f"/api/sessions/{sid}/rounds/1/rehearsal", json={"choices": choices})
+    assert again.status_code == 409
+
+
 def test_database_uses_own_metadata_and_arch_prefix():
     table_names = set(arch_metadata.tables.keys())
-    assert table_names == {"arch_sessions", "arch_round_results"}
+    assert table_names == {"arch_sessions", "arch_round_results", "arch_round_rehearsals"}
     db = Database("sqlite://")
     db.create_tables()
     created = set(inspect(db.engine).get_table_names())
-    assert created == {"arch_sessions", "arch_round_results"}
+    assert created == {"arch_sessions", "arch_round_results", "arch_round_rehearsals"}

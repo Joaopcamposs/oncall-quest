@@ -1,6 +1,7 @@
 // Cliente HTTP tipado da API do módulo (`/arch/api`).
 import type {
   QuoteResponse,
+  RehearsalResponse,
   ScenarioSummary,
   SessionState,
   SubmitRoundResponse,
@@ -66,6 +67,21 @@ export function fetchQuote(
     method: "POST",
     body: JSON.stringify({ choices }),
   });
+}
+
+/** Executa o único ensaio permitido na rodada atual (sem nota nem veredito). */
+export function rehearseRound(
+  sessionId: string,
+  roundNumber: number,
+  choices: Record<string, string>,
+): Promise<RehearsalResponse> {
+  return request<RehearsalResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/rounds/${roundNumber}/rehearsal`,
+    {
+      method: "POST",
+      body: JSON.stringify({ choices }),
+    },
+  );
 }
 
 /** Submete as escolhas da rodada atual e devolve resultado + trade-off. */

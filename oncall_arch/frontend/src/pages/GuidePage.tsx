@@ -69,27 +69,33 @@ export function GuidePage() {
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">
                   custo_calculado = infra_descontável × multiplicador + itens_fixos
                 </code>
-                . Com contrato reservado ativo, o valor faturado nunca fica abaixo do <strong>piso contratual</strong>{" "}
-                (100% da conta no momento da assinatura); ao fim do prazo, volta sozinho para preço por uso e renovar custa esforço.
-                Do saldo acumulado positivo, só até <strong>20% do orçamento da rodada</strong> entra no teto efetivo; saldo negativo desconta inteiro.
+                . Com contrato reservado ativo, o desconto vale apenas até a base descontável assinada
+                (crescimento acima dela paga preço cheio), e o valor faturado nunca fica abaixo do{" "}
+                <strong>piso contratual</strong> (100% da conta assinada). Não é permitido assinar contrato
+                cujo prazo passe do fim do jogo; ao vencer, volta sozinho para preço por uso e renovar custa
+                esforço. Do saldo acumulado, o ajuste por rodada é limitado de forma simétrica a{" "}
+                <strong>±20% do orçamento da rodada</strong>.
               </dd>
             </div>
             <div className="border-b border-line pb-3">
-              <dt className="font-code font-bold text-fg">6. Esforço (inclusive para desligar)</dt>
+              <dt className="font-code font-bold text-fg">6. Esforço e ensaio único</dt>
               <dd className="mt-1 text-muted">
                 Cada troca soma{" "}
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">
                   esforço_base + extra_por_dados × nível_de_dados
                 </code>
                 . Desligar ou reduzir uma etapa também custa esforço para limpar rotas e validar a volta em produção.
+                Você tem <strong>1 ensaio por rodada</strong> para medir tempo, disponibilidade e falhas da proposta
+                antes de colocar no ar, sem nota nem veredito de meta (proposta inválida não gasta o ensaio).
               </dd>
             </div>
             <div>
-              <dt className="font-code font-bold text-fg">7. Nota, requisitos eliminatórios e faixas</dt>
+              <dt className="font-code font-bold text-fg">7. Nota, requisitos eliminatórios e arredondamento</dt>
               <dd className="mt-1 text-muted">
                 Os pesos somam 100 em cada rodada. Entre a meta e a faixa "zera em", a nota cai em linha reta.
                 Se um requisito marcado como <strong>Eliminatório</strong> for descumprido, a nota da rodada fica limitada
-                ao teto declarado (ex.: 50 pontos). Faixas: <strong>S</strong> ≥ 90, <strong>A</strong> ≥ 75,{" "}
+                ao teto declarado (ex.: 50 pontos). Na exibição, disponibilidade sempre arredonda para baixo; tempo e
+                falhas sempre arredondam para cima. Faixas: <strong>S</strong> ≥ 90, <strong>A</strong> ≥ 75,{" "}
                 <strong>B</strong> ≥ 55, <strong>C</strong> abaixo de 55.
               </dd>
             </div>

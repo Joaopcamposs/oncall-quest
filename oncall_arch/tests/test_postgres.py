@@ -41,7 +41,11 @@ def test_tables_live_only_in_configured_schema(schema: str) -> None:
     database.create_tables()
     database.create_tables()  # subir duas vezes deve ser idempotente
     after = inspect(database.engine)
-    assert set(after.get_table_names(schema)) == {"arch_sessions", "arch_round_results"}
+    assert set(after.get_table_names(schema)) == {
+        "arch_sessions",
+        "arch_round_results",
+        "arch_round_rehearsals",
+    }
     assert after.get_table_names("public") == public
     assert set(after.get_schema_names()) - schemas == {schema}
 
@@ -53,6 +57,7 @@ def test_replicas_starting_together_create_tables_once(schema: str) -> None:
     assert set(inspect(replicas[0].engine).get_table_names(schema)) == {
         "arch_sessions",
         "arch_round_results",
+        "arch_round_rehearsals",
     }
 
 

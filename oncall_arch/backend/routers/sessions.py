@@ -11,6 +11,7 @@ from oncall_arch.backend.schemas import (
     CreateSessionResponse,
     ErrorResponse,
     QuoteResponse,
+    RehearsalResponse,
     SessionStateResponse,
     SubmitRoundResponse,
 )
@@ -71,6 +72,30 @@ def quote_proposal(
 ) -> QuoteResponse:
     """Orçamento em tempo real antes de colocar a arquitetura no ar."""
     return game.quote(session_id, payload.choices)
+
+
+@router.post(
+    "/{session_id}/rounds/{round_number}/rehearsal",
+    summary="Ensaiar proposta da rodada (uma vez por rodada)",
+    description=(
+        "Simula tempo por fluxo e região, disponibilidade e falhas da proposta atual sem "
+        "devolver nota nem dizer se cumpre as metas. Persistido no banco; segunda chamada na "
+        "mesma rodada retorna 409 e proposta inválida retorna 422 sem gastar o ensaio."
+    ),
+    responses={
+        404: {"model": ErrorResponse, "description": "Partida ou rodada inexistente."},
+        409: {"model": ErrorResponse, "description": "Ensaio já usado ou rodada fora de ordem."},
+        422: {"model": ErrorResponse, "description": "Proposta inválida (não gasta o ensaio)."},
+    },
+)
+def rehearse_round(
+    session_id: Annotated[str, Path(min_length=1, max_length=64)],
+    round_number: Annotated[int, Path(ge=1)],
+    payload: ChoicesRequest,
+    game: GameServiceDep,
+) -> RehearsalResponse:
+    """Executa e persiste o único ensaio da rodada atual."""
+    return game.rehearse_round(session_id, round_number, payload.choices)
 
 
 @router.post(

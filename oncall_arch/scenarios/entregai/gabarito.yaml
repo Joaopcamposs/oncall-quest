@@ -3,12 +3,12 @@ structural_decision_ids: [db_shape, cache, async_work, edge, regions, backup_fai
 trap_note: >-
   Assinar contrato reservado longo ou duas regiões ativas antes do corte de orçamento da rodada 4
   cria um piso mínimo de cobrança que impede reduzir a fatura quando o orçamento cai. Contratos
-  mais curtos ou borda na leitura preservam margem de manobra.
+  curtos e reserva parada em Portugal preservam margem de manobra para ajustar depois.
 
 example_paths:
-  - id: replicas_edge_queue_ha
-    title: Réplicas + borda + fila redundante
-    summary: Usa réplicas de leitura, borda completa na leitura e contrato curto antes do corte da rodada 4; atende à contingência de fornecedor pela fila redundante.
+  - id: replicas_standby_cache
+    title: Réplicas + reserva parada + cache curto
+    summary: Usa réplicas de leitura, contrato curto antes do corte e reserva parada em Portugal na rodada 3 (sem trava regional); fecha a rodada 5 combinando cache curto, borda básica e fila redundante.
     expected_grade: S
     choices_by_round:
       - app_tier: medium
@@ -30,31 +30,31 @@ example_paths:
       - app_tier: medium
         db_shape: replicas
         cache: none
-        async_work: queue_ha
+        async_work: queue
         edge: smart
-        regions: br_only
+        regions: pt_standby
         backup_failover: auto
         billing: reserve_2
       - app_tier: medium
         db_shape: replicas
         cache: none
-        async_work: inline
+        async_work: queue
         edge: basic
         regions: br_only
         backup_failover: manual
-        billing: reserve_3
+        billing: reserve_2
       - app_tier: medium
         db_shape: replicas
-        cache: none
+        cache: short
         async_work: queue_ha
-        edge: smart
+        edge: basic
         regions: br_only
         backup_failover: auto
-        billing: reserve_3
+        billing: reserve_2
 
-  - id: replicas_edge_provider_reserve
-    title: Réplicas + borda + fornecedor reserva
-    summary: Mantém a mesma base de réplicas com borda na leitura, enxuga no corte de custo com contrato novo e garante a contingência pela camada de continuidade com fornecedor reserva.
+  - id: replicas_standby_edge_smart
+    title: Réplicas + reserva parada + borda completa
+    summary: Segue a mesma base com contrato curto e reserva parada em Portugal na rodada 3, e fecha a rodada 5 apostando em borda completa no lugar do cache curto.
     expected_grade: S
     choices_by_round:
       - app_tier: medium
@@ -76,27 +76,27 @@ example_paths:
       - app_tier: medium
         db_shape: replicas
         cache: none
-        async_work: queue_ha
+        async_work: queue
         edge: smart
-        regions: br_only
+        regions: pt_standby
         backup_failover: auto
         billing: reserve_2
       - app_tier: medium
         db_shape: replicas
         cache: none
-        async_work: inline
+        async_work: queue
         edge: basic
         regions: br_only
         backup_failover: manual
-        billing: reserve_3
+        billing: reserve_2
       - app_tier: medium
         db_shape: replicas
         cache: none
-        async_work: queue
+        async_work: queue_ha
         edge: smart
         regions: br_only
-        backup_failover: auto_multi
-        billing: reserve_3
+        backup_failover: auto
+        billing: reserve_2
 
 tradeoff_comments:
   - round_id: r2_growth
@@ -110,7 +110,7 @@ tradeoff_comments:
   - round_id: r3_portugal
     decision_id: regions
     option_id: pt_active
-    comment: Duas regiões ativas derrubam a distância em todos os fluxos, mas prendem a cobrança por duas rodadas.
+    comment: Duas regiões ativas reduzem a distância em todos os fluxos, mas prendem o custo por duas rodadas.
   - round_id: r5_outage
     decision_id: backup_failover
     option_id: auto_multi

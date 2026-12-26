@@ -1,7 +1,7 @@
 // Mesa de controle da partida: diagrama, requisitos, comparação de opções, orçamento e resultados.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { fetchQuote, fetchSession, submitRound } from "../api/client";
+import { fetchQuote, fetchSession, rehearseRound, submitRound } from "../api/client";
 import { AppHeader } from "../components/AppHeader";
 import { ArchitectureDiagram } from "../components/ArchitectureDiagram";
 import { DecisionPanel } from "../components/DecisionPanel";
@@ -9,9 +9,23 @@ import { FinalSummaryPanel } from "../components/FinalSummaryPanel";
 import { GlossaryDrawer } from "../components/GlossaryDrawer";
 import { QuoteBar } from "../components/QuoteBar";
 import { RoundResultPanel } from "../components/RoundResultPanel";
-import { formatCurrency, formatCurrencyDelta, formatMs, formatPercent, formatRps } from "../lib/format";
+import {
+  formatAvailability,
+  formatCurrency,
+  formatCurrencyDelta,
+  formatErrorRate,
+  formatMs,
+  formatPercent,
+  formatRps,
+} from "../lib/format";
 import { strings } from "../strings";
-import type { QuoteResponse, RoundSimulation, SessionState, TradeoffResult } from "../types";
+import type {
+  QuoteResponse,
+  RehearsalResponse,
+  RoundSimulation,
+  SessionState,
+  TradeoffResult,
+} from "../types";
 
 /** Rota `/play/:sessionId`. */
 export function PlayPage() {
@@ -22,6 +36,8 @@ export function PlayPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [rehearsing, setRehearsing] = useState(false);
+  const [rehearsal, setRehearsal] = useState<RehearsalResponse | null>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [showSituation, setShowSituation] = useState(true);
   const [pendingResult, setPendingResult] = useState<{
@@ -38,6 +54,7 @@ export function PlayPage() {
       .then((data) => {
         setSession(data);
         setDraft(data.current_choices);
+        setRehearsal(data.current_rehearsal);
         setShowSituation(data.history.length === 0 && !data.finished);
         setPendingResult(null);
       })
@@ -57,6 +74,7 @@ export function PlayPage() {
         if (cancelled) return;
         setSession(data);
         setDraft(data.current_choices);
+        setRehearsal(data.current_rehearsal);
         setShowSituation(data.history.length === 0 && !data.finished);
         setPendingResult(null);
       })
@@ -98,6 +116,13 @@ export function PlayPage() {
     );
   }, [session, draft]);
 
+  const rehearsalIsStale = useMemo(() => {
+    if (!rehearsal || !session) return false;
+    return session.decisions.some(
+      (dec) => (draft[dec.id] ?? dec.current_option_id) !== rehearsal.choices[dec.id],
+    );
+  }, [rehearsal, session, draft]);
+
   function handleSelect(decisionId: string, optionId: string) {
     setDraft((prev) => ({ ...prev, [decisionId]: optionId }));
   }
@@ -105,6 +130,20 @@ export function PlayPage() {
   function handleReset() {
     if (!session) return;
     setDraft(session.current_choices);
+  }
+
+  async function handleRehearse() {
+    if (!sessionId || !session?.current_round || rehearsal) return;
+    setRehearsing(true);
+    setError(null);
+    try {
+      const res = await rehearseRound(sessionId, session.current_round.number, draft);
+      setRehearsal(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : strings.loadingSessionError);
+    } finally {
+      setRehearsing(false);
+    }
   }
 
   async function handleSubmit() {
@@ -131,6 +170,7 @@ export function PlayPage() {
     const next = pendingResult.nextSession;
     setSession(next);
     setDraft(next.current_choices);
+    setRehearsal(next.current_rehearsal);
     setQuote(null);
     setPendingResult(null);
     setShowSituation(false);
@@ -278,6 +318,19 @@ export function PlayPage() {
                 </div>
               )}
 
+              {/* Piso ativo de contrato durante a vigência */}
+              {session.committed_floor > 0 && (
+                <div className="mt-3 rounded-token border border-warn bg-warn-soft p-3 text-xs text-fg">
+                  <p className="font-code font-bold text-warn">{strings.activeFloorTitle}</p>
+                  <p className="mt-1">
+                    Piso mínimo ativo: <strong>{formatCurrency(session.committed_floor, session.currency)}/mês</strong>
+                    {session.discountable_cap !== null && session.discountable_cap > 0
+                      ? ` (desconto limitado à base de ${formatCurrency(session.discountable_cap, session.currency)}).`
+                      : "."}
+                  </p>
+                </div>
+              )}
+
               {/* Carga, regiões e metas */}
               <div className="mt-4 grid grid-cols-1 gap-4 border-t border-line pt-4 lg:grid-cols-2">
                 <div>
@@ -331,13 +384,13 @@ export function PlayPage() {
                   <h2 className="font-code text-xs font-bold text-accent">
                     {strings.requirementsTitle}
                   </h2>
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[300px] border-collapse text-left text-xs">
+                  <div className="mt-2">
+                    <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-line font-code text-muted">
                           <th className="py-1 pr-2">Requisito</th>
                           <th className="py-1 pr-2">{strings.requirementTarget}</th>
-                          <th className="py-1 pr-2">{strings.requirementZeroAt}</th>
+                          <th className="hidden py-1 pr-2 sm:table-cell">{strings.requirementZeroAt}</th>
                           <th className="py-1 text-right">{strings.requirementWeight}</th>
                         </tr>
                       </thead>
@@ -356,11 +409,16 @@ export function PlayPage() {
                               {req.eliminatory_note && (
                                 <div className="text-[11px] text-muted">{req.eliminatory_note}</div>
                               )}
+                              {req.kind !== "boolean_tag" && (
+                                <div className="font-code text-[10px] text-muted sm:hidden">
+                                  {strings.requirementZeroAt}: {req.zero_at_display}
+                                </div>
+                              )}
                             </td>
-                            <td className="py-1.5 pr-2 font-code whitespace-nowrap text-fg">
+                            <td className="py-1.5 pr-2 font-code text-fg">
                               {req.target_display}
                             </td>
-                            <td className="py-1.5 pr-2 font-code whitespace-nowrap text-muted">
+                            <td className="hidden py-1.5 pr-2 font-code whitespace-nowrap text-muted sm:table-cell">
                               {req.kind === "boolean_tag" ? "—" : req.zero_at_display}
                             </td>
                             <td className="py-1.5 text-right font-code font-bold text-accent">
@@ -382,6 +440,52 @@ export function PlayPage() {
               decisions={session.decisions}
               draftChoices={draft}
             />
+
+            {/* Resultado do ensaio único da rodada (sem nota nem veredito) */}
+            {rehearsal && (
+              <section
+                aria-label={strings.rehearsalTitle}
+                className="rounded-token border border-accent bg-accent-soft p-3 sm:p-4"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-sm font-bold text-accent">{strings.rehearsalTitle}</h2>
+                  <span className="font-code text-xs text-muted">
+                    {strings.effectiveAvailLabel}:{" "}
+                    <strong className="text-fg">{formatAvailability(rehearsal.effective_availability)}</strong>
+                    {" · "}
+                    Falhas:{" "}
+                    <strong className={rehearsal.saturation_error_rate > 0 ? "text-danger" : "text-fg"}>
+                      {formatErrorRate(rehearsal.saturation_error_rate)}
+                    </strong>
+                    {" · "}
+                    Custo: <strong className="text-fg">{formatCurrency(rehearsal.monthly_cost, session.currency)}</strong>
+                  </span>
+                </div>
+                {rehearsalIsStale && (
+                  <p className="mt-2 rounded border border-warn bg-warn-soft px-2.5 py-1.5 font-code text-xs text-warn">
+                    {strings.rehearsalStaleWarning}
+                  </p>
+                )}
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {Object.values(rehearsal.flows).map((flow) => (
+                    <div key={flow.flow_id} className="rounded-token border border-line bg-surface px-3 py-2 text-xs">
+                      <div className="font-code font-bold text-fg">{flow.flow_label}</div>
+                      <div className="mt-1 font-code text-muted">
+                        Média ponderada:{" "}
+                        <strong className="text-fg">{formatMs(flow.weighted_latency_ms)}</strong>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap gap-3 font-code text-[11px] text-muted">
+                        {Object.entries(flow.region_latency_ms).map(([rid, ms]) => (
+                          <span key={rid}>
+                            {rid.toUpperCase()}: {formatMs(ms)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Prévia ao vivo de carga, capacidade e uso (u) — sem tempo, disp. nem nota */}
             {quote && quote.stage_loads.length > 0 && (
@@ -463,7 +567,10 @@ export function PlayPage() {
                   currency={session.currency}
                   hasChanges={hasChanges}
                   submitting={submitting}
+                  rehearsing={rehearsing}
+                  rehearsalUsed={rehearsal !== null}
                   onReset={handleReset}
+                  onRehearse={() => void handleRehearse()}
                   onSubmit={() => void handleSubmit()}
                 />
               </div>

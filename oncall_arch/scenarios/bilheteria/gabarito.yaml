@@ -1,15 +1,15 @@
 scenario_id: bilheteria
 structural_decision_ids: [db_shape, cache, async_work, edge, regions, backup_failover]
 trap_note: >-
-  Assinar contrato reservado longo na rodada 4 cria um piso mínimo de cobrança alto demais para
-  o corte da rodada 5. Além disso, cache agressivo sobre o mapa e duas regiões ativas antes da
-  entressafra penalizam fortemente a nota quando as restrições chegam.
+  Assinar duas regiões ativas ou deixar o cache agressivo ligado sobre o mapa de assentos
+  pune fortemente a nota quando as restrições legais, de consistência e o corte de orçamento
+  chegam. O cofre europeu cumpre a exigência legal sem esse compromisso rígido.
 
 example_paths:
-  - id: replica_queue_edge
-    title: Réplica de vitrine + fila justa + borda
-    summary: Segura o pico de reservas com fila de espera com trilha, mantém dados europeus no cofre em Portugal, fica por uso na rodada 4 para evitar piso alto na entressafra e fecha o festival com borda básica.
-    expected_grade: S
+  - id: queue_vault_sharded_festival
+    title: Réplica + fila justa + particionado no festival
+    summary: Começa com réplica de vitrine, adota fila justa e cofre europeu sem contrato regional, segura o custo na entressafra e particiona o banco para o pico final.
+    expected_grade: A
     choices_by_round:
       - app_tier: medium
         db_shape: primary_replica
@@ -19,7 +19,7 @@ example_paths:
         regions: br_only
         backup_failover: manual
         billing: reserve_3
-      - app_tier: large
+      - app_tier: medium
         db_shape: primary_replica
         cache: none
         async_work: queue_fair
@@ -30,7 +30,7 @@ example_paths:
       - app_tier: medium
         db_shape: primary_replica
         cache: none
-        async_work: queue_issue
+        async_work: queue_fair
         edge: basic
         regions: eu_vault
         backup_failover: auto_ha
@@ -39,71 +39,9 @@ example_paths:
         db_shape: primary_replica
         cache: none
         async_work: queue_fair
-        edge: none
-        regions: eu_vault
-        backup_failover: auto_ha
-        billing: on_demand
-      - app_tier: medium
-        db_shape: primary_replica
-        cache: none
-        async_work: queue_fair
-        edge: none
-        regions: eu_vault
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: large
-        db_shape: primary_replica
-        cache: none
-        async_work: queue_fair
-        edge: basic
-        regions: eu_vault
-        backup_failover: audit_ha
-        billing: reserve_3
-
-  - id: replica_queue_catalog_cache
-    title: Réplica de vitrine + fila justa + cache seletivo
-    summary: Segue a mesma disciplina de contrato antes do corte da rodada 5 e, no festival, alivia a vitrine com cache só do catálogo em vez de borda.
-    expected_grade: S
-    choices_by_round:
-      - app_tier: medium
-        db_shape: primary_replica
-        cache: none
-        async_work: inline
-        edge: none
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: large
-        db_shape: primary_replica
-        cache: none
-        async_work: queue_fair
-        edge: basic
-        regions: br_only
-        backup_failover: auto_ha
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: primary_replica
-        cache: none
-        async_work: queue_issue
         edge: basic
         regions: eu_vault
         backup_failover: auto_ha
-        billing: reserve_3
-      - app_tier: large
-        db_shape: primary_replica
-        cache: none
-        async_work: queue_fair
-        edge: none
-        regions: eu_vault
-        backup_failover: auto_ha
-        billing: on_demand
-      - app_tier: medium
-        db_shape: primary_replica
-        cache: none
-        async_work: queue_fair
-        edge: none
-        regions: eu_vault
-        backup_failover: manual
         billing: reserve_3
       - app_tier: large
         db_shape: primary_replica
@@ -111,7 +49,69 @@ example_paths:
         async_work: queue_fair
         edge: none
         regions: eu_vault
-        backup_failover: audit_ha
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: sharded
+        cache: none
+        async_work: queue_fair
+        edge: none
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+
+  - id: queue_vault_cache_festival
+    title: Réplica + fila justa + cache seletivo no festival
+    summary: Mantém o mesmo núcleo com cofre europeu e fila justa, mas encerra o festival com réplica de vitrine e cache seletivo no catálogo em vez de particionar o banco.
+    expected_grade: A
+    choices_by_round:
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: inline
+        edge: none
+        regions: br_only
+        backup_failover: manual
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: br_only
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: catalog_only
+        async_work: queue_fair
+        edge: none
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: catalog_only
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
         billing: reserve_3
 
 tradeoff_comments:

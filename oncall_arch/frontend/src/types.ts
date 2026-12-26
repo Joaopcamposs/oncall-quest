@@ -80,6 +80,8 @@ export interface DecisionOption {
   data_extra_from_current: number;
   total_effort_from_current: number;
   is_current: boolean;
+  exceeds_game_end: boolean;
+  disabled_reason: string;
   tags: string[];
   tag_labels: Record<string, string>;
   region_rtt_reduction_ms: Record<string, number>;
@@ -170,6 +172,10 @@ export interface QuoteResponse {
   discount_amount: number;
   calculated_cost: number;
   committed_floor: number;
+  proposed_contract_floor: number;
+  proposed_contract_end_round: number | null;
+  proposed_contract_label: string | null;
+  discountable_cap: number | null;
   monthly_cost: number;
   cost_multiplier: number;
   budget_monthly: number;
@@ -184,6 +190,18 @@ export interface QuoteResponse {
   violations: string[];
   is_valid: boolean;
   missing_to_estimate: string[];
+}
+
+export interface RehearsalResponse {
+  round_number: number;
+  choices: Record<string, string>;
+  calculated_cost: number;
+  committed_floor: number;
+  monthly_cost: number;
+  infra_availability: number;
+  saturation_error_rate: number;
+  effective_availability: number;
+  flows: Record<string, FlowResult>;
 }
 
 export interface StageMetric {
@@ -288,9 +306,6 @@ export interface TradeoffResult {
   from_option_label: string | null;
   to_option_id: string | null;
   to_option_label: string | null;
-  score_from: number | null;
-  score_to: number | null;
-  score_delta: number | null;
   cost_from: number | null;
   cost_to: number | null;
   cost_delta: number | null;
@@ -300,6 +315,8 @@ export interface TradeoffResult {
   latency_delta_ms: number | null;
   availability_from: number | null;
   availability_to: number | null;
+  contract_rounds: number | null;
+  contract_floor: number | null;
   effort_used: number | null;
   editorial_comment: string | null;
 }
@@ -347,7 +364,9 @@ export interface SessionState {
   current_locks: Record<string, number>;
   current_commitments: Record<string, number>;
   committed_floor: number;
+  discountable_cap: number | null;
   expired_notices: string[];
+  current_rehearsal: RehearsalResponse | null;
   tags_legend: Record<string, string>;
   glossary: GlossaryEntry[];
   flows: FlowInfo[];

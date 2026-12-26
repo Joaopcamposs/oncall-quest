@@ -1,4 +1,4 @@
-// Formatação de números, moeda, tempo e disponibilidade em português brasileiro.
+// Formatação direcional em português brasileiro (nunca mascara meta não cumprida).
 
 /** Formata valor monetário inteiro (ex.: R$ 12.000). */
 export function formatCurrency(value: number, symbol = "R$"): string {
@@ -15,9 +15,10 @@ export function formatCurrencyDelta(value: number, symbol = "R$"): string {
   return `${prefix}${symbol} ${Math.abs(rounded).toLocaleString("pt-BR")}`;
 }
 
-/** Formata tempo em milissegundos (ex.: 142 ms). */
+/** Formata tempo em milissegundos arredondando sempre para cima. */
 export function formatMs(value: number): string {
-  return `${Math.round(value).toLocaleString("pt-BR")} ms`;
+  const ceiled = value > 0 ? Math.ceil(value - 1e-9) : 0;
+  return `${ceiled.toLocaleString("pt-BR")} ms`;
 }
 
 /** Formata percentual a partir de uma fração entre 0 e 1 (ex.: 99,45%). */
@@ -28,10 +29,24 @@ export function formatPercent(ratio: number, decimals = 2): string {
   })}%`;
 }
 
-/** Formata disponibilidade sem arredondar valores abaixo de 1 para 100,00%. */
+/** Formata taxa de falha arredondando sempre para cima com 1 casa decimal. */
+export function formatErrorRate(ratio: number): string {
+  const clamped = Math.max(0, ratio);
+  const ceiledTenths = clamped > 0 ? Math.ceil(clamped * 1000 - 1e-9) : 0;
+  return `${(ceiledTenths / 10).toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
+/** Formata disponibilidade arredondando sempre para baixo com 2 casas decimais. */
 export function formatAvailability(ratio: number): string {
-  if (ratio < 1 && ratio >= 0.99995) return "99,99%";
-  return formatPercent(ratio, 2);
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const flooredHundredths = Math.floor(clamped * 10000 + 1e-9);
+  return `${(flooredHundredths / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`;
 }
 
 /** Formata número decimal curto (ex.: 86,5). */

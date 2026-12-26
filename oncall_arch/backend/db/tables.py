@@ -48,3 +48,17 @@ class ArchRoundResultRow(ArchBase):
     commitments_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     expired_notices_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ArchRoundRehearsalRow(ArchBase):
+    """Único ensaio permitido por rodada; a chave composta garante uso único."""
+
+    __tablename__ = "arch_round_rehearsals"
+
+    session_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("arch_sessions.id"), primary_key=True
+    )
+    round_number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    choices_json: Mapped[str] = mapped_column(Text, nullable=False)
+    rehearsal_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
