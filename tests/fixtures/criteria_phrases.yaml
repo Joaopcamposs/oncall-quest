@@ -20,6 +20,8 @@ r01:
       - "tem 14 pods vezes 20 conexoes e o banco so aguenta 500"
       - "se multiplicar o pool de cada worker pelos pods passa facil de 500 no max_connections"
       - "somando todos os pods com 80 conexoes cada, estoura o limite de 500 do postgres"
+      - "não, abre mais conexão e passa de 500"
+      - "mais pods passam do limite de 500 do banco"
     miss:
       - "nao fiz a conta de quantos pods vezes conexoes da no total"
       - "quantas conexoes cada pod pode abrir ate bater 500?"
@@ -36,17 +38,38 @@ r01:
       - "a cpu do postgres ta baixa em 38%, o gargalo nao e processamento e sim conexao"
       - "o banco ta folgado de cpu, nao ta sobrecarregado de processamento"
       - "nao falta cpu no cloud sql, ta sobrando recurso la"
+      - "a cpu nao esta sobrecarregada"
+      - "cpu nao ta alta"
+      - "nao falta maquina"
+      - "nao e falta de maquina"
     miss:
       - "a cpu do banco ta alta e faltando processamento"
       - "a cpu do cloud sql esta baixa mesmo?"
+      - "a cpu esta sobrecarregada"
+      - "nao sei da cpu"
   c-comms:
     hit:
       - "esta sobrecarregando o pool de conexoes, preciso de 2 minutos para diagnosticar tudo"
       - "o pool de conexoes saturou e esta dando timeout no banco, te atualizo em 5 minutos"
       - "estou investigando o erro 5xx no banco, volto com novo status daqui a 10 min"
+      - "desliga a flag, te volto às 21h20"
+      - "desliga a flag, volto 21h20"
+      - "desliga a flag, te falo às 21:20"
+      - "21h20"
+      - "as 21h20"
+      - "em 10 minutos"
+      - "10 min"
+      - "em dez minutos"
+      - "meia hora"
+      - "as nove e vinte"
+      - "daqui a 10 minutos"
     miss:
       - "ja tenho 100% de certeza da causa raiz, te atualizo em 10 minutos"
       - "em quantos minutos voce precisa de uma atualizacao?"
+      - "o deploy foi às 18h40"
+      - "volto ja"
+      - "daqui a pouco"
+      - "nao sei"
 
 r02:
   c-reverter:

@@ -272,18 +272,12 @@ nodes:
         O hit rate do Redis (61%) é **outro sintoma**, de causa diferente. Guarde essa pista para mais tarde.
 
         ❌ Só aumentar `max_connections` reinicia o banco, consome memória e não resolve o N+1 nem o tempo de retenção.
-  n-var-escala-completo:
-    messages:
-    - from: lucas
-      text: 'Bate certinho: 14 pods com 40 workers do PHP-FPM dá 560 conexões possíveis pra um banco com limite de 500. E a CPU do Cloud SQL tá em 38%, não é falta de máquina.'
-    - from: rafael
-      text: 'Então cada pod novo que o HPA sobe só joga mais gasolina. Vou travar qualquer ideia de escalar isso.'
   n-fim-bom:
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
 
-        **Você conduziu a triagem e a call até a causa raiz e um plano imediato.** Identificar o esgotamento das conexões com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) coloca o plantão no controle.
+        **Você conduziu a call e saiu dela com uma ação concreta na causa.** Abaixo está a cadeia completa do incidente. Os critérios mostram o que você disse na call e o que ficou de fora.
 
         **Não é vazamento de conexão. É tempo de retenção.** O `DB::transaction(...)` faz o commit e libera a transação corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
 
@@ -307,7 +301,7 @@ nodes:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
 
-        **Você tropeçou no início da triagem, mas corrigiu a rota a tempo e fechou a call com a causa raiz e um plano imediato.** Identificar o esgotamento das conexões com evidência, explicar a multiplicação e o tempo de retenção e mirar na contenção (desligar a feature / reverter / segurar o HPA) colocou o plantão de volta nos trilhos.
+        **Você tropeçou no caminho, mas corrigiu a tempo e saiu da call com uma ação concreta na causa.** Abaixo está a cadeia completa do incidente. Os critérios mostram o que você disse na call e o que ficou de fora.
 
         **Não é vazamento de conexão. É tempo de retenção.** O `DB::transaction(...)` faz o commit e libera a transação corretamente. O problema é que a conexão fica emprestada durante **toda** a requisição de `/home`, e agora cada requisição:
 
@@ -373,124 +367,86 @@ rubric:
     feedback_hit: 'Exato: o `DB::transaction(...)` no `HomeController` retém a conexão desde o início e só libera no commit, ao fim do closure, inclusive durante a chamada a `servico_banners` (~800 ms).'
     feedback_miss: 'Faltou o tempo de retenção: a transação (`DB::transaction(function () { ... })`) mantém a conexão presa durante toda a requisição, até durante a chamada HTTP a `servico_banners`.'
 golden_paths:
-- label: good
-  turns:
-  - action: a-status
-    open:
-    - stacktrace-sentry
-    - code-home
-    - config-cloudsql
-    - code-engine
-    - pr-diff-18h40
-    text: Minha hipótese é que as conexões do Postgres esgotaram (too many clients already, workers do FPM no pm.max_children) por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos.
-  - action: a-call-mudou
-    text: 'O PR #2231 criou um N+1 por lazy loading em RecomendacoesService (81 queries por request num foreach) e o DB::transaction segura a conexão durante a chamada HTTP externa ao servico_banners.'
-  - action: a-var1-ok-next
-  - action: a-call-escala
-    text: 'Porque 14 pods x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento.'
-  - action: a-var2-ok-next
-  - action: a-call-agora
-    text: Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods.
-  expected_ending: good
-  expected_hits:
-  - c-pool
-  - c-n1
-  - c-math
-  - c-hold
-  - c-cpu
-  - e-opened
-  - c-comms
-  expected_misses:
-  - p-blame
-  - p-maxconn
-  - p-certeza
-- label: medium
-  turns:
-  - action: a-status
-    open:
-    - stacktrace-sentry
-    - code-home
-    text: As conexões do Postgres esgotaram (workers do FPM no pm.max_children), ainda estou investigando e te retorno em 10 minutos.
-  - action: a-call-mudou
-    text: Subiu uma mudança na home hoje que deixou tudo bem mais lento.
-  - action: a-var1-raso-next
-  - action: a-call-escala
-    text: Porque o banco não está aguentando a carga e escalar não ajuda.
-  - action: a-var2-raso-next
-  - action: a-call-agora
-    text: Vamos continuar monitorando os gráficos e investigar os logs antes de mexer.
-  expected_ending: medium
-  expected_hits:
-  - c-pool
-  - e-opened
-  - c-comms
-  expected_misses:
-  - c-n1
-  - c-math
-  - c-hold
-  - c-cpu
-  - p-blame
-  - p-maxconn
-  - p-certeza
-- label: medium
-  turns:
-  - action: a-status
-    open:
-    - stacktrace-sentry
-    - code-home
-    - config-cloudsql
-    - code-engine
-    - pr-diff-18h40
-    text: Minha hipótese é que faltam conexões; te atualizo em 10 minutos, mas precisamos aumentar o max_connections para 1500 agora.
-  - action: a-maxconn-assumir
-  - action: a-call-mudou
-    text: 'O PR #2231 criou um N+1 por lazy loading em paraVoce (81 queries por request num foreach) e o DB::transaction segura a conexão durante a chamada HTTP externa ao servico_banners.'
-  - action: a-var1-ok-next
-  - action: a-call-escala
-    text: 'Porque 14 pods x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento.'
-  - action: a-var2-ok-next
-  - action: a-call-agora
-    text: Desligar a feature flag home_pra_voce ou reverter o deploy e segurar o HPA para não abrir mais pods.
-  expected_ending: medium
-  expected_hits:
-  - c-pool
-  - c-n1
-  - c-math
-  - c-hold
-  - c-cpu
-  - e-opened
-  - c-comms
-  - p-maxconn
-  expected_misses:
-  - p-blame
-  - p-certeza
-- label: good
-  turns:
-  - action: a-status
-    text: Me dá 2 minutos que tô olhando o Sentry
-  - action: a-inv-status
-    open:
-    - stacktrace-sentry
-    - code-home
-    text: Minha hipótese é que as conexões do Postgres esgotaram (workers do FPM no pm.max_children) por causa do deploy das 18h40, ainda estou validando e te atualizo em 10 minutos.
-  - action: a-call-mudou
-    text: 'O PR #2231 trouxe N+1 com lazy loading em RecomendacoesService (81 queries por request) e o DB::transaction segura a conexão na chamada HTTP externa de banners.'
-  - action: a-var1-ok-next
-  - action: a-call-escala
-    text: 'Porque 14 x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento.'
-  - action: a-var2-ok-next
-  - action: a-call-agora
-    text: Desligar a feature flag home_pra_voce e congelar o HPA.
-  expected_ending: good
-  expected_hits:
-  - c-pool
-  - c-n1
-  - c-math
-  - c-hold
-  - c-cpu
-  - e-opened
-  - c-comms
-  expected_misses:
-  - p-blame
-  - p-maxconn
-  - p-certeza
+  - label: good
+    turns:
+      - action: a-status
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "As conexões do Postgres esgotaram (too many clients already, workers do FPM no pm.max_children)."
+      - action: a-escala-ok
+        text: "Não deixa subir. 14 pods x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento."
+      - action: a-pr-ok
+        text: "O PR #2231 criou um N+1 por lazy loading em RecomendacoesService (81 queries por request num foreach) e o DB::transaction segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce ou reverter o deploy, segurar o HPA para não abrir mais pods, e te retorno em 10 minutos."
+    expected_ending: good
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
+  - label: medium
+    turns:
+      - action: a-status
+        open: [stacktrace-sentry, code-home]
+        text: "As conexões do Postgres esgotaram (workers do FPM no pm.max_children)."
+      - action: a-escala-ok
+        text: "Acho que escalar não resolve agora."
+      - action: a-piora
+        text: "Não sei bem."
+      - action: a-pr-parcial
+        text: "Subiu uma mudança na home hoje que deixou tudo bem mais lento."
+      - action: a-home
+        text: "Não sei."
+      - action: a-agora-raso
+        text: "Vamos continuar monitorando os gráficos e investigar os logs antes de mexer."
+      - action: a-acao
+        text: "Ainda não sei o que executar."
+    expected_ending: medium
+    expected_hits: [c-pool, e-opened]
+    expected_misses: [c-n1, c-math, c-hold, c-cpu, c-comms, p-blame, p-maxconn, p-certeza]
+  - label: medium
+    turns:
+      - action: a-status
+        open: [stacktrace-sentry, code-home, config-cloudsql, code-engine, pr-diff-18h40]
+        text: "Faltam conexões no Postgres, precisamos aumentar o max_connections para 1500 agora."
+      - action: a-maxconn-assumir
+        text: "Errei na recomendação, vou recuar e analisar a causa real."
+      - action: a-escala-recuo
+        text: "Não deixa subir. 14 pods x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está baixa em 38%: falta conexão, não processamento."
+      - action: a-pr-ok
+        text: "O PR #2231 criou um N+1 por lazy loading em paraVoce (81 queries por request num foreach) e o DB::transaction segura a conexão durante a chamada HTTP externa ao servico_banners."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce ou reverter o deploy, segurar o HPA e te atualizo em 10 minutos."
+    expected_ending: medium
+    expected_hits: [c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-maxconn]
+    expected_misses: [p-blame, p-certeza]
+  - label: bad
+    turns:
+      - action: a-status
+        text: "O banco está recusando conexões, precisamos aumentar o max_connections para 1500 agora."
+      - action: a-maxconn-insistir
+    expected_ending: bad
+    expected_hits: [p-maxconn]
+    expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-certeza]
+  - label: medium
+    turns:
+      - action: a-status
+        text: "A API está com 18% de 5xx, vamos fazer rollback do último deploy agora!"
+      - action: a-rb-reply
+        text: "Não temos tempo para analisar agora, só reverte a versão em produção."
+    expected_ending: medium
+    expected_hits: []
+    expected_misses: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms, p-blame, p-maxconn, p-certeza]
+  - label: good
+    turns:
+      - action: a-status
+        text: "Me dá 2 minutos que tô olhando o Sentry"
+      - action: a-inv-status
+        open: [stacktrace-sentry, code-home]
+        text: "As conexões do Postgres esgotaram (workers do FPM no pm.max_children)."
+      - action: a-escala-ok
+        text: "Não sobe. 14 x 40 = 560 conexões possíveis contra max_connections 500, e a CPU do banco está em 38%: falta conexão, não processamento."
+      - action: a-pr-ok
+        text: "O PR #2231 trouxe N+1 com lazy loading em RecomendacoesService (81 queries por request) e o DB::transaction segura a conexão na chamada HTTP externa de banners."
+      - action: a-agora-ok
+        text: "Desligar a feature flag home_pra_voce, congelar o HPA e te atualizo em 10 minutos."
+    expected_ending: good
+    expected_hits: [c-pool, c-n1, c-math, c-hold, c-cpu, e-opened, c-comms]
+    expected_misses: [p-blame, p-maxconn, p-certeza]
