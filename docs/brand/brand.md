@@ -19,11 +19,11 @@ Escolhi o prompt em vez de um pager ou relógio literal porque é reconhecível 
 | `logo-mark.svg` | só o símbolo, quadrado 64x64. |
 | `favicon.svg` | símbolo simplificado para 16/32 px. |
 
-SVG escritos à mão, sem raster. O texto do logo está convertido em paths (JetBrains Mono Bold, licença OFL), então não depende de fonte instalada. Cópias em `frontend/src/brand/`.
+SVG escritos à mão, sem raster. O texto do logo está convertido em paths (JetBrains Mono Bold, licença OFL), então não depende de fonte instalada. Cópias em `<modulo>/frontend/src/brand/` e `app/static/`.
 
 ## Paleta
 
-Os nomes das variáveis são fixos pelo `docs/CONTRACT.md`. Valores em `frontend/src/brand/tokens.css`.
+Os nomes das variáveis são fixos por `brand/tokens.css`, na raiz: é o único arquivo que os módulos têm em comum.
 
 | Token | Escuro (padrão) | Claro (`[data-theme="light"]`) | Uso |
 |---|---|---|---|

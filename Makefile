@@ -1,5 +1,11 @@
-# Atalhos de desenvolvimento. Uso: make <alvo>.
+# Atalhos de desenvolvimento. Uso: make <alvo> [M=oncall_review]. Sem M, vale para todos os módulos.
 .PHONY: install format lint ty check test test-int run front-install front front-check front-build deploy up down logs
+
+# Módulos achados pelas pastas `oncall_*` da raiz; `M` restringe a um.
+MODULES := $(if $(M),$(M),$(wildcard oncall_*))
+# Pastas de código Python: sem `M`, a shell entra junto.
+CODE := $(if $(M),$(M),app $(MODULES))
+FRONTS := $(wildcard $(addsuffix /frontend,$(MODULES)))
 
 # Instala as dependências do backend (Python 3.14) no .venv.
 install:
@@ -7,54 +13,54 @@ install:
 
 # Formata o código e aplica as correções automáticas do ruff.
 format:
-	uv run ruff format . && uv run ruff check --fix .
+	uv run ruff format $(CODE) && uv run ruff check --fix $(CODE)
 
 # Lint + verificação de formatação, sem alterar arquivos.
 lint:
-	uv run ruff format --check . && uv run ruff check .
+	uv run ruff format --check $(CODE) && uv run ruff check $(CODE)
 
 # Checagem de tipos.
 ty:
-	uv run ty check src tests
+	uv run ty check $(CODE)
 
 # Tudo que deve estar limpo antes de dar uma tarefa como pronta.
 check: lint ty
 
-# Testes unitários (sem rede, banco em memória). Uso: make test T=tests/test_api.py
+# Testes unitários (sem rede). Uso: make test T=oncall_quest/tests/test_api.py ou make test M=oncall_quest
 test:
-	uv run pytest $(T)
+	uv run pytest $(if $(T),$(T),$(if $(M),$(M)/tests))
 
 # Testes de integração: exigem um Postgres descartável em POSTGRES_TEST_URL.
 test-int:
-	uv run pytest -m integration
+	uv run pytest -m integration $(if $(M),$(M)/tests)
 
-# API local com reload em http://localhost:8000 (/docs para o Swagger). Lê o .env, se existir.
+# Site local com reload em http://localhost:8000. Lê o .env, se existir. Outra porta: make run PORT=8102
 run:
-	uv run fastapi dev
+	uv run fastapi dev --port $(or $(PORT),8000)
 
-# Instala as dependências do frontend com pnpm.
+# Instala as dependências dos fronts com pnpm.
 front-install:
-	cd frontend && pnpm install --frozen-lockfile
+	@set -e; for f in $(FRONTS); do (cd $$f && pnpm install --frozen-lockfile); done
 
-# Sobe o servidor de desenvolvimento do frontend (Vite) em http://localhost:5173.
+# Servidor de desenvolvimento (Vite) de um módulo; o padrão é o oncall_quest, em http://localhost:5173/quest/.
 front:
-	cd frontend && pnpm dev
+	cd $(or $(M),oncall_quest)/frontend && pnpm dev
 
-# Lint, checagem de tipos e testes do frontend.
+# Lint, checagem de tipos e testes dos fronts.
 front-check:
-	cd frontend && pnpm lint && pnpm typecheck && pnpm test
+	@set -e; for f in $(FRONTS); do echo "== $$f"; (cd $$f && pnpm lint && pnpm typecheck && pnpm test); done
 
-# Gera o build estático do frontend em frontend/dist/.
+# Gera o build estático de cada front em <modulo>/frontend/dist/.
 front-build:
-	cd frontend && pnpm build
+	@set -e; for f in $(FRONTS); do echo "== $$f"; (cd $$f && pnpm build); done
 
-# Gera o build do frontend e publica a aplicação no FastAPI Cloud.
+# Gera os builds e publica a aplicação no FastAPI Cloud.
 deploy: front-build
 	uv run fastapi deploy
 
-# Sobe a aplicação (front + API) em Docker, reconstruindo a imagem (tem uma CÓPIA do código).
+# Sobe o site em Docker, reconstruindo a imagem (tem uma CÓPIA do código).
 up:
-	docker compose up --build -d
+	docker compose up --build -d --wait
 
 # Derruba o ambiente do Docker.
 down:

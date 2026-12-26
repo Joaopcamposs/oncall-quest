@@ -19,31 +19,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # A versão do pnpm vem do campo packageManager do frontend/package.json.
+      # Mesma versão do campo packageManager dos módulos; aqui não há package.json na raiz.
       - uses: pnpm/action-setup@v4
         with:
-          package_json_file: frontend/package.json
+          version: 12.11.2
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          cache-dependency-path: oncall_*/frontend/pnpm-lock.yaml
 
-      # Mesmo comando dos alvos `front-install` e `front-build` do Makefile.
-      - name: Instalar dependências e gerar build do frontend
-        working-directory: frontend
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm build
+      - name: Instalar dependências e gerar o build de cada front
+        run: make front-install front-build
 
-      # Garante que o build estático do frontend existe antes de publicar.
-      - name: Verificar build do frontend
+      # Garante que o build estático de todos os módulos existe antes de publicar.
+      - name: Verificar builds
         run: |
-          if [ ! -d frontend/dist/assets ]; then
-            echo "Erro: frontend/dist/assets não existe." >&2
-            exit 1
-          fi
+          for front in oncall_*/frontend; do
+            if [ ! -d "$front/dist/assets" ]; then
+              echo "Erro: $front/dist/assets não existe." >&2
+              exit 1
+            fi
+          done
 
       - uses: astral-sh/setup-uv@v5
       - run: uv sync
