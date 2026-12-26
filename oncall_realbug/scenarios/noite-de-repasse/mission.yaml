@@ -44,7 +44,7 @@ apply_command: docker compose up -d --force-recreate api worker
 # Lista de permitidos do pacote: só o que está aqui é baixado.
 files:
   - .dockerignore
-  - .env.example
+  - env.example
   - BANCO.md
   - Dockerfile
   - README.md

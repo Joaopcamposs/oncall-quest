@@ -68,7 +68,7 @@ Leva cerca de um minuto. Ele pausa o movimento da central, avisa entregas própr
 ## Trocar portas, parar, recomeçar
 
 ```bash
-cp .env.example .env      # edite CENTRAL_PORT e API_PORT
+cp env.example .env       # edite CENTRAL_PORT e API_PORT
 docker compose stop       # pausa; `docker compose start` retoma
 docker compose down -v    # apaga tudo, inclusive o banco
 ```

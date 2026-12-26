@@ -114,7 +114,9 @@ def test_unknown_mission_is_json_404(client, path):
     assert response.json() == {"error": "Missão não encontrada."}
 
 
-@pytest.mark.parametrize("bad", ["../gabarito/gabarito.yaml", "nao-existe.py", "atalho"])
+@pytest.mark.parametrize(
+    "bad", ["../gabarito/gabarito.yaml", "nao-existe.py", "atalho", ".env.example"]
+)
 def test_invalid_allow_list_stops_the_app(tmp_path, bad):
     folder = tmp_path / "m"
     (folder / "missao").mkdir(parents=True)
@@ -129,6 +131,7 @@ def test_invalid_allow_list_stops_the_app(tmp_path, bad):
     (folder / "mission.yaml").write_text(yaml.safe_dump(mission))
     (folder / "missao" / "README.md").write_text("x")
     (folder / "missao" / "docker-compose.yml").write_text("x")
+    (folder / "missao" / ".env.example").write_text("x")
     (folder / "missao" / "atalho").symlink_to(folder / "gabarito" / "gabarito.yaml")
     with pytest.raises(ContentError):
         MissionCatalog(tmp_path)

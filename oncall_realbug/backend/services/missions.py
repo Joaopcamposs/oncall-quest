@@ -41,13 +41,16 @@ class ArchiveBuilder:
 
     @staticmethod
     def check(files: list[str], root: Path) -> list[str]:
-        """Problemas da lista: fora de `missao/`, repetido ou inexistente."""
+        """Problemas da lista: fora de `missao/`, `.env*`, repetido ou inexistente."""
         errors: list[str] = []
         base = root.resolve()
         for name in files:
             parts = PurePosixPath(name).parts
             if PurePosixPath(name).is_absolute() or ".." in parts or "gabarito" in parts:
                 errors.append(f"caminho não permitido em files: {name}")
+            # A CLI de deploy nunca envia `.env*`: exigir um deles derrubaria a subida em produção.
+            elif any(part.startswith(".env") for part in parts):
+                errors.append(f"nome começando com .env não vai no deploy, renomeie: {name}")
             elif not (root / name).is_file():
                 errors.append(f"arquivo de files não existe em missao/: {name}")
             # Um link simbólico poderia apontar para o gabarito.

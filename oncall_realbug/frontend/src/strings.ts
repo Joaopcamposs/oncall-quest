@@ -48,7 +48,7 @@ export const strings = {
     cleanupText: "Quando terminar, isto remove os containers e os dados da missão:",
     cdReminder: "Os comandos a seguir rodam dentro da pasta da missão.",
   },
-  portsNote: "Se as portas estiverem ocupadas, copie .env.example para .env e troque.",
+  portsNote: "Se as portas estiverem ocupadas, copie env.example para .env e troque.",
   closeTitle: "Encerrar a missão",
   closeText: "Passou no verificador? Cole o código para ler o que aconteceu.",
   openDebrief: "Tenho o código de encerramento",
