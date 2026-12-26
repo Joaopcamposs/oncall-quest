@@ -15,7 +15,8 @@ from app.db import Database
 from app.events import OrderEvents
 from app.freight import FreightClient, FreightUnavailable
 from app.models import Order, Restaurant
-from app.orders import OrderService, UnknownMenuItem, UnknownRestaurant
+from app.orders import OrderService, UnknownRestaurant
+from app.pricing import OrderPricing, UnknownMenuItem
 from app.restaurants import RestaurantQueries
 from app.schemas import MenuSectionOut, NewOrder, OrderOut, RestaurantOut
 from app.settings import Settings
@@ -26,7 +27,9 @@ logger = logging.getLogger("entregai.api")
 
 settings = Settings.from_env()
 database = Database(settings)
-service = OrderService(FreightClient(settings.freight_url), OrderEvents(settings.redis_url))
+service = OrderService(
+    OrderPricing(FreightClient(settings.freight_url)), OrderEvents(settings.redis_url)
+)
 started_at = datetime.now(UTC).isoformat()
 
 app = FastAPI(title="Entregaí: pedidos")

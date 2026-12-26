@@ -13,7 +13,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Espere todos os serviços ficarem `healthy`. Depois abra a sala de guerra: <http://localhost:18080>. O movimento do almoço começa meio minuto depois.
+Espere todos os serviços ficarem `healthy`. Depois abra a sala de guerra: <http://localhost:18080>. O movimento do almoço começa logo em seguida.
 
 A API também responde em <http://localhost:18081/docs>.
 
@@ -46,10 +46,10 @@ Leva cerca de um minuto. Ele pausa os clientes da central, faz a própria carga 
 
 ## Regras da missão
 
-- O provedor de frete é de outra empresa. Cada cotação leva de 1,5 a 3 segundos, e você não pode mudar isso.
-- A resposta de `POST /orders` leva o frete e o total. O app mostra o valor ao cliente na hora, então não dá para calcular depois.
-- O frete cobrado é o que o provedor cotou para aquele pedido. Não existe preço estimado.
 - O banco é dividido com outros times. A Entregaí pode usar no máximo 10 conexões, somando API e worker. Não mude a configuração do banco, os usuários nem os limites.
+- A resposta de `POST /orders` continua trazendo o frete e o total do pedido.
+- O frete cobrado é o que o provedor cotou para aquele pedido.
+- O provedor de frete é de outra empresa: o que está em `externo/` não é seu para mudar.
 - Pedido confirmado é gravado e chega ao restaurante (status `sent`).
 - Nada do que já estava no banco pode sumir.
 
@@ -62,7 +62,7 @@ Leva cerca de um minuto. Ele pausa os clientes da central, faz a própria carga 
 
 ## Sobre as outras pastas
 
-`externo/`, `central/` e `verificador/` fazem o papel do mundo em volta. Não há nada para corrigir ali, nem nada que revele a resposta.
+`externo/`, `central/` e `verificador/` fazem o papel do mundo em volta. Não há nada para corrigir ali, e ler essas pastas estraga a surpresa.
 
 ## Trocar portas, parar, recomeçar
 

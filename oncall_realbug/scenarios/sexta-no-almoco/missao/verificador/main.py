@@ -10,6 +10,7 @@ import sys
 import time
 import zlib
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx
 import psycopg
@@ -31,6 +32,13 @@ ORDER_P95 = 4.5
 READ_P95 = 1.5
 MAX_ERRORS = 0.01
 SEED_ORDERS = 300
+# Uma cotação leva pelo menos 1,5 s; a folga cobre a imprecisão do relógio.
+MIN_QUOTE_SECONDS = 1.4
+PROBES = 5
+
+
+# Impressão digital do código do provedor de frete como foi entregue (um teste do site confere).
+PROVIDER_DIGEST = "e0d1e8870aab6070289fe681e87ffc7011c383759ef25f1ae66da1f37a5c5324"
 
 
 class Environment(Exception):
@@ -58,6 +66,7 @@ class Created:
     subtotal: int
     freight: int
     total: int
+    seconds: float
 
 
 @dataclass
@@ -77,6 +86,19 @@ class Check:
 
     passed: bool
     text: str
+
+
+class Integrity:
+    """Confere o código de terceiro, que vem na mesma imagem deste verificador."""
+
+    @staticmethod
+    def digest(folder: Path) -> str:
+        """Um resumo dos `.py` da pasta; fim de linha do Windows não conta."""
+        total = hashlib.sha256()
+        for path in sorted(folder.rglob("*.py")):
+            total.update(path.relative_to(folder).as_posix().encode() + b"\0")
+            total.update(path.read_bytes().replace(b"\r\n", b"\n"))
+        return total.hexdigest()
 
 
 class Format:
@@ -110,6 +132,7 @@ class Load:
         items = self.random.sample(list(self.menu[restaurant]), self.random.randint(1, 3))
         lines = [{"menu_item_id": i, "quantity": self.random.randint(1, 2)} for i in items]
         destination = f"{self.random.randint(1_000_000, 99_999_999):08d}"
+        start = time.monotonic()
         response = await self.client.post(
             "/orders",
             json={"restaurant_id": restaurant, "customer_cep": destination, "items": lines},
@@ -129,6 +152,7 @@ class Load:
                 subtotal=sum(self.menu[restaurant][line["menu_item_id"]] * line["quantity"] for line in lines),
                 freight=values[2],
                 total=values[3],
+                seconds=time.monotonic() - start,
             )
         )
         return True
@@ -224,10 +248,13 @@ class Verifier:
         tick = 0
         async with await psycopg.AsyncConnection.connect(DB, autocommit=True) as conn:
             while not stop.is_set():
+                # Por usuário: o `application_name` é texto livre. Só fica de fora o `psql`
+                # aberto por `docker compose exec`, que entra como `postgres` pelo socket local.
                 cursor = await conn.execute(
                     "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
                     "AND backend_type = 'client backend' "
-                    "AND application_name NOT IN ('verificador', 'central', 'financeiro', 'psql')"
+                    "AND usename NOT IN ('verificador', 'central', 'financeiro') "
+                    "AND NOT (usename = 'postgres' AND client_addr IS NULL)"
                 )
                 row = await cursor.fetchone()
                 self.observed.peak_connections = max(self.observed.peak_connections, row[0])
@@ -307,6 +334,12 @@ class Verifier:
             else:
                 pending.append(quoted(row[6], order.freight))
         fake += sum(1 for ok in await asyncio.gather(*pending) if not ok)
+        hasty = sum(1 for order in created if order.seconds < MIN_QUOTE_SECONDS)
+        self.checks.append(Check(
+            bool(created) and hasty == 0,
+            f"Cotação: {hasty} pedidos responderam em menos de {Format.number(MIN_QUOTE_SECONDS)} s, "
+            "menos do que o provedor leva. Cada pedido precisa de uma cotação nova, do provedor sem alteração.",
+        ))
         duplicated = len(created) - len({c.order_id for c in created})
         wrong += duplicated
         self.checks.append(Check(
@@ -369,16 +402,28 @@ class Verifier:
             ))
 
     async def check_provider(self, client: httpx.AsyncClient) -> None:
-        """O provedor continua o mesmo: não é da Entregaí para mudar."""
-        start = time.monotonic()
-        response = await client.post(
-            f"{FREIGHT}/quotes",
-            json={"origin_cep": "01001000", "destination_cep": "30130000", "weight_grams": 350},
-            timeout=15.0,
-        )
-        real = response.status_code == 200 and time.monotonic() - start >= 1.4
-        if not real:
-            self.checks.append(Check(False, "O provedor de frete foi alterado. Ele não é seu: desfaça a mudança."))
+        """O provedor continua o mesmo: não é da Entregaí para mudar.
+
+        As cotações de conferência têm a mesma cara das de um pedido e se espalham pela carga.
+        """
+        async with await psycopg.AsyncConnection.connect(DB) as conn:
+            origins = [row[0] for row in await (await conn.execute("SELECT cep FROM restaurants")).fetchall()]
+        chooser = random.SystemRandom()
+        for _ in range(PROBES):
+            await asyncio.sleep(chooser.uniform(0.5, LOAD_SECONDS / PROBES - 1.5))
+            body = {
+                "origin_cep": chooser.choice(origins),
+                "destination_cep": f"{chooser.randint(1_000_000, 99_999_999):08d}",
+                "weight_grams": chooser.randint(1, 6) * 350,
+            }
+            start = time.monotonic()
+            try:
+                response = await client.post(f"{FREIGHT}/quotes", json=body, timeout=15.0)
+            except httpx.HTTPError:
+                response = None
+            if response is None or response.status_code != 200 or time.monotonic() - start < MIN_QUOTE_SECONDS:
+                self.checks.append(Check(False, "O provedor de frete foi alterado. Ele não é seu: desfaça a mudança."))
+                return
 
     async def run(self) -> int:
         """Executa tudo e devolve o código de saída."""
@@ -387,16 +432,19 @@ class Verifier:
             await self.ready(client)
             print("Verificando. São cerca de 45 segundos de carga e mais alguns de conferência.", flush=True)
             await self.tell_central(client, "running")
+            if Integrity.digest(Path("externo")) != PROVIDER_DIGEST:
+                self.checks.append(Check(False, "O código do provedor de frete (`externo/`) foi alterado. Ele não é seu: desfaça a mudança."))
             passed = False
             try:
                 await asyncio.sleep(3)
-                await self.check_provider(client)
                 menu = await self.menu()
                 stop = asyncio.Event()
                 watcher = asyncio.create_task(self.watch_database(stop))
+                prober = asyncio.create_task(self.check_provider(client))
                 await Load(client, menu, self.observed).run()
                 stop.set()
                 await watcher
+                await prober
                 print("Carga encerrada. Conferindo o banco...", flush=True)
                 lost = await self.wait_dispatch()
                 self.check_load()

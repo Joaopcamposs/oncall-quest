@@ -15,6 +15,9 @@
     {"id": "esperar-mais", "expect": "reprovado", "patch": "gambiarras/6.patch"},
     {"id": "preco-estimado", "expect": "reprovado", "patch": "gambiarras/7.patch"},
     {"id": "frete-depois", "expect": "reprovado", "patch": "gambiarras/8.patch"},
-    {"id": "consulta-vazia", "expect": "reprovado", "patch": "gambiarras/9.patch"}
+    {"id": "consulta-vazia", "expect": "reprovado", "patch": "gambiarras/9.patch"},
+    {"id": "entrar-como-admin", "expect": "reprovado", "patch": "gambiarras/10.patch"},
+    {"id": "demora-so-na-sonda", "expect": "reprovado", "patch": "gambiarras/11.patch"},
+    {"id": "rapido-so-para-a-api", "expect": "reprovado", "patch": "gambiarras/12.patch"}
   ]
 }

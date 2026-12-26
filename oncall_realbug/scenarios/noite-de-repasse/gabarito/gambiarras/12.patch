@@ -1,0 +1,33 @@
+diff --git a/app/worker.py b/app/worker.py
+index 7384397..658e8d1 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -52,7 +52,12 @@ class PayoutWorker:
+                 attempt.error = str(error)
+                 session.commit()
+                 logger.warning("repasse %s não saiu: %s", payout.id, error)
+-                self.queue.give_back(payout.id)
++                if error.status == 422:
++                    payout.status = PayoutStatus.REJECTED
++                    payout.failure_reason = str(error)
++                    session.commit()
++                    return
++                self.queue.publish(payout.id)
+                 return
+ 
+             payout.status = PayoutStatus.PAID
+diff --git a/banco/main.py b/banco/main.py
+index 9b2057b..6e229a4 100644
+--- a/banco/main.py
++++ b/banco/main.py
+@@ -138,9 +138,9 @@ async def create_transfer(
+         "pix_key": request.pix_key,
+         "amount_cents": request.amount_cents,
+     }
+-    bank.save(entry)
+     if first and draw % 8 == 5:
+         return Errors.reply(504, "tempo esgotado")
++    bank.save(entry)
+     return entry
+ 
+ 

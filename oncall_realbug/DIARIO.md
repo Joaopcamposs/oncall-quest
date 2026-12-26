@@ -19,9 +19,18 @@ Decisões e aprendizados. Nada aqui revela a solução das missões: o que for s
 - Versões fixas: Python 3.13.18 (Alpine), Postgres 17.12, Redis 7.4.12.
 - A central gera o tráfego dos clientes no mesmo processo. Durante a verificação ela pausa, para o verificador medir só a própria carga.
 
+### Depois da primeira rodada às cegas
+
+- Cinco partidas de cinco passaram na primeira verificação com correção legítima, em 2 a 4 minutos, sem reprovação injusta. O ambiente funcionou; as missões estavam fáceis e o texto entregava demais.
+- Os enunciados ficaram só com o que é contrato. Frase que servia apenas de dica saiu.
+- O tempo anunciado baixou (20 a 40 e 30 a 60 min) e o site diz que é estimativa. Jogador automático é rápido demais para calibrar tempo de gente.
+- O texto das pastas de apoio dizia que nada ali revelava a resposta. Não é verdade para todas: agora diz que ler estraga a surpresa.
+- Limite de chamadas a uma conta recusada passou a contar por repasse, não por conta.
+
 ### Verificador
 
-- Mede por comportamento e banco de dados; não lê o código do jogador.
+- Mede por comportamento e banco de dados; não lê o código do jogador. Do código de terceiro, que vem na imagem do próprio verificador, confere a impressão digital.
+- Sonda de terceiro tem a mesma cara das chamadas do sistema e não tem valor fixo. O que dá para medir nas respostas do próprio sistema vale mais que sonda à parte.
 - Ritmo de chegada fixo, sem esperar respostas, e os tempos dominados pela espera dos terceiros. Assim a máquina pesa pouco no veredito.
 - Código de encerramento derivado do id da missão (`sha256`), escrito no gabarito e conferido por teste. Não é segurança: serve para não dar spoiler por acidente.
 - Dano que uma tentativa anterior do jogador já deixou, e que código nenhum desfaz, vira aviso e não reprovação.
@@ -35,5 +44,8 @@ Decisões e aprendizados. Nada aqui revela a solução das missões: o que for s
 
 - O jogador recria os serviços a cada tentativa, então eles precisam sair sem perder trabalho; do contrário, o verificador reprova correção boa.
 - Jogar do começo ao fim a partir do pacote baixado, com o ambiente já usado, achou dois defeitos do próprio jogo que a prova em ambiente limpo não achava.
+- O deploy não envia arquivo `.env*`, nem o exemplo. Um deles na lista do pacote derrubava a subida do site inteiro; o carregador agora recusa.
+- A tag da imagem é a mesma para todo ambiente da missão na máquina. Sem tag própria, uma prova troca o verificador de quem está jogando.
+- A prova completa leva perto de uma hora e precisa do computador acordado: em repouso, a máquina virtual do Docker congela junto.
 - Dois lotes de prova no mesmo projeto do Compose se apagam. `provar.py` agora tem uma trava.
 - Pasta chamada `docs` dentro de `missao/` some no ensaio de remoção de módulos, que ignora esse nome.

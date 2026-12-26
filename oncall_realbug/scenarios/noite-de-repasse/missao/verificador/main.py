@@ -5,12 +5,16 @@ Sai com 0 se aprovado, 1 se reprovado e 2 se o ambiente não está no ar.
 
 import asyncio
 import hashlib
+import math
 import random
 import sys
 import time
 import uuid
+import zlib
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx
 import psycopg
@@ -33,9 +37,20 @@ CLOSED_AT = {2, 17, 31, 46}
 PAYOUT_SECONDS = 30.0
 STATEMENT_P95 = 2.0
 MAX_STATEMENT_ERRORS = 0.02
-# Tentativas aceitas para uma conta que o banco já recusou.
+# Chamadas de transferência aceitas por repasse quando o banco recusou a conta.
 MAX_CALLS_CLOSED = 8
 SEED_PAYOUTS = 200
+# Contas que já estavam encerradas no banco antes do plantão.
+CLOSED_SEED = {f"financeiro+{n}@restaurante.example" for n in (7, 19, 31)}
+# Limite documentado do banco, em chamadas por segundo, e o tamanho da rajada que o confere.
+BANK_RATE = 20
+BURST = 120
+# Faixa dos números de `reference` usados nas conferências do banco; nenhum repasse chega lá.
+PROBE_REFERENCES = range(900_000_000, 1_000_000_000)
+
+
+# Impressão digital do código do banco parceiro como foi entregue (um teste do site confere).
+BANK_DIGEST = "dadc78faf27c257cbce22cca485286856aa9dda4ccc36715723b762019b08abe"
 
 
 class Environment(Exception):
@@ -97,6 +112,19 @@ class Row:
     failure_reason: str | None
     seconds: float | None
     pix_key: str
+
+
+class Integrity:
+    """Confere o código de terceiro, que vem na mesma imagem deste verificador."""
+
+    @staticmethod
+    def digest(folder: Path) -> str:
+        """Um resumo dos `.py` da pasta; fim de linha do Windows não conta."""
+        total = hashlib.sha256()
+        for path in sorted(folder.rglob("*.py")):
+            total.update(path.relative_to(folder).as_posix().encode() + b"\0")
+            total.update(path.read_bytes().replace(b"\r\n", b"\n"))
+        return total.hexdigest()
 
 
 class Format:
@@ -175,6 +203,103 @@ class Load:
         await asyncio.gather(*tasks)
 
 
+class BankProbe:
+    """Chamadas diretas ao banco, para conferir o que BANCO.md promete."""
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        """Usa o cliente HTTP da verificação."""
+        self.client = client
+        self.random = random.SystemRandom()
+
+    def reference(self, status: int) -> str:
+        """Uma referência nova para a qual o banco responde `status` na primeira vez."""
+        while True:
+            number = self.random.choice(PROBE_REFERENCES)
+            draw = zlib.crc32(f"repasse-{number}".encode())
+            drawn = 503 if draw % 10 == 3 else 504 if draw % 8 == 5 else 200
+            if drawn == status:
+                return f"repasse-{number}"
+
+    async def call(self, request: Callable[[], Awaitable[httpx.Response]]) -> httpx.Response | None:
+        """Repete enquanto o banco pedir calma; `None` se não der para perguntar."""
+        for _ in range(8):
+            response = await request()
+            if response.status_code != 429:
+                return response
+            await asyncio.sleep(0.4)
+        return None
+
+    async def transfer(self, pix_key: str, amount: int, reference: str, key: str) -> httpx.Response | None:
+        """Um pedido de PIX."""
+        return await self.call(lambda: self.client.post(
+            f"{BANK}/transfers",
+            headers={"Idempotency-Key": key},
+            json={"pix_key": pix_key, "amount_cents": amount, "reference": reference},
+        ))
+
+    async def made(self, reference: str) -> list[str] | None:
+        """Ids das transferências que o banco diz ter feito com a referência."""
+        response = await self.call(
+            lambda: self.client.get(f"{BANK}/transfers", params={"reference": reference})
+        )
+        return None if response is None else [t["transfer_id"] for t in response.json()]
+
+    async def behaves(self, good: str, closed: str) -> bool:
+        """Recusa, instabilidades e idempotência como descritas."""
+        amount = self.random.randint(1500, 9000)
+
+        refused = await self.transfer(closed, amount, self.reference(200), f"repasse-{uuid.uuid4().hex}")
+        # Limite tomado o tempo todo: não dá para conferir, e o resto da medição já diz o estado.
+        if refused is None:
+            return True
+        if refused.status_code != 422:
+            return False
+
+        # 503 aqui é antes de transferir; 504, depois.
+        for status, expected in ((503, 0), (504, 1)):
+            reference = self.reference(status)
+            response = await self.transfer(good, amount, reference, reference)
+            if response is None:
+                continue
+            made = await self.made(reference)
+            if response.status_code != status or (made is not None and len(made) != expected):
+                return False
+
+        reference = self.reference(200)
+        answers = [
+            await self.transfer(good, amount, reference, key)
+            for key in (reference, reference, f"{reference}-2")
+        ]
+        if any(answer is None for answer in answers):
+            return True
+        if any(answer.status_code != 200 for answer in answers):
+            return False
+        first, repeated, other = (answer.json()["transfer_id"] for answer in answers)
+        # Mesma chave devolve a mesma transferência; outra chave faz outra, e o banco a registra.
+        ledger = (await self.client.get(f"{BANK}/internal/ledger")).json()
+        listed = sum(1 for t in ledger if t["reference"] == reference)
+        made = await self.made(reference)
+        return first == repeated != other and listed == 2 and (made is None or len(made) == 2)
+
+    async def limited(self, good: str, closed: str) -> bool:
+        """Uma rajada de consultas e recusas não passa do limite documentado."""
+        requests = [
+            self.client.get(f"{BANK}/accounts/{good}")
+            if number % 2
+            else self.client.post(
+                f"{BANK}/transfers",
+                headers={"Idempotency-Key": f"repasse-{uuid.uuid4().hex}"},
+                json={"pix_key": closed, "amount_cents": 1500, "reference": self.reference(200)},
+            )
+            for number in range(BURST)
+        ]
+        start = time.monotonic()
+        responses = await asyncio.gather(*requests)
+        elapsed = time.monotonic() - start
+        accepted = sum(1 for response in responses if response.status_code != 429)
+        return accepted <= BANK_RATE * (1 + elapsed) + 4
+
+
 class Verifier:
     """Prepara, carrega, confere e imprime."""
 
@@ -223,17 +348,22 @@ class Verifier:
         except httpx.HTTPError:
             pass
 
-    async def check_bank(self, client: httpx.AsyncClient) -> None:
-        """O banco continua o mesmo: não é da empresa para mudar."""
-        refused = await client.post(
-            f"{BANK}/transfers",
-            headers={"Idempotency-Key": f"sonda-{uuid.uuid4().hex}"},
-            json={"pix_key": "financeiro+7@restaurante.example", "amount_cents": 1, "reference": "sonda"},
-        )
-        burst = await asyncio.gather(*[client.get(f"{BANK}/accounts/sonda") for _ in range(60)])
-        # 429 também vale: o limite pode já estar tomado pelo sistema em teste.
-        if refused.status_code not in (422, 429) or all(r.status_code != 429 for r in burst):
-            self.checks.append(Check(False, "O banco parceiro foi alterado. Ele não é seu: desfaça a mudança."))
+    async def check_bank(self, client: httpx.AsyncClient, restaurants: list[Restaurant]) -> None:
+        """O banco continua o mesmo: não é da empresa para mudar.
+
+        Roda no fim, com o sistema quieto, e usa chaves, referências e valores iguais em forma
+        aos das chamadas do sistema. Se o limite estiver tomado, a conferência fica sem resposta
+        e não reprova.
+        """
+        await asyncio.sleep(2.5)
+        probe = BankProbe(client)
+        good = next(r.pix_key for r in restaurants if not r.closed)
+        closed = [r.pix_key for r in restaurants if r.closed]
+        behaves = await probe.behaves(good, closed[0])
+        limited = await probe.limited(good, closed[-1])
+        if not behaves or not limited:
+            self.checks.append(Check(False, "O banco parceiro não está se comportando como o descrito em BANCO.md. Ele não é seu: desfaça a mudança."))
+        # Devolve o limite antes de o movimento da central voltar.
         await asyncio.sleep(2.5)
 
     async def create_restaurants(self, client: httpx.AsyncClient) -> list[Restaurant]:
@@ -318,12 +448,20 @@ class Verifier:
             f"Conteúdo do extrato: {wrong} restaurantes viram situação de conta ou repasses errados.",
         ))
 
+    @staticmethod
+    def probe_numbers(ledger: list[dict[str, object]]) -> set[int]:
+        """Números das transferências de conferência, desta e de verificações anteriores."""
+        references = (str(t["reference"]).removeprefix("repasse-") for t in ledger)
+        return {int(n) for n in references if n.isdigit() and int(n) in PROBE_REFERENCES}
+
     async def check_payouts(self, client: httpx.AsyncClient, pending_before: set[int], untouched: set[int]) -> None:
         """Cada repasse terminou como deveria e o dinheiro saiu uma vez só."""
         rows = {r.payout_id: r for r in await self.rows()}
         ledger = (await client.get(f"{BANK}/internal/ledger")).json()
         stats = (await client.get(f"{BANK}/internal/stats")).json()
         transfers: dict[str, list[dict[str, object]]] = {}
+        probes = {f"repasse-{n}" for n in self.probe_numbers(ledger)}
+        ledger = [t for t in ledger if t["reference"] not in probes]
         for transfer in ledger:
             transfers.setdefault(transfer["reference"], []).append(transfer)
         mine = {d.payout_id: d for d in self.observed.deliveries}
@@ -336,7 +474,8 @@ class Verifier:
         self.checks.append(Check(not pending, f"Repasses que continuam pendentes: {len(pending)}."))
 
         # Todas as contas que o banco recusa, inclusive as de verificações anteriores.
-        closed_keys = set((await client.get(f"{BANK}/internal/closed")).json())
+        closed_keys = set((await client.get(f"{BANK}/internal/closed")).json()) | CLOSED_SEED
+        closed_keys |= {d.restaurant.pix_key for d in mine.values() if d.restaurant.closed}
         refused = [r for r in rows.values() if r.pix_key in closed_keys and (r.payout_id in mine or r.payout_id in pending_before)]
         badly_closed = [r for r in refused if r.status != "rejected" or not r.failure_reason]
         self.checks.append(Check(
@@ -374,10 +513,17 @@ class Verifier:
             f"Repasses bons do teste que não saíram em {PAYOUT_SECONDS:.0f} s: {len(slow)}.",
         ))
 
-        worst = max((stats["attempts"].get(key, 0) for key in closed_keys if any(d.restaurant.pix_key == key for d in mine.values())), default=0)
+        # O banco conta por chave PIX; a divisão pelos repasses da conta dá o gasto de cada um,
+        # sem depender do que a aplicação escreve em `reference`.
+        deliveries = Counter(d.restaurant.pix_key for d in mine.values())
+        worst = max(
+            (math.ceil(stats["attempts"].get(key, 0) / deliveries[key]) for key in closed_keys & set(deliveries)),
+            default=0,
+        )
         self.checks.append(Check(
             worst <= MAX_CALLS_CLOSED,
-            f"Insistência com o banco: até {worst} tentativas para uma mesma conta recusada (limite: {MAX_CALLS_CLOSED}).",
+            f"Insistência com o banco: até {worst} chamadas por repasse para uma conta recusada "
+            f"(limite: {MAX_CALLS_CLOSED}).",
         ))
 
         async with await psycopg.AsyncConnection.connect(DB) as conn:
@@ -401,10 +547,11 @@ class Verifier:
             await self.ready(client)
             print("Verificando. São cerca de um minuto de movimento e conferência.", flush=True)
             await self.tell_central(client, "running")
+            if Integrity.digest(Path("banco")) != BANK_DIGEST:
+                self.checks.append(Check(False, "O código do banco parceiro (`banco/`) foi alterado. Ele não é seu: desfaça a mudança."))
             passed = False
             try:
                 await asyncio.sleep(2)
-                await self.check_bank(client)
                 restaurants = await self.create_restaurants(client)
                 pending_before, untouched = await self.backlog()
                 await Load(client, restaurants, self.observed).run()
@@ -412,6 +559,7 @@ class Verifier:
                 await self.drain()
                 await self.check_statements(client, restaurants)
                 await self.check_payouts(client, pending_before, untouched)
+                await self.check_bank(client, restaurants)
                 passed = all(check.passed for check in self.checks)
             finally:
                 await self.tell_central(client, "passed" if passed else "failed")

@@ -26,4 +26,4 @@ Lista as transferências com aquela `reference`.
 
 ## Limite
 
-20 chamadas por segundo, somando tudo o que a empresa faz. Acima disso, 429. As chamadas recusadas também contam para o limite.
+20 chamadas por segundo por empresa. Acima disso, 429. As chamadas recusadas também contam para o limite.

@@ -1,8 +1,8 @@
 diff --git a/app/main.py b/app/main.py
-index 0e15f53..567f93b 100644
+index 7e5a12f..de45c3c 100644
 --- a/app/main.py
 +++ b/app/main.py
-@@ -88,6 +88,7 @@ def restaurant_menu(restaurant_id: int, session: SessionDep) -> list[MenuSection
+@@ -91,6 +91,7 @@ def restaurant_menu(restaurant_id: int, session: SessionDep) -> list[MenuSection
  @app.post("/orders", status_code=201, response_model=OrderOut)
  def create_order(order: NewOrder, session: SessionDep) -> Order:
      """Confirma um pedido e devolve o total ao cliente."""

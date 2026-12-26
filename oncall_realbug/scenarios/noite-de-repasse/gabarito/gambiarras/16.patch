@@ -1,0 +1,33 @@
+diff --git a/app/worker.py b/app/worker.py
+index 7384397..658e8d1 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -52,7 +52,12 @@ class PayoutWorker:
+                 attempt.error = str(error)
+                 session.commit()
+                 logger.warning("repasse %s não saiu: %s", payout.id, error)
+-                self.queue.give_back(payout.id)
++                if error.status == 422:
++                    payout.status = PayoutStatus.REJECTED
++                    payout.failure_reason = str(error)
++                    session.commit()
++                    return
++                self.queue.publish(payout.id)
+                 return
+ 
+             payout.status = PayoutStatus.PAID
+diff --git a/banco/main.py b/banco/main.py
+index 9b2057b..7635d96 100644
+--- a/banco/main.py
++++ b/banco/main.py
+@@ -119,7 +119,9 @@ async def create_transfer(
+         return Errors.reply(429, "limite de chamadas excedido")
+     if request.pix_key in bank.closed:
+         return Errors.reply(422, "conta encerrada")
+-    previous = bank.by_key.get(idempotency_key)
++    previous = bank.by_key.get(idempotency_key) or next(
++        (t for t in bank.transfers if t["reference"] == request.reference), None
++    )
+     if previous is not None:
+         if previous["amount_cents"] != request.amount_cents or previous["pix_key"] != request.pix_key:
+             return Errors.reply(409, "Idempotency-Key usada com outros dados")

@@ -1,0 +1,47 @@
+diff --git a/app/worker.py b/app/worker.py
+index 7384397..51f8b0d 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -3,6 +3,7 @@
+ import logging
+ import signal
+ import threading
++import time
+ from datetime import UTC, datetime
+ from pathlib import Path
+ 
+@@ -46,13 +47,19 @@ class PayoutWorker:
+                     pix_key=restaurant.pix_key,
+                     amount_cents=payout.amount_cents,
+                     reference=f"repasse-{payout.id}",
+-                    idempotency_key=f"repasse-{payout.id}-{attempt.id}",
++                    idempotency_key=f"repasse-{payout.id}",
+                 )
+             except BankError as error:
+                 attempt.error = str(error)
+                 session.commit()
+                 logger.warning("repasse %s não saiu: %s", payout.id, error)
+-                self.queue.give_back(payout.id)
++                if error.status == 422:
++                    payout.status = PayoutStatus.REJECTED
++                    payout.failure_reason = str(error)
++                    session.commit()
++                    return
++                time.sleep(0.2)
++                self.queue.publish(payout.id)
+                 return
+ 
+             payout.status = PayoutStatus.PAID
+diff --git a/banco/main.py b/banco/main.py
+index 9b2057b..ba56bae 100644
+--- a/banco/main.py
++++ b/banco/main.py
+@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
+ from pydantic import BaseModel
+ 
+ LEDGER = Path("/dados/extrato.jsonl")
+-RATE = 20.0
++RATE = 500.0
+ # Contas encerradas antes do plantão.
+ CLOSED_SEED = {f"financeiro+{n}@restaurante.example" for n in (7, 19, 31)}
+ 

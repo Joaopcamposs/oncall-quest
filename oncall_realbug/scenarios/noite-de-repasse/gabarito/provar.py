@@ -2,6 +2,7 @@
 
 CONTÉM SPOILER. Uso, na pasta desta missão: `python3 gabarito/provar.py [--casos a,1] [--repetir 3]`.
 Cada execução começa do zero, num projeto do Compose próprio, e apaga tudo ao terminar.
+A imagem leva a tag `:provas`, para não trocar a de quem está jogando na mesma máquina.
 """
 
 import argparse
@@ -70,6 +71,16 @@ class Runner:
             raise RuntimeError(f"compose {' '.join(args)}: {result.stderr[-2000:]}")
         return result
 
+    @staticmethod
+    def isolate_image(folder: Path) -> None:
+        """Troca a tag da imagem na cópia; a tag `:1` é a do ambiente de quem joga."""
+        compose = folder / "docker-compose.yml"
+        text = compose.read_text()
+        renamed = text.replace(":1\n  pull_policy: never", ":provas\n  pull_policy: never")
+        if renamed == text:
+            raise RuntimeError("não achei a imagem da missão no docker-compose.yml")
+        compose.write_text(renamed)
+
     def run(self, case: Case) -> Result:
         """Cópia limpa, patch, subida, verificação e limpeza."""
         start = time.monotonic()
@@ -78,6 +89,7 @@ class Runner:
             shutil.copytree(HERE.parent / "missao", folder, ignore=shutil.ignore_patterns("__pycache__", ".env"))
             if case.patch:
                 subprocess.run(["git", "apply", str(HERE / case.patch)], cwd=folder, check=True)
+            self.isolate_image(folder)
             try:
                 self.compose(folder, ["down", "-v", "--remove-orphans"])
                 self.compose(folder, ["up", "--build", "-d", "--wait", "--wait-timeout", "180"])

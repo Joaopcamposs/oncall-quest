@@ -135,3 +135,21 @@ def test_invalid_allow_list_stops_the_app(tmp_path, bad):
     (folder / "missao" / "atalho").symlink_to(folder / "gabarito" / "gabarito.yaml")
     with pytest.raises(ContentError):
         MissionCatalog(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("mission_id", "folder", "constant"),
+    [
+        ("sexta-no-almoco", "externo", "PROVIDER_DIGEST"),
+        ("noite-de-repasse", "banco", "BANK_DIGEST"),
+    ],
+)
+def test_verifier_knows_the_third_party_code_it_ships_with(mission_id, folder, constant):
+    """Mexeu no código de terceiro e não atualizou o verificador: toda partida reprovaria."""
+    root = SCENARIOS / mission_id / "missao"
+    total = hashlib.sha256()
+    for path in sorted((root / folder).rglob("*.py")):
+        total.update(path.relative_to(root / folder).as_posix().encode() + b"\0")
+        total.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    source = (root / "verificador" / "main.py").read_text()
+    assert f'{constant} = "{total.hexdigest()}"' in source

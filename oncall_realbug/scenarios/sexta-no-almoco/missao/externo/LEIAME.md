@@ -1,6 +1,6 @@
 # Provedor de frete (terceiro)
 
-Isto faz o papel de uma empresa de fora. Na vida real você não teria este código nem poderia mudá-lo, e a missão segue essa regra. Não há nada para corrigir aqui e nada que revele a resposta.
+Isto faz o papel de uma empresa de fora. Na vida real você não teria este código nem poderia mudá-lo, e a missão segue essa regra. Não há nada para corrigir aqui, e ler esta pasta estraga a surpresa.
 
 O que o contrato do provedor garante:
 

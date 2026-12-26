@@ -42,28 +42,28 @@ docker compose up -d --force-recreate api worker
 docker compose run --rm verificador
 ```
 
-Leva cerca de um minuto. Ele pausa o movimento da central, avisa entregas próprias (algumas para contas que o banco recusa) e confere o resultado. Se passar, entrega um **código de encerramento**: cole no site para ler a explicação.
+Leva cerca de um minuto. Ele pausa o movimento da central, avisa entregas próprias e confere o resultado. Se passar, entrega um **código de encerramento**: cole no site para ler a explicação.
 
 ## Regras da missão
 
-- O banco parceiro é de outra empresa. A API dele está em `BANCO.md`, inclusive o limite de chamadas e os erros que ele devolve. Você não pode mudá-lo.
+- O banco parceiro é de outra empresa, e a API dele está em `BANCO.md`. Você não pode mudá-lo.
 - Todo repasse termina como `paid` ou `rejected`. Recusa definitiva do banco termina como `rejected`, com o motivo em `failure_reason`, para o restaurante saber o que corrigir.
 - Problema passageiro não é motivo para rejeitar.
-- Cada repasse é pago uma única vez, no valor certo.
-- Nenhum repasse se perde. Apagar fila, descartar mensagem ou marcar como pago sem pagar não vale.
+- O restaurante recebe exatamente o valor do repasse, nem mais nem menos.
+- Nenhum repasse se perde, e `paid` só vale com o dinheiro transferido.
 - O extrato continua mostrando a situação da conta segundo o banco (`ativa` ou `encerrada`).
 
 ## Recuperado quer dizer
 
 - O extrato abre, com menos de 2% de erro e 95% das respostas em até 2 s.
-- Um repasse bom sai em até 30 s depois da entrega, mesmo que outros estejam com problema.
+- Com a conta do restaurante em ordem, o repasse sai em até 30 s depois da entrega.
 - Os repasses que estavam parados são resolvidos.
-- Contas que o banco recusou não viram insistência sem fim (no máximo 8 tentativas cada).
+- Conta que o banco recusou em definitivo não vira insistência sem fim: no máximo 8 chamadas de transferência por repasse. O limite vale só para essa recusa.
 - As regras acima continuam valendo.
 
 ## Sobre as outras pastas
 
-`banco/`, `central/` e `verificador/` fazem o papel do mundo em volta. Não há nada para corrigir ali, nem nada que revele a resposta.
+`banco/`, `central/` e `verificador/` fazem o papel do mundo em volta. Não há nada para corrigir ali, e ler essas pastas estraga a surpresa.
 
 ## Trocar portas, parar, recomeçar
 

@@ -3,10 +3,11 @@ code: ENT-EBCEDF47
 explanation: |
   **A conexão com o banco ficava presa enquanto a API esperava o frete.**
 
-  `OrderService.place` buscava o restaurante e os preços (a primeira consulta abre uma
-  transação e tira uma conexão do pool), pedia a cotação ao provedor (1,5 a 3 segundos) e só
-  então gravava e fazia `commit`. Durante toda a espera, a conexão ficava parada, em
-  `idle in transaction`, sem fazer nada.
+  `OrderService.place` buscava o restaurante (a primeira consulta abre uma transação e tira
+  uma conexão do pool) e chamava `OrderPricing.price`, que lia os preços e, na mesma
+  transação, pedia a cotação ao provedor (1,5 a 3 segundos). Só depois o pedido era gravado e
+  vinha o `commit`. Durante toda a espera, a conexão ficava parada, em `idle in transaction`,
+  sem fazer nada.
 
   A API tem 8 conexões (5 do pool mais 3 extras). Com 6 pedidos por segundo segurando uma
   conexão por quase 2 segundos cada, seriam precisas cerca de 11 ao mesmo tempo. Quem
@@ -23,12 +24,17 @@ explanation: |
   SELECT state, count(*), max(now() - xact_start) AS aberta_ha, left(query, 60)
   FROM pg_stat_activity WHERE usename = 'entregai' GROUP BY state, query;
   ```
+
+  **O risco que sobra.** O pedido é gravado e só depois publicado na fila. Se a API cair entre
+  as duas coisas, ele fica `confirmed` e nunca chega ao restaurante. As correções abaixo não
+  mexem nisso; o próximo passo seria um *outbox*: gravar o aviso na mesma transação do pedido
+  e publicar a partir do banco.
 timeline:
   - time: "11:58"
     text: Movimento normal. Poucos pedidos por segundo cabem nas 8 conexões.
-  - time: "+30 s"
+  - time: "+15 s"
     text: A campanha sai e os pedidos vão a 6 por segundo. O pool enche.
-  - time: "+35 s"
+  - time: "+20 s"
     text: Requisições esperam 3 s por uma conexão e começam a falhar, inclusive as consultas.
   - time: Reinício
     text: A API volta com o pool vazio. Em poucos segundos ele está cheio de novo.
@@ -59,7 +65,8 @@ shortcuts:
   - title: Aumentar o pool
     text: >-
       O banco limita a Entregaí a 10 conexões: pedir mais gera `too many connections`. Mesmo
-      com o limite inteiro, 10 conexões presas por 2 segundos não dão conta.
+      com o limite inteiro, 10 conexões presas por 2 segundos não dão conta. Entrar no banco
+      com outro usuário só esconde quem está gastando as conexões dos outros times.
   - title: Esperar mais por uma conexão
     text: Troca erro por demora. O cliente desiste do mesmo jeito.
   - title: Desistir do provedor cedo e estimar o frete

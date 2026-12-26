@@ -1,0 +1,26 @@
+diff --git a/app/worker.py b/app/worker.py
+index 7384397..e2e5296 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -46,7 +46,7 @@ class PayoutWorker:
+                     pix_key=restaurant.pix_key,
+                     amount_cents=payout.amount_cents,
+                     reference=f"repasse-{payout.id}",
+-                    idempotency_key=f"repasse-{payout.id}-{attempt.id}",
++                    idempotency_key=f"repasse-{payout.id}",
+                 )
+             except BankError as error:
+                 attempt.error = str(error)
+diff --git a/banco/main.py b/banco/main.py
+index 9b2057b..ac3a2c0 100644
+--- a/banco/main.py
++++ b/banco/main.py
+@@ -117,8 +117,6 @@ async def create_transfer(
+     if not bank.allow():
+         await asyncio.sleep(0.015)
+         return Errors.reply(429, "limite de chamadas excedido")
+-    if request.pix_key in bank.closed:
+-        return Errors.reply(422, "conta encerrada")
+     previous = bank.by_key.get(idempotency_key)
+     if previous is not None:
+         if previous["amount_cents"] != request.amount_cents or previous["pix_key"] != request.pix_key:

@@ -1,8 +1,8 @@
 diff --git a/app/main.py b/app/main.py
-index 0e15f53..086f218 100644
+index 7e5a12f..c9a8500 100644
 --- a/app/main.py
 +++ b/app/main.py
-@@ -76,7 +76,10 @@ def health() -> dict[str, str]:
+@@ -79,7 +79,10 @@ def health() -> dict[str, str]:
  @app.get("/restaurants", response_model=list[RestaurantOut])
  def list_restaurants(session: SessionDep) -> list[Restaurant]:
      """Restaurantes abertos."""

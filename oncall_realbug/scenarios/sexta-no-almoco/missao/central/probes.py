@@ -19,7 +19,7 @@ ROUTES = ["pedir", "restaurantes", "cardápio", "acompanhar"]
 # Requisições por segundo em cada rota, antes e depois do movimento do almoço.
 CALM = {"pedir": 1.5, "restaurantes": 2.0, "cardápio": 1.0, "acompanhar": 0.5}
 RUSH = {"pedir": 6.0, "restaurantes": 4.0, "cardápio": 2.0, "acompanhar": 1.0}
-RUSH_AFTER = 30.0
+RUSH_AFTER = 15.0
 
 
 class Customers:

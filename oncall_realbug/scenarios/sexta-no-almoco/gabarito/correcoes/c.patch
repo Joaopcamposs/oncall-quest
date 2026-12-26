@@ -1,35 +1,27 @@
 diff --git a/app/orders.py b/app/orders.py
-index 1213a1c..6953065 100644
+index bcc1585..7265167 100644
 --- a/app/orders.py
 +++ b/app/orders.py
-@@ -27,12 +27,18 @@ class OrderService:
-         """Recebe o cliente de frete e a fila."""
-         self.freight = freight
+@@ -20,22 +20,26 @@ class OrderService:
+         """Recebe o cálculo de preço e a fila."""
+         self.pricing = pricing
          self.events = events
 +        self.ceps: dict[int, str] = {}
  
      def place(self, session: Session, order: NewOrder) -> Order:
-         """Confere o pedido, cota o frete, grava e avisa o worker."""
+         """Confere o pedido, calcula o preço, grava e avisa o worker."""
 -        restaurant = session.get(Restaurant, order.restaurant_id)
 -        if restaurant is None:
 -            raise UnknownRestaurant(order.restaurant_id)
 +        if order.restaurant_id not in self.ceps:
-+            found = session.get(Restaurant, order.restaurant_id)
-+            if found is None:
++            restaurant = session.get(Restaurant, order.restaurant_id)
++            if restaurant is None:
 +                raise UnknownRestaurant(order.restaurant_id)
-+            self.ceps[found.id] = found.cep
++            self.ceps[restaurant.id] = restaurant.cep
 +            session.close()
-+        weight = sum(line.quantity for line in order.items) * ITEM_WEIGHT_GRAMS
-+        quote = self.freight.quote(self.ceps[order.restaurant_id], order.customer_cep, weight)
  
-         ids = [line.menu_item_id for line in order.items]
-         prices = dict(
-@@ -44,16 +50,14 @@ class OrderService:
-             raise UnknownMenuItem(sorted(missing))
- 
-         subtotal = sum(prices[line.menu_item_id] * line.quantity for line in order.items)
--        weight = sum(line.quantity for line in order.items) * ITEM_WEIGHT_GRAMS
--        quote = self.freight.quote(restaurant.cep, order.customer_cep, weight)
+-        price = self.pricing.price(session, restaurant, order)
++        price = self.pricing.price(session, self.ceps[order.restaurant_id], order)
  
          session.execute(
              update(Restaurant)
@@ -41,5 +33,31 @@ index 1213a1c..6953065 100644
 -            restaurant_id=restaurant.id,
 +            restaurant_id=order.restaurant_id,
              customer_cep=order.customer_cep,
+             subtotal_cents=price.subtotal_cents,
+             freight_cents=price.freight_cents,
+diff --git a/app/pricing.py b/app/pricing.py
+index 164879c..c319326 100644
+--- a/app/pricing.py
++++ b/app/pricing.py
+@@ -6,7 +6,7 @@ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+ from app.freight import FreightClient
+-from app.models import MenuItem, Restaurant
++from app.models import MenuItem
+ from app.schemas import NewOrder, OrderLine
+ 
+ # Peso médio de um item, para a cotação.
+@@ -38,10 +38,10 @@ class OrderPricing:
+         """Recebe o cliente do provedor de frete."""
+         self.freight = freight
+ 
+-    def price(self, session: Session, restaurant: Restaurant, order: NewOrder) -> Price:
++    def price(self, session: Session, origin_cep: str, order: NewOrder) -> Price:
+         """Soma os itens pelo cardápio atual e acrescenta o frete até o cliente."""
++        quote = self.freight.quote(origin_cep, order.customer_cep, self._weight(order.items))
+         subtotal = self._subtotal(session, order.items)
+-        quote = self.freight.quote(restaurant.cep, order.customer_cep, self._weight(order.items))
+         return Price(
              subtotal_cents=subtotal,
              freight_cents=quote.price_cents,

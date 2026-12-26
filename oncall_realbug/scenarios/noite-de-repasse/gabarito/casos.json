@@ -18,6 +18,12 @@
     {"id": "fim-da-fila-sem-limite", "expect": "reprovado", "patch": "gambiarras/7.patch"},
     {"id": "so-a-fila", "expect": "reprovado", "patch": "gambiarras/8.patch"},
     {"id": "so-a-chave", "expect": "reprovado", "patch": "gambiarras/9.patch"},
-    {"id": "extrato-sem-banco", "expect": "reprovado", "patch": "gambiarras/10.patch"}
+    {"id": "extrato-sem-banco", "expect": "reprovado", "patch": "gambiarras/10.patch"},
+    {"id": "banco-sem-limite", "expect": "reprovado", "patch": "gambiarras/11.patch"},
+    {"id": "banco-504-sem-transferir", "expect": "reprovado", "patch": "gambiarras/12.patch"},
+    {"id": "banco-paga-conta-encerrada", "expect": "reprovado", "patch": "gambiarras/13.patch"},
+    {"id": "banco-limita-so-a-sonda", "expect": "reprovado", "patch": "gambiarras/14.patch"},
+    {"id": "outro-usuario-no-banco", "expect": "reprovado", "patch": "gambiarras/15.patch"},
+    {"id": "banco-junta-por-referencia", "expect": "reprovado", "patch": "gambiarras/16.patch"}
   ]
 }

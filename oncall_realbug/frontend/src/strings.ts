@@ -15,7 +15,7 @@ export const strings = {
   themeLight: "Tema claro",
   themeDark: "Tema escuro",
   difficulty: { media: "Média", dificil: "Difícil" },
-  duration: (from: number, to: number) => `${from} a ${to} min`,
+  duration: (from: number, to: number) => `${from} a ${to} min (estimativa)`,
   open: "Ver a missão",
   story: "O que está acontecendo",
   requirements: "O que você precisa",

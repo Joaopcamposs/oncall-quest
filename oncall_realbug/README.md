@@ -6,10 +6,12 @@ Nada do código do jogador roda no servidor: o site apresenta a missão, entrega
 
 | Missão | Dificuldade | Tempo | Portas (central e API) |
 |---|---|---|---|
-| Sexta no almoço (`sexta-no-almoco`) | média | 30 a 60 min | 18080 e 18081 |
-| Noite de repasse (`noite-de-repasse`) | difícil | 45 a 90 min | 18090 e 18091 |
+| Sexta no almoço (`sexta-no-almoco`) | média | 20 a 40 min | 18080 e 18081 |
+| Noite de repasse (`noite-de-repasse`) | difícil | 30 a 60 min | 18090 e 18091 |
 
 Contrato de módulo: [docs/MODULES.md](../docs/MODULES.md). Regras do jogo, formato e API: [docs/DESIGN.md](docs/DESIGN.md). Decisões: [DIARIO.md](DIARIO.md). Provas de execução: [docs/EVIDENCE.md](docs/EVIDENCE.md).
+
+Os tempos são estimativa.
 
 **Quem vai jogar não deve abrir nenhuma pasta `gabarito/`.**
 
@@ -57,7 +59,9 @@ scenarios/<id>/
 ```
 
 - O conteúdo é validado na subida: campo desconhecido, arquivo listado que não existe, link simbólico ou caminho para fora de `missao/` impedem a aplicação de subir.
+- Nenhum nome em `files` pode começar com `.env`: o deploy não envia esses arquivos e a app não subiria. O exemplo de ambiente chama `env.example`.
 - Todo arquivo de `missao/` precisa estar em `files` (há teste). Não use pastas chamadas `docs`, `tests` ou `src` dentro de `missao/`: o ensaio de remoção de módulos (`app/tests`) não as copia.
+- O código de terceiro (`externo/`, `banco/`) tem a impressão digital anotada no verificador. Ao mudar esse código, atualize a constante (um teste cobra).
 - Cada missão é autossuficiente: `central/` e `verificador/` são copiados, não compartilhados.
 - O Compose tem `name: oncall-<id>`, portas só em `127.0.0.1` entre 18080 e 18099, imagens com versão fixa e limite de memória em todo serviço.
 - O verificador sai com 0 (passou), 1 (não passou) ou 2 (ambiente fora do ar), mede por comportamento e descreve o sintoma, nunca a causa. O código de encerramento é derivado do id da missão (há teste que compara com o gabarito).
@@ -70,4 +74,4 @@ python3 gabarito/provar.py --repetir 3          # três execuções seguidas
 python3 gabarito/provar.py --casos original     # só os escolhidos
 ```
 
-`provar.py` usa um projeto do Compose próprio (`...-provas`) e portas próprias, começa cada execução do zero e apaga tudo ao terminar. Precisa de `git` e Python 3.
+`provar.py` usa um projeto do Compose próprio (`...-provas`), portas próprias e uma tag de imagem própria (`:provas`), começa cada execução do zero e apaga o ambiente ao terminar. Precisa de `git` e Python 3.

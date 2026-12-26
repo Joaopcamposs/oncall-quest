@@ -1,13 +1,13 @@
-diff --git a/app/orders.py b/app/orders.py
-index 1213a1c..1677f88 100644
---- a/app/orders.py
-+++ b/app/orders.py
-@@ -45,6 +45,8 @@ class OrderService:
- 
-         subtotal = sum(prices[line.menu_item_id] * line.quantity for line in order.items)
-         weight = sum(line.quantity for line in order.items) * ITEM_WEIGHT_GRAMS
+diff --git a/app/pricing.py b/app/pricing.py
+index 164879c..bf04c67 100644
+--- a/app/pricing.py
++++ b/app/pricing.py
+@@ -41,6 +41,8 @@ class OrderPricing:
+     def price(self, session: Session, restaurant: Restaurant, order: NewOrder) -> Price:
+         """Soma os itens pelo cardápio atual e acrescenta o frete até o cliente."""
+         subtotal = self._subtotal(session, order.items)
 +        # Devolve a conexão ao pool enquanto o provedor responde.
 +        session.commit()
-         quote = self.freight.quote(restaurant.cep, order.customer_cep, weight)
- 
-         session.execute(
+         quote = self.freight.quote(restaurant.cep, order.customer_cep, self._weight(order.items))
+         return Price(
+             subtotal_cents=subtotal,

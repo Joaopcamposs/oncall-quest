@@ -1,19 +1,19 @@
 diff --git a/app/main.py b/app/main.py
-index 0e15f53..be0cbd3 100644
+index 7e5a12f..b320b10 100644
 --- a/app/main.py
 +++ b/app/main.py
-@@ -26,7 +26,9 @@ logger = logging.getLogger("entregai.api")
- 
+@@ -28,7 +28,9 @@ logger = logging.getLogger("entregai.api")
  settings = Settings.from_env()
  database = Database(settings)
--service = OrderService(FreightClient(settings.freight_url), OrderEvents(settings.redis_url))
-+service = OrderService(
-+    FreightClient(settings.freight_url), OrderEvents(settings.redis_url), database.sessions
-+)
+ service = OrderService(
+-    OrderPricing(FreightClient(settings.freight_url)), OrderEvents(settings.redis_url)
++    OrderPricing(FreightClient(settings.freight_url), database.sessions),
++    OrderEvents(settings.redis_url),
++    database.sessions,
+ )
  started_at = datetime.now(UTC).isoformat()
  
- app = FastAPI(title="Entregaí: pedidos")
-@@ -86,10 +88,10 @@ def restaurant_menu(restaurant_id: int, session: SessionDep) -> list[MenuSection
+@@ -89,10 +91,10 @@ def restaurant_menu(restaurant_id: int, session: SessionDep) -> list[MenuSection
  
  
  @app.post("/orders", status_code=201, response_model=OrderOut)
@@ -27,60 +27,43 @@ index 0e15f53..be0cbd3 100644
          raise HTTPException(404, "Restaurante não encontrado.") from None
      except UnknownMenuItem:
 diff --git a/app/orders.py b/app/orders.py
-index 1213a1c..695f40c 100644
+index bcc1585..6bf924c 100644
 --- a/app/orders.py
 +++ b/app/orders.py
 @@ -1,7 +1,7 @@
  """Regras dos pedidos."""
  
- from sqlalchemy import select, update
+ from sqlalchemy import update
 -from sqlalchemy.orm import Session
 +from sqlalchemy.orm import Session, sessionmaker
  
  from app.events import OrderEvents
- from app.freight import FreightClient
-@@ -23,23 +23,26 @@ class UnknownMenuItem(Exception):
+ from app.models import Order, OrderItem, Restaurant
+@@ -16,24 +16,23 @@ class UnknownRestaurant(Exception):
  class OrderService:
      """Criação e consulta de pedidos."""
  
--    def __init__(self, freight: FreightClient, events: OrderEvents) -> None:
--        """Recebe o cliente de frete e a fila."""
+-    def __init__(self, pricing: OrderPricing, events: OrderEvents) -> None:
+-        """Recebe o cálculo de preço e a fila."""
 +    def __init__(
-+        self, freight: FreightClient, events: OrderEvents, sessions: sessionmaker[Session]
++        self, pricing: OrderPricing, events: OrderEvents, sessions: sessionmaker[Session]
 +    ) -> None:
-+        """Recebe o cliente de frete, a fila e a fábrica de sessões."""
++        """Recebe o cálculo de preço, a fila e a fábrica de sessões."""
 +        self.sessions = sessions
-         self.freight = freight
+         self.pricing = pricing
          self.events = events
  
 -    def place(self, session: Session, order: NewOrder) -> Order:
 +    def place(self, order: NewOrder) -> Order:
-         """Confere o pedido, cota o frete, grava e avisa o worker."""
+         """Confere o pedido, calcula o preço, grava e avisa o worker."""
 -        restaurant = session.get(Restaurant, order.restaurant_id)
--        if restaurant is None:
--            raise UnknownRestaurant(order.restaurant_id)
--
-         ids = [line.menu_item_id for line in order.items]
--        prices = dict(
--            session.execute(
--                select(MenuItem.id, MenuItem.price_cents).where(MenuItem.id.in_(ids))
--            ).all()
--        )
 +        with self.sessions() as session:
 +            restaurant = session.get(Restaurant, order.restaurant_id)
-+            if restaurant is None:
-+                raise UnknownRestaurant(order.restaurant_id)
-+            prices = dict(
-+                session.execute(
-+                    select(MenuItem.id, MenuItem.price_cents).where(MenuItem.id.in_(ids))
-+                ).all()
-+            )
-         if missing := set(ids) - set(prices):
-             raise UnknownMenuItem(sorted(missing))
+         if restaurant is None:
+             raise UnknownRestaurant(order.restaurant_id)
  
-@@ -47,11 +50,6 @@ class OrderService:
-         weight = sum(line.quantity for line in order.items) * ITEM_WEIGHT_GRAMS
-         quote = self.freight.quote(restaurant.cep, order.customer_cep, weight)
+-        price = self.pricing.price(session, restaurant, order)
++        price = self.pricing.price(restaurant, order)
  
 -        session.execute(
 -            update(Restaurant)
@@ -90,7 +73,7 @@ index 1213a1c..695f40c 100644
          record = Order(
              restaurant_id=restaurant.id,
              customer_cep=order.customer_cep,
-@@ -65,8 +63,13 @@ class OrderService:
+@@ -47,8 +46,13 @@ class OrderService:
                  for line in order.items
              ],
          )
@@ -106,3 +89,36 @@ index 1213a1c..695f40c 100644
          self.events.publish_confirmed(record.id)
          return record
  
+diff --git a/app/pricing.py b/app/pricing.py
+index 164879c..8630d39 100644
+--- a/app/pricing.py
++++ b/app/pricing.py
+@@ -3,7 +3,7 @@
+ from dataclasses import dataclass
+ 
+ from sqlalchemy import select
+-from sqlalchemy.orm import Session
++from sqlalchemy.orm import Session, sessionmaker
+ 
+ from app.freight import FreightClient
+ from app.models import MenuItem, Restaurant
+@@ -34,13 +34,15 @@ class Price:
+ class OrderPricing:
+     """Monta o preço que o cliente vai pagar."""
+ 
+-    def __init__(self, freight: FreightClient) -> None:
+-        """Recebe o cliente do provedor de frete."""
++    def __init__(self, freight: FreightClient, sessions: sessionmaker[Session]) -> None:
++        """Recebe o cliente do provedor de frete e a fábrica de sessões."""
++        self.sessions = sessions
+         self.freight = freight
+ 
+-    def price(self, session: Session, restaurant: Restaurant, order: NewOrder) -> Price:
++    def price(self, restaurant: Restaurant, order: NewOrder) -> Price:
+         """Soma os itens pelo cardápio atual e acrescenta o frete até o cliente."""
+-        subtotal = self._subtotal(session, order.items)
++        with self.sessions() as session:
++            subtotal = self._subtotal(session, order.items)
+         quote = self.freight.quote(restaurant.cep, order.customer_cep, self._weight(order.items))
+         return Price(
+             subtotal_cents=subtotal,
