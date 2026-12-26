@@ -68,16 +68,21 @@ class ReviewScorer:
             for ref in note.lines:
                 minor_by_line[ref.key()] = note
 
-        # Primeiro vincula marcações em linha exata; depois, tolerância ±N linhas SOMENTE
-        # quando a categoria enviada for aceita pelo problema (evitando metade por proximidade).
-        # Linhas corretas suspeitas nunca são convertidas; observações menores podem virar acerto.
+        # Três passagens independentes da ordem das marcações:
+        # 1) Acerto exato (linha aceita de A com categoria aceita por A).
+        # 2) Tolerância ±N linhas para categoria aceita (inclui linha de outro problema A que não
+        #    aceita a categoria, e observações menores; nunca linhas corretas suspeitas).
+        # 3) Linha exata de A com categoria não aceita por A nem por qualquer vizinho (metade de A).
         comments_by_issue: dict[str, list[int]] = defaultdict(list)
         assigned: set[int] = set()
+        pass1_hit_issues: set[str] = set()
         for idx, comment in enumerate(comments):
             key = (comment.file, comment.side, comment.line)
-            if key in issue_by_line:
-                comments_by_issue[issue_by_line[key].id].append(idx)
+            exact_issue = issue_by_line.get(key)
+            if exact_issue is not None and comment.category in exact_issue.accepted_categories:
+                comments_by_issue[exact_issue.id].append(idx)
                 assigned.add(idx)
+                pass1_hit_issues.add(exact_issue.id)
 
         diff_positions = self._build_diff_positions(scenario)
         for idx, comment in enumerate(comments):
@@ -87,10 +92,18 @@ class ReviewScorer:
             if key in suspicious_by_line:
                 continue
             nearby_issue = self._nearest_issue_for_category(
-                comment, answer_key.issues, diff_positions
+                comment, answer_key.issues, diff_positions, pass1_hit_issues
             )
             if nearby_issue is not None:
                 comments_by_issue[nearby_issue.id].append(idx)
+                assigned.add(idx)
+
+        for idx, comment in enumerate(comments):
+            if idx in assigned:
+                continue
+            key = (comment.file, comment.side, comment.line)
+            if key in issue_by_line:
+                comments_by_issue[issue_by_line[key].id].append(idx)
                 assigned.add(idx)
 
         evaluations: dict[int, CommentEvaluationResponse] = {}
@@ -187,7 +200,7 @@ class ReviewScorer:
     ) -> int | None:
         """Retorna a linha mais próxima de um problema não achado no mesmo arquivo e categoria."""
         best_line: int | None = None
-        best_dist = max_distance + 1
+        best_key: tuple[int, int, str] | None = None
         for issue in missed_issues:
             if comment.category not in issue.accepted_categories:
                 continue
@@ -195,9 +208,11 @@ class ReviewScorer:
                 if ref.file != comment.file or ref.side != comment.side:
                     continue
                 dist = abs(ref.line - comment.line)
-                if dist <= max_distance and dist < best_dist:
-                    best_dist = dist
-                    best_line = ref.line
+                if dist <= max_distance:
+                    rank = (dist, ref.line, issue.id)
+                    if best_key is None or rank < best_key:
+                        best_key = rank
+                        best_line = ref.line
         return best_line
 
     @staticmethod
@@ -218,30 +233,43 @@ class ReviewScorer:
         comment: ReviewCommentInput,
         issues: tuple[IssueKey, ...],
         diff_positions: dict[tuple[str, LineSide, int], tuple[int, int]],
+        pass1_hit_issues: set[str],
     ) -> IssueKey | None:
-        """Acha o problema mais próximo (≤ tolerância) compatível com a categoria enviada."""
+        """Acha o problema vizinho mais próximo (≤ tolerância) compatível com a categoria."""
         comment_pos = diff_positions.get((comment.file, comment.side, comment.line))
         if comment_pos is None:
             return None
 
         best_issue: IssueKey | None = None
-        best_dist = self.rules.line_tolerance + 1
+        best_rank: tuple[int, int, int, str] | None = None
 
         for issue in issues:
             if comment.category not in issue.accepted_categories:
                 continue
+            issue_min_dist: int | None = None
             for ref in issue.accepted_lines:
                 if ref.file != comment.file:
                     continue
                 target_pos = diff_positions.get(ref.key())
-                if target_pos is None:
-                    continue
-                if target_pos[0] != comment_pos[0]:
+                if target_pos is None or target_pos[0] != comment_pos[0]:
                     continue
                 dist = abs(target_pos[1] - comment_pos[1])
-                if 1 <= dist <= self.rules.line_tolerance and dist < best_dist:
-                    best_dist = dist
-                    best_issue = issue
+                if 1 <= dist <= self.rules.line_tolerance and (
+                    issue_min_dist is None or dist < issue_min_dist
+                ):
+                    issue_min_dist = dist
+            if issue_min_dist is None:
+                continue
+            # Ordem totalmente determinística e independente da ordem das marcações.
+            rank = (
+                issue_min_dist,
+                1 if issue.id in pass1_hit_issues else 0,
+                -issue.weight,
+                issue.id,
+            )
+            if best_rank is None or rank < best_rank:
+                best_rank = rank
+                best_issue = issue
 
         return best_issue
 
@@ -283,8 +311,19 @@ class ReviewScorer:
             )
             return _IssueEvaluation(response=response, earned_points=0), comment_evals, 0
 
+        exact_keys = {ref.key() for ref in issue.accepted_lines}
+        ordered_indices = sorted(
+            indices,
+            key=lambda i: (
+                0 if (comments[i].file, comments[i].side, comments[i].line) in exact_keys else 1,
+                comments[i].file,
+                comments[i].side.value,
+                comments[i].line,
+                comments[i].category.value,
+            ),
+        )
         first_accepted = next(
-            (idx for idx in indices if comments[idx].category in accepted_set), None
+            (idx for idx in ordered_indices if comments[idx].category in accepted_set), None
         )
         if first_accepted is not None:
             winner_idx = first_accepted
@@ -292,13 +331,13 @@ class ReviewScorer:
             status = "hit"
             has_accepted_hit = True
         else:
-            winner_idx = indices[0]
+            winner_idx = ordered_indices[0]
             earned = int(issue.weight * self.rules.wrong_category_factor)
             status = "wrong_category"
             has_accepted_hit = False
 
         winner_comment = comments[winner_idx]
-        for idx in indices:
+        for idx in ordered_indices:
             comment = comments[idx]
             line_content = scenario.content_for_side(comment.file, comment.side, comment.line)
             if idx == winner_idx:

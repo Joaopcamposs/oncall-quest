@@ -267,6 +267,104 @@ def test_near_miss_hint_on_false_positive(scenarios):
     assert "Perto:" not in already_hit.comments[1].explanation
 
 
+def test_exact_line_of_a_with_neighbor_b_category_scores_b_and_is_order_independent(scenarios):
+    scorer = ReviewScorer()
+
+    # Coupon 140/141: charge(...) (charge-random-order-ref) e except PaymentDeclinedError
+    # (declined-payment-leaks-coupon).
+    coupon = scenarios["coupon-checkout"]
+    c140 = ReviewCommentInput(
+        file="service.py", side="new", line=140, category=CategoryId.ERROR_HANDLING
+    )
+    c141 = ReviewCommentInput(
+        file="service.py", side="new", line=141, category=CategoryId.ERROR_HANDLING
+    )
+    c135 = ReviewCommentInput(
+        file="service.py", side="new", line=135, category=CategoryId.IDEMPOTENCY
+    )
+
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c141]).score == 18
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c140]).score == 18
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c135, c141]).score == 42
+    fwd = scorer.score(coupon, Verdict.REQUEST_CHANGES, [c135, c140])
+    rev = scorer.score(coupon, Verdict.REQUEST_CHANGES, [c140, c135])
+    assert fwd.score == 42
+    assert rev.score == 42
+    assert fwd.breakdown == rev.breakdown
+    assert {i.id: (i.status, i.earned_points) for i in fwd.issues} == {
+        i.id: (i.status, i.earned_points) for i in rev.issues
+    }
+
+    # Coupon 167/168-169: analytics-before-commit (transaction) e except IntegrityError
+    # (declined-payment-leaks-coupon: business_logic, transaction, error_handling).
+    c167 = ReviewCommentInput(
+        file="service.py", side="new", line=167, category=CategoryId.ERROR_HANDLING
+    )
+    c167_tx = ReviewCommentInput(
+        file="service.py", side="new", line=167, category=CategoryId.TRANSACTION
+    )
+    c168 = ReviewCommentInput(
+        file="service.py", side="new", line=168, category=CategoryId.ERROR_HANDLING
+    )
+    c169 = ReviewCommentInput(
+        file="service.py", side="new", line=169, category=CategoryId.TRANSACTION
+    )
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c167]).score == 18
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c168]).score == 18
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c169]).score == 18
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c167, c168]).score == 18
+    assert scorer.score(coupon, Verdict.REQUEST_CHANGES, [c167_tx, c168]).score == 32
+
+    # Webhook 100-101: processed_at (ledger-uses-processing-clock: date_timezone, business_logic)
+    # e _record_event_delivery (event-committed-before-apply: idempotency, transaction,
+    # error_handling).
+    webhook = scenarios["payment-webhook-balance"]
+    w100_idem = ReviewCommentInput(
+        file="webhook_service.py", side="new", line=100, category=CategoryId.IDEMPOTENCY
+    )
+    w101_date = ReviewCommentInput(
+        file="webhook_service.py", side="new", line=101, category=CategoryId.DATE_TIMEZONE
+    )
+    assert scorer.score(webhook, Verdict.REQUEST_CHANGES, [w100_idem]).score == 20
+    assert scorer.score(webhook, Verdict.REQUEST_CHANGES, [w101_date]).score == 14
+    wf = scorer.score(webhook, Verdict.REQUEST_CHANGES, [w100_idem, w101_date])
+    wr = scorer.score(webhook, Verdict.REQUEST_CHANGES, [w101_date, w100_idem])
+    assert wf.score == 34 and wr.score == 34
+    assert wf.breakdown == wr.breakdown
+
+    # Order-history 33-36: linha 33 (minor_note before_created_at) converte com categoria aceita
+    # de limit (linha 32), enquanto linha 36 (suspicious_correct) nunca converte.
+    easy = scenarios["customer-order-history"]
+    o33_res = ReviewCommentInput(
+        file="router.py", side="new", line=33, category=CategoryId.RESOURCES_LIMITS
+    )
+    o33_date = ReviewCommentInput(
+        file="router.py", side="new", line=33, category=CategoryId.DATE_TIMEZONE
+    )
+    o36_res = ReviewCommentInput(
+        file="router.py", side="new", line=36, category=CategoryId.RESOURCES_LIMITS
+    )
+    assert scorer.score(easy, Verdict.REQUEST_CHANGES, [o33_res]).score == 30
+    o33_minor = scorer.score(easy, Verdict.REQUEST_CHANGES, [o33_date])
+    assert o33_minor.score == 0 and o33_minor.comments[0].outcome == "minor_note"
+    o36_fp = scorer.score(easy, Verdict.REQUEST_CHANGES, [o36_res])
+    assert o36_fp.breakdown.false_positive_penalties == -10
+    assert o36_fp.comments[0].outcome == "false_positive"
+
+    # Somar uma marcação certa nunca baixa a nota de outra já certa.
+    only_140 = scorer.score(coupon, Verdict.REQUEST_CHANGES, [c140]).score
+    with_135 = scorer.score(coupon, Verdict.REQUEST_CHANGES, [c140, c135]).score
+    assert with_135 >= only_140
+    # Se nenhuma vizinha aceitar, ainda vale metade do problema da própria linha (24 -> 12).
+    c140_weird = ReviewCommentInput(
+        file="service.py", side="new", line=140, category=CategoryId.STALE_CACHE
+    )
+    weird_res = scorer.score(coupon, Verdict.REQUEST_CHANGES, [c140_weird])
+    assert weird_res.score == 12
+    assert weird_res.comments[0].outcome == "wrong_category"
+    assert weird_res.comments[0].issue_id == "charge-random-order-ref"
+
+
 def test_scoring_table_duplicates_verdict_and_floor(scenarios):
     scorer = ReviewScorer()
     easy = scenarios["customer-order-history"]

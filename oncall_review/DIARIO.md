@@ -57,3 +57,8 @@ Decisões tomadas durante a implementação da primeira versão completa do mód
 - **Tolerância e retorno "Perto":** linhas de observação menor passaram a converter para acerto quando estão a até 3 linhas de um problema com categoria aceita (linhas corretas suspeitas seguem sem conversão). Em marcações descontadas, quando há um problema não achado no mesmo arquivo a até 15 linhas com a mesma categoria, o resultado informa `Perto: o problema está na linha N.` sem alterar a nota.
 - **Clareza de regras e textos:** o modal de regras passou a trazer um exemplo curto da regra de tolerância de 3 linhas; descrições de PRs e guias tiveram frases de pista e exemplos numéricos removidos.
 - **Consistência de cenários e observações menores:** ajustados pontos de validação e ampliadas as observações menores (0 ponto, sem desconto) para cobrir comentários técnicos legítimos encontrados pelos jogadores. `coupon-checkout` passou a 313 linhas alteradas (+276 -37).
+
+## Ajustes da revisão final
+
+- **Vinculação em três passagens no corretor:** acertos exatos (linha e categoria) têm prioridade, seguidos por tolerância de ±3 linhas (inclusive sobre linha de outro problema cuja categoria não case, e sobre observações menores, mantendo linhas corretas suspeitas imunes) com desempate determinístico independente da ordem das marcações; metade do peso só ocorre se nenhum vizinho aceitar a categoria.
+- **Guias, observações menores e categorias:** detalhada a conferência de restaurante no gateway em `guides/paybr.md`, igualado o tratamento de `before_id` ao de `order_id` como observação menor em `customer-order-history` e trocados exemplos de categorias que lembravam cenários existentes.

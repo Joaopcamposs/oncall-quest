@@ -183,6 +183,14 @@ minor_notes:
     reason: |
       Adicionar faixa válida (por exemplo, `Path(ge=1, le=2_147_483_647)`) evita erro de inteiro fora de faixa no Postgres em vez de `404`/`422`.
 
+  - id: before-id-without-bounds
+    lines:
+      - file: router.py
+        side: new
+        text: "before_id: Annotated[int | None, Query(ge=1)] = None,"
+    reason: |
+      Assim como `order_id`, definir teto em `before_id` (por exemplo, `le=2_147_483_647`) evita erro de inteiro fora de faixa no Postgres em vez de `422`.
+
   - id: index-without-concurrently
     lines:
       - file: models.py

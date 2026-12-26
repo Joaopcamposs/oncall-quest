@@ -34,6 +34,6 @@ Em `payment.refunded`, `refunded_cents` informa o total acumulado já estornado 
 
 ## Clientes e cache
 
-- O gateway valida o JWT de parceiro nas rotas `/v1/restaurants/{restaurant_id}/*` antes da rota executar.
+- O gateway valida o JWT de parceiro e confere se o restaurante do token corresponde ao `restaurant_id` da URL nas rotas `/v1/restaurants/{restaurant_id}/*` antes de a rota executar.
 - O app do restaurante 3.x (cerca de 70% dos parceiros ativos) consome `GET /v1/restaurants/{restaurant_id}/balance` esperando `{restaurant_id, available_cents, pending_cents, updated_at}`.
 - O `BalanceCache` no Redis gerenciado opera com TTL de 10 minutos (`600 s`).

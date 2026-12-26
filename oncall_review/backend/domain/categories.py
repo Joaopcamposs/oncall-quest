@@ -67,19 +67,19 @@ CATEGORIES: tuple[CategoryDefinition, ...] = (
         label="Concorrência",
         description=(
             "Execução paralela interferindo no mesmo estado compartilhado, como duas "
-            "reservas pegando o mesmo assento de show ou contador de estoque sem trava. "
-            "Se o problema for atomicidade ou ordem com I/O externo, use Transação e "
-            "consistência."
+            "reservas pegando o mesmo assento de show ou edição simultânea de um mesmo "
+            "rascunho sobrescrevendo alterações. Se o problema for atomicidade ou ordem "
+            "com I/O externo, use Transação e consistência."
         ),
     ),
     CategoryDefinition(
         id=CategoryId.TRANSACTION,
         label="Transação e consistência",
         description=(
-            "Escopo ou fronteira transacional inadequados, como cadastro gravado pela "
-            "metade, e-mail de boas-vindas disparado antes da persistência ou lock retido "
-            "durante geração de PDF. Se o foco for disputa paralela no mesmo registro, "
-            "use Concorrência."
+            "Escopo ou fronteira transacional inadequados, como transferência interna "
+            "gravada pela metade, status atualizado sem o registro de auditoria "
+            "correspondente ou lock retido durante geração de PDF. Se o foco for "
+            "disputa paralela no mesmo registro, use Concorrência."
         ),
     ),
     CategoryDefinition(
