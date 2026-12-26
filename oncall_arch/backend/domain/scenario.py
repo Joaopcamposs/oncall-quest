@@ -96,7 +96,6 @@ class StageSpec(StrictModel):
     replicas: int = Field(default=1, ge=1)
     absorb_fraction: dict[str, float] = Field(default_factory=dict)
     region_rtt_reduction_ms: dict[str, float] = Field(default_factory=dict)
-    min_rtt_ms: float = Field(default=10.0, ge=0)
     note: str = ""
 
     @model_validator(mode="after")
@@ -135,7 +134,6 @@ class OptionDef(StrictModel):
     tags: list[str] = Field(default_factory=list)
     tag_labels: dict[str, str] = Field(default_factory=dict)
     region_rtt_reduction_ms: dict[str, float] = Field(default_factory=dict)
-    min_rtt_ms: float = Field(default=10.0, ge=0)
     stages: list[StageSpec] = Field(default_factory=list)
     badge: str = ""
     remove_reason: str = ""

@@ -1,9 +1,10 @@
 scenario_id: entregai
 structural_decision_ids: [db_shape, cache, async_work, edge, regions, backup_failover]
 trap_note: >-
-  Assinar contrato reservado longo ou duas regiões ativas antes do corte de orçamento da rodada 4
-  cria um piso mínimo de cobrança que impede reduzir a fatura quando o orçamento cai. Contratos
-  curtos e reserva parada em Portugal preservam margem de manobra para ajustar depois.
+  Assinar contrato reservado longo antes do corte de orçamento da rodada 4 cria um piso mínimo de
+  cobrança que impede reduzir a fatura quando o orçamento cai; já duas regiões ativas travam a
+  troca por duas rodadas e mantêm o custo fixo alto da região ativa (sem piso próprio de cobrança).
+  Contratos curtos e reserva parada em Portugal preservam margem de manobra para ajustar depois.
 
 example_paths:
   - id: replicas_standby_cache

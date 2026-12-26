@@ -23,6 +23,7 @@ _MANUAL_CURRENCY = re.compile(r"R\$\s*[\d.]")
 _MANUAL_RPS = re.compile(r"\d[\d.,]*\s*/s\b")
 _MANUAL_PERCENT = re.compile(r"\d[\d.,]*\s*%")
 _MANUAL_MS = re.compile(r"\d[\d.,]*\s*ms\b")
+_STAGE_AVAIL_PCT = re.compile(r"\b9\d,\d{2}%")
 _TEMPLATE_VAR = re.compile(r"\{([a-z0-9_]+)\}")
 
 
@@ -89,9 +90,30 @@ class ScenarioLoader:
         return _TEMPLATE_VAR.sub(replace, text)
 
     @staticmethod
+    def _validate_stage_availability_notes(scenario: ScenarioDef) -> None:
+        """Confere se percentuais de disponibilidade escritos em `note` batem com o cálculo."""
+        for dec in scenario.decisions:
+            for opt in dec.options:
+                for st in opt.stages:
+                    if st.passthrough or not st.note:
+                        continue
+                    matches = _STAGE_AVAIL_PCT.findall(st.note)
+                    if not matches:
+                        continue
+                    effective = 1.0 - (1.0 - st.availability) ** st.replicas
+                    expected = NumberFormatter.availability(effective)
+                    for found in matches:
+                        if found != expected:
+                            raise ScenarioLoadError(
+                                f"Cenário '{scenario.id}', opção '{dec.id}.{opt.id}': "
+                                f"nota informa '{found}', mas o cálculo dá '{expected}'."
+                            )
+
+    @staticmethod
     def _format_scenario_texts(scenario: ScenarioDef) -> ScenarioDef:
         """Preenche marcadores numéricos nas rodadas a partir dos dados reais do YAML."""
         ScenarioLoader._reject_manual_numbers(scenario)
+        ScenarioLoader._validate_stage_availability_notes(scenario)
         formatted_rounds: list[RoundDef] = []
         prev_budget = scenario.rounds[0].budget_monthly
 

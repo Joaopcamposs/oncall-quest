@@ -53,7 +53,9 @@ glossary:
     definition: Pontos de trabalho da equipe disponíveis por rodada para ativar, migrar ou desligar peças.
     example: Se o limite é 6 e uma mudança custa 4, sobram 2 pontos para outro ajuste na rodada.
   - term: Fidelidade de contrato
-    definition: Prazo fixo em rodadas com trava de troca e piso mínimo de cobrança na assinatura.
+    definition: >-
+      Prazo fixo em rodadas com trava de troca; o piso mínimo de cobrança vale só para contratos
+      de preço (reservado), enquanto regiões têm apenas trava de troca.
     example: Um contrato de 2 rodadas assinado com conta de R$ 18.000 não cai abaixo desse valor durante o prazo e volta ao preço por uso depois.
   - term: Saldo acumulado
     definition: Soma das sobras e estouros entre o orçamento mensal e o valor faturado.
@@ -248,7 +250,7 @@ decisions:
             absorb_fraction: { read: 0.8 }
             availability: 0.985
             replicas: 2
-            note: Absorve 80%; etapa 99,98%
+            note: Absorve 80%; etapa 99,97%
 
   - id: async_work
     title: Trabalho em segundo plano

@@ -312,6 +312,18 @@ def test_quote_flags_cost_target_and_zero_at_and_active_tags():
     assert "data_in_eu" in q.active_tags
 
 
+def test_stage_availability_note_mismatch_is_rejected():
+    sc = _load("entregai").scenario
+    data = sc.model_dump()
+    for dec in data["decisions"]:
+        if dec["id"] == "cache":
+            for opt in dec["options"]:
+                if opt["id"] == "redundant":
+                    opt["stages"][0]["note"] = "Absorve 80%; etapa 99,98%"
+    with pytest.raises(ScenarioLoadError, match="99,97%"):
+        ScenarioLoader._validate_stage_availability_notes(sc.model_validate(data))
+
+
 def test_grade_scale_thresholds():
     assert GradeScale.from_score(90.0) == Grade.S
     assert GradeScale.from_score(89.9) == Grade.A

@@ -7,6 +7,7 @@ from sqlalchemy import inspect
 
 from oncall_arch.backend.db.database import Database
 from oncall_arch.backend.db.tables import arch_metadata
+from oncall_arch.backend.settings import DEFAULT_DATABASE_URL, DEFAULT_DB_SCHEMA, Settings
 
 
 def test_unknown_api_route_is_json_404(client):
@@ -146,6 +147,13 @@ def test_invalid_proposal_rejected_with_400_and_malformed_with_422(client):
     invalid = client.post(f"/api/sessions/{sid}/quote", json={"choices": typo})
     assert invalid.status_code == 422
 
+    # Decisão desconhecida -> 422 sem repetir o id enviado.
+    unknown_key = dict(choices)
+    unknown_key["chave_invalida_nao_ecoar"] = "qualquer"
+    invalid_key = client.post(f"/api/sessions/{sid}/quote", json={"choices": unknown_key})
+    assert invalid_key.status_code == 422
+    assert "chave_invalida_nao_ecoar" not in invalid_key.text
+
 
 def test_rehearsal_persists_once_and_invalid_does_not_spend(client):
     sid = client.post("/api/sessions", json={"scenario_id": "entregai"}).json()["session_id"]
@@ -178,6 +186,27 @@ def test_rehearsal_persists_once_and_invalid_does_not_spend(client):
     # Segunda chamada na mesma rodada -> 409.
     again = client.post(f"/api/sessions/{sid}/rounds/1/rehearsal", json={"choices": choices})
     assert again.status_code == 409
+
+
+def test_settings_from_env_reads_dotenv_and_handles_empty_values(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "DATABASE_URL=sqlite:///tmp/custom.db\nARCH_DB_SCHEMA=custom_arch\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("ARCH_DB_SCHEMA", raising=False)
+    loaded = Settings.from_env()
+    assert loaded.database_url == "sqlite:///tmp/custom.db"
+    assert loaded.db_schema == "custom_arch"
+
+    # Variáveis vazias caem para o padrão sem quebrar a subida.
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("ARCH_DB_SCHEMA", "")
+    fallback = Settings.from_env()
+    assert fallback.database_url == DEFAULT_DATABASE_URL
+    assert fallback.db_schema == DEFAULT_DB_SCHEMA
 
 
 def test_database_uses_own_metadata_and_arch_prefix():

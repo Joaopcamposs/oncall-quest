@@ -442,9 +442,9 @@ class GameService:
             extra = sorted(given - expected)
             parts: list[str] = []
             if missing:
-                parts.append(f"faltam decisões ({', '.join(missing)})")
+                parts.append(f"faltam {len(missing)} decisões")
             if extra:
-                parts.append(f"decisões desconhecidas ({', '.join(extra)})")
+                parts.append(f"{len(extra)} decisões desconhecidas")
             raise InvalidChoiceError("Escolhas inválidas: " + "; ".join(parts) + ".")
         for dec in scenario.decisions:
             valid_opts = {o.id for o in dec.options}

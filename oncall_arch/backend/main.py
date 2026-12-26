@@ -14,7 +14,7 @@ from oncall_arch.backend.settings import Settings
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Monta a aplicação do módulo; conteúdo inválido impede a subida."""
-    settings = settings or Settings()
+    settings = settings or Settings.from_env()
     loaded_scenarios = ScenarioLoader.load_all(settings.scenarios_dir)
     database = Database(settings.database_url, schema=settings.db_schema)
     database.create_tables()

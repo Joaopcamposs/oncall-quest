@@ -45,7 +45,9 @@ glossary:
     definition: Fração da capacidade ocupada no momento (carga dividida pela capacidade).
     example: Em 800 reservas/s numa etapa de 1.000/s, o uso é 80% e o tempo sobe 5 vezes.
   - term: Fidelidade de contrato
-    definition: Prazo fixo em rodadas com trava de troca e piso mínimo de cobrança na assinatura.
+    definition: >-
+      Prazo fixo em rodadas com trava de troca; o piso mínimo de cobrança vale só para contratos
+      de preço (reservado), enquanto regiões têm apenas trava de troca.
     example: Um contrato assinado com conta de R$ 24.000 não cai abaixo disso até vencer e volta ao preço por uso depois.
   - term: Saldo acumulado
     definition: Soma das sobras e estouros entre o orçamento mensal e o valor faturado.

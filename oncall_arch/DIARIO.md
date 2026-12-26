@@ -64,6 +64,14 @@ Busca automática validada em `oncall_arch/tests/test_balance.py` (semente fixa 
 4. **Selo no fechamento mobile:** adicionados `shrink-0 whitespace-nowrap` para impedir que `"S · 94,7"` quebre em duas linhas em 360 px.
 5. **Página do modelo:** explícito que a dívida (saldo negativo) acumula de rodada para rodada e que o desconto do contrato vale também para regiões (infra descontável).
 
+## Correções da revisão final (itens 3, 4, 6, 7 e 9)
+
+1. **`Settings.from_env()`:** adotado o mesmo padrão do `oncall_review` (`load_dotenv(find_dotenv(usecwd=True))` e `os.getenv(...) or DEFAULT_*`), tratando `DATABASE_URL` vazia como padrão sem depender da ordem de import.
+2. **Textos de fidelidade:** `trap_note` da Entregaí e glossário dos dois cenários agora distinguem trava de troca (regiões) de piso mínimo de cobrança (contratos de preço).
+3. **Nota de disponibilidade do cache redundante:** corrigida de `99,98%` para `99,97%` (piso de `0,999775`), com validação automática no `ScenarioLoader`.
+4. **Erro 422 sem ecoar ids:** `_validate_choices` informa apenas quantidades de decisões faltantes/desconhecidas sem repetir chaves recebidas.
+5. **Remoção de `min_rtt_ms`:** campo não usado removido de `StageSpec` e `OptionDef`.
+
 ## Limitações conhecidas
 
 - A busca por feixe é heurística (limite inferior do ótimo global).
