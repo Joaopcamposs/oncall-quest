@@ -221,6 +221,7 @@ def test_r01_dono_sem_llm_reaches_causa_path_without_returning_to_alerta(natal_r
         ("a-escala-ok", "o banco nao aguenta", "n-q-pr-ok"),
         ("a-escala-ok", "nao adianta, o banco ta no limite", "n-q-pr-ok"),
         ("a-escala-ok", "nao, o banco ja ta cheio", "n-q-pr-ok"),
+        ("a-escala-ok", "nao cabe mais conexao no banco", "n-q-pr-ok"),
         ("a-escala-ok", "o banco nao aguenta mais conexao", "n-q-pr-ok"),
         # Pergunta 2: só CPU -> n-q-piora-cpu
         ("a-escala-ok", "não adianta subir pods, a cpu ta em 38%", "n-q-piora-cpu"),
