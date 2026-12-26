@@ -57,7 +57,7 @@ glossary:
     example: Um contrato de 2 rodadas assinado com conta de R$ 18.000 não cai abaixo desse valor durante o prazo e volta ao preço por uso depois.
   - term: Saldo acumulado
     definition: Soma das sobras e estouros entre o orçamento mensal e o valor faturado.
-    example: Só até 20% do orçamento da rodada pode vir de saldo positivo; saldo negativo desconta inteiro.
+    example: O ajuste por rodada é limitado de forma simétrica a ±20% do orçamento da rodada (para sobras e estouros).
 
 flows:
   - id: read
@@ -135,7 +135,7 @@ decisions:
             note: 2 máquinas; 99,84%
       - id: medium
         label: Médio (4 máq.)
-        summary: Quatro máquinas com capacidade intermediária e redundância em par.
+        summary: Dois pares independentes (4 máquinas), capacidade intermediária e disponibilidade de 99,96%.
         monthly_cost: 10500
         effort_to_adopt: 2
         stages:
@@ -144,10 +144,10 @@ decisions:
             base_latency_ms: { read: 12, write: 16 }
             availability: 0.98
             replicas: 2
-            note: 4 máquinas; 99,96%
+            note: 2 pares indep. (98% cada) → 99,96%
       - id: large
         label: Grande (8 máq.)
-        summary: Oito máquinas com alta capacidade de leitura e escrita e custo mensal elevado.
+        summary: Três grupos independentes (8 máquinas), alta capacidade e disponibilidade de 99,99%.
         monthly_cost: 24000
         effort_to_adopt: 3
         stages:
@@ -156,7 +156,7 @@ decisions:
             base_latency_ms: { read: 10, write: 12 }
             availability: 0.99
             replicas: 3
-            note: 8 máquinas; 99,99%
+            note: 3 grupos indep. (99% cada) → 99,99%
 
   - id: db_shape
     title: Forma do banco
@@ -209,7 +209,7 @@ decisions:
 
   - id: cache
     title: Cache de leitura
-    description: Memória rápida que reduz consultas que chegam ao banco. Entra na disponibilidade como etapa.
+    description: Fica entre a aplicação e o banco — alivia apenas o banco na leitura. Entra na disponibilidade como etapa.
     structural: true
     initial_option_id: none
     options:
@@ -252,7 +252,7 @@ decisions:
 
   - id: async_work
     title: Trabalho em segundo plano
-    description: Processamento de notificações, histórico e integrações externas.
+    description: Fica entre a aplicação e o banco — alivia apenas o banco na escrita (notificações, histórico e integrações).
     structural: true
     initial_option_id: inline
     options:
@@ -297,7 +297,7 @@ decisions:
 
   - id: edge
     title: Distribuição na borda
-    description: Entrega leituras perto de cada país (vale só para leitura). Entra na disponibilidade como etapa.
+    description: Fica antes da aplicação — alivia aplicação e banco apenas na leitura. Entra na disponibilidade como etapa.
     structural: true
     initial_option_id: none
     options:
@@ -458,7 +458,7 @@ rounds:
     effort_limit: 5
     data_level: 0
     data_label: Base pequena (nível 0)
-    budget_monthly: 22000
+    budget_monthly: 23500
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { read: 420, write: 130 }
@@ -479,20 +479,20 @@ rounds:
         description: Atualização enviada pelo entregador.
         weight: 20
         flow_id: write
-        target: 130
-        zero_at: 180
+        target: 146
+        zero_at: 185
       - id: r1_avail
         kind: availability_min
         label: Disponibilidade
         weight: 25
-        target: 0.992
-        zero_at: 0.982
+        target: 0.989
+        zero_at: 0.979
       - id: r1_cost
         kind: cost_max
         label: Custo mensal
         weight: 25
-        target: 22000
-        zero_at: 26500
+        target: 23500
+        zero_at: 28000
         use_cash_balance: true
 
   - number: 2
@@ -525,8 +525,8 @@ rounds:
         label: Tempo de escrita
         weight: 15
         flow_id: write
-        target: 140
-        zero_at: 200
+        target: 155
+        zero_at: 205
       - id: r2_err
         kind: error_rate_max
         label: Falhas por saturação
@@ -702,15 +702,15 @@ rounds:
         kind: availability_min
         label: Disponibilidade
         weight: 20
-        target: 0.994
-        zero_at: 0.986
+        target: 0.992
+        zero_at: 0.984
       - id: r5_pt_lat
         kind: latency_max
         label: Leitura em Portugal
         weight: 15
         flow_id: read
         region_id: pt
-        target: 195
+        target: 200
         zero_at: 255
       - id: r5_write_lat
         kind: latency_max

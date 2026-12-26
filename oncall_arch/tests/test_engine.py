@@ -199,9 +199,86 @@ def test_tradeoff_never_exposes_score_and_cites_contract_terms():
     assert tr.available is True
     assert "nota" not in tr.headline.lower()
     assert "nota" not in tr.summary.lower()
+    assert "alternativa válida" not in tr.headline.lower()
     if tr.contract_rounds is not None and tr.contract_rounds > 1:
         assert "fidelidade" in tr.summary.lower()
         assert "piso" in tr.summary.lower()
+
+
+def test_collapse_error_rate_caps_round_at_20():
+    sc = _load("entregai").scenario
+    r4 = sc.rounds[3]
+    choices = sc.initial_choices()
+    # Sem escalar nada no pico da R4, falhas passam de 20% e limitam a rodada a 20.
+    sim = SimulationEngine.simulate(sc, r4, choices, choices, {}, 0.0, {})
+    assert sim.saturation_error_rate > 0.20
+    assert sim.score == 20.0
+    assert sim.capped_by is not None
+    assert "20%" in sim.capped_by
+
+
+def test_tradeoff_never_dominates_or_claims_contract_past_game_end():
+    loaded = _load("entregai")
+    sc = loaded.scenario
+    r5 = sc.rounds[4]
+    # Jogador entra na última rodada (5/5) com pt_active já desbloqueado e troca para br_only.
+    prev = sc.initial_choices()
+    prev["app_tier"] = "medium"
+    prev["db_shape"] = "replicas"
+    prev["async_work"] = "queue_ha"
+    prev["edge"] = "basic"
+    prev["regions"] = "pt_active"
+    prev["backup_failover"] = "auto"
+
+    submitted = dict(prev)
+    submitted["regions"] = "br_only"
+    sim = SimulationEngine.simulate(sc, r5, submitted, prev, {}, 0.0, {})
+    tr = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r5, submitted, prev, {}, 0.0, sim, {})
+    if tr.available:
+        assert "r6" not in tr.summary.lower()
+        assert "alternativa válida" not in tr.headline.lower()
+        alt_choices = dict(submitted)
+        alt_choices[str(tr.decision_id)] = str(tr.to_option_id)
+        assert TradeoffAnalyzer._strictly_better_anywhere(
+            sc,
+            sim,
+            SimulationEngine.simulate(sc, r5, alt_choices, prev, {}, 0.0, {}),
+        )
+
+
+def test_tradeoff_mentions_eliminatory_break_and_all_changed_flows():
+    loaded = _load("bilheteria")
+    sc = loaded.scenario
+    r1 = sc.rounds[0]
+    prev = sc.initial_choices()
+    submitted = dict(prev)
+    submitted["app_tier"] = "medium"
+    submitted["db_shape"] = "primary_replica"
+    sim = SimulationEngine.simulate(sc, r1, submitted, prev, {}, 0.0, {})
+    tr = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r1, submitted, prev, {}, 0.0, sim, {})
+    assert tr.available is True
+    assert "alternativa válida" not in tr.headline.lower()
+    # Se uma alternativa muda vitrine e reserva, ambos precisam aparecer no texto.
+    if tr.decision_id == "app_tier":
+        assert "vitrine" in tr.summary.lower()
+        assert "reserva" in tr.summary.lower()
+
+
+def test_tradeoff_reports_eliminatory_violation_on_eu_data_round():
+    loaded = _load("bilheteria")
+    sc = loaded.scenario
+    r5 = sc.rounds[4]
+    prev = sc.initial_choices()
+    prev["app_tier"] = "medium"
+    prev["db_shape"] = "primary_replica"
+    prev["async_work"] = "queue_fair"
+    prev["regions"] = "eu_vault"
+    prev["backup_failover"] = "auto_ha"
+    prev["billing"] = "on_demand"
+    sim = SimulationEngine.simulate(sc, r5, prev, prev, {}, 0.0, {})
+    tr = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r5, prev, prev, {}, 0.0, sim, {})
+    if tr.available and tr.to_option_id == "br_only":
+        assert "eliminatório" in tr.summary.lower()
 
 
 def test_grade_scale_thresholds():

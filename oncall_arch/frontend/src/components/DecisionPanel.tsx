@@ -56,7 +56,10 @@ function optionMetricsLines(
       }
     }
     const avail = stageAvailability(st.availability, st.replicas);
-    const repLabel = st.replicas > 1 ? ` (${st.replicas}x ${formatPercent(st.availability, 1)})` : "";
+    const repLabel =
+      st.replicas > 1
+        ? ` (${st.replicas} grupos indep. de ${formatPercent(st.availability, 1)})`
+        : "";
     lines.push(`Disp. (etapa própria): ${formatAvailability(avail)}${repLabel}`);
     for (const [rid, red] of Object.entries(st.region_rtt_reduction_ms)) {
       const rName = regions.find((r) => r.id === rid)?.label ?? rid;
@@ -210,7 +213,7 @@ function DecisionCard({
               )}
 
               {/* Aviso antecipado de contrato / fidelidade / piso / base congelada */}
-              {opt.contract_rounds > 1 && !opt.exceeds_game_end && (
+              {opt.contract_rounds > 1 && !opt.exceeds_game_end && !opt.is_current && (
                 <div className="mt-2 space-y-0.5 rounded border border-warn bg-warn-soft px-2 py-1.5 font-code text-[11px] text-warn">
                   <p>
                     {strings.contractWarning} {opt.contract_rounds} {strings.roundsWord}

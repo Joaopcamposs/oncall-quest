@@ -7,8 +7,8 @@ Contrato de módulo: [docs/MODULES.md](../docs/MODULES.md). Regras do jogo, mode
 ## Como jogar
 
 1. Escolha um cenário na tela inicial (`Entregaí` — Médio, 5 rodadas; ou `Bilheteria Já` — Difícil, 6 rodadas).
-2. Leia o contexto, a carga por fluxo (`req/s`), as regiões, o nível de volume de dados e as metas com pesos (soma 100).
-3. Ajuste as 8 decisões comparando as opções lado a lado (no celular, uma decisão por vez com abas). O custo faturado (considerando piso de contrato), o saldo aplicado (teto positivo de 20%), o esforço (inclusive para desligar etapas) e a carga/uso (`u`) por etapa atualizam na hora; tempo de resposta, disponibilidade e nota ficam para você estimar até colocar no ar.
+2. Leia o contexto, a carga por fluxo (`pedidos/s`), as regiões, o nível de volume de dados e as metas com pesos (soma 100).
+3. Ajuste as 8 decisões comparando as opções lado a lado (no celular, uma decisão por vez com abas). O custo faturado (considerando piso de contrato), o saldo aplicado (limite simétrico de ±20% do orçamento da rodada), o esforço (inclusive para desligar etapas) e a carga/uso (`u`) por etapa atualizam na hora; tempo de resposta, disponibilidade e nota ficam para você estimar até colocar no ar.
 4. Consulte **Como o modelo calcula** (fórmulas + exemplo resolvido independente, *Rádio Bairro*) e o **Glossário** quando precisar.
 5. Ao colocar no ar, veja o resultado por requisito (com marcação de **Eliminatório** quando aplicável), o gargalo, a tabela etapa por etapa e a seção **O que passou batido** (comparação real com uma vizinha válida).
 6. Ao final da última rodada, confira a linha do tempo, a nota final, o saldo acumulado, a nota sobre a armadilha do cenário e outros caminhos que funcionam (nome, ideia em prosa e nota, sem lista de escolhas).
@@ -42,7 +42,7 @@ POSTGRES_TEST_URL=postgresql://postgres:x@127.0.0.1:55432/postgres make test-int
 ## Banco de dados
 
 - Usa `DATABASE_URL` (padrão `sqlite:///data/oncall.db`) e `ARCH_DB_SCHEMA` (padrão `oncall_arch`, aplicado apenas no Postgres).
-- `MetaData` próprio (`arch_metadata`) e tabelas prefixadas: `arch_sessions` e `arch_round_results`.
+- `MetaData` próprio (`arch_metadata`) e tabelas prefixadas: `arch_sessions`, `arch_round_results` e `arch_round_rehearsals`.
 - No Postgres com pooler em modo transaction: `prepare_threshold=None`, `schema_translate_map`, sem `search_path`, trava `pg_advisory_xact_lock(20261221)` e teto de 3 conexões por processo (`POOL_SIZE=1`, `MAX_OVERFLOW=2`).
 
 ## Estrutura

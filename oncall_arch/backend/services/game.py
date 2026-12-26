@@ -133,7 +133,7 @@ class PayloadMapper:
         cap = int(round(req.eliminatory_cap))
         if req.kind == RequirementKind.ERROR_RATE_MAX and req.eliminatory_above is not None:
             pct = NumberFormatter.percent(req.eliminatory_above, 1)
-            return f"Acima de {pct}, limita a nota da rodada a {cap}."
+            return f"Acima de {pct}, limita a {cap}. Acima de 20%, limita a 20 (colapso)."
         return f"Se descumprido, limita a nota da rodada a {cap}."
 
     @staticmethod

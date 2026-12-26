@@ -128,7 +128,9 @@ export function ArchitectureDiagram({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-fg">{strings.diagramTitle}</h2>
-          <p className="text-xs text-muted">Fluxos: {flowLabels}</p>
+          <p className="text-xs text-muted">
+            Fluxos: {flowLabels} · Ordem das etapas da esquerda para a direita (ou de cima para baixo)
+          </p>
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-muted">
           <span className="inline-flex items-center gap-1.5">

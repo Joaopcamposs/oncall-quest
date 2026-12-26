@@ -110,19 +110,17 @@ export function RoundResultPanel({
         </dl>
       </section>
 
-      {/* O que passou batido (números exatos do motor) */}
-      <section className="rounded-token border border-accent bg-accent-soft p-4">
-        <h3 className="text-sm font-bold text-accent">{strings.tradeoffTitle}</h3>
-        <p className="mt-1 font-code text-sm font-bold text-fg">{tradeoff.headline}</p>
-        <p className="mt-1.5 text-sm text-fg">
-          {tradeoff.available ? tradeoff.summary : strings.tradeoffNoBetter}
-        </p>
-        {tradeoff.available && tradeoff.editorial_comment && (
-          <p className="mt-2 border-l-2 border-accent pl-3 text-xs text-muted">
-            {tradeoff.editorial_comment}
-          </p>
-        )}
-        {tradeoff.available && (
+      {/* O que passou batido (números exatos do motor; oculta se nada ensinar) */}
+      {tradeoff.available && (
+        <section className="rounded-token border border-accent bg-accent-soft p-4">
+          <h3 className="text-sm font-bold text-accent">{strings.tradeoffTitle}</h3>
+          <p className="mt-1 font-code text-sm font-bold text-fg">{tradeoff.headline}</p>
+          <p className="mt-1.5 text-sm text-fg">{tradeoff.summary}</p>
+          {tradeoff.editorial_comment && (
+            <p className="mt-2 border-l-2 border-accent pl-3 text-xs text-muted">
+              {tradeoff.editorial_comment}
+            </p>
+          )}
           <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-2.5 font-code text-xs sm:grid-cols-4">
             {tradeoff.cost_delta !== null && (
               <div>
@@ -165,8 +163,8 @@ export function RoundResultPanel({
               </div>
             ) : null}
           </dl>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* Requisitos avaliados */}
       <section className="rounded-token border border-line bg-surface p-4">

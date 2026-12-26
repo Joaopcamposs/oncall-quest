@@ -48,7 +48,7 @@ glossary:
     example: Um contrato assinado com conta de R$ 24.000 não cai abaixo disso até vencer e volta ao preço por uso depois.
   - term: Saldo acumulado
     definition: Soma das sobras e estouros entre o orçamento mensal e o valor faturado.
-    example: Só até 20% do orçamento da rodada pode vir de saldo positivo; saldo negativo desconta inteiro.
+    example: O ajuste por rodada é limitado de forma simétrica a ±20% do orçamento da rodada (para sobras e estouros).
 
 flows:
   - id: browse
@@ -126,7 +126,7 @@ decisions:
             note: 2 máq.; 99,84%
       - id: medium
         label: Médio (4 máq.)
-        summary: Quatro máquinas com capacidade intermediária e redundância em par.
+        summary: Dois pares independentes (4 máquinas), capacidade intermediária e disponibilidade de 99,96%.
         monthly_cost: 13500
         effort_to_adopt: 2
         stages:
@@ -135,10 +135,10 @@ decisions:
             base_latency_ms: { browse: 12, reserve: 18 }
             availability: 0.98
             replicas: 2
-            note: 4 máq.; 99,96%
+            note: 2 pares indep. (98% cada) → 99,96%
       - id: large
         label: Grande (8 máq.)
-        summary: Oito máquinas com alta capacidade de vitrine e reserva e custo elevado.
+        summary: Três grupos independentes (8 máquinas), alta capacidade e disponibilidade de 99,99%.
         monthly_cost: 29000
         effort_to_adopt: 3
         stages:
@@ -147,7 +147,7 @@ decisions:
             base_latency_ms: { browse: 10, reserve: 12 }
             availability: 0.99
             replicas: 3
-            note: 8 máq.; 99,99%
+            note: 3 grupos indep. (99% cada) → 99,99%
 
   - id: db_shape
     title: Forma do banco
@@ -198,7 +198,7 @@ decisions:
 
   - id: cache
     title: Cache de leitura
-    description: Memória rápida na vitrine. Entra na disponibilidade como etapa própria.
+    description: Fica entre a aplicação e o banco — alivia apenas o banco na vitrine. Entra na disponibilidade como etapa própria.
     structural: true
     initial_option_id: none
     options:
@@ -243,7 +243,7 @@ decisions:
 
   - id: async_work
     title: Fila de reserva e emissão
-    description: Ordenação de pedidos antes da gravação final no fluxo de reserva.
+    description: Fica entre a aplicação e o banco — alivia apenas o banco na reserva.
     structural: true
     initial_option_id: inline
     options:
@@ -288,7 +288,7 @@ decisions:
 
   - id: edge
     title: Distribuição na borda
-    description: Entrega conteúdo perto do comprador (vale só para vitrine). Entra na disponibilidade como etapa.
+    description: Fica antes da aplicação — alivia aplicação e banco apenas na vitrine. Entra na disponibilidade como etapa.
     structural: true
     initial_option_id: none
     options:
@@ -473,8 +473,8 @@ rounds:
         kind: availability_min
         label: Disponibilidade
         weight: 20
-        target: 0.992
-        zero_at: 0.982
+        target: 0.988
+        zero_at: 0.978
       - id: r1_err
         kind: error_rate_max
         label: Falhas por saturação
@@ -599,7 +599,7 @@ rounds:
         label: Tempo de reserva (média)
         weight: 10
         flow_id: reserve
-        target: 230
+        target: 235
         zero_at: 320
       - id: r3_err
         kind: error_rate_max
@@ -702,7 +702,7 @@ rounds:
     effort_limit: 5
     data_level: 2
     data_label: Base grande (nível 2)
-    budget_monthly: 30000
+    budget_monthly: 35000
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 3000, reserve: 900 }
@@ -715,8 +715,8 @@ rounds:
         label: Custo mensal
         description: Até 20% do orçamento da rodada pode ser ajustado pelo saldo acumulado.
         weight: 48
-        target: 30000
-        zero_at: 39000
+        target: 35000
+        zero_at: 45000
         use_cash_balance: true
       - id: r5_audit
         kind: boolean_tag
@@ -776,7 +776,7 @@ rounds:
     effort_limit: 6
     data_level: 2
     data_label: Base grande (nível 2)
-    budget_monthly: 58000
+    budget_monthly: 64000
     use_cash_balance: true
     cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 4500, reserve: 1400 }
@@ -834,6 +834,6 @@ rounds:
         kind: cost_max
         label: Custo mensal
         weight: 25
-        target: 58000
-        zero_at: 67000
+        target: 64000
+        zero_at: 73000
         use_cash_balance: true

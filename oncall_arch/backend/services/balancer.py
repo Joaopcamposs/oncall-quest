@@ -30,7 +30,9 @@ class BalanceReport:
     greedy_gap_below_best: float
     r2_from_r1_initial_best: float
     a_family_count: int
+    s_family_count: int
     distinct_a_pair: tuple[FoundPath, FoundPath] | None
+    distinct_s_pair: tuple[FoundPath, FoundPath] | None
     useless_options: list[tuple[str, str]]
     always_mandatory_options: list[tuple[str, str]]
     trap_found: tuple[str, str, int, int, float] | None
@@ -716,6 +718,7 @@ class BalanceSolver:
         paths = BalanceSolver._beam_search(scenario, all_states, round_table, structural_idx)
         best_score = paths[0].score if paths else 0.0
         a_paths = [p for p in paths if p.score >= 75.0]
+        s_paths = [p for p in paths if p.score >= 90.0]
         family_counts: dict[str, int] = {}
         for p in a_paths:
             key = ",".join(
@@ -723,6 +726,13 @@ class BalanceSolver:
                 for pos, idx in enumerate(structural_idx)
             )
             family_counts[key] = family_counts.get(key, 0) + 1
+        s_families = {
+            ",".join(
+                scenario.decisions[idx].options[p.structural_signature[-1][pos]].id
+                for pos, idx in enumerate(structural_idx)
+            )
+            for p in s_paths
+        }
 
         distinct_pair: tuple[FoundPath, FoundPath] | None = None
         for i in range(len(a_paths)):
@@ -734,6 +744,18 @@ class BalanceSolver:
                     distinct_pair = (a_paths[i], a_paths[j])
                     break
             if distinct_pair is not None:
+                break
+
+        distinct_s_pair: tuple[FoundPath, FoundPath] | None = None
+        for i in range(len(s_paths)):
+            for j in range(i + 1, len(s_paths)):
+                if (
+                    BalanceSolver._structural_diff_count(s_paths[i], s_paths[j], structural_idx)
+                    >= 2
+                ):
+                    distinct_s_pair = (s_paths[i], s_paths[j])
+                    break
+            if distinct_s_pair is not None:
                 break
 
         justified = {
@@ -807,7 +829,9 @@ class BalanceSolver:
             greedy_gap_below_best=greedy_gap,
             r2_from_r1_initial_best=r2_from_r1_initial_best,
             a_family_count=len(family_counts),
+            s_family_count=len(s_families),
             distinct_a_pair=distinct_pair,
+            distinct_s_pair=distinct_s_pair,
             useless_options=useless,
             always_mandatory_options=always_mandatory,
             trap_found=trap,

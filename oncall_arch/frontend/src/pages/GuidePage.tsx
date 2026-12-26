@@ -32,10 +32,15 @@ export function GuidePage() {
               </dd>
             </div>
             <div className="border-b border-line pb-3">
-              <dt className="font-code font-bold text-fg">2. Absorção (cache, borda e fila)</dt>
+              <dt className="font-code font-bold text-fg">2. Ordem das etapas e absorção (borda, cache e fila)</dt>
               <dd className="mt-1 text-muted">
-                Etapas com absorção <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">f</code> recebem a
-                carga inteira e repassam{" "}
+                As requisições passam na ordem{" "}
+                <strong className="text-fg">Borda → Aplicação → Cache / Fila → Banco</strong>.
+                A <strong>borda</strong> fica antes da aplicação e alivia aplicação e banco no fluxo que atende.
+                O <strong>cache</strong> e a <strong>fila</strong> ficam depois da aplicação e aliviam apenas o banco
+                no fluxo que atendem. Etapas com absorção{" "}
+                <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">f</code> recebem a carga inteira
+                e repassam{" "}
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">carga_sobrevivente × (1 - f)</code>{" "}
                 para as etapas seguintes. Pedidos absorvidos são atendidos com sucesso (não contam como falha).
                 Cada etapa ativa também entra no cálculo da disponibilidade.
@@ -94,9 +99,10 @@ export function GuidePage() {
               <dd className="mt-1 text-muted">
                 Os pesos somam 100 em cada rodada. Entre a meta e a faixa "zera em", a nota cai em linha reta.
                 Se um requisito marcado como <strong>Eliminatório</strong> for descumprido, a nota da rodada fica limitada
-                ao teto declarado (ex.: 50 pontos). Na exibição, disponibilidade sempre arredonda para baixo; tempo e
-                falhas sempre arredondam para cima. Faixas: <strong>S</strong> ≥ 90, <strong>A</strong> ≥ 75,{" "}
-                <strong>B</strong> ≥ 55, <strong>C</strong> abaixo de 55.
+                ao teto declarado (ex.: 50 pontos). Além disso, <strong>falhas por saturação acima de 20%</strong>{" "}
+                caracterizam colapso e limitam a rodada a <strong>20 pontos</strong>. Na exibição, disponibilidade sempre
+                arredonda para baixo; tempo e falhas sempre arredondam para cima. Faixas: <strong>S</strong> ≥ 90,{" "}
+                <strong>A</strong> ≥ 75, <strong>B</strong> ≥ 55, <strong>C</strong> abaixo de 55.
               </dd>
             </div>
           </dl>

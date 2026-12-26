@@ -18,35 +18,45 @@ Registro das decisões de implementação e das medições do `BalanceSolver`. N
 12. **Teto na base descontável do contrato:** assinar barato e crescer depois aplica o desconto **somente até a base descontável assinada**; o excedente é cobrado sem desconto.
 13. **Estabilidade do feixe:** `BalanceSolver` foi alargado (`global_beam=280`, `candidates=650`) e conferido contra `global_beam=560` — resultado idêntico nos dois cenários (`entregai`: `85,4 == 85,4` na checagem anterior ao último ajuste; `bilheteria`: `88,0 == 88,0`). Docstring registra explicitamente que a busca por feixe entrega um limite inferior do ótimo global.
 
+## Correções da rodada 3 às cegas (itens 1 a 7)
+
+1. **Faixa S alcançável e garantida em teste:** ajustadas metas/faixas em `entregai` (R1, R2 e R5 mantendo R3/R4 intactos) e `bilheteria` (R1, R3, R5 e R6 mantendo `r2_res_lat=175` e `r4_res_lat=190`). O `BalanceSolver` passou a exigir melhor caminho entre **94 e 98**, pelo menos **2 caminhos S (≥ 90)** diferindo em ≥ 2 decisões estruturais, e na R5 da Bilheteria uma solução que cumpre eliminatórias e pontua em custo a partir de R4 razoável.
+2. **Contradição de saldo negativo corrigida:** glossário dos dois cenários e `README.md` alinhados com a página *Como o modelo calcula* (limite simétrico de ±20% do orçamento da rodada para sobras e estouros).
+3. **Fidelidade fora da cobrança além do fim do jogo:** `TradeoffAnalyzer` agora só emite aviso de fidelidade quando trocar realmente abre novo contrato (`to_opt.id != previous_choices[dec_id]`) e nunca sugere abrir contrato que passe da última rodada; cartões de opção também ocultam aviso de novo contrato na opção já ativa.
+4. **Comparações pós-rodada mais honestas:** removida a queda para alternativas dominadas/iguais em tudo (`_strictly_better_anywhere`); citados **todos** os fluxos que mudam de tempo; avisado quando a alternativa descumpre requisito eliminatório (ou colapso); trocado `"Alternativa válida"` por `"Comparação com..."`; bloco ocultado quando não há alternativa instrutiva (`available=false`).
+5. **Teto de colapso (falhas > 20% → máx. 20 pontos):** aplicado no `SimulationEngine.simulate()`, exibido nas metas de toda rodada, no texto de erro de saturação e na página *Como o modelo calcula*.
+6. **Ordem das etapas explícita:** descrições de `edge`, `cache` e `async_work` nos dois cenários, legenda do diagrama e página *Como o modelo calcula* deixam claro `Borda → Aplicação → Cache / Fila → Banco` (borda alivia aplicação e banco; cache e fila aliviam só o banco).
+7. **Disponibilidade de pares/grupos:** cartões de opção e notas de `app_tier` explicam explicitamente que `2x 98%` são **2 grupos independentes** (ex.: 2 pares de 2 máquinas = 4 máquinas → `99,96%`).
+
 ## Tabela de notas das políticas (`BalanceSolver`)
 
 Busca automática validada em `oncall_arch/tests/test_balance.py` (semente fixa `20261225` nas 500 partidas aleatórias):
 
 | Métrica / política | `entregai` (Médio, 5 rodadas) | `bilheteria` (Difícil, 6 rodadas) |
 |---|---:|---:|
-| Melhor caminho (feixe) | 90,8 (S) | 89,0 (A) |
-| Gulosa imediata | 79,2 (A) | 81,0 (A) |
-| Diferença melhor − gulosa | **11,6 pts** | **8,0 pts** |
-| Ignorar o custo (só técnica) | 30,0 (C) | 72,0 (B) |
-| Não mudar nada na R1 | 25,0 (C) | 28,3 (C) |
+| Melhor caminho (limite inferior do feixe) | **96,8 (S)** | **94,7 (S)** |
+| Gulosa imediata | 84,0 (A) | 82,9 (A) |
+| Diferença melhor − gulosa | **12,8 pts** | **11,8 pts** |
+| Ignorar o custo (só técnica) | 70,0 (B) | 72,0 (B) |
+| Não mudar nada na R1 | 31,2 (C) | 28,3 (C) |
 | R2 saindo do estado inicial | 63,2 (B) | **86,1 (A)** |
-| Não mudar nada (geral) | 30,0 (C) | 38,1 (C) |
-| Primeira opção em tudo | 30,0 (C) | 38,1 (C) |
-| Opção do meio (cima→baixo) | 58,0 (B) | 55,3 (B) |
-| Opção do meio (baixo→cima) | 47,4 (C) | 56,7 (B) |
-| Opção do meio + etiquetas | 63,6 (B) | 60,9 (B) |
-| Contrato + meio | 47,4 (C) | 61,7 (B) |
-| Contrato + máximo | 54,7 (C) | 52,7 (C) |
-| Máximo dentro do esforço | 61,6 (B) | 67,9 (B) |
-| Menor custo | 30,0 (C) | 38,1 (C) |
-| Menor esforço | 30,0 (C) | 38,1 (C) |
-| Mediana de 500 aleatórias válidas | 27,2 (C) | 38,8 (C) |
-| Famílias estruturais A+ | 108 | 199 |
-| Dois caminhos A+ (≥ 2 estruturais) | Sim | Sim |
+| Não mudar nada (geral) | 22,2 (C) | 21,4 (C) |
+| Primeira opção em tudo | 22,2 (C) | 21,4 (C) |
+| Opção do meio (cima→baixo) | 62,3 (B) | 59,7 (B) |
+| Opção do meio (baixo→cima) | 49,4 (C) | 58,9 (B) |
+| Opção do meio + etiquetas | 67,6 (B) | 65,2 (B) |
+| Contrato + meio | 49,4 (C) | 62,4 (B) |
+| Contrato + máximo | 56,2 (B) | 52,7 (C) |
+| Máximo dentro do esforço | 63,9 (B) | 69,2 (B) |
+| Menor custo | 22,2 (C) | 21,4 (C) |
+| Menor esforço | 22,2 (C) | 21,4 (C) |
+| Mediana de 500 aleatórias válidas | 24,6 (C) | 26,4 (C) |
+| Famílias estruturais A+ | 97 | 184 |
+| Famílias estruturais S | 31 | 27 |
+| Dois caminhos S (≥ 2 estruturais) | Sim (96,8 / 96,8) | Sim (94,7 / 94,0) |
 | Opções inúteis / obrigatórias | 0 / 0 | 0 / 0 |
 
 ## Limitações conhecidas
 
 - A busca por feixe é heurística (limite inferior do ótimo global).
 - O modelo não simula variância temporal (percentis p95/p99), partida a frio nem falhas correlacionadas.
-- Com o alargamento das faixas de custo (R4/R5) e inclusão de pesos em todos os fluxos, a contagem de famílias estruturais A+ subiu (108 e 199), mas todas as políticas mecânicas, `ignore_cost` e a mediana aleatória seguem bem abaixo de 75.

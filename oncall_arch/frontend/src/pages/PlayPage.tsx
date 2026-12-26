@@ -428,6 +428,9 @@ export function PlayPage() {
                         ))}
                       </tbody>
                     </table>
+                    <p className="mt-2 font-code text-[11px] text-muted">
+                      {strings.collapseRuleNote}
+                    </p>
                   </div>
                 </div>
               </div>

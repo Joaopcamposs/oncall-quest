@@ -17,6 +17,9 @@ from oncall_arch.backend.domain.scenario import (
 
 # Piso mínimo realista de ida e volta de rede (ms) mesmo com servidor local ou borda.
 MIN_RTT_MS = 15.0
+# Colapso severo: falhas por saturação acima deste limite travam a rodada no teto abaixo.
+COLLAPSE_ERROR_RATE_THRESHOLD = 0.20
+COLLAPSE_SCORE_CAP = 20.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1038,6 +1041,12 @@ class SimulationEngine:
             ):
                 score = round(r.eliminatory_cap, 1)
                 capped_by = r.label
+        if (
+            saturation_error_rate > COLLAPSE_ERROR_RATE_THRESHOLD + 1e-9
+            and COLLAPSE_SCORE_CAP < score
+        ):
+            score = COLLAPSE_SCORE_CAP
+            capped_by = "Colapso por saturação (falhas acima de 20%)"
 
         effort_used = 0
         for dec in scenario.decisions:
@@ -1118,6 +1127,29 @@ class TradeoffAnalyzer:
         return None
 
     @staticmethod
+    def _strictly_better_anywhere(
+        scenario: ScenarioDef,
+        submitted: RoundSimulation,
+        alt: RoundSimulation,
+    ) -> bool:
+        """Garante que a alternativa melhore em pelo menos um critério objetivo."""
+        if alt.monthly_cost < submitted.monthly_cost - 1e-6:
+            return True
+        if alt.effective_availability > submitted.effective_availability + 1e-6:
+            return True
+        if alt.saturation_error_rate < submitted.saturation_error_rate - 1e-6:
+            return True
+        for flow in scenario.flows:
+            if (
+                alt.flows[flow.id].weighted_latency_ms
+                < submitted.flows[flow.id].weighted_latency_ms - 0.5
+            ):
+                return True
+        sub_elims = sum(1 for r in submitted.requirements if r.eliminatory_triggered)
+        alt_elims = sum(1 for r in alt.requirements if r.eliminatory_triggered)
+        return alt_elims < sub_elims
+
+    @staticmethod
     def analyze(
         scenario: ScenarioDef,
         gabarito: GabaritoDef,
@@ -1129,16 +1161,23 @@ class TradeoffAnalyzer:
         submitted_sim: RoundSimulation,
         previous_commitments: dict[str, ContractCommitment] | None = None,
     ) -> TradeoffResult:
-        """Encontra a vizinha válida mais instrutiva mostrando só tempo, disp., custo e contrato."""
-        primary_flow = sorted(scenario.flows, key=lambda f: f.order)[0]
+        """Encontra vizinha instrutiva mostrando custo, fluxos, disp., eliminatórios e contrato."""
+        sorted_flows = sorted(scenario.flows, key=lambda f: f.order)
+        primary_flow = sorted_flows[0]
+        total_rounds = len(scenario.rounds)
         better: list[tuple[float, float, str, str, str, RoundSimulation]] = []
         cheaper: list[tuple[float, float, str, str, str, RoundSimulation]] = []
-        others: list[tuple[float, str, str, str, RoundSimulation]] = []
 
         for dec in scenario.decisions:
             cur_submitted = submitted_choices[dec.id]
             for opt in dec.options:
                 if opt.id == cur_submitted:
+                    continue
+                if (
+                    opt.contract_rounds > 1
+                    and opt.id != previous_choices[dec.id]
+                    and round_def.number + opt.contract_rounds - 1 > total_rounds
+                ):
                     continue
                 candidate = dict(submitted_choices)
                 candidate[dec.id] = opt.id
@@ -1162,14 +1201,14 @@ class TradeoffAnalyzer:
                     cash_balance_before=cash_balance_before,
                     current_commitments=previous_commitments,
                 )
+                if not TradeoffAnalyzer._strictly_better_anywhere(scenario, submitted_sim, sim):
+                    continue
                 score_delta = round(sim.score - submitted_sim.score, 1)
                 cost_delta = round(sim.monthly_cost - submitted_sim.monthly_cost, 0)
                 if score_delta > 0.0:
                     better.append((score_delta, -cost_delta, dec.id, dec.title, opt.id, sim))
                 elif cost_delta < 0.0 and score_delta >= -12.0:
                     cheaper.append((-cost_delta, score_delta, dec.id, dec.title, opt.id, sim))
-                else:
-                    others.append((abs(score_delta), dec.id, dec.title, opt.id, sim))
 
         if better:
             better.sort(key=lambda item: (item[0], item[1]), reverse=True)
@@ -1179,29 +1218,17 @@ class TradeoffAnalyzer:
             cheaper.sort(key=lambda item: (item[0], item[1]), reverse=True)
             _, _, dec_id, dec_title, opt_id, alt = cheaper[0]
             has_better = False
-        elif others:
-            others.sort(key=lambda item: item[0])
-            _, dec_id, dec_title, opt_id, alt = others[0]
-            has_better = False
         else:
             return TradeoffResult(
                 available=False,
                 has_better_neighbor=False,
-                headline="Nenhuma vizinha válida nesta rodada.",
-                summary=(
-                    "Os contratos ativos, o prazo restante e o limite de esforço bloquearam "
-                    "qualquer troca isolada diferente do que você colocou no ar."
-                ),
+                headline="",
+                summary="",
             )
 
         from_opt = scenario.option_for(dec_id, submitted_choices[dec_id])
         to_opt = scenario.option_for(dec_id, opt_id)
         cost_delta = round(alt.monthly_cost - submitted_sim.monthly_cost, 0)
-        lat_from = submitted_sim.flows[primary_flow.id].weighted_latency_ms
-        lat_to = alt.flows[primary_flow.id].weighted_latency_ms
-        lat_delta = round(lat_to - lat_from, 1)
-        avail_from = NumberFormatter.availability(submitted_sim.effective_availability)
-        avail_to = NumberFormatter.availability(alt.effective_availability)
 
         if cost_delta > 0:
             cost_phrase = (
@@ -1214,26 +1241,42 @@ class TradeoffAnalyzer:
         else:
             cost_phrase = "o custo mensal ficaria igual"
 
-        if lat_delta < 0:
-            lat_phrase = (
-                f"o tempo de {primary_flow.label.lower()} cairia de "
-                f"{NumberFormatter.latency(lat_from)} para {NumberFormatter.latency(lat_to)}"
-            )
-        elif lat_delta > 0:
-            lat_phrase = (
-                f"o tempo de {primary_flow.label.lower()} subiria de "
-                f"{NumberFormatter.latency(lat_from)} para {NumberFormatter.latency(lat_to)}"
-            )
-        else:
-            lat_phrase = (
-                f"o tempo de {primary_flow.label.lower()} seguiria em "
-                f"{NumberFormatter.latency(lat_from)}"
+        # Cita todos os fluxos cujo tempo médio muda; se nenhum mudar, informa isso.
+        flow_phrases: list[str] = []
+        highlight_flow = primary_flow
+        best_abs_delta = -1.0
+        for flow in sorted_flows:
+            lf = submitted_sim.flows[flow.id].weighted_latency_ms
+            lt = alt.flows[flow.id].weighted_latency_ms
+            delta = lt - lf
+            if abs(delta) > best_abs_delta:
+                best_abs_delta = abs(delta)
+                highlight_flow = flow
+            if abs(delta) >= 0.5:
+                direction = "cairia" if delta < 0 else "subiria"
+                flow_phrases.append(
+                    f"o tempo de {flow.label.lower()} {direction} de "
+                    f"{NumberFormatter.latency(lf)} para {NumberFormatter.latency(lt)}"
+                )
+        if not flow_phrases:
+            lf = submitted_sim.flows[primary_flow.id].weighted_latency_ms
+            flow_phrases.append(
+                f"os tempos médios seguiriam iguais "
+                f"({primary_flow.label.lower()} em {NumberFormatter.latency(lf)})"
             )
 
+        lat_from = submitted_sim.flows[highlight_flow.id].weighted_latency_ms
+        lat_to = alt.flows[highlight_flow.id].weighted_latency_ms
+        lat_delta = round(lat_to - lat_from, 1)
+        avail_from = NumberFormatter.availability(submitted_sim.effective_availability)
+        avail_to = NumberFormatter.availability(alt.effective_availability)
+        changes_text = ", ".join(flow_phrases)
+
+        # Só avisa sobre fidelidade se trocar agora realmente abrir novo contrato.
         contract_rounds: int | None = None
         contract_floor: float | None = None
         contract_phrase = ""
-        if to_opt.contract_rounds > 1:
+        if to_opt.contract_rounds > 1 and to_opt.id != previous_choices[dec_id]:
             contract_rounds = to_opt.contract_rounds
             end_r = round_def.number + to_opt.contract_rounds - 1
             if to_opt.commit_floor_ratio > 0:
@@ -1249,11 +1292,26 @@ class TradeoffAnalyzer:
                     f"(até o fim da R{end_r})."
                 )
 
-        headline = f"Alternativa válida: '{to_opt.label}' em {dec_title}."
+        # Sinaliza explicitamente quando a alternativa quebra um requisito eliminatório.
+        broken_elims: list[str] = []
+        for req in alt.requirements:
+            if req.eliminatory_triggered and req.label not in broken_elims:
+                broken_elims.append(req.label)
+        if alt.saturation_error_rate > COLLAPSE_ERROR_RATE_THRESHOLD + 1e-9:
+            collapse_label = "Colapso por saturação (falhas acima de 20%)"
+            if collapse_label not in broken_elims:
+                broken_elims.append(collapse_label)
+        elim_phrase = (
+            f" Atenção: descumpre requisito eliminatório ({', '.join(broken_elims)})."
+            if broken_elims
+            else ""
+        )
+
+        headline = f"Comparação com '{to_opt.label}' em {dec_title}."
         summary = (
             f"Com '{to_opt.label}' no lugar de '{from_opt.label}', {cost_phrase}, "
-            f"{lat_phrase} e a disponibilidade iria de {avail_from} para {avail_to}."
-            f"{contract_phrase}"
+            f"{changes_text} e a disponibilidade iria de {avail_from} para {avail_to}."
+            f"{elim_phrase}{contract_phrase}"
         )
         comment = TradeoffAnalyzer._find_comment(gabarito, round_def.id, dec_id, opt_id)
 
@@ -1271,7 +1329,7 @@ class TradeoffAnalyzer:
             cost_from=submitted_sim.monthly_cost,
             cost_to=alt.monthly_cost,
             cost_delta=cost_delta,
-            latency_flow_label=primary_flow.label,
+            latency_flow_label=highlight_flow.label,
             latency_from_ms=lat_from,
             latency_to_ms=lat_to,
             latency_delta_ms=lat_delta,

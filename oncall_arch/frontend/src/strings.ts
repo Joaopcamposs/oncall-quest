@@ -33,6 +33,8 @@ export const strings = {
   requirementStatus: "Status",
   requirementPoints: "Pontos",
   eliminatoryBadge: "Eliminatório",
+  collapseRuleNote:
+    "Regra geral: falhas por saturação acima de 20% limitam a nota da rodada a 20 pontos (colapso).",
   diagramTitle: "Desenho da arquitetura",
   diagramLegendActive: "Ativo",
   diagramLegendBypass: "Sem etapa",
