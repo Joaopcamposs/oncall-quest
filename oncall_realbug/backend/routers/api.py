@@ -2,7 +2,10 @@
 
 from fastapi import APIRouter, HTTPException
 
+from oncall_realbug.backend.routers import missions
+
 router = APIRouter(prefix="/api")
+router.include_router(missions.router)
 
 
 # Registrada por último, de propósito: com o front servido em `/` (que devolve o `index.html`

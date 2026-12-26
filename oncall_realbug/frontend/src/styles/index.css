@@ -1,4 +1,4 @@
-/* Estilos globais: utilitários ligados aos tokens da marca (brand/tokens.css, na raiz do repo), tipografia, markdown e código. */
+/* Estilos globais: utilitários ligados aos tokens da marca (brand/tokens.css, na raiz do repo), tipografia e markdown. */
 @import "tailwindcss";
 
 /* Utilitários ligados DIRETAMENTE aos tokens do contrato (--color-*).
@@ -28,8 +28,6 @@
 @utility rounded-token { border-radius: var(--radius); }
 @utility shadow-token { box-shadow: var(--shadow); }
 
-/* Altura do cabeçalho (inclui a borda): usada pelo Layout e pela sala de guerra. */
-:root { --header-h: 3.5rem; }
 /* Alvo de toque de pelo menos 44x44 px abaixo de lg (celular e tablet). */
 @utility tap { @media (width < 64rem) { min-height: 2.75rem; min-width: 2.75rem; } }
 
@@ -62,12 +60,3 @@
 /* Palavras inteiras nas células: a tabela larga rola sozinha em vez de quebrar no meio da palavra. */
 .md th, .md td { overflow-wrap: normal; }
 .md th { background: var(--color-surface-2); }
-
-/* Shiki + números de linha */
-/* Shiki em dois temas: cada token carrega --shiki-light e --shiki-dark; o tema da marca escolhe qual vale. */
-.code-block .shiki, .code-block .shiki span { color: var(--shiki-dark); }
-[data-theme="light"] .code-block .shiki, [data-theme="light"] .code-block .shiki span { color: var(--shiki-light); }
-.code-block pre { margin: 0; padding: 0.75rem 0; overflow-x: auto; background: transparent !important; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.55; }
-.code-block code { counter-reset: line; display: block; }
-.code-block .line { display: inline-block; width: 100%; padding: 0 1rem 0 0; }
-.code-block .line::before { counter-increment: line; content: counter(line); display: inline-block; width: 3ch; margin: 0 1rem; text-align: right; color: var(--color-text-muted); opacity: 0.7; }

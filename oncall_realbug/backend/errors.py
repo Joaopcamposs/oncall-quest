@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from oncall_realbug.backend.schemas import ErrorResponse, FieldError
+from oncall_realbug.backend.services.missions import InvalidCode, MissionNotFound
 
 
 class ErrorResponses:
@@ -40,6 +41,20 @@ def register_error_handlers(app: FastAPI) -> None:
         ]
         return ErrorResponses.build(
             422, ErrorResponse(error="Requisição inválida.", details=details)
+        )
+
+    @app.exception_handler(MissionNotFound)
+    async def mission_not_found(_: Request, exc: MissionNotFound) -> JSONResponse:
+        """Id de missão que não existe."""
+        return ErrorResponses.build(404, ErrorResponse(error="Missão não encontrada."))
+
+    @app.exception_handler(InvalidCode)
+    async def invalid_code(_: Request, exc: InvalidCode) -> JSONResponse:
+        """Código de encerramento errado, sem repetir o que foi enviado."""
+        message = "Esse não é o código desta missão."
+        return ErrorResponses.build(
+            422,
+            ErrorResponse(error=message, details=[FieldError(field="body.code", message=message)]),
         )
 
     @app.exception_handler(StarletteHTTPException)
