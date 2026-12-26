@@ -1,5 +1,6 @@
 // Exibição do resultado da rodada, gargalo, contas por etapa e comparação com vizinha.
 import {
+  formatAvailability,
   formatCurrency,
   formatCurrencyDelta,
   formatMs,
@@ -68,12 +69,24 @@ export function RoundResultPanel({
           </div>
         </div>
 
+        {result.capped_by && (
+          <p className="mt-3 rounded-token border border-danger bg-danger-soft px-3 py-2 font-code text-xs text-danger">
+            {strings.cappedNotice}: <strong>{result.capped_by}</strong> (pontuação somada era{" "}
+            {formatScore(result.raw_score)} → limitada a {formatScore(result.score)}).
+          </p>
+        )}
+
         <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs sm:grid-cols-4">
           <div>
             <dt className="text-muted">{strings.monthlyCost}</dt>
             <dd className="mt-0.5 font-code text-sm font-bold text-fg">
               {formatCurrency(result.monthly_cost, currency)}
             </dd>
+            {result.committed_floor > result.calculated_cost && (
+              <dd className="font-code text-[11px] text-warn">
+                piso {formatCurrency(result.committed_floor, currency)}
+              </dd>
+            )}
           </div>
           <div>
             <dt className="text-muted">{strings.cashBalance}</dt>
@@ -84,7 +97,7 @@ export function RoundResultPanel({
           <div>
             <dt className="text-muted">{strings.effectiveAvailLabel}</dt>
             <dd className="mt-0.5 font-code text-sm font-bold text-fg">
-              {formatPercent(result.effective_availability, 2)}
+              {formatAvailability(result.effective_availability)}
             </dd>
           </div>
           <div>
@@ -154,7 +167,14 @@ export function RoundResultPanel({
             return (
               <li key={req.id} className="py-2.5 first:pt-0 last:pb-0">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-sm font-medium text-fg">{req.label}</span>
+                  <span className="text-sm font-medium text-fg">
+                    {req.label}
+                    {req.eliminatory_cap !== null && (
+                      <span className="ml-1.5 rounded-full border border-danger bg-danger-soft px-1.5 py-0.5 font-code text-[10px] text-danger">
+                        {strings.eliminatoryBadge}
+                      </span>
+                    )}
+                  </span>
                   <span className={`shrink-0 rounded-full border px-2 py-0.5 font-code text-[11px] ${st.className}`}>
                     {st.label}
                   </span>
@@ -190,7 +210,14 @@ export function RoundResultPanel({
                 return (
                   <tr key={req.id} className="border-b border-line last:border-b-0">
                     <td className="py-2.5 pr-3">
-                      <div className="font-medium text-fg">{req.label}</div>
+                      <div className="font-medium text-fg">
+                        {req.label}
+                        {req.eliminatory_cap !== null && (
+                          <span className="ml-1.5 rounded-full border border-danger bg-danger-soft px-1.5 py-0.5 font-code text-[10px] text-danger">
+                            {strings.eliminatoryBadge}
+                          </span>
+                        )}
+                      </div>
                       {req.description && <div className="text-xs text-muted">{req.description}</div>}
                     </td>
                     <td className="py-2.5 pr-3 font-code text-xs whitespace-nowrap text-muted">
@@ -278,7 +305,7 @@ export function RoundResultPanel({
                           {st.dropped_rps > 0 ? formatRps(st.dropped_rps) : "0/s"}
                         </td>
                         <td className="py-1.5 text-right text-muted">
-                          {st.passthrough ? "100%" : formatPercent(st.stage_availability, 2)}
+                          {st.passthrough ? "100%" : formatAvailability(st.stage_availability)}
                         </td>
                       </tr>
                     ))}
@@ -288,7 +315,7 @@ export function RoundResultPanel({
               <div className="mt-1.5 flex flex-wrap gap-3 font-code text-[11px] text-muted">
                 {Object.entries(flow.region_latency_ms).map(([rid, ms]) => (
                   <span key={rid}>
-                    {rid.toUpperCase()}: {formatMs(ms)} (RTT {formatMs(result.region_rtt_ms[rid] ?? 0)})
+                    {rid.toUpperCase()}: {formatMs(ms)} ({strings.rttLabel} {formatMs(flow.region_rtt_ms[rid] ?? 0)})
                   </span>
                 ))}
               </div>

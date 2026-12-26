@@ -5,51 +5,50 @@ difficulty: hard
 difficulty_label: Difícil
 duration: 20 a 25 min
 summary: >-
-  Escrita pesada e concentrada na abertura de shows, consistência obrigatória de assentos,
-  dados em Portugal, auditoria financeira e corte de custo antes do maior festival do ano.
+  Escrita concentrada na abertura de shows, consistência obrigatória de assentos,
+  residência de dados na Europa, auditoria financeira e corte de orçamento.
 situation: >-
   Você responde pela arquitetura da Bilheteria Já, plataforma fictícia de venda de ingressos
-  com escolha de assento. Em dias comuns o tráfego é calmo, mas quando abre a venda de um
-  show grande chegam milhares de reservas por segundo no mesmo segundo. Dois clientes não
-  podem comprar o mesmo assento, e o jurídico já avisou que a expansão europeia vai exigir
-  dados mantidos na União Europeia, além de uma auditoria financeira nos próximos trimestres.
-  Hoje tudo roda num conjunto enxuto no Brasil, sem fila, sem borda e com backup manual.
+  com escolha de assento. O fluxo mistura consultas à vitrine e reservas de assento com
+  pagamento. O jurídico mencionou regras futuras de residência de dados na União Europeia e
+  uma auditoria financeira prevista para os próximos trimestres. Hoje o sistema roda num
+  conjunto pequeno no Brasil, com banco único e recuperação manual.
 currency: R$
 
 tags_legend:
-  stale_seats: Risco de vender o mesmo assento duas vezes por cache agressivo
+  stale_seats: Risco de vender o mesmo assento duas vezes
   data_in_eu: Dados de compradores europeus mantidos na União Europeia
-  audit_history: Histórico imutável de pagamentos e reservas para auditoria
-  auto_failover: Troca automática em caso de falha de unidade
+  audit_history: Histórico imutável de pagamentos e reservas
+  auto_failover: Troca automática em caso de falha
 
 glossary:
   - term: Consistência forte
     definition: Toda reserva lê o estado mais recente do assento antes de confirmar a compra.
     example: Sem consistência forte, duas pessoas veem a cadeira C12 livre e pagam pelo mesmo lugar.
   - term: Cache seletivo
-    definition: Guarda em memória só o catálogo de eventos, deixando a reserva ir sempre ao banco principal.
-    example: Fotos e descrição do show vêm do cache, mas a compra da cadeira consulta o registro real.
+    definition: Guarda em memória só o catálogo de eventos, deixando a reserva consultar o banco principal.
+    example: Fotos e descrição vêm do cache, mas a compra da cadeira lê o registro real.
   - term: Fila de espera
-    definition: Ordena pedidos de compra antes do banco para evitar que o pico de escrita trave tudo.
-    example: Na abertura do show, 1.000 cliques entram numa fila controlada em vez de derrubar o pagamento.
+    definition: Ordena pedidos de compra antes do banco para suavizar picos de escrita.
+    example: Na abertura de vendas, 1.000 cliques entram em ordem em vez de travar o pagamento.
   - term: Banco particionado
     definition: Separa os eventos em bancos independentes para dividir o volume de gravações.
-    example: O show de rock grava no servidor A e o teatro no servidor B, somando capacidade de escrita.
+    example: Um show grava no servidor A e outro no servidor B, somando capacidade de escrita.
   - term: Dados na região
-    definition: Exigência legal de gravar informações pessoais em servidores dentro do próprio país ou bloco.
-    example: Clientes de Portugal têm cadastro e recibos salvos em servidor europeu, não só no Brasil.
+    definition: Obrigação legal de manter cadastros em servidores dentro do próprio país ou bloco.
+    example: Clientes de Portugal têm cadastro e recibos salvos em servidor europeu.
   - term: Histórico imutável
     definition: Registro de toda operação financeira que não pode ser apagado nem alterado depois.
-    example: A auditoria confere cada estorno e reserva do ano sem risco de sobrescrita.
-  - term: Utilização (u)
-    definition: Fração da capacidade usada agora (carga dividida pela capacidade).
-    example: Em 800 reservas/s num banco que aguenta 1.000, u = 0,80 e o tempo multiplica por 5.
+    example: A auditoria confere cada estorno e reserva sem risco de sobrescrita.
+  - term: Uso (u)
+    definition: Fração da capacidade ocupada no momento (carga dividida pela capacidade).
+    example: Em 800 reservas/s numa etapa de 1.000/s, o uso é 80% e o tempo sobe 5 vezes.
   - term: Fidelidade de contrato
-    definition: Número de rodadas em que uma opção fica travada depois de escolhida.
-    example: Trocar para contrato de 2 rodadas na rodada 2 impede mudar de novo até o fim da rodada 3.
+    definition: Prazo fixo em rodadas com trava de troca e piso mínimo de cobrança na assinatura.
+    example: Um contrato assinado com conta de R$ 24.000 não cai abaixo disso até vencer e volta ao preço por uso depois.
   - term: Saldo acumulado
-    definition: Soma das economias e estouros em relação ao orçamento mensal de cada rodada.
-    example: Gastar R$ 5.000 abaixo da meta numa rodada cria R$ 5.000 de folga para a rodada seguinte.
+    definition: Soma das sobras e estouros entre o orçamento mensal e o valor faturado.
+    example: Só até 20% do orçamento da rodada pode vir de saldo positivo; saldo negativo desconta inteiro.
 
 flows:
   - id: browse
@@ -58,7 +57,7 @@ flows:
     order: 0
   - id: reserve
     label: Reserva e pagamento
-    description: Escolha do assento, trava transacional e confirmação da compra.
+    description: Escolha do assento, confirmação transacional e pagamento.
     order: 1
 
 regions:
@@ -69,8 +68,8 @@ regions:
 
 components:
   - id: edge
-    label: Borda (CDN)
-    description: Entrega páginas estáticas e reduz a distância de rede em cada país.
+    label: Borda
+    description: Entrega páginas estáticas e reduz distância de rede apenas no fluxo de vitrine.
     flows: [browse]
     order: 0
     diagram_role: edge
@@ -82,13 +81,13 @@ components:
     diagram_role: app
   - id: cache
     label: Cache
-    description: Memória rápida para aliviar leituras antes do banco.
+    description: Memória rápida para consultas antes do banco; atua no fluxo de vitrine.
     flows: [browse]
     order: 2
     diagram_role: cache
   - id: queue
     label: Fila de compra
-    description: Absorve e ordena o pico de reservas antes de gravar definitivamente.
+    description: Ordena reservas antes da gravação final; atua no fluxo de reserva.
     flows: [reserve]
     order: 3
     diagram_role: queue
@@ -100,7 +99,7 @@ components:
     diagram_role: db
   - id: compliance
     label: Auditoria e continuidade
-    description: Backup, troca automática e registro imutável exigido em auditoria.
+    description: Cópia de segurança, troca automática e registro imutável.
     flows: [browse, reserve]
     order: 5
     diagram_role: failover
@@ -108,26 +107,27 @@ components:
 decisions:
   - id: app_tier
     title: Servidores da aplicação
-    description: Capacidade de máquinas atendendo vitrine e checkout ao mesmo tempo.
+    description: Quantidade e capacidade das máquinas que atendem vitrine e reserva.
     structural: false
     initial_option_id: small
     options:
       - id: small
         label: Enxuto (2 máq.)
-        summary: Suficiente para lançamento tranquilo, aperta em abertura de show.
-        monthly_cost: 5000
+        summary: Duas máquinas com menor capacidade e custo mensal baixo.
+        monthly_cost: 5500
         effort_to_adopt: 1
+        remove_reason: Reduzir máquinas exige drenar sessões ativas e conferir a margem sob carga.
         stages:
           - component_id: app
-            capacity: { browse: 900, reserve: 350 }
-            base_latency_ms: { browse: 16, reserve: 24 }
+            capacity: { browse: 720, reserve: 260 }
+            base_latency_ms: { browse: 18, reserve: 26 }
             availability: 0.96
             replicas: 2
             note: 2 máq.; 99,84%
       - id: medium
         label: Médio (4 máq.)
-        summary: Segura bem aberturas médias e falhas isoladas de máquina.
-        monthly_cost: 12000
+        summary: Quatro máquinas com capacidade intermediária e redundância em par.
+        monthly_cost: 13500
         effort_to_adopt: 2
         stages:
           - component_id: app
@@ -138,8 +138,8 @@ decisions:
             note: 4 máq.; 99,96%
       - id: large
         label: Grande (8 máq.)
-        summary: Muita folga para festival grande, com custo alto todo mês.
-        monthly_cost: 26000
+        summary: Oito máquinas com alta capacidade de vitrine e reserva e custo elevado.
+        monthly_cost: 29000
         effort_to_adopt: 3
         stages:
           - component_id: app
@@ -147,43 +147,44 @@ decisions:
             base_latency_ms: { browse: 10, reserve: 12 }
             availability: 0.99
             replicas: 3
-            note: 8 máq.; 99,9999%
+            note: 8 máq.; 99,99%
 
   - id: db_shape
     title: Forma do banco
-    description: Como os assentos e pagamentos são armazenados e protegidos contra conflito.
+    description: Como assentos e pagamentos são armazenados e divididos.
     structural: true
     initial_option_id: single
     options:
       - id: single
         label: Banco único
-        summary: Simples e consistente, mas satura rápido sob pico de escrita.
-        monthly_cost: 7000
+        summary: Um servidor atende vitrine e reserva com consistência direta e custo menor.
+        monthly_cost: 7500
         effort_to_adopt: 2
+        remove_reason: Voltar ao banco único exige consolidar os dados e revisar índices.
         stages:
           - component_id: db
-            capacity: { browse: 800, reserve: 320 }
-            base_latency_ms: { browse: 18, reserve: 30 }
-            availability: 0.995
+            capacity: { browse: 650, reserve: 250 }
+            base_latency_ms: { browse: 20, reserve: 32 }
+            availability: 0.994
             replicas: 1
-            note: Escrita limitada a 320/s
+            note: Escrita limitada a 250/s
       - id: primary_replica
         label: Principal + réplica de vitrine
-        summary: Réplica alivia a vitrine enquanto o principal cuida das reservas com segurança.
-        monthly_cost: 15000
-        effort_to_adopt: 3
+        summary: Réplica atende consultas de vitrine; principal processa reservas.
+        monthly_cost: 16500
+        effort_to_adopt: 2
         effort_per_data_level: 1
         stages:
           - component_id: db
-            capacity: { browse: 3400, reserve: 460 }
+            capacity: { browse: 3400, reserve: 520 }
             base_latency_ms: { browse: 16, reserve: 26 }
             availability: 0.9985
             replicas: 1
-            note: Vitrine escalada; reserva no principal
+            note: Vitrine escalada; reserva 520/s
       - id: sharded
         label: Particionado por evento
-        summary: Divide eventos em servidores independentes, escalando escrita e leitura juntos.
-        monthly_cost: 30000
+        summary: Separa eventos em servidores independentes para escalar vitrine e reserva.
+        monthly_cost: 34000
         effort_to_adopt: 4
         effort_per_data_level: 1
         transition_effort: { primary_replica: 3 }
@@ -197,23 +198,24 @@ decisions:
 
   - id: cache
     title: Cache de leitura
-    description: O que pode ficar em memória sem causar venda duplicada de assento.
+    description: Memória rápida na vitrine. Entra na disponibilidade como etapa própria.
     structural: true
     initial_option_id: none
     options:
       - id: none
         label: Sem cache
-        summary: Toda consulta vai direto ao banco; zero risco de assento desatualizado.
+        summary: Todas as consultas vão direto ao banco, sem cópia em memória.
         monthly_cost: 0
-        effort_to_adopt: 0
+        effort_to_adopt: 1
+        remove_reason: Desligar o cache exige limpar chamadas e suportar a carga total no banco.
         stages:
           - component_id: cache
             passthrough: true
-            note: 100% consistente
+            note: Direto (sem etapa)
       - id: catalog_only
         label: Cache só da vitrine
-        summary: Absorve 45% das consultas de evento e mantém assentos sempre frescos.
-        monthly_cost: 4000
+        summary: Absorve 45% das consultas de catálogo sem guardar assentos. Etapa própria.
+        monthly_cost: 4500
         effort_to_adopt: 1
         stages:
           - component_id: cache
@@ -222,10 +224,10 @@ decisions:
             absorb_fraction: { browse: 0.45 }
             availability: 0.9985
             replicas: 1
-            note: Absorve 45%; sem risco de assento
+            note: Absorve 45%; etapa 99,85%
       - id: aggressive
         label: Cache agressivo (vitrine + mapa)
-        summary: Absorve 80% das leituras, mas arrisca exibir assento já vendido.
+        summary: Absorve 80% das leituras com baixo custo, mas pode exibir assento já vendido. Etapa própria.
         monthly_cost: 3000
         effort_to_adopt: 1
         tags: [stale_seats]
@@ -237,27 +239,28 @@ decisions:
             absorb_fraction: { browse: 0.8 }
             availability: 0.9985
             replicas: 1
-            note: Absorve 80%; alerta de consistência
+            note: Absorve 80%; etapa 99,85%
 
   - id: async_work
     title: Fila de reserva e emissão
-    description: Estratégia para segurar rajadas de compra sem derrubar o pagamento.
+    description: Ordenação de pedidos antes da gravação final no fluxo de reserva.
     structural: true
     initial_option_id: inline
     options:
       - id: inline
         label: Tudo na hora
-        summary: Reserva, pagamento e emissão acontecem na mesma requisição.
+        summary: Reserva, pagamento e emissão ocorrem na mesma requisição.
         monthly_cost: 0
-        effort_to_adopt: 0
+        effort_to_adopt: 1
+        remove_reason: Desligar a fila exige processar mensagens pendentes e retomar fluxo síncrono.
         stages:
           - component_id: queue
             passthrough: true
-            note: 100% do pico cai no banco
+            note: Direto (sem etapa)
       - id: queue_issue
         label: Fila de emissão
-        summary: Tira emissão e recibo da resposta síncrona, aliviando 40% da escrita imediata.
-        monthly_cost: 3500
+        summary: Tira emissão e recibo da resposta síncrona, absorvendo 40% da carga imediata.
+        monthly_cost: 4000
         effort_to_adopt: 1
         stages:
           - component_id: queue
@@ -266,14 +269,14 @@ decisions:
             absorb_fraction: { reserve: 0.4 }
             availability: 0.9985
             replicas: 1
-            note: Absorve 40% do pico de escrita
+            note: Absorve 40% da reserva
       - id: queue_fair
         label: Fila de espera + trilha
-        summary: Ordena a abertura do show (absorve 60% do pico) e grava trilha imutável.
-        monthly_cost: 7500
-        effort_to_adopt: 2
+        summary: Absorve 60% do pico imediato de reserva e grava trilha imutável.
+        monthly_cost: 8500
+        effort_to_adopt: 1
         tags: [audit_history]
-        tag_labels: { audit_history: Trilha imutável de reservas }
+        tag_labels: { audit_history: Histórico imutável de reservas }
         stages:
           - component_id: queue
             capacity: { reserve: 3000 }
@@ -281,27 +284,28 @@ decisions:
             absorb_fraction: { reserve: 0.6 }
             availability: 0.9995
             replicas: 1
-            note: Absorve 60% + auditoria
+            note: Absorve 60% + trilha
 
   - id: edge
     title: Distribuição na borda
-    description: Entrega conteúdo estático perto do comprador antes de chegar à aplicação.
+    description: Entrega conteúdo perto do comprador (vale só para vitrine). Entra na disponibilidade como etapa.
     structural: true
     initial_option_id: none
     options:
       - id: none
         label: Sem borda
-        summary: Toda visita de vitrine chega inteira ao servidor central.
+        summary: Todo o tráfego de vitrine chega inteiro ao servidor central.
         monthly_cost: 0
-        effort_to_adopt: 0
+        effort_to_adopt: 1
+        remove_reason: Desligar a borda exige apontar o endereço direto para a aplicação.
         stages:
           - component_id: edge
             passthrough: true
-            note: Sem redução de distância
+            note: Direto (sem etapa)
       - id: basic
         label: Borda básica
-        summary: Absorve 30% da vitrine e reduz 65 ms de distância em Portugal.
-        monthly_cost: 3000
+        summary: Absorve 30% da vitrine e reduz distância só na vitrine. Etapa própria.
+        monthly_cost: 3500
         effort_to_adopt: 1
         stages:
           - component_id: edge
@@ -310,11 +314,11 @@ decisions:
             absorb_fraction: { browse: 0.3 }
             availability: 0.999
             region_rtt_reduction_ms: { br: 10, pt: 65 }
-            note: -65 ms em PT; absorve 30%
+            note: Vitrine -65 ms PT; 99,90%
       - id: smart
         label: Borda completa
-        summary: Absorve 50% da vitrine e tira 110 ms em Portugal.
-        monthly_cost: 7000
+        summary: Absorve 50% da vitrine e reduz distância só na vitrine. Etapa própria.
+        monthly_cost: 8000
         effort_to_adopt: 2
         stages:
           - component_id: edge
@@ -323,31 +327,32 @@ decisions:
             absorb_fraction: { browse: 0.5 }
             availability: 0.9996
             region_rtt_reduction_ms: { br: 10, pt: 110 }
-            note: -110 ms em PT; absorve 50%
+            note: Vitrine -110 ms PT; 99,96%
 
   - id: regions
     title: Regiões e residência de dados
-    description: Onde ficam os dados e o processamento para compradores de cada país.
+    description: Onde dados e processamento ficam ativos. Reduz distância de todos os fluxos.
     structural: true
     initial_option_id: br_only
     options:
       - id: br_only
         label: Só Brasil
-        summary: Simples e barato, mas não mantém dados de europeus na União Europeia.
+        summary: Tudo concentrado no Brasil, sem dados mantidos na União Europeia.
         monthly_cost: 0
-        effort_to_adopt: 0
+        effort_to_adopt: 1
+        remove_reason: Desativar operação europeia exige migrar dados e encerrar rotas locais.
       - id: eu_vault
         label: Cofre de dados em PT
-        summary: Guarda cadastros europeus na UE e tira 50 ms em Portugal, com custo moderado.
-        monthly_cost: 7000
+        summary: Mantém dados europeus na União Europeia e reduz 50 ms em todos os fluxos em Portugal.
+        monthly_cost: 7500
         effort_to_adopt: 2
         tags: [data_in_eu]
         tag_labels: { data_in_eu: Dados salvos na UE }
         region_rtt_reduction_ms: { pt: 50 }
       - id: eu_active
         label: Duas regiões ativas
-        summary: Processamento local em BR e PT (-165 ms) com dados na UE. Fidelidade de 2 rodadas.
-        monthly_cost: 16500
+        summary: Processamento local em Brasil e Portugal (-165 ms em todos os fluxos) com dados na UE.
+        monthly_cost: 18500
         effort_to_adopt: 3
         contract_rounds: 2
         badge: Fidelidade 2 rodadas
@@ -357,23 +362,24 @@ decisions:
 
   - id: backup_failover
     title: Auditoria e continuidade
-    description: Recuperação em caso de falha e guarda do histórico financeiro.
+    description: Recuperação de falhas e registro financeiro para fiscalização.
     structural: true
     initial_option_id: manual
     options:
       - id: manual
-        label: Backup manual
-        summary: Restaura na mão se algo falhar; sem trilha imutável de auditoria.
+        label: Cópia manual
+        summary: Restauração manual após queda, sem registro imutável adicional.
         monthly_cost: 0
-        effort_to_adopt: 0
+        effort_to_adopt: 1
+        remove_reason: Desligar a troca automática exige reativar rotinas manuais de restauração.
         stages:
           - component_id: compliance
-            availability: 0.992
-            note: Manual (99,2%)
+            availability: 0.99
+            note: Manual (99,00%)
       - id: auto_ha
         label: Troca automática
-        summary: Recupera de queda sem ação manual e sobe a disponibilidade geral.
-        monthly_cost: 4500
+        summary: Recuperação automática em caso de falha de unidade.
+        monthly_cost: 5000
         effort_to_adopt: 2
         tags: [auto_failover]
         tag_labels: { auto_failover: Troca automática }
@@ -383,8 +389,8 @@ decisions:
             note: Troca automática (99,85%)
       - id: audit_ha
         label: Troca + histórico imutável
-        summary: Troca automática e cofre de auditoria imutável para fiscalização.
-        monthly_cost: 9000
+        summary: Troca automática e cofre de registros imutáveis para auditoria.
+        monthly_cost: 10000
         effort_to_adopt: 2
         tags: [auto_failover, audit_history]
         tag_labels:
@@ -393,55 +399,59 @@ decisions:
         stages:
           - component_id: compliance
             availability: 0.9996
-            note: Auditoria + 99,96%
+            note: Auditoria (99,96%)
 
   - id: billing
     title: Contrato de cobrança
-    description: Desconto mensal sobre infraestrutura em troca de fidelidade em rodadas.
+    description: Desconto sobre itens descontáveis com prazo fixo, trava e piso mínimo de cobrança.
     structural: false
     initial_option_id: on_demand
     options:
       - id: on_demand
         label: Por uso
-        summary: Flexibilidade total para reduzir ou mudar plano a qualquer rodada.
+        summary: Preço cheio sem fidelidade nem piso mínimo. Pode alterar quando quiser.
         monthly_cost: 0
         effort_to_adopt: 0
         cost_multiplier: 1.0
         discountable: false
       - id: reserve_2
         label: Reservado (−20%)
-        summary: Desconto de 20% na infraestrutura. Trava o contrato por 2 rodadas.
+        summary: 20% de desconto na infra. Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
         monthly_cost: 0
         effort_to_adopt: 1
         cost_multiplier: 0.8
         discountable: false
         contract_rounds: 2
+        commit_floor_ratio: 1.0
+        auto_revert_to_initial: true
         badge: Fidelidade 2 rodadas
       - id: reserve_3
         label: Reservado (−30%)
-        summary: Desconto de 30% na infraestrutura. Trava o contrato por 3 rodadas.
+        summary: 30% de desconto na infra. Ao vencer volta a 'Por uso' (renovar custa esforço). Piso = 100% da conta assinada.
         monthly_cost: 0
         effort_to_adopt: 1
         cost_multiplier: 0.7
         discountable: false
         contract_rounds: 3
+        commit_floor_ratio: 1.0
+        auto_revert_to_initial: true
         badge: Fidelidade 3 rodadas
 
 rounds:
   - number: 1
     id: r1_launch
-    title: Lançamento com agenda calma
+    title: Lançamento com agenda inicial
     briefing: >-
-      A plataforma estreou com shows de teatro e casa pequena: 500 consultas/s na vitrine e
-      140 reservas/s só no Brasil. Não há pico de disputa ainda, então você pode economizar
-      para o que vem por aí — o que sobrar do orçamento vira saldo acumulado.
-    change_summary: Início — 500 vitrine/s, 140 reservas/s, 100% Brasil.
-    effort_limit: 5
+      A venda começou com 680 consultas/s na vitrine e 210 reservas/s, 100% no Brasil.
+      O orçamento mensal é R$ 26.000 e o limite de esforço da equipe é 6 pontos.
+    change_summary: Início — 680 vitrine/s, 210 reservas/s, 100% Brasil.
+    effort_limit: 6
     data_level: 0
     data_label: Base pequena (nível 0)
     budget_monthly: 26000
     use_cash_balance: true
-    flows_rps: { browse: 500, reserve: 140 }
+    cash_carryover_cap_ratio: 0.20
+    flows_rps: { browse: 680, reserve: 210 }
     regions:
       - { region_id: br, traffic_share: 1.0, rtt_ms: 25 }
     requirements:
@@ -450,42 +460,51 @@ rounds:
         label: Tempo de reserva
         weight: 25
         flow_id: reserve
-        target: 140
-        zero_at: 360
+        target: 135
+        zero_at: 185
       - id: r1_br_lat
         kind: latency_max
         label: Tempo de vitrine
         weight: 20
         flow_id: browse
         target: 110
-        zero_at: 320
+        zero_at: 160
       - id: r1_avail
         kind: availability_min
         label: Disponibilidade
         weight: 20
-        target: 0.990
-        zero_at: 0.95
+        target: 0.992
+        zero_at: 0.982
+      - id: r1_err
+        kind: error_rate_max
+        label: Falhas por saturação
+        weight: 10
+        target: 0.0
+        zero_at: 0.05
+        eliminatory_cap: 50
+        eliminatory_above: 0.03
       - id: r1_cost
         kind: cost_max
         label: Custo mensal
-        weight: 35
+        weight: 25
         target: 26000
-        zero_at: 44000
+        zero_at: 31500
         use_cash_balance: true
 
   - number: 2
     id: r2_big_show
     title: Abertura do show grande
     briefing: >-
-      Uma turnê internacional abriu pré-venda às 10h: as reservas saltaram para 820/s e a
-      vitrine foi para 2.800/s. Agora há disputa real pelos mesmos assentos — cache agressivo
-      no mapa pode vender a mesma cadeira duas vezes e zerar a meta de consistência.
-    change_summary: Reservas foram para 820/s, vitrine para 2.800/s; consistência obrigatória.
-    effort_limit: 6
+      Uma turnê internacional abriu vendas às 10h: 2.800 consultas/s na vitrine e 820 reservas/s
+      no Brasil. O jurídico formalizou que venda duplicada de assento é inaceitável. O orçamento
+      mensal subiu para R$ 40.000, volume de dados nível 1 e limite de esforço de 7 pontos.
+    change_summary: Reservas em 820/s, vitrine em 2.800/s e consistência obrigatória de assentos.
+    effort_limit: 7
     data_level: 1
-    data_label: Base média (nível 1 — +1 esforço em migrações de banco)
-    budget_monthly: 38000
+    data_label: Base média (nível 1)
+    budget_monthly: 40000
     use_cash_balance: true
+    cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 2800, reserve: 820 }
     regions:
       - { region_id: br, traffic_share: 1.0, rtt_ms: 25 }
@@ -493,49 +512,53 @@ rounds:
       - id: r2_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
-        description: Proíbe cache agressivo sobre o mapa de assentos.
+        description: Toda reserva precisa refletir o estado atual do assento.
         weight: 20
         forbidden_tag: stale_seats
+        eliminatory_cap: 50
       - id: r2_res_lat
         kind: latency_max
         label: Tempo de reserva
         weight: 20
         flow_id: reserve
-        target: 180
-        zero_at: 520
+        target: 175
+        zero_at: 245
       - id: r2_err
         kind: error_rate_max
         label: Falhas por saturação
         weight: 20
         target: 0.0
-        zero_at: 0.25
+        zero_at: 0.05
+        eliminatory_cap: 50
+        eliminatory_above: 0.03
       - id: r2_avail
         kind: availability_min
         label: Disponibilidade
         weight: 10
         target: 0.992
-        zero_at: 0.94
+        zero_at: 0.982
       - id: r2_cost
         kind: cost_max
         label: Custo mensal
         weight: 30
-        target: 38000
-        zero_at: 58000
+        target: 40000
+        zero_at: 47000
         use_cash_balance: true
 
   - number: 3
     id: r3_eu_law
     title: Entrada em Portugal com lei de dados
     briefing: >-
-      A operação europeia começou com 30% do público em Lisboa (RTT base 195 ms). A lei local
-      exige que os dados dos compradores fiquem em servidor na União Europeia. Duas regiões
-      ativas resolvem a distância com folga, mas prendem o gasto por duas rodadas.
-    change_summary: 30% Portugal + exigência obrigatória de dados na União Europeia.
+      A operação passou a atender Portugal: 30% do público em Lisboa (distância base de rede
+      de 195 ms) e 70% no Brasil. A legislação local passou a exigir dados pessoais mantidos
+      na União Europeia. Carga total em 3.000 vitrine/s e 860 reservas/s; orçamento de R$ 48.000.
+    change_summary: 30% em Portugal e obrigação legal de dados na União Europeia.
     effort_limit: 5
     data_level: 1
-    data_label: Base média (nível 1 — +1 esforço em migrações de banco)
-    budget_monthly: 46000
+    data_label: Base média (nível 1)
+    budget_monthly: 54000
     use_cash_balance: true
+    cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 3000, reserve: 860 }
     regions:
       - { region_id: br, traffic_share: 0.7, rtt_ms: 25 }
@@ -544,49 +567,54 @@ rounds:
       - id: r3_eu_data
         kind: boolean_tag
         label: Dados europeus na UE
-        description: Requer cofre de dados ou região ativa em Portugal.
+        description: Dados pessoais de compradores europeus mantidos na União Europeia.
         weight: 20
         required_tag: data_in_eu
+        eliminatory_cap: 50
       - id: r3_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
         weight: 15
         forbidden_tag: stale_seats
+        eliminatory_cap: 50
       - id: r3_pt_browse
         kind: latency_max
         label: Vitrine em Portugal
-        weight: 20
+        weight: 25
         flow_id: browse
         region_id: pt
-        target: 205
-        zero_at: 430
+        target: 175
+        zero_at: 230
       - id: r3_err
         kind: error_rate_max
         label: Falhas por saturação
         weight: 15
         target: 0.0
-        zero_at: 0.25
+        zero_at: 0.05
+        eliminatory_cap: 50
+        eliminatory_above: 0.03
       - id: r3_cost
         kind: cost_max
         label: Custo mensal
-        weight: 30
-        target: 46000
-        zero_at: 68000
+        weight: 25
+        target: 54000
+        zero_at: 63000
         use_cash_balance: true
 
   - number: 4
     id: r4_audit
     title: Auditoria financeira
     briefing: >-
-      Um fundo entrou na sociedade e pediu auditoria completa: todo pagamento e reserva precisa
-      de histórico imutável. A exigência vale tanto na fila de espera com trilha quanto na
-      camada de auditoria e continuidade. O volume de reservas também subiu um pouco.
-    change_summary: Exigência de histórico imutável; reservas foram para 960/s.
+      Um fundo entrou na sociedade e passou a exigir histórico imutável de reservas e pagamentos.
+      O volume subiu para 3.200 vitrine/s e 960 reservas/s (70% Brasil, 30% Portugal), dados em
+      nível 2 e orçamento mensal de R$ 50.000.
+    change_summary: Exigência de histórico imutável; reservas em 960/s e dados nível 2.
     effort_limit: 5
     data_level: 2
-    data_label: Base grande (nível 2 — +2 esforço em migrações de banco)
-    budget_monthly: 48000
+    data_label: Base grande (nível 2)
+    budget_monthly: 54000
     use_cash_balance: true
+    cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 3200, reserve: 960 }
     regions:
       - { region_id: br, traffic_share: 0.7, rtt_ms: 25 }
@@ -595,53 +623,57 @@ rounds:
       - id: r4_audit
         kind: boolean_tag
         label: Histórico imutável de auditoria
-        description: Atendido pela fila com trilha ou pela camada de auditoria e continuidade.
+        description: Registro financeiro que não pode ser alterado nem apagado.
         weight: 20
         required_tag: audit_history
+        eliminatory_cap: 50
       - id: r4_eu_data
         kind: boolean_tag
         label: Dados europeus na UE
         weight: 15
         required_tag: data_in_eu
+        eliminatory_cap: 50
       - id: r4_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
         weight: 10
         forbidden_tag: stale_seats
+        eliminatory_cap: 50
       - id: r4_res_lat
         kind: latency_max
         label: Tempo de reserva (média)
-        weight: 20
+        weight: 25
         flow_id: reserve
-        target: 230
-        zero_at: 520
+        target: 190
+        zero_at: 255
       - id: r4_avail
         kind: availability_min
         label: Disponibilidade
         weight: 10
         target: 0.993
-        zero_at: 0.95
+        zero_at: 0.984
       - id: r4_cost
         kind: cost_max
         label: Custo mensal
-        weight: 25
-        target: 48000
-        zero_at: 70000
+        weight: 20
+        target: 54000
+        zero_at: 64000
         use_cash_balance: true
 
   - number: 5
     id: r5_cost_cut
     title: Corte de orçamento na entressafra
     briefing: >-
-      Com poucos shows no trimestre, a diretoria derrubou o orçamento mensal para R$ 31.000.
-      A auditoria e a lei europeia continuam valendo. Se você travou duas regiões ativas
-      recentemente ou inchou a infraestrutura, vai sentir o aperto agora.
-    change_summary: Orçamento mensal caiu para R$ 31.000; regras de UE e auditoria mantidas.
+      A agenda trimestral caiu e a diretoria reduziu o orçamento mensal de R$ 50.000 para
+      R$ 32.000. As obrigações de auditoria, dados na UE e consistência seguem valendo.
+      Tráfego em 3.000 vitrine/s e 900 reservas/s (70% Brasil, 30% Portugal).
+    change_summary: Orçamento mensal caiu para R$ 32.000; regras legais mantidas.
     effort_limit: 5
     data_level: 2
-    data_label: Base grande (nível 2 — +2 esforço em migrações de banco)
-    budget_monthly: 31000
+    data_label: Base grande (nível 2)
+    budget_monthly: 30000
     use_cash_balance: true
+    cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 3000, reserve: 900 }
     regions:
       - { region_id: br, traffic_share: 0.7, rtt_ms: 25 }
@@ -650,45 +682,52 @@ rounds:
       - id: r5_cost
         kind: cost_max
         label: Custo mensal
-        weight: 40
-        target: 31000
-        zero_at: 58000
+        description: Até 20% do orçamento da rodada pode ser coberto por saldo positivo acumulado.
+        weight: 55
+        target: 30000
+        zero_at: 36000
         use_cash_balance: true
       - id: r5_audit
         kind: boolean_tag
         label: Histórico imutável de auditoria
-        weight: 15
+        weight: 10
         required_tag: audit_history
+        eliminatory_cap: 50
       - id: r5_eu_data
         kind: boolean_tag
         label: Dados europeus na UE
-        weight: 15
+        weight: 10
         required_tag: data_in_eu
+        eliminatory_cap: 50
       - id: r5_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
         weight: 15
         forbidden_tag: stale_seats
+        eliminatory_cap: 50
       - id: r5_err
         kind: error_rate_max
         label: Falhas por saturação
-        weight: 15
+        weight: 10
         target: 0.0
-        zero_at: 0.25
+        zero_at: 0.05
+        eliminatory_cap: 50
+        eliminatory_above: 0.03
 
   - number: 6
     id: r6_festival
     title: O maior festival do ano
     briefing: >-
-      Venda simultânea no Brasil e em Portugal: 4.500 consultas/s na vitrine e 1.400 reservas/s.
-      Tudo o que você construiu precisa aguentar o pico sem vender assento repetido, mantendo
-      dados na UE, trilha de auditoria e disponibilidade acima de 99,4%.
-    change_summary: Pico máximo — 4.500 vitrine/s e 1.400 reservas/s; uptime >= 99,4%.
+      Abertura simultânea no Brasil (65%) e em Portugal (35%): 4.500 consultas/s na vitrine e
+      1.400 reservas/s. Seguem obrigatórios consistência de assentos, dados na UE e histórico
+      imutável, com disponibilidade mínima de 99,4% e orçamento de R$ 58.000.
+    change_summary: Pico de 4.500 vitrine/s e 1.400 reservas/s; disponibilidade >= 99,4%.
     effort_limit: 6
     data_level: 2
-    data_label: Base grande (nível 2 — +2 esforço em migrações de banco)
-    budget_monthly: 52000
+    data_label: Base grande (nível 2)
+    budget_monthly: 58000
     use_cash_balance: true
+    cash_carryover_cap_ratio: 0.20
     flows_rps: { browse: 4500, reserve: 1400 }
     regions:
       - { region_id: br, traffic_share: 0.65, rtt_ms: 25 }
@@ -699,39 +738,44 @@ rounds:
         label: Falhas por saturação
         weight: 15
         target: 0.0
-        zero_at: 0.25
+        zero_at: 0.05
+        eliminatory_cap: 50
+        eliminatory_above: 0.03
       - id: r6_avail
         kind: availability_min
         label: Disponibilidade
         weight: 15
         target: 0.994
-        zero_at: 0.95
+        zero_at: 0.986
       - id: r6_res_lat
         kind: latency_max
         label: Tempo de reserva (média)
         weight: 15
         flow_id: reserve
-        target: 240
-        zero_at: 560
+        target: 230
+        zero_at: 310
       - id: r6_consistency
         kind: boolean_tag
         label: Consistência forte de assentos
         weight: 15
         forbidden_tag: stale_seats
+        eliminatory_cap: 50
       - id: r6_eu_data
         kind: boolean_tag
         label: Dados europeus na UE
         weight: 10
         required_tag: data_in_eu
+        eliminatory_cap: 50
       - id: r6_audit
         kind: boolean_tag
         label: Histórico imutável de auditoria
         weight: 10
         required_tag: audit_history
+        eliminatory_cap: 50
       - id: r6_cost
         kind: cost_max
         label: Custo mensal
         weight: 20
-        target: 52000
-        zero_at: 76000
+        target: 58000
+        zero_at: 67000
         use_cash_balance: true

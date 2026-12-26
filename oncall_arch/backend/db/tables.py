@@ -45,4 +45,6 @@ class ArchRoundResultRow(ArchBase):
     tradeoff_json: Mapped[str] = mapped_column(Text, nullable=False)
     cash_balance_after: Mapped[float] = mapped_column(Float, nullable=False)
     locks_json: Mapped[str] = mapped_column(Text, nullable=False)
+    commitments_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    expired_notices_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

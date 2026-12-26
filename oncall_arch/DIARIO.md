@@ -2,44 +2,55 @@
 
 Registro das decisões de implementação e das contagens da busca automática de balanceamento. Nenhuma receita de resposta é publicada aqui (exemplos ficam exclusivamente em `scenarios/*/gabarito.yaml`).
 
-## Decisões de arquitetura e modelo
+## Revisão de balanceamento e regras (após 6 partidas às cegas)
 
-1. **Motor 100% orientado a dados (`SimulationEngine`):** o motor não conhece nomes de componentes nem de cenários. Cada opção define `stages` (`capacity`, `base_latency_ms`, `latency_cap_ms`, `availability`, `replicas`, `absorb_fraction`, `region_rtt_reduction_ms`) e metadados comerciais (`monthly_cost`, `discountable`, `cost_multiplier`, `contract_rounds`).
-2. **Um dono por componente:** a validação na subida impede que duas decisões controlem o mesmo `component_id`. Isso deixa o cálculo linear e conferível à mão pelo jogador em 2 ou 3 minutos.
-3. **Tempo ponta a ponta literal:** seguindo `DESIGN.md`, cada etapa ativa soma `tempo_base / (1 - u)` (com teto de 5.000 ms), mais o RTT efetivo da região (piso de 15 ms). Não há desconto oculto por acerto de cache; a absorção de cache/borda/fila atua reduzindo a carga (`u`) enviada às etapas seguintes.
-4. **Cópia de segurança e continuidade:** modeladas como etapa serial de disponibilidade (capacidade livre, latência 0 ms) mais tags booleanas verificáveis (`auto_failover`, `provider_fallback`, `audit_history`).
-5. **Três mecanismos de peso das decisões passadas:**
-   - esforço de migração crescente com o `data_level` da rodada (`base + extra_por_dados × nível`);
-   - contratos com fidelidade em rodadas (`contract_rounds >= 2`), travando a troca até o fim do prazo e sempre exibidos antes da escolha;
-   - saldo acumulado (`orçamento - custo`), somando economia e descontando estouro na rodada seguinte.
-6. **Custo com desconto transparente:** itens com `discountable: true` sofrem o multiplicador do contrato de cobrança; itens fixos somam sem desconto. O valor é arredondado para real inteiro.
-7. **Sem vazamento de futuro nem de gabarito:** `GET /sessions/{sid}` retorna apenas a rodada atual e as concluídas; `POST /quote` nunca devolve tempo, disponibilidade, falhas ou nota; comentários de trade-off só saem após submeter a rodada; `trap_note` e caminhos de exemplo só saem ao concluir a última rodada.
-8. **Banco isolado:** `arch_metadata` exclusivo (sem `SQLModel.metadata`), tabelas `arch_sessions` e `arch_round_results`, schema `oncall_arch` no Postgres (`ARCH_DB_SCHEMA`), `pg_advisory_xact_lock(20261221)`, `prepare_threshold=None`, `schema_translate_map`, pool máximo de 3 conexões (`POOL_SIZE=1`, `MAX_OVERFLOW=2`).
-9. **Front como mesa de controle:** diagrama SVG gerado do estado (horizontal no desktop, vertical no celular), opções comparadas lado a lado no desktop e uma decisão por vez com abas no celular, barra fixa de orçamento/esforço e página `Como o modelo calcula` usando exemplo independente (*Rádio Bairro*).
+Correções aplicadas depois da rodada de testes às cegas com Claude, Codex e Gemini:
 
-## Contagens do balanceamento automático
+1. **Contrato reservado com validade e piso mínimo:** ao vencer o prazo, contratos reservados (`auto_revert_to_initial: true`) voltam sozinhos para `Por uso` com aviso na tela; renovar custa esforço. Durante a vigência, há compromisso mínimo (`commit_floor_ratio: 1.0`): a conta faturada nunca fica abaixo da conta assinada.
+2. **Saldo acumulado limitado:** economia positiva cobre no máximo **20% do orçamento da rodada**; saldo negativo desconta integralmente. A tela mostra a conta explícita (`orçamento + saldo usado = teto efetivo`).
+3. **Requisitos eliminatórios:** consistência forte de assentos, dados na UE, histórico imutável, contingência contra queda de fornecedor e excesso de falhas por saturação (acima de 3,0%) limitam a nota da rodada a **50 pontos** e aparecem marcados como **Eliminatório**.
+4. **Esforço para desligar/reduzir:** remover ou desligar uma etapa custa esforço (`1` ou `2` pontos), com justificativa curta no cartão da opção.
+5. **Faixas "zera em" mais curtas:** errar a meta passa a pesar bem mais na nota proporcional.
+6. **Regra única de redução de distância de rede:** reduções de borda/etapa valem apenas para os fluxos que aquela etapa atende; reduções da decisão de regiões valem para todos os fluxos. Piso mínimo de `15 ms`.
+7. **Prévia ao vivo sem dar a resposta:** `/quote` passou a devolver `stage_loads` (carga, capacidade e uso `u` em %) por etapa e fluxo. Tempo de resposta, disponibilidade, falhas e nota seguem ocultos até colocar no ar.
+8. **Texto neutro e sem jargão:** retiradas dicas de opção dos enunciados, metas e resumos; trocados `RTT`, `uptime` e `req/s` por termos comuns; removidos ids em inglês do diagrama SVG; disponibilidade abaixo de 1 nunca arredonda para `100,00%`.
+9. **Tela final sem lista de escolhas:** `Outros caminhos que funcionam` exibe apenas nome, ideia em prosa e nota final.
+10. **Teste de integração com Postgres real:** adicionado `oncall_arch/tests/test_postgres.py` (schema isolado descartável, 6 réplicas concorrentes em `create_tables()`, persistência de contrato e expiração automática).
 
-Busca executada por `BalanceSolver` (`oncall_arch/backend/services/balancer.py`), validada em `oncall_arch/tests/test_balance.py` (rodada em menos de 18 s para os dois cenários juntos):
+## Tabela de notas das políticas (`BalanceSolver`)
 
-| Cenário | Rodadas | Estados/rodada | Não mudar | Primeira opção | Comprar máximo | Melhor nota | Famílias estruturais A+ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `entregai` (Médio) | 5 | 6.561 | 44,4 (C) | 44,4 (C) | 69,0 (B) | 100,0 (S) | 189 |
-| `bilheteria` (Difícil) | 6 | 6.561 | 52,9 (C) | 52,9 (C) | 70,0 (B) | 100,0 (S) | 116 |
+Busca automática validada em `oncall_arch/tests/test_balance.py` (semente fixa `20261225` nas 500 partidas aleatórias):
 
-Distribuição agregada das famílias A+ encontradas pela forma do banco na rodada final (somente contagens, sem combinações):
+| Métrica / política | `entregai` (Médio, 5 rodadas) | `bilheteria` (Difícil, 6 rodadas) |
+|---|---:|---:|
+| Melhor caminho (busca) | 91,3 (S) | 93,7 (S) |
+| Gulosa imediata (só rodada atual) | 82,2 (A) | 76,1 (A) |
+| Diferença melhor − gulosa | **9,1 pts** | **17,6 pts** |
+| Não mudar nada na R1 | 25,0 (C) | 28,3 (C) |
+| R2 saindo do estado inicial (sem adivinhar R1) | 63,2 (B) | **94,2 (S)** |
+| Não mudar nada (geral) | 31,0 (C) | 38,9 (C) |
+| Primeira opção em tudo | 31,0 (C) | 38,9 (C) |
+| Opção do meio (cima para baixo) | 57,6 (B) | 53,2 (C) |
+| Opção do meio (baixo para cima) | 48,8 (C) | 59,4 (B) |
+| Opção do meio + etiquetas pedidas | 62,4 (B) | 59,8 (B) |
+| Contrato + meio | 50,2 (C) | 62,6 (B) |
+| Contrato + máximo | 55,7 (B) | 52,4 (C) |
+| Máximo dentro do esforço | 58,1 (B) | 66,7 (B) |
+| Menor custo | 31,0 (C) | 38,9 (C) |
+| Menor esforço | 31,0 (C) | 38,9 (C) |
+| Mediana de 500 partidas aleatórias válidas | 26,5 (C) | 38,9 (C) |
+| Famílias estruturais A+ | 50 (antes: 189) | 92 (antes: 116) |
+| Dois caminhos A+ diferindo em ≥ 2 decisões estruturais | Sim | Sim |
+| Opções inúteis / sempre obrigatórias | 0 / 0 | 0 / 0 |
 
-- `entregai`: 94 famílias com réplicas de leitura, 71 particionado, 24 banco único.
-- `bilheteria`: 77 famílias particionado por evento, 39 principal com réplica de vitrine.
+## Decisões originais de arquitetura e banco
 
-Verificações satisfeitas nos dois cenários:
-
-- Pelo menos dois caminhos A+ diferindo em duas ou mais decisões estruturais.
-- As três linhas de base (não mudar nada, primeira opção em tudo e comprar o máximo) ficam em B ou menos (< 75,0).
-- Nenhuma opção inútil (todas aparecem em ao menos um caminho A+) e nenhuma opção obrigatória do início ao fim.
-- Decisões com contrato ou alto custo de migração que vão bem na rodada em que são tomadas cobram penalidade nas rodadas seguintes.
+- Motor 100% orientado a dados (`SimulationEngine`), com um único dono por componente.
+- `arch_metadata` exclusivo (sem `SQLModel.metadata`), tabelas `arch_sessions` e `arch_round_results`, schema `oncall_arch` no Postgres (`ARCH_DB_SCHEMA`), trava `pg_advisory_xact_lock(20261221)`, `prepare_threshold=None`, `schema_translate_map`, pool máximo de 3 conexões (`POOL_SIZE=1`, `MAX_OVERFLOW=2`).
+- Front como mesa de controle com diagrama SVG em português, comparação lado a lado no desktop, uma decisão por vez no celular e página `Como o modelo calcula` com exemplo independente (*Rádio Bairro*).
 
 ## Limitações conhecidas desta versão
 
-- O modelo não simula variância temporal (percentis p95/p99), cold start nem falhas correlacionadas entre duas etapas da mesma nuvem.
-- Em telas de 360 px, a tabela detalhada de etapas por fluxo após a rodada usa rolagem horizontal interna (`overflow-x-auto`) para manter as colunas numéricas alinhadas; os requisitos e o placar usam lista empilhada sem rolagem lateral.
-- Integração com Postgres real não foi executada nesta rodada (não havia `POSTGRES_TEST_URL` ativa); a compatibilidade segue exatamente os padrões do `docs/MODULES.md`.
+- O modelo não simula variância temporal (percentis p95/p99), partida a frio nem falhas correlacionadas entre duas etapas da mesma nuvem.
+- Em telas de 360 px, a tabela detalhada de etapas por fluxo após a rodada usa rolagem horizontal interna (`overflow-x-auto`) para manter colunas numéricas alinhadas; os requisitos e o placar usam lista empilhada sem rolagem lateral.
+- `bilheteria` ainda tem 92 famílias estruturais A+ (abaixo das 116 iniciais, mas acima das 50 do `entregai`) porque várias combinações finais de borda/cache/auditoria ficam próximas no festival com folga orçamentária.

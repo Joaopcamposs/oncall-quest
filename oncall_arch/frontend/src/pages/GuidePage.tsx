@@ -22,11 +22,12 @@ export function GuidePage() {
           <h2 className="text-lg font-bold text-accent">Fórmulas usadas em cada rodada</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <div className="border-b border-line pb-3">
-              <dt className="font-code font-bold text-fg">1. Utilização e saturação</dt>
+              <dt className="font-code font-bold text-fg">1. Uso e saturação</dt>
               <dd className="mt-1 text-muted">
                 <code className="rounded bg-surface-2 px-1.5 py-0.5 font-code text-fg">u = carga / capacidade</code>.
-                Se <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">u &gt;= 1</code>, a etapa satura:
-                o tempo bate no teto (padrão 5.000 ms) e o excedente{" "}
+                A tela mostra ao vivo a carga, a capacidade e o uso (%) por etapa. Se{" "}
+                <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">u &gt;= 1</code>, a etapa satura:
+                o tempo bate no teto (5.000 ms) e o excedente{" "}
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">carga - capacidade</code> falha.
               </dd>
             </div>
@@ -34,18 +35,22 @@ export function GuidePage() {
               <dt className="font-code font-bold text-fg">2. Absorção (cache, borda e fila)</dt>
               <dd className="mt-1 text-muted">
                 Etapas com absorção <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">f</code> recebem a
-                carga inteira e repassam apenas{" "}
+                carga inteira e repassam{" "}
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">carga_sobrevivente × (1 - f)</code>{" "}
-                para as etapas seguintes. Pedidos absorvidos são atendidos com sucesso, não contam como erro.
+                para as etapas seguintes. Pedidos absorvidos são atendidos com sucesso (não contam como falha).
+                Cada etapa ativa também entra no cálculo da disponibilidade.
               </dd>
             </div>
             <div className="border-b border-line pb-3">
-              <dt className="font-code font-bold text-fg">3. Tempo de resposta</dt>
+              <dt className="font-code font-bold text-fg">3. Tempo de resposta e distância de rede (regra única)</dt>
               <dd className="mt-1 text-muted">
-                Soma de{" "}
+                O tempo do fluxo é a soma de{" "}
                 <code className="rounded bg-surface-2 px-1.5 py-0.5 font-code text-fg">tempo_base / (1 - u)</code>{" "}
-                de cada etapa ativa do fluxo (com teto por etapa), mais a distância de rede (RTT) efetiva de cada região.
-                O modelo usa o caminho completo das etapas, sem desconto por acerto de cache.
+                das etapas ativas daquele fluxo (sem desconto por acerto de cache), mais a distância efetiva de rede:{" "}
+                <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">
+                  max(15 ms, distância_base - redução_de_regiões - reduções_das_etapas_deste_fluxo)
+                </code>
+                . Borda e etapas reduzem apenas os fluxos que atendem; regiões reduzem todos os fluxos.
               </dd>
             </div>
             <div className="border-b border-line pb-3">
@@ -55,34 +60,36 @@ export function GuidePage() {
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">1 - (1 - a)^n</code>.
                 Multiplicamos todas as etapas ativas (uma vez cada) e depois por{" "}
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">(1 - taxa_de_falha)</code>.
+                Valores abaixo de 100% nunca são exibidos como 100,00%.
               </dd>
             </div>
             <div className="border-b border-line pb-3">
-              <dt className="font-code font-bold text-fg">5. Custo mensal, desconto e saldo</dt>
+              <dt className="font-code font-bold text-fg">5. Custo mensal, contrato reservado e saldo</dt>
               <dd className="mt-1 text-muted">
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">
-                  custo = infra_descontável × multiplicador + itens_fixos
+                  custo_calculado = infra_descontável × multiplicador + itens_fixos
                 </code>
-                . A diferença{" "}
-                <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">orçamento - custo</code>{" "}
-                entra no saldo acumulado e ajusta o orçamento efetivo da próxima rodada.
+                . Com contrato reservado ativo, o valor faturado nunca fica abaixo do <strong>piso contratual</strong>{" "}
+                (100% da conta no momento da assinatura); ao fim do prazo, volta sozinho para preço por uso e renovar custa esforço.
+                Do saldo acumulado positivo, só até <strong>20% do orçamento da rodada</strong> entra no teto efetivo; saldo negativo desconta inteiro.
               </dd>
             </div>
             <div className="border-b border-line pb-3">
-              <dt className="font-code font-bold text-fg">6. Esforço e contratos</dt>
+              <dt className="font-code font-bold text-fg">6. Esforço (inclusive para desligar)</dt>
               <dd className="mt-1 text-muted">
                 Cada troca soma{" "}
                 <code className="rounded bg-surface-2 px-1 py-0.5 font-code text-fg">
                   esforço_base + extra_por_dados × nível_de_dados
                 </code>
-                . Opções com fidelidade travam a troca até o fim do prazo exibido antes de você escolher.
+                . Desligar ou reduzir uma etapa também custa esforço para limpar rotas e validar a volta em produção.
               </dd>
             </div>
             <div>
-              <dt className="font-code font-bold text-fg">7. Nota por requisito e faixas</dt>
+              <dt className="font-code font-bold text-fg">7. Nota, requisitos eliminatórios e faixas</dt>
               <dd className="mt-1 text-muted">
-                Os pesos somam 100 em cada rodada. Requisito atendido leva 100% do peso; entre a meta e o valor
-                que zera, a nota cai em linha reta. Faixas: <strong>S</strong> ≥ 90, <strong>A</strong> ≥ 75,{" "}
+                Os pesos somam 100 em cada rodada. Entre a meta e a faixa "zera em", a nota cai em linha reta.
+                Se um requisito marcado como <strong>Eliminatório</strong> for descumprido, a nota da rodada fica limitada
+                ao teto declarado (ex.: 50 pontos). Faixas: <strong>S</strong> ≥ 90, <strong>A</strong> ≥ 75,{" "}
                 <strong>B</strong> ≥ 55, <strong>C</strong> abaixo de 55.
               </dd>
             </div>
@@ -94,8 +101,8 @@ export function GuidePage() {
           <p className="font-code text-xs text-muted">Exemplo fictício (fora dos cenários jogáveis)</p>
           <h2 className="mt-1 text-lg font-bold text-accent">Rádio Bairro: conta passo a passo</h2>
           <p className="mt-2 text-sm text-muted">
-            Tráfego: <strong>400 req/s</strong> de consulta. Regiões: <strong>Capital (75%, RTT 20 ms)</strong> e{" "}
-            <strong>Interior (25%, RTT 80 ms)</strong>.
+            Tráfego: <strong>400 pedidos/s</strong> de consulta. Regiões: <strong>Capital (75%, distância base 20 ms)</strong> e{" "}
+            <strong>Interior (25%, distância base 80 ms)</strong>.
           </p>
 
           <div className="mt-4 overflow-x-auto">
@@ -163,7 +170,8 @@ export function GuidePage() {
             <li>
               <strong>Custo com contrato −20%:</strong> infra descontável R$ 15.000 × 0,80 + item fixo R$ 2.000 ={" "}
               <code className="font-code text-accent">R$ 14.000/mês</code>. Se o orçamento for R$ 18.000, sobram{" "}
-              <code className="font-code text-ok">+R$ 4.000</code> no saldo acumulado.
+              <code className="font-code text-ok">+R$ 4.000</code> no saldo acumulado; na próxima rodada, até{" "}
+              <code className="font-code">R$ 3.600</code> (20% de R$ 18.000) podem entrar no teto efetivo.
             </li>
             <li>
               <strong>Esforço com dados nível 2:</strong> migração base 3 + (1 × 2) ={" "}

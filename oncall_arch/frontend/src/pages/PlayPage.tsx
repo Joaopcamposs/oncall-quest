@@ -266,6 +266,18 @@ export function PlayPage() {
                 {session.current_round.briefing}
               </p>
 
+              {/* Avisos de contratos que venceram e voltaram a preço por uso */}
+              {session.expired_notices.length > 0 && (
+                <div className="mt-3 rounded-token border border-warn bg-warn-soft p-3 text-xs text-fg">
+                  <p className="font-code font-bold text-warn">{strings.expiredContractsTitle}</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4">
+                    {session.expired_notices.map((notice) => (
+                      <li key={notice}>{notice}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Carga, regiões e metas */}
               <div className="mt-4 grid grid-cols-1 gap-4 border-t border-line pt-4 lg:grid-cols-2">
                 <div>
@@ -294,19 +306,22 @@ export function PlayPage() {
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-code text-xs text-muted">
                     {session.current_round.regions.map((reg) => (
                       <span key={reg.region_id}>
-                        {reg.region_label}: {formatPercent(reg.traffic_share, 0)} (RTT base{" "}
+                        {reg.region_label}: {formatPercent(reg.traffic_share, 0)} (distância base{" "}
                         {formatMs(reg.rtt_ms)})
                       </span>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-muted">
+                  <p className="mt-2 font-code text-xs text-muted">
                     {strings.baseBudget}:{" "}
-                    <strong className="font-code text-fg">
+                    <strong className="text-fg">
                       {formatCurrency(session.current_round.budget_monthly, session.currency)}
-                    </strong>
-                    {" · "}
-                    {strings.effectiveBudget}:{" "}
-                    <strong className="font-code text-fg">
+                    </strong>{" "}
+                    {session.current_round.applied_cash >= 0 ? "+" : "−"} saldo usado{" "}
+                    <strong className="text-fg">
+                      {formatCurrency(Math.abs(session.current_round.applied_cash), session.currency)}
+                    </strong>{" "}
+                    (teto {Math.round(session.current_round.cash_carryover_cap_ratio * 100)}%) ={" "}
+                    <strong className="text-accent">
                       {formatCurrency(session.current_round.effective_budget, session.currency)}
                     </strong>
                   </p>
@@ -329,7 +344,19 @@ export function PlayPage() {
                       <tbody>
                         {session.current_round.requirements.map((req) => (
                           <tr key={req.id} className="border-b border-line last:border-b-0">
-                            <td className="py-1.5 pr-2 text-fg">{req.label}</td>
+                            <td className="py-1.5 pr-2 text-fg">
+                              <div>
+                                {req.label}
+                                {req.eliminatory_cap !== null && (
+                                  <span className="ml-1.5 rounded-full border border-danger bg-danger-soft px-1.5 py-0.5 font-code text-[10px] text-danger">
+                                    {strings.eliminatoryBadge}
+                                  </span>
+                                )}
+                              </div>
+                              {req.eliminatory_note && (
+                                <div className="text-[11px] text-muted">{req.eliminatory_note}</div>
+                              )}
+                            </td>
                             <td className="py-1.5 pr-2 font-code whitespace-nowrap text-fg">
                               {req.target_display}
                             </td>
@@ -355,6 +382,67 @@ export function PlayPage() {
               decisions={session.decisions}
               draftChoices={draft}
             />
+
+            {/* Prévia ao vivo de carga, capacidade e uso (u) — sem tempo, disp. nem nota */}
+            {quote && quote.stage_loads.length > 0 && (
+              <section
+                aria-label={strings.liveLoadTitle}
+                className="rounded-token border border-line bg-surface p-3 sm:p-4"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-sm font-bold text-fg">{strings.liveLoadTitle}</h2>
+                  <p className="text-xs text-muted">{strings.liveLoadNote}</p>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {session.flows.map((flow) => {
+                    const rows = quote.stage_loads.filter((sl) => sl.flow_id === flow.id);
+                    return (
+                      <div key={flow.id} className="overflow-x-auto">
+                        <h3 className="mb-1.5 font-code text-xs font-bold text-accent">
+                          {flow.label}
+                        </h3>
+                        <table className="w-full min-w-[260px] border-collapse text-left font-code text-xs">
+                          <thead>
+                            <tr className="border-b border-line text-muted">
+                              <th className="py-1 pr-2">{strings.stageColumn}</th>
+                              <th className="py-1 pr-2">{strings.loadColumn}</th>
+                              <th className="py-1 pr-2">{strings.capColumn}</th>
+                              <th className="py-1 text-right">{strings.utilColumn}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((row) => (
+                              <tr key={`${row.flow_id}-${row.component_id}`} className="border-b border-line last:border-b-0">
+                                <td className="py-1 pr-2 font-ui text-fg">{row.component_label}</td>
+                                <td className="py-1 pr-2 text-muted">{formatRps(row.load_in_rps)}</td>
+                                <td className="py-1 pr-2 text-muted">
+                                  {row.passthrough
+                                    ? "—"
+                                    : row.capacity_rps === null
+                                      ? strings.unlimited
+                                      : formatRps(row.capacity_rps)}
+                                </td>
+                                <td
+                                  className={`py-1 text-right font-bold ${
+                                    row.saturated ? "text-danger" : "text-fg"
+                                  }`}
+                                >
+                                  {row.passthrough || row.capacity_rps === null
+                                    ? "—"
+                                    : row.saturated
+                                      ? `${formatPercent(row.utilization, 0)} (sat.)`
+                                      : formatPercent(row.utilization, 0)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Mesa de controle: decisões + barra fixa de orçamento */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">

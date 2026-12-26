@@ -71,6 +71,9 @@ export interface DecisionOption {
   cost_multiplier: number;
   discountable: boolean;
   contract_rounds: number;
+  commit_floor_ratio: number;
+  auto_revert_to_initial: boolean;
+  remove_reason: string;
   effort_to_adopt: number;
   effort_per_data_level: number;
   base_effort_from_current: number;
@@ -112,6 +115,8 @@ export interface RequirementBrief {
   target_display: string;
   zero_at_display: string;
   use_cash_balance: boolean;
+  eliminatory_cap: number | null;
+  eliminatory_note: string;
 }
 
 export interface RoundBrief {
@@ -125,6 +130,9 @@ export interface RoundBrief {
   data_label: string;
   budget_monthly: number;
   use_cash_balance: boolean;
+  cash_carryover_cap_ratio: number;
+  applied_cash: number;
+  cash_cap_amount: number;
   effective_budget: number;
   flows_rps: Record<string, number>;
   regions: RoundRegionLoad[];
@@ -143,17 +151,36 @@ export interface EffortItem {
   total_effort: number;
 }
 
+export interface StageLoadPreview {
+  flow_id: string;
+  flow_label: string;
+  component_id: string;
+  component_label: string;
+  passthrough: boolean;
+  load_in_rps: number;
+  capacity_rps: number | null;
+  utilization: number;
+  absorb_fraction: number;
+  dropped_rps: number;
+  saturated: boolean;
+}
+
 export interface QuoteResponse {
   base_cost: number;
   discount_amount: number;
+  calculated_cost: number;
+  committed_floor: number;
   monthly_cost: number;
   cost_multiplier: number;
   budget_monthly: number;
   cash_balance: number;
+  applied_cash: number;
+  cash_cap_amount: number;
   effective_budget: number;
   effort_used: number;
   effort_limit: number;
   effort_breakdown: EffortItem[];
+  stage_loads: StageLoadPreview[];
   violations: string[];
   is_valid: boolean;
   missing_to_estimate: string[];
@@ -183,6 +210,7 @@ export interface FlowResult {
   dropped_rps: number;
   error_rate: number;
   stage_latency_ms: number;
+  region_rtt_ms: Record<string, number>;
   region_latency_ms: Record<string, number>;
   weighted_latency_ms: number;
   stages: StageMetric[];
@@ -197,6 +225,8 @@ export interface RequirementResult {
   earned_points: number;
   ratio: number;
   met: boolean;
+  eliminatory_cap: number | null;
+  eliminatory_triggered: boolean;
   target_display: string;
   actual_display: string;
   actual_value: number | null;
@@ -219,11 +249,17 @@ export interface RoundSimulation {
   round_number: number;
   round_id: string;
   round_title: string;
+  raw_score: number;
   score: number;
+  capped_by: string | null;
   grade: Grade;
+  calculated_cost: number;
+  committed_floor: number;
   monthly_cost: number;
   budget_monthly: number;
   cash_balance_before: number;
+  applied_cash: number;
+  cash_cap_amount: number;
   cash_delta: number;
   cash_balance_after: number;
   effective_budget: number;
@@ -238,6 +274,7 @@ export interface RoundSimulation {
   bottleneck: BottleneckInfo | null;
   active_tags: string[];
   new_locks: Record<string, number>;
+  new_commitments: Record<string, number>;
 }
 
 export interface TradeoffResult {
@@ -281,8 +318,6 @@ export interface ExamplePathSummary {
   summary: string;
   final_score: number;
   grade: Grade;
-  round_scores: number[];
-  choices_by_round: Record<string, string>[];
 }
 
 export interface FinalSummary {
@@ -310,6 +345,9 @@ export interface SessionState {
   current_monthly_cost: number;
   current_choices: Record<string, string>;
   current_locks: Record<string, number>;
+  current_commitments: Record<string, number>;
+  committed_floor: number;
+  expired_notices: string[];
   tags_legend: Record<string, string>;
   glossary: GlossaryEntry[];
   flows: FlowInfo[];

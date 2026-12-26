@@ -41,6 +41,7 @@ from oncall_arch.backend.schemas import (
     RoundSimulationPayload,
     ScenarioSummaryResponse,
     SessionStateResponse,
+    StageLoadPreviewPayload,
     StageMetricPayload,
     StagePayload,
     SubmitRoundResponse,
@@ -56,9 +57,8 @@ from oncall_arch.backend.services.engine import (
 )
 
 MISSING_TO_ESTIMATE = [
-    "Tempo de resposta por fluxo e região (soma de tempo_base / (1 - u) + distância de rede).",
-    "Disponibilidade efetiva (produto das etapas × cópias independentes × falhas de saturação).",
-    "Taxa de falha por saturação (quando a carga alcança ou passa da capacidade).",
+    "Tempo de resposta por fluxo e região (soma de tempo base ÷ (1 - uso) + distância de rede).",
+    "Disponibilidade efetiva (produto das etapas ativas × cópias independentes × falhas).",
     "Nota da rodada e onde está o gargalo.",
 ]
 
@@ -71,13 +71,13 @@ class PayloadMapper:
         scenario: ScenarioDef,
         req: RequirementDef,
         value: float | None,
-        cash_balance: float,
+        applied_cash: float,
     ) -> str:
         """Formata um limite (`target` ou `zero_at`) da meta em PT-BR."""
         if req.kind == RequirementKind.BOOLEAN_TAG:
             if req.required_tag is not None:
                 return "Sim"
-            return "Não pode ter"
+            return "Não pode ocorrer"
         assert value is not None
         if req.kind == RequirementKind.LATENCY_MAX:
             return NumberFormatter.latency(value)
@@ -85,8 +85,19 @@ class PayloadMapper:
             return NumberFormatter.percent(value, 2)
         if req.kind == RequirementKind.ERROR_RATE_MAX:
             return NumberFormatter.percent(value, 1)
-        adjusted = value + (cash_balance if req.use_cash_balance else 0.0)
+        adjusted = value + (applied_cash if req.use_cash_balance else 0.0)
         return NumberFormatter.currency(adjusted, scenario.currency)
+
+    @staticmethod
+    def _eliminatory_note(req: RequirementDef) -> str:
+        """Texto curto explicando quando o teto eliminatório entra em vigor."""
+        if req.eliminatory_cap is None:
+            return ""
+        cap = int(round(req.eliminatory_cap))
+        if req.kind == RequirementKind.ERROR_RATE_MAX and req.eliminatory_above is not None:
+            pct = NumberFormatter.percent(req.eliminatory_above, 1)
+            return f"Acima de {pct}, limita a nota da rodada a {cap}."
+        return f"Se descumprido, limita a nota da rodada a {cap}."
 
     @staticmethod
     def round_brief(
@@ -94,9 +105,10 @@ class PayloadMapper:
     ) -> RoundBriefPayload:
         """Monta o resumo público da rodada atual."""
         region_labels = {r.id: r.label for r in scenario.regions}
-        effective_budget = round_def.budget_monthly + (
-            cash_balance if round_def.use_cash_balance else 0.0
+        applied_cash, cash_cap_amount = SimulationEngine.compute_applied_cash(
+            round_def, cash_balance
         )
+        effective_budget = round(round_def.budget_monthly + applied_cash, 0)
         return RoundBriefPayload(
             number=round_def.number,
             id=round_def.id,
@@ -108,7 +120,10 @@ class PayloadMapper:
             data_label=round_def.data_label,
             budget_monthly=round_def.budget_monthly,
             use_cash_balance=round_def.use_cash_balance,
-            effective_budget=round(effective_budget, 0),
+            cash_carryover_cap_ratio=round_def.cash_carryover_cap_ratio,
+            applied_cash=applied_cash,
+            cash_cap_amount=cash_cap_amount,
+            effective_budget=effective_budget,
             flows_rps=dict(round_def.flows_rps),
             regions=[
                 RoundRegionPayload(
@@ -129,12 +144,14 @@ class PayloadMapper:
                     flow_id=req.flow_id,
                     region_id=req.region_id,
                     target_display=PayloadMapper._format_req_bound(
-                        scenario, req, req.target, cash_balance
+                        scenario, req, req.target, applied_cash
                     ),
                     zero_at_display=PayloadMapper._format_req_bound(
-                        scenario, req, req.zero_at, cash_balance
+                        scenario, req, req.zero_at, applied_cash
                     ),
                     use_cash_balance=req.use_cash_balance,
+                    eliminatory_cap=req.eliminatory_cap,
+                    eliminatory_note=PayloadMapper._eliminatory_note(req),
                 )
                 for req in round_def.requirements
             ],
@@ -147,11 +164,17 @@ class PayloadMapper:
             round_number=sim.round_number,
             round_id=sim.round_id,
             round_title=sim.round_title,
+            raw_score=sim.raw_score,
             score=sim.score,
+            capped_by=sim.capped_by,
             grade=sim.grade,
+            calculated_cost=sim.calculated_cost,
+            committed_floor=sim.committed_floor,
             monthly_cost=sim.monthly_cost,
             budget_monthly=sim.budget_monthly,
             cash_balance_before=sim.cash_balance_before,
+            applied_cash=sim.applied_cash,
+            cash_cap_amount=sim.cash_cap_amount,
             cash_delta=sim.cash_delta,
             cash_balance_after=sim.cash_balance_after,
             effective_budget=sim.effective_budget,
@@ -168,6 +191,7 @@ class PayloadMapper:
                     dropped_rps=fr.dropped_rps,
                     error_rate=fr.error_rate,
                     stage_latency_ms=fr.stage_latency_ms,
+                    region_rtt_ms=dict(fr.region_rtt_ms),
                     region_latency_ms=dict(fr.region_latency_ms),
                     weighted_latency_ms=fr.weighted_latency_ms,
                     stages=[
@@ -203,6 +227,8 @@ class PayloadMapper:
                     earned_points=req.earned_points,
                     ratio=req.ratio,
                     met=req.met,
+                    eliminatory_cap=req.eliminatory_cap,
+                    eliminatory_triggered=req.eliminatory_triggered,
                     target_display=req.target_display,
                     actual_display=req.actual_display,
                     actual_value=req.actual_value,
@@ -227,6 +253,7 @@ class PayloadMapper:
             ),
             active_tags=list(sim.active_tags),
             new_locks=dict(sim.new_locks),
+            new_commitments=dict(sim.new_commitments),
         )
 
     @staticmethod
@@ -316,6 +343,34 @@ class GameService:
         return row, loaded, history
 
     @staticmethod
+    def _current_state_from_history(
+        scenario: ScenarioDef,
+        history_rows: list[ArchRoundResultRow],
+    ) -> tuple[dict[str, str], dict[str, int], dict[str, float], float, int, list[str]]:
+        """Reconstrói escolhas, travas, pisos de contrato, saldo e avisos da próxima rodada."""
+        if not history_rows:
+            return (
+                scenario.initial_choices(),
+                scenario.initial_locks(),
+                {},
+                0.0,
+                1,
+                [],
+            )
+        last = history_rows[-1]
+        prev_choices: dict[str, str] = json.loads(last.choices_json)
+        prev_locks: dict[str, int] = json.loads(last.locks_json)
+        prev_commitments: dict[str, float] = json.loads(last.commitments_json or "{}")
+        cash_balance = float(last.cash_balance_after)
+        next_round_number = len(history_rows) + 1
+        if next_round_number > len(scenario.rounds):
+            return prev_choices, {}, {}, cash_balance, next_round_number, []
+        choices, locks, commitments, notices = SimulationEngine.advance_round_state(
+            scenario, next_round_number, prev_choices, prev_locks, prev_commitments
+        )
+        return choices, locks, commitments, cash_balance, next_round_number, notices
+
+    @staticmethod
     def _validate_choices(scenario: ScenarioDef, choices: dict[str, str]) -> None:
         """Valida que todas as decisões do cenário foram respondidas com opções válidas."""
         expected = {d.id for d in scenario.decisions}
@@ -338,7 +393,7 @@ class GameService:
     def _build_final_summary(
         loaded: LoadedScenario, history: list[ArchRoundResultRow]
     ) -> FinalSummaryPayload:
-        """Monta o relatório final com caminhos alternativos do gabarito."""
+        """Monta o relatório final sem expor a sequência de escolhas dos exemplos."""
         scenario = loaded.scenario
         gabarito = loaded.gabarito
         parsed_scores = [json.loads(r.result_json)["score"] for r in history]
@@ -349,9 +404,13 @@ class GameService:
         for ex in gabarito.example_paths:
             cur_choices = scenario.initial_choices()
             cur_locks = scenario.initial_locks()
+            cur_commitments: dict[str, float] = {}
             cash = 0.0
             r_scores: list[float] = []
             for rnd, chosen in zip(scenario.rounds, ex.choices_by_round, strict=True):
+                cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                    scenario, rnd.number, cur_choices, cur_locks, cur_commitments
+                )
                 sim = SimulationEngine.simulate(
                     scenario=scenario,
                     round_def=rnd,
@@ -359,10 +418,12 @@ class GameService:
                     current_choices=cur_choices,
                     current_locks=cur_locks,
                     cash_balance_before=cash,
+                    current_commitments=cur_commitments,
                 )
                 r_scores.append(sim.score)
                 cur_choices = chosen
                 cur_locks = sim.new_locks
+                cur_commitments = sim.new_commitments
                 cash = sim.cash_balance_after
             ex_final = round(sum(r_scores) / len(r_scores), 1)
             example_summaries.append(
@@ -372,8 +433,6 @@ class GameService:
                     summary=ex.summary,
                     final_score=ex_final,
                     grade=GradeScale.from_score(ex_final),
-                    round_scores=r_scores,
-                    choices_by_round=ex.choices_by_round,
                 )
             )
 
@@ -394,28 +453,22 @@ class GameService:
     ) -> SessionStateResponse:
         """Monta o estado público completo da partida sem vazar rodadas futuras."""
         scenario = loaded.scenario
-        if history_rows:
-            last = history_rows[-1]
-            cur_choices: dict[str, str] = json.loads(last.choices_json)
-            raw_locks: dict[str, int] = json.loads(last.locks_json)
-            cash_balance = float(last.cash_balance_after)
-            next_round_number = len(history_rows) + 1
-        else:
-            cur_choices = scenario.initial_choices()
-            raw_locks = scenario.initial_locks()
-            cash_balance = 0.0
-            next_round_number = 1
+        (
+            cur_choices,
+            active_locks,
+            active_commitments,
+            cash_balance,
+            next_round_number,
+            expired_notices,
+        ) = GameService._current_state_from_history(scenario, history_rows)
 
         total_rounds = len(scenario.rounds)
         finished = next_round_number > total_rounds
-        active_locks = {
-            dec_id: until
-            for dec_id, until in raw_locks.items()
-            if not finished and until >= next_round_number
-        }
         current_round_def = None if finished else scenario.rounds[next_round_number - 1]
         data_level = current_round_def.data_level if current_round_def is not None else 0
-        _, _, cur_monthly_cost, _ = SimulationEngine.compute_cost(scenario, cur_choices)
+        _, _, _, committed_floor, cur_monthly_cost = SimulationEngine.compute_cost(
+            scenario, cur_choices, active_commitments
+        )
 
         decisions_payload: list[DecisionPayload] = []
         for dec in scenario.decisions:
@@ -436,6 +489,9 @@ class GameService:
                         cost_multiplier=opt.cost_multiplier,
                         discountable=opt.discountable,
                         contract_rounds=opt.contract_rounds,
+                        commit_floor_ratio=opt.commit_floor_ratio,
+                        auto_revert_to_initial=opt.auto_revert_to_initial,
+                        remove_reason=opt.remove_reason,
                         effort_to_adopt=opt.effort_to_adopt,
                         effort_per_data_level=opt.effort_per_data_level,
                         base_effort_from_current=base_eff,
@@ -502,6 +558,9 @@ class GameService:
             current_monthly_cost=cur_monthly_cost,
             current_choices=cur_choices,
             current_locks=active_locks,
+            current_commitments=active_commitments,
+            committed_floor=committed_floor,
+            expired_notices=expired_notices,
             tags_legend=dict(scenario.tags_legend),
             glossary=list(scenario.glossary),
             flows=[
@@ -538,23 +597,20 @@ class GameService:
         return self._assemble_state(row, loaded, history)
 
     def quote(self, session_id: str, choices: dict[str, str]) -> QuoteResponse:
-        """Calcula custo, esforço e violações da proposta sem expor tempo ou disponibilidade."""
+        """Calcula custo, piso contratual, saldo aplicado, esforço e carga/uso ao vivo."""
         _, loaded, history = self._load_session_and_rows(session_id)
         scenario = loaded.scenario
-        next_round_number = len(history) + 1
+        (
+            cur_choices,
+            cur_locks,
+            cur_commitments,
+            cash_balance,
+            next_round_number,
+            _,
+        ) = self._current_state_from_history(scenario, history)
         if next_round_number > len(scenario.rounds):
             raise ConflictError("Esta partida já foi concluída.")
         self._validate_choices(scenario, choices)
-
-        if history:
-            last = history[-1]
-            cur_choices: dict[str, str] = json.loads(last.choices_json)
-            cur_locks: dict[str, int] = json.loads(last.locks_json)
-            cash_balance = float(last.cash_balance_after)
-        else:
-            cur_choices = scenario.initial_choices()
-            cur_locks = scenario.initial_locks()
-            cash_balance = 0.0
 
         round_def = scenario.rounds[next_round_number - 1]
         q = SimulationEngine.quote(
@@ -564,14 +620,19 @@ class GameService:
             current_locks=cur_locks,
             cash_balance=cash_balance,
             proposed_choices=choices,
+            current_commitments=cur_commitments,
         )
         return QuoteResponse(
             base_cost=q.base_cost,
             discount_amount=q.discount_amount,
+            calculated_cost=q.calculated_cost,
+            committed_floor=q.committed_floor,
             monthly_cost=q.monthly_cost,
             cost_multiplier=q.cost_multiplier,
             budget_monthly=q.budget_monthly,
             cash_balance=q.cash_balance,
+            applied_cash=q.applied_cash,
+            cash_cap_amount=q.cash_cap_amount,
             effective_budget=q.effective_budget,
             effort_used=q.effort_used,
             effort_limit=q.effort_limit,
@@ -589,6 +650,22 @@ class GameService:
                 )
                 for item in q.effort_breakdown
             ],
+            stage_loads=[
+                StageLoadPreviewPayload(
+                    flow_id=sl.flow_id,
+                    flow_label=sl.flow_label,
+                    component_id=sl.component_id,
+                    component_label=sl.component_label,
+                    passthrough=sl.passthrough,
+                    load_in_rps=sl.load_in_rps,
+                    capacity_rps=sl.capacity_rps,
+                    utilization=sl.utilization,
+                    absorb_fraction=sl.absorb_fraction,
+                    dropped_rps=sl.dropped_rps,
+                    saturated=sl.saturated,
+                )
+                for sl in q.stage_loads
+            ],
             violations=q.violations,
             is_valid=q.is_valid,
             missing_to_estimate=list(MISSING_TO_ESTIMATE),
@@ -600,7 +677,14 @@ class GameService:
         """Aplica as escolhas da rodada atual, salva o resultado e devolve o trade-off."""
         session_row, loaded, history = self._load_session_and_rows(session_id)
         scenario = loaded.scenario
-        next_round_number = len(history) + 1
+        (
+            cur_choices,
+            cur_locks,
+            cur_commitments,
+            cash_balance,
+            next_round_number,
+            expired_notices,
+        ) = self._current_state_from_history(scenario, history)
 
         if round_number < 1 or round_number > len(scenario.rounds):
             raise NotFoundError("Rodada inexistente neste cenário.")
@@ -614,16 +698,6 @@ class GameService:
 
         self._validate_choices(scenario, choices)
 
-        if history:
-            last = history[-1]
-            cur_choices: dict[str, str] = json.loads(last.choices_json)
-            cur_locks: dict[str, int] = json.loads(last.locks_json)
-            cash_balance = float(last.cash_balance_after)
-        else:
-            cur_choices = scenario.initial_choices()
-            cur_locks = scenario.initial_locks()
-            cash_balance = 0.0
-
         round_def = scenario.rounds[round_number - 1]
         quote = SimulationEngine.quote(
             scenario=scenario,
@@ -632,6 +706,7 @@ class GameService:
             current_locks=cur_locks,
             cash_balance=cash_balance,
             proposed_choices=choices,
+            current_commitments=cur_commitments,
         )
         if not quote.is_valid:
             raise ProposalRejectedError(" ".join(quote.violations))
@@ -643,6 +718,7 @@ class GameService:
             current_choices=cur_choices,
             current_locks=cur_locks,
             cash_balance_before=cash_balance,
+            current_commitments=cur_commitments,
         )
         tradeoff = TradeoffAnalyzer.analyze(
             scenario=scenario,
@@ -653,6 +729,7 @@ class GameService:
             previous_locks=cur_locks,
             cash_balance_before=cash_balance,
             submitted_sim=sim,
+            previous_commitments=cur_commitments,
         )
 
         result_payload = PayloadMapper.simulation(sim)
@@ -667,6 +744,8 @@ class GameService:
             tradeoff_json=tradeoff_payload.model_dump_json(),
             cash_balance_after=sim.cash_balance_after,
             locks_json=json.dumps(sim.new_locks),
+            commitments_json=json.dumps(sim.new_commitments),
+            expired_notices_json=json.dumps(expired_notices),
         )
         with self.database.session() as db:
             db.add(new_row)

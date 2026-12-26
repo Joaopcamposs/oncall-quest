@@ -54,7 +54,7 @@ def test_session_never_leaks_future_rounds_or_gabarito(client):
     assert gabarito["trap_note"][:30] not in raw
 
 
-def test_quote_never_exposes_latency_availability_or_score(client):
+def test_quote_returns_stage_loads_but_never_latency_availability_or_score(client):
     sid = client.post("/api/sessions", json={"scenario_id": "entregai"}).json()["session_id"]
     choices = client.get(f"/api/sessions/{sid}").json()["current_choices"]
     resp = client.post(f"/api/sessions/{sid}/quote", json={"choices": choices})
@@ -71,6 +71,11 @@ def test_quote_never_exposes_latency_availability_or_score(client):
     ):
         assert forbidden not in body
     assert body["is_valid"] is True
+    assert len(body["stage_loads"]) >= 1
+    assert "load_in_rps" in body["stage_loads"][0]
+    assert "utilization" in body["stage_loads"][0]
+    assert "base_latency_ms" not in body["stage_loads"][0]
+    assert "stage_availability" not in body["stage_loads"][0]
     assert len(body["missing_to_estimate"]) >= 1
 
 
@@ -97,6 +102,9 @@ def test_round_conflict_out_of_order_and_full_playthrough(client):
     assert final_state["final_summary"] is not None
     assert final_state["final_summary"]["grade"] in ("S", "A")
     assert len(final_state["final_summary"]["example_paths"]) >= 2
+    for ex in final_state["final_summary"]["example_paths"]:
+        assert "choices_by_round" not in ex
+        assert "round_scores" not in ex
 
     # Partida encerrada recusa novo quote -> 409.
     closed_quote = client.post(f"/api/sessions/{sid}/quote", json={"choices": path[-1]})

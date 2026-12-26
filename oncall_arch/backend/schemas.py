@@ -114,6 +114,9 @@ class OptionPayload(BaseModel):
     cost_multiplier: float
     discountable: bool
     contract_rounds: int
+    commit_floor_ratio: float
+    auto_revert_to_initial: bool
+    remove_reason: str
     effort_to_adopt: int
     effort_per_data_level: int
     base_effort_from_current: int
@@ -161,6 +164,8 @@ class RequirementBriefPayload(BaseModel):
     target_display: str
     zero_at_display: str
     use_cash_balance: bool
+    eliminatory_cap: float | None = None
+    eliminatory_note: str = ""
 
 
 class RoundBriefPayload(BaseModel):
@@ -176,6 +181,9 @@ class RoundBriefPayload(BaseModel):
     data_label: str
     budget_monthly: float
     use_cash_balance: bool
+    cash_carryover_cap_ratio: float
+    applied_cash: float
+    cash_cap_amount: float
     effective_budget: float
     flows_rps: dict[str, float]
     regions: list[RoundRegionPayload]
@@ -196,19 +204,40 @@ class EffortItemPayload(BaseModel):
     total_effort: int
 
 
+class StageLoadPreviewPayload(BaseModel):
+    """Prévia ao vivo de carga, capacidade e uso (`u`) sem latência nem disponibilidade."""
+
+    flow_id: str
+    flow_label: str
+    component_id: str
+    component_label: str
+    passthrough: bool
+    load_in_rps: float
+    capacity_rps: float | None
+    utilization: float
+    absorb_fraction: float
+    dropped_rps: float
+    saturated: bool
+
+
 class QuoteResponse(BaseModel):
-    """Resposta de `/quote`: somente custo, esforço e violações (nunca tempo/disponibilidade)."""
+    """Resposta de `/quote`: custo, piso, saldo aplicado, esforço e carga/uso por etapa."""
 
     base_cost: float
     discount_amount: float
+    calculated_cost: float
+    committed_floor: float
     monthly_cost: float
     cost_multiplier: float
     budget_monthly: float
     cash_balance: float
+    applied_cash: float
+    cash_cap_amount: float
     effective_budget: float
     effort_used: int
     effort_limit: int
     effort_breakdown: list[EffortItemPayload]
+    stage_loads: list[StageLoadPreviewPayload]
     violations: list[str]
     is_valid: bool
     missing_to_estimate: list[str]
@@ -242,6 +271,7 @@ class FlowResultPayload(BaseModel):
     dropped_rps: float
     error_rate: float
     stage_latency_ms: float
+    region_rtt_ms: dict[str, float]
     region_latency_ms: dict[str, float]
     weighted_latency_ms: float
     stages: list[StageMetricPayload]
@@ -258,6 +288,8 @@ class RequirementResultPayload(BaseModel):
     earned_points: float
     ratio: float
     met: bool
+    eliminatory_cap: float | None = None
+    eliminatory_triggered: bool = False
     target_display: str
     actual_display: str
     actual_value: float | None
@@ -284,11 +316,17 @@ class RoundSimulationPayload(BaseModel):
     round_number: int
     round_id: str
     round_title: str
+    raw_score: float
     score: float
+    capped_by: str | None = None
     grade: Grade
+    calculated_cost: float
+    committed_floor: float
     monthly_cost: float
     budget_monthly: float
     cash_balance_before: float
+    applied_cash: float
+    cash_cap_amount: float
     cash_delta: float
     cash_balance_after: float
     effective_budget: float
@@ -303,6 +341,7 @@ class RoundSimulationPayload(BaseModel):
     bottleneck: BottleneckPayload | None
     active_tags: list[str]
     new_locks: dict[str, int]
+    new_commitments: dict[str, float]
 
 
 class TradeoffPayload(BaseModel):
@@ -345,15 +384,13 @@ class HistoryEntryPayload(BaseModel):
 
 
 class ExamplePathSummaryPayload(BaseModel):
-    """Caminho alternativo do gabarito revelado somente ao final da partida."""
+    """Caminho alternativo do gabarito revelado no fim (sem lista de escolhas por rodada)."""
 
     id: str
     title: str
     summary: str
     final_score: float
     grade: Grade
-    round_scores: list[float]
-    choices_by_round: list[dict[str, str]]
 
 
 class FinalSummaryPayload(BaseModel):
@@ -385,6 +422,9 @@ class SessionStateResponse(BaseModel):
     current_monthly_cost: float
     current_choices: dict[str, str]
     current_locks: dict[str, int]
+    current_commitments: dict[str, float]
+    committed_floor: float
+    expired_notices: list[str]
     tags_legend: dict[str, str]
     glossary: list[GlossaryEntry]
     flows: list[FlowPayload]

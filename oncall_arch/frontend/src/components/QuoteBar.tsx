@@ -1,4 +1,4 @@
-// Barra fixa de orçamento e esforço em tempo real (sem exibir latência nem disponibilidade).
+// Barra fixa de orçamento e esforço em tempo real (sem tempo, disponibilidade nem nota).
 import { useState } from "react";
 import { formatCurrency, formatCurrencyDelta } from "../lib/format";
 import { strings } from "../strings";
@@ -24,12 +24,14 @@ export function QuoteBar({
 }: QuoteBarProps) {
   const [expanded, setExpanded] = useState(false);
 
-  const effortPct = quote && quote.effort_limit > 0
-    ? Math.min(100, Math.round((quote.effort_used / quote.effort_limit) * 100))
-    : 0;
+  const effortPct =
+    quote && quote.effort_limit > 0
+      ? Math.min(100, Math.round((quote.effort_used / quote.effort_limit) * 100))
+      : 0;
   const overBudget = quote ? quote.monthly_cost > quote.effective_budget : false;
   const overEffort = quote ? quote.effort_used > quote.effort_limit : false;
   const canSubmit = Boolean(quote?.is_valid) && !submitting;
+  const floorApplied = quote ? quote.committed_floor > quote.calculated_cost : false;
 
   return (
     <aside
@@ -47,7 +49,7 @@ export function QuoteBar({
             </p>
             {quote && (
               <p className="truncate text-[11px] text-muted">
-                Meta: {formatCurrency(quote.effective_budget, currency)}
+                {strings.effectiveBudget}: {formatCurrency(quote.effective_budget, currency)}
               </p>
             )}
           </div>
@@ -97,7 +99,9 @@ export function QuoteBar({
       </div>
 
       {/* Detalhes sempre abertos no desktop; expansíveis no celular */}
-      <div className={`${expanded ? "mt-3 block max-h-[50vh] overflow-y-auto border-t border-line pt-3" : "hidden"} lg:mt-4 lg:block lg:max-h-none lg:border-t lg:border-line lg:pt-3`}>
+      <div
+        className={`${expanded ? "mt-3 block max-h-[50vh] overflow-y-auto border-t border-line pt-3" : "hidden"} lg:mt-4 lg:block lg:max-h-none lg:border-t lg:border-line lg:pt-3`}
+      >
         {quote && (
           <dl className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
@@ -105,15 +109,37 @@ export function QuoteBar({
               <dd className="font-code text-fg">{formatCurrency(quote.budget_monthly, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-muted">{strings.cashBalance}</dt>
-              <dd className={`font-code ${quote.cash_balance < 0 ? "text-danger" : quote.cash_balance > 0 ? "text-ok" : "text-fg"}`}>
-                {formatCurrencyDelta(quote.cash_balance, currency)}
+              <dt className="text-muted">{strings.cashAppliedLabel}</dt>
+              <dd
+                className={`font-code ${quote.applied_cash < 0 ? "text-danger" : quote.applied_cash > 0 ? "text-ok" : "text-fg"}`}
+              >
+                {formatCurrencyDelta(quote.applied_cash, currency)}
               </dd>
+            </div>
+            <div className="flex justify-between gap-2 text-[11px] text-muted">
+              <dt>Conta do teto</dt>
+              <dd className="font-code text-fg">
+                {formatCurrency(quote.budget_monthly, currency)} {quote.applied_cash >= 0 ? "+" : "−"}{" "}
+                {formatCurrency(Math.abs(quote.applied_cash), currency)} ={" "}
+                {formatCurrency(quote.effective_budget, currency)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted">{strings.cashBalance}</dt>
+              <dd className="font-code text-muted">{formatCurrencyDelta(quote.cash_balance, currency)}</dd>
             </div>
             {quote.discount_amount > 0 && (
               <div className="flex justify-between gap-2">
                 <dt className="text-muted">{strings.discountLabel}</dt>
                 <dd className="font-code text-ok">-{formatCurrency(quote.discount_amount, currency)}</dd>
+              </div>
+            )}
+            {quote.committed_floor > 0 && (
+              <div className="flex justify-between gap-2">
+                <dt className="text-muted">{strings.contractFloorLabel}</dt>
+                <dd className={`font-code ${floorApplied ? "font-bold text-warn" : "text-muted"}`}>
+                  {formatCurrency(quote.committed_floor, currency)}
+                </dd>
               </div>
             )}
           </dl>

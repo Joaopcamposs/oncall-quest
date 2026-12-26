@@ -130,12 +130,15 @@ class OptionDef(StrictModel):
     cost_multiplier: float = Field(default=1.0, gt=0)
     discountable: bool = True
     contract_rounds: int = Field(default=0, ge=0)
+    commit_floor_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    auto_revert_to_initial: bool = False
     tags: list[str] = Field(default_factory=list)
     tag_labels: dict[str, str] = Field(default_factory=dict)
     region_rtt_reduction_ms: dict[str, float] = Field(default_factory=dict)
     min_rtt_ms: float = Field(default=10.0, ge=0)
     stages: list[StageSpec] = Field(default_factory=list)
     badge: str = ""
+    remove_reason: str = ""
 
 
 class DecisionDef(StrictModel):
@@ -196,6 +199,8 @@ class RequirementDef(StrictModel):
     use_cash_balance: bool = False
     required_tag: str | None = None
     forbidden_tag: str | None = None
+    eliminatory_cap: float | None = Field(default=None, ge=0, le=100)
+    eliminatory_above: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def validate_fields(self) -> RequirementDef:
@@ -235,6 +240,7 @@ class RoundDef(StrictModel):
     data_label: str = ""
     budget_monthly: float = Field(gt=0)
     use_cash_balance: bool = True
+    cash_carryover_cap_ratio: float = Field(default=0.20, gt=0, le=1.0)
     flows_rps: dict[str, float]
     regions: list[RoundRegionLoad] = Field(min_length=1)
     requirements: list[RequirementDef] = Field(min_length=1)

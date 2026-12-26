@@ -1,133 +1,133 @@
 scenario_id: bilheteria
 structural_decision_ids: [db_shape, cache, async_work, edge, regions, backup_failover]
 trap_note: >-
-  O cache agressivo sobre o mapa parece uma pechincha na estreia calma, mas quebra a consistência
-  de assentos assim que abre um show disputado. Da mesma forma, travar duas regiões ativas na
-  rodada 3 aperta o caixa na entressafra da rodada 5.
+  Assinar contrato reservado longo na rodada 4 cria um piso mínimo de cobrança alto demais para
+  o corte da rodada 5. Além disso, cache agressivo sobre o mapa e duas regiões ativas antes da
+  entressafra penalizam fortemente a nota quando as restrições chegam.
 
 example_paths:
-  - id: queue_vault_lean
-    title: Fila justa + cofre europeu
-    summary: Controla o pico de reservas com fila de espera com trilha e cumpre a lei europeia sem contrato rígido.
-    expected_grade: A
+  - id: replica_queue_edge
+    title: Réplica de vitrine + fila justa + borda
+    summary: Segura o pico de reservas com fila de espera com trilha, mantém dados europeus no cofre em Portugal, fica por uso na rodada 4 para evitar piso alto na entressafra e fecha o festival com borda básica.
+    expected_grade: S
     choices_by_round:
-      - app_tier: small
-        db_shape: single
-        cache: catalog_only
-        async_work: queue_fair
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: inline
         edge: none
         regions: br_only
         backup_failover: manual
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: br_only
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_issue
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: none
+        regions: eu_vault
+        backup_failover: auto_ha
         billing: on_demand
       - app_tier: medium
         db_shape: primary_replica
-        cache: catalog_only
+        cache: none
         async_work: queue_fair
+        edge: none
+        regions: eu_vault
+        backup_failover: manual
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: audit_ha
+        billing: reserve_3
+
+  - id: replica_queue_catalog_cache
+    title: Réplica de vitrine + fila justa + cache seletivo
+    summary: Segue a mesma disciplina de contrato antes do corte da rodada 5 e, no festival, alivia a vitrine com cache só do catálogo em vez de borda.
+    expected_grade: S
+    choices_by_round:
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: inline
         edge: none
         regions: br_only
         backup_failover: manual
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: br_only
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_issue
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: none
+        regions: eu_vault
+        backup_failover: auto_ha
         billing: on_demand
       - app_tier: medium
         db_shape: primary_replica
-        cache: catalog_only
+        cache: none
         async_work: queue_fair
-        edge: smart
+        edge: none
         regions: eu_vault
         backup_failover: manual
-        billing: reserve_2
-      - app_tier: medium
-        db_shape: primary_replica
-        cache: catalog_only
-        async_work: queue_fair
-        edge: smart
-        regions: eu_vault
-        backup_failover: auto_ha
-        billing: reserve_2
-      - app_tier: medium
-        db_shape: primary_replica
-        cache: catalog_only
-        async_work: queue_fair
-        edge: smart
-        regions: eu_vault
-        backup_failover: auto_ha
-        billing: reserve_2
+        billing: reserve_3
       - app_tier: large
         db_shape: primary_replica
         cache: catalog_only
         async_work: queue_fair
-        edge: smart
-        regions: eu_vault
-        backup_failover: auto_ha
-        billing: reserve_2
-
-  - id: sharded_audit
-    title: Particionado + auditoria dedicada
-    summary: Escala a escrita direto no banco particionado e garante a trilha na camada de continuidade.
-    expected_grade: A
-    choices_by_round:
-      - app_tier: medium
-        db_shape: single
-        cache: catalog_only
-        async_work: queue_issue
         edge: none
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: sharded
-        cache: catalog_only
-        async_work: queue_issue
-        edge: basic
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: sharded
-        cache: catalog_only
-        async_work: queue_issue
-        edge: smart
-        regions: eu_vault
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: sharded
-        cache: catalog_only
-        async_work: queue_issue
-        edge: smart
         regions: eu_vault
         backup_failover: audit_ha
-        billing: on_demand
-      - app_tier: medium
-        db_shape: sharded
-        cache: catalog_only
-        async_work: queue_issue
-        edge: smart
-        regions: eu_vault
-        backup_failover: audit_ha
-        billing: reserve_2
-      - app_tier: medium
-        db_shape: sharded
-        cache: catalog_only
-        async_work: queue_issue
-        edge: smart
-        regions: eu_vault
-        backup_failover: audit_ha
-        billing: reserve_2
+        billing: reserve_3
 
 tradeoff_comments:
   - round_id: r2_big_show
     decision_id: cache
     option_id: catalog_only
-    comment: Cache só na vitrine alivia quase metade das consultas sem arriscar mostrar assento já vendido.
+    comment: Cache só da vitrine alivia consultas de catálogo sem risco de exibir assento vendido.
   - round_id: r2_big_show
     decision_id: async_work
     option_id: queue_fair
-    comment: Ordenar reservas na fila absorve o pico de escrita por menos da metade do custo de particionar o banco.
+    comment: Ordenar reservas na fila absorve boa parte da escrita imediata e já entrega a trilha imutável.
   - round_id: r3_eu_law
     decision_id: regions
     option_id: eu_vault
-    comment: O cofre europeu cumpre a lei de dados sem travar duas regiões ativas antes da entressafra.
+    comment: O cofre europeu cumpre a exigência legal com custo bem menor que duas regiões ativas.
   - round_id: r4_audit
     decision_id: backup_failover
     option_id: audit_ha
-    comment: Se você não adotou a fila com trilha antes, a camada de continuidade também atende à auditoria.
+    comment: A camada de continuidade também cobre a exigência de histórico imutável.

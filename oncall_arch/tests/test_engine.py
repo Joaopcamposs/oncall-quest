@@ -1,139 +1,148 @@
-"""Testes de contas conferidas à mão, saturação, contratos, esforço e saldo acumulado."""
+"""Testes de contas conferidas à mão, contratos, piso, saldo, eliminatório e RTT por fluxo."""
 
 from pathlib import Path
 
 import pytest
 
 from oncall_arch.backend.domain.scenario import Grade
-from oncall_arch.backend.services.engine import GradeScale, SimulationEngine, TradeoffAnalyzer
+from oncall_arch.backend.services.engine import (
+    GradeScale,
+    NumberFormatter,
+    SimulationEngine,
+    TradeoffAnalyzer,
+)
 from oncall_arch.backend.services.scenario_loader import ScenarioLoader
 
 
-def _load_entregai():
-    """Carrega o cenário Entregaí para testar contas reais do motor."""
-    loaded = ScenarioLoader.load_all(Path("oncall_arch/scenarios"))
-    return loaded["entregai"]
+def _load(scenario_id: str):
+    """Carrega um cenário validado para testar contas reais do motor."""
+    return ScenarioLoader.load_all(Path("oncall_arch/scenarios"))[scenario_id]
 
 
 def test_hand_calculated_round_one_entregai():
-    loaded = _load_entregai()
-    sc = loaded.scenario
+    sc = _load("entregai").scenario
     r1 = sc.rounds[0]
     choices = sc.initial_choices()
 
-    # Conta manual para Entregaí R1 (estado inicial: 280 read/s, 90 write/s, só BR RTT 25 ms):
-    # - edge: passthrough (0 ms, disp 1)
-    # - app (small): read 800 (u=0.35 -> 16/0.65 = 24.6 ms), write 200 (u=0.45 -> 40.0 ms)
+    # Entregaí R1 (estado inicial: 420 read/s, 130 write/s, só BR RTT 25 ms):
+    # - app (small): read 420/650=0.64615 -> 18/0.35385 = 50.9 ms; write 130/160=0.8125 -> 128.0 ms
     #   disp app = 1 - (1 - 0.96)^2 = 0.9984
-    # - cache: passthrough
-    # - queue: passthrough
-    # - db (single): read 500 (u=0.56 -> 18/0.44 = 40.9 ms), write 220 (u=90/220 -> 44.0 ms)
-    #   disp db = 0.994
-    # - failover (manual): disp = 0.992
-    # Total read latency = 24.615 + 40.909 + 25 = 90.5 ms
-    # Total write latency = 40.0 + 44.0 + 25 = 109.0 ms
-    # Infra availability = 0.9984 * 0.994 * 0.992 = 0.98447
-    # Custo = 4000 + 5000 = 9000; orçamento = 22000; saldo após = +13000
-    sim = SimulationEngine.simulate(sc, r1, choices, choices, {}, 0.0)
-    assert sim.monthly_cost == 9000.0
-    assert sim.cash_delta == 13000.0
-    assert sim.cash_balance_after == 13000.0
-    assert sim.flows["read"].weighted_latency_ms == pytest.approx(90.5, abs=0.2)
-    assert sim.flows["write"].weighted_latency_ms == pytest.approx(109.0, abs=0.2)
-    assert sim.saturation_error_rate == 0.0
-    assert sim.infra_availability == pytest.approx(0.9984 * 0.994 * 0.992, abs=1e-4)
-    assert sim.effective_availability == pytest.approx(sim.infra_availability, abs=1e-6)
+    # - db (single): read 420/450=0.9333 -> 20/0.0667 = 300.0 ms; write 130/180=0.7222 -> 100.8 ms
+    #   disp db = 0.993
+    # - failover (manual): disp = 0.99
+    # read = 50.9 + 300.0 + 25 = 375.9 ms; write = 128.0 + 100.8 + 25 = 253.8 ms
+    # Custo = 4000 + 5500 = 9500
+    sim = SimulationEngine.simulate(sc, r1, choices, choices, {}, 0.0, {})
+    assert sim.monthly_cost == 9500.0
+    assert sim.flows["read"].weighted_latency_ms == pytest.approx(375.9, abs=0.4)
+    assert sim.flows["write"].weighted_latency_ms == pytest.approx(253.8, abs=0.4)
+    assert sim.infra_availability == pytest.approx(0.9984 * 0.993 * 0.99, abs=1e-4)
+    # R1 sem mexer não pode atingir nota A (< 75).
+    assert sim.score < 75.0
 
 
-def test_saturation_drops_excess_and_caps_latency():
-    loaded = _load_entregai()
-    sc = loaded.scenario
-    r2 = sc.rounds[1]  # 2400 read/s, 320 write/s
+def test_edge_rtt_reduction_applies_only_to_served_flows():
+    sc = _load("bilheteria").scenario
+    r3 = sc.rounds[2]
     choices = sc.initial_choices()
+    choices["app_tier"] = "medium"
+    choices["db_shape"] = "primary_replica"
+    choices["edge"] = "smart"  # reduz 110 ms PT APENAS na vitrine (browse), nunca em reserve!
+    choices["regions"] = "br_only"
 
-    # No estado inicial em R2:
-    # - read: app cap 800 -> drop 1600, sobram 800; db cap 500 -> drop 300 (total read = 1900).
-    # - write: app cap 200 -> drop 120, sobram 200; db cap 220 -> drop 0 (total write = 120).
-    # - total drop = 2020 / 2720 = 0.742647
-    sim = SimulationEngine.simulate(sc, r2, choices, choices, {}, 0.0)
-    assert sim.flows["read"].dropped_rps == pytest.approx(1900.0, abs=0.1)
-    assert sim.flows["write"].dropped_rps == pytest.approx(120.0, abs=0.1)
-    assert sim.saturation_error_rate == pytest.approx(2020 / 2720, abs=1e-3)
-    assert sim.bottleneck is not None
-    assert sim.bottleneck.saturated is True
-    assert sim.flows["read"].stages[1].stage_latency_ms == 5000.0
+    sim = SimulationEngine.simulate(sc, r3, choices, choices, {}, 0.0, {})
+    # Vitrine PT: 195 - 110 = 85 ms. Reserva PT: 195 ms (borda não reduz reserva!).
+    assert sim.flows["browse"].region_rtt_ms["pt"] == pytest.approx(85.0, abs=0.1)
+    assert sim.flows["reserve"].region_rtt_ms["pt"] == pytest.approx(195.0, abs=0.1)
 
 
-def test_cache_absorption_reduces_downstream_db_load():
-    loaded = _load_entregai()
-    sc = loaded.scenario
-    r2 = sc.rounds[1]
-    base_choices = sc.initial_choices()
-    with_cache = dict(base_choices)
-    with_cache["app_tier"] = "medium"
-    with_cache["cache"] = "redundant"  # absorve 80% das leituras
-
-    sim = SimulationEngine.simulate(sc, r2, with_cache, base_choices, {}, 0.0)
-    # 2400 leituras -> app(2600) OK -> cache(11000) absorve 80% -> db recebe 480 (<= 500)!
-    db_stage = next(s for s in sim.flows["read"].stages if s.component_id == "db")
-    assert db_stage.load_in_rps == pytest.approx(480.0, abs=0.1)
-    assert db_stage.dropped_rps == 0.0
-    assert db_stage.saturated is False
-
-
-def test_discount_multiplier_only_applies_to_discountable_items():
-    loaded = _load_entregai()
-    sc = loaded.scenario
-    choices = sc.initial_choices()
-    choices["billing"] = "reserve_2"  # -20%
-    base_cost, discount, monthly, mult = SimulationEngine.compute_cost(sc, choices)
-    assert base_cost == 9000.0
-    assert mult == 0.8
-    assert monthly == 7200.0
-    assert discount == 1800.0
-
-
-def test_past_decisions_effort_data_level_and_contract_lock():
-    loaded = _load_entregai()
-    sc = loaded.scenario
-    # Na R4 (data_level=2), migrar db single -> sharded custa base 4 + 1*2 = 6 (passa do limite 5!).
-    r4 = sc.rounds[3]
+def test_contract_floor_and_auto_revert_on_expiry():
+    sc = _load("entregai").scenario
+    r1 = sc.rounds[0]
     cur = sc.initial_choices()
-    proposed = dict(cur)
-    proposed["db_shape"] = "sharded"
-    q = SimulationEngine.quote(sc, r4, cur, {}, 0.0, proposed)
-    assert q.effort_used == 6
-    assert q.is_valid is False
-    assert any("Esforço total" in v for v in q.violations)
+    signed = dict(cur)
+    signed["app_tier"] = "medium"
+    signed["billing"] = "reserve_2"  # 2 rodadas (trava R1 e R2), piso 100% da assinatura
 
-    # Contrato: adotar pt_active na R3 trava por 2 rodadas (até fim da R4).
-    r3_choices = dict(cur)
-    r3_choices["regions"] = "pt_active"
-    locks_after_r3 = SimulationEngine.compute_locks_after_round(sc, 3, cur, {}, r3_choices)
-    assert locks_after_r3["regions"] == 4
+    sim1 = SimulationEngine.simulate(sc, r1, signed, cur, {}, 0.0, {})
+    expected_floor = round((10500 + 5500) * 0.8, 0)  # 12.800
+    assert sim1.calculated_cost == expected_floor
+    assert sim1.new_locks["billing"] == 2
+    assert sim1.new_commitments["billing"] == expected_floor
 
-    # Na R4, tentar sair de pt_active é bloqueado pelo contrato.
-    r4_exit = dict(r3_choices)
-    r4_exit["regions"] = "br_only"
-    q_locked = SimulationEngine.quote(sc, r4, r3_choices, locks_after_r3, 0.0, r4_exit)
-    assert q_locked.is_valid is False
-    assert any("Contrato ativo" in v for v in q_locked.violations)
+    # Na R2, tentar reduzir app_tier ainda cobra o piso contratual (12.800).
+    shrunk = dict(signed)
+    shrunk["app_tier"] = "small"
+    r2 = sc.rounds[1]
+    q2 = SimulationEngine.quote(sc, r2, signed, sim1.new_locks, 0.0, shrunk, sim1.new_commitments)
+    assert q2.calculated_cost == round((4000 + 5500) * 0.8, 0)
+    assert q2.committed_floor == expected_floor
+    assert q2.monthly_cost == expected_floor
 
-    # Na R5, contrato expirou: troca permitida.
-    r5 = sc.rounds[4]
-    q_free = SimulationEngine.quote(sc, r5, r3_choices, locks_after_r3, 0.0, r4_exit)
-    assert q_free.is_valid is True
+    # Ao abrir R3, contrato venceu: volta sozinho para 'on_demand' com aviso.
+    r3_choices, r3_locks, r3_comms, notices = SimulationEngine.advance_round_state(
+        sc, 3, shrunk, sim1.new_locks, sim1.new_commitments
+    )
+    assert r3_choices["billing"] == "on_demand"
+    assert "billing" not in r3_locks
+    assert "billing" not in r3_comms
+    assert len(notices) == 1
+
+
+def test_cash_carryover_cap_positive_and_full_negative():
+    sc = _load("entregai").scenario
+    r4 = sc.rounds[3]  # budget 19.000, cap 20% = 3.800
+    applied_pos, cap = SimulationEngine.compute_applied_cash(r4, 15000.0)
+    assert cap == 3800.0
+    assert applied_pos == 3800.0
+
+    applied_neg, _ = SimulationEngine.compute_applied_cash(r4, -4000.0)
+    assert applied_neg == -4000.0
+
+
+def test_eliminatory_requirement_caps_round_score():
+    sc = _load("bilheteria").scenario
+    r2 = sc.rounds[1]
+    choices = sc.initial_choices()
+    choices["app_tier"] = "medium"
+    choices["db_shape"] = "sharded"
+    choices["cache"] = "aggressive"  # viola consistência forte (eliminatório: teto 50)
+    choices["async_work"] = "queue_issue"
+    choices["billing"] = "reserve_3"
+
+    sim = SimulationEngine.simulate(sc, r2, choices, choices, {}, 0.0, {})
+    assert sim.raw_score > 50.0
+    assert sim.score == 50.0
+    assert sim.capped_by == "Consistência forte de assentos"
+
+
+def test_removing_component_costs_effort():
+    sc = _load("entregai").scenario
+    r2 = sc.rounds[1]
+    cur = sc.initial_choices()
+    cur["cache"] = "short"
+    removed = dict(cur)
+    removed["cache"] = "none"
+    q = SimulationEngine.quote(sc, r2, cur, {}, 0.0, removed, {})
+    assert q.effort_used == 1
+    assert q.effort_breakdown[0].to_option_id == "none"
+
+
+def test_availability_formatter_never_rounds_below_one_to_100():
+    assert NumberFormatter.availability(0.999999) == "99,99%"
+    assert NumberFormatter.availability(0.99995) == "99,99%"
+    assert NumberFormatter.availability(1.0) == "100,00%"
 
 
 def test_tradeoff_never_suggests_locked_or_over_effort_neighbor():
-    loaded = _load_entregai()
+    loaded = _load("entregai")
     sc = loaded.scenario
     r4 = sc.rounds[3]
     cur = sc.initial_choices()
     cur["regions"] = "pt_active"
     locks = {"regions": 4}
-    sim = SimulationEngine.simulate(sc, r4, cur, cur, locks, 0.0)
-    tradeoff = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r4, cur, cur, locks, 0.0, sim)
+    sim = SimulationEngine.simulate(sc, r4, cur, cur, locks, 0.0, {})
+    tradeoff = TradeoffAnalyzer.analyze(sc, loaded.gabarito, r4, cur, cur, locks, 0.0, sim, {})
     if tradeoff.available:
         assert tradeoff.decision_id != "regions"
         assert tradeoff.effort_used is not None

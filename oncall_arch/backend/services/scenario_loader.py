@@ -73,8 +73,12 @@ class ScenarioLoader:
                 )
             cur_choices = scenario.initial_choices()
             cur_locks = scenario.initial_locks()
+            cur_commitments: dict[str, float] = {}
             cash = 0.0
             for rnd, chosen in zip(scenario.rounds, path.choices_by_round, strict=True):
+                cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                    scenario, rnd.number, cur_choices, cur_locks, cur_commitments
+                )
                 quote = SimulationEngine.quote(
                     scenario=scenario,
                     round_def=rnd,
@@ -82,6 +86,7 @@ class ScenarioLoader:
                     current_locks=cur_locks,
                     cash_balance=cash,
                     proposed_choices=chosen,
+                    current_commitments=cur_commitments,
                 )
                 if not quote.is_valid:
                     raise ScenarioLoadError(
@@ -95,9 +100,11 @@ class ScenarioLoader:
                     current_choices=cur_choices,
                     current_locks=cur_locks,
                     cash_balance_before=cash,
+                    current_commitments=cur_commitments,
                 )
                 cur_choices = chosen
                 cur_locks = sim.new_locks
+                cur_commitments = sim.new_commitments
                 cash = sim.cash_balance_after
 
     @staticmethod

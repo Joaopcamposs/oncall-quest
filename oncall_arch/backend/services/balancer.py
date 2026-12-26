@@ -1,9 +1,10 @@
-"""Busca automática para conferir as garantias de balanceamento da seção 'Nota' do DESIGN."""
+"""Busca automática e políticas de referência para auditar o balanceamento de cada cenário."""
 
+import random
 from dataclasses import dataclass
 from itertools import product
 
-from oncall_arch.backend.domain.scenario import GabaritoDef, ScenarioDef
+from oncall_arch.backend.domain.scenario import GabaritoDef, RequirementKind, ScenarioDef
 from oncall_arch.backend.services.engine import SimulationEngine
 
 
@@ -18,14 +19,16 @@ class FoundPath:
 
 @dataclass(frozen=True, slots=True)
 class BalanceReport:
-    """Resumo verificável do balanceamento de um cenário."""
+    """Resumo verificável do balanceamento de um cenário com todas as políticas."""
 
     scenario_id: str
     state_space_per_round: int
     best_score: float
-    do_nothing_score: float
-    all_first_score: float
-    buy_max_score: float
+    round_one_do_nothing_score: float
+    policy_scores: dict[str, float]
+    random_median_500: float
+    greedy_gap_below_best: float
+    r2_from_r1_initial_best: float
     a_family_count: int
     distinct_a_pair: tuple[FoundPath, FoundPath] | None
     useless_options: list[tuple[str, str]]
@@ -35,25 +38,27 @@ class BalanceReport:
 
 
 class BalanceSolver:
-    """Explora combinações viáveis entre rodadas com poda por família estrutural."""
+    """Explora combinações viáveis entre rodadas e mede políticas mecânicas, gulosa e aleatórias."""
+
+    @staticmethod
+    def _state_choices(scenario: ScenarioDef, state: tuple[int, ...]) -> dict[str, str]:
+        """Converte tupla de índices em mapa `decision_id -> option_id`."""
+        return {
+            dec.id: dec.options[idx].id for dec, idx in zip(scenario.decisions, state, strict=True)
+        }
 
     @staticmethod
     def _precompute_round_table(
         scenario: ScenarioDef,
         all_states: list[tuple[int, ...]],
     ) -> list[list[tuple[float, float, float]]]:
-        """Pré-calcula `(nota_sem_saldo, custo_mensal, saldo_delta)` por rodada e estado."""
-        # A nota final usa saldo acumulado quando `use_cash_balance=True`, então guardamos
-        # também uma estimativa base (saldo=0) usada apenas para ordenação de feixe.
+        """Pré-calcula `(nota_sem_saldo_nem_piso, custo_calc, saldo_delta)` por rodada e estado."""
         initial = scenario.initial_choices()
         table: list[list[tuple[float, float, float]]] = []
         for rnd in scenario.rounds:
             round_rows: list[tuple[float, float, float]] = []
             for state in all_states:
-                choices = {
-                    dec.id: dec.options[idx].id
-                    for dec, idx in zip(scenario.decisions, state, strict=True)
-                }
+                choices = BalanceSolver._state_choices(scenario, state)
                 sim = SimulationEngine.simulate(
                     scenario=scenario,
                     round_def=rnd,
@@ -62,7 +67,7 @@ class BalanceSolver:
                     current_locks={},
                     cash_balance_before=0.0,
                 )
-                round_rows.append((sim.score, sim.monthly_cost, sim.cash_delta))
+                round_rows.append((sim.score, sim.calculated_cost, sim.cash_delta))
             table.append(round_rows)
         return table
 
@@ -72,17 +77,18 @@ class BalanceSolver:
         sequence: tuple[tuple[int, ...], ...],
         enforce_rules: bool = True,
     ) -> tuple[float, list[float], bool]:
-        """Simula uma sequência completa de estados; devolve `(média, notas, válida)`."""
+        """Simula uma sequência completa respeitando expiração de contrato, piso e saldo."""
         cur_choices = scenario.initial_choices()
         cur_locks = scenario.initial_locks()
+        cur_commitments: dict[str, float] = {}
         cash = 0.0
         scores: list[float] = []
         valid = True
         for rnd, state in zip(scenario.rounds, sequence, strict=True):
-            chosen = {
-                dec.id: dec.options[idx].id
-                for dec, idx in zip(scenario.decisions, state, strict=True)
-            }
+            cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                scenario, rnd.number, cur_choices, cur_locks, cur_commitments
+            )
+            chosen = BalanceSolver._state_choices(scenario, state)
             if enforce_rules:
                 quote = SimulationEngine.quote(
                     scenario=scenario,
@@ -91,6 +97,7 @@ class BalanceSolver:
                     current_locks=cur_locks,
                     cash_balance=cash,
                     proposed_choices=chosen,
+                    current_commitments=cur_commitments,
                 )
                 if not quote.is_valid:
                     valid = False
@@ -102,10 +109,12 @@ class BalanceSolver:
                 current_choices=cur_choices,
                 current_locks=cur_locks,
                 cash_balance_before=cash,
+                current_commitments=cur_commitments,
             )
             scores.append(sim.score)
             cur_choices = chosen
             cur_locks = sim.new_locks
+            cur_commitments = sim.new_commitments
             cash = sim.cash_balance_after
         if not scores:
             return 0.0, [], False
@@ -120,68 +129,269 @@ class BalanceSolver:
         return [i for i, d in enumerate(scenario.decisions) if d.structural]
 
     @staticmethod
-    def _transition_cost(
+    def _run_stepwise_policy(
         scenario: ScenarioDef,
-        prev_state: tuple[int, ...],
-        prev_locks: tuple[int, ...],
-        new_state: tuple[int, ...],
-        round_number: int,
-        data_level: int,
-    ) -> tuple[bool, int, tuple[int, ...]]:
-        """Valida contrato e esforço de uma transição usando apenas índices inteiros."""
-        effort = 0
-        next_locks = list(prev_locks)
-        for i, dec in enumerate(scenario.decisions):
-            prev_i = prev_state[i]
-            new_i = new_state[i]
-            if prev_i != new_i:
-                if prev_locks[i] >= round_number:
-                    return False, 0, ()
-                prev_opt_id = dec.options[prev_i].id
-                new_opt = dec.options[new_i]
-                base = new_opt.transition_effort.get(prev_opt_id, new_opt.effort_to_adopt)
-                effort += base + new_opt.effort_per_data_level * data_level
-                next_locks[i] = (
-                    round_number + new_opt.contract_rounds - 1 if new_opt.contract_rounds > 1 else 0
-                )
-            elif prev_locks[i] < round_number:
-                next_locks[i] = 0
-        return True, effort, tuple(next_locks)
-
-    @staticmethod
-    def _state_choices(scenario: ScenarioDef, state: tuple[int, ...]) -> dict[str, str]:
-        """Converte tupla de índices em mapa `decision_id -> option_id`."""
-        return {
-            dec.id: dec.options[idx].id for dec, idx in zip(scenario.decisions, state, strict=True)
-        }
-
-    @staticmethod
-    def _score_with_cash(
-        scenario: ScenarioDef,
-        round_idx: int,
-        state: tuple[int, ...],
-        cash_before: float,
-        base_score: float,
-        monthly_cost: float,
+        target_for_round: list[dict[str, str]],
+        order_reversed: bool = False,
+        fulfill_tags: bool = False,
     ) -> float:
-        """Recalcula a nota ajustando apenas requisitos de custo que usam saldo acumulado."""
-        rnd = scenario.rounds[round_idx]
-        if cash_before == 0.0 or not rnd.use_cash_balance:
-            return base_score
-        cost_reqs = [r for r in rnd.requirements if r.use_cash_balance and r.target is not None]
-        if not cost_reqs:
-            return base_score
-        delta_pts = 0.0
-        for req in cost_reqs:
-            assert req.target is not None and req.zero_at is not None
-            old_r = SimulationEngine._score_ratio_lower_better(
-                monthly_cost, req.target, req.zero_at
+        """Executa uma política mecânica tentando aplicar as escolhas alvo dentro das regras."""
+        cur_choices = scenario.initial_choices()
+        cur_locks = scenario.initial_locks()
+        cur_commitments: dict[str, float] = {}
+        cash = 0.0
+        scores: list[float] = []
+
+        dec_order = (
+            list(reversed(scenario.decisions)) if order_reversed else list(scenario.decisions)
+        )
+        for rnd, target_map in zip(scenario.rounds, target_for_round, strict=True):
+            cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                scenario, rnd.number, cur_choices, cur_locks, cur_commitments
             )
-            new_r = SimulationEngine._score_ratio_lower_better(
-                monthly_cost, req.target + cash_before, req.zero_at + cash_before
+            chosen = dict(cur_choices)
+            effort_left = rnd.effort_limit
+
+            # Se a política ajusta etiquetas booleanas, resolve obrigatórias/proibidas primeiro.
+            if fulfill_tags:
+                req_tags = {
+                    r.required_tag
+                    for r in rnd.requirements
+                    if r.kind == RequirementKind.BOOLEAN_TAG and r.required_tag is not None
+                }
+                forb_tags = {
+                    r.forbidden_tag
+                    for r in rnd.requirements
+                    if r.kind == RequirementKind.BOOLEAN_TAG and r.forbidden_tag is not None
+                }
+                # Remove tags proibidas.
+                for dec in dec_order:
+                    if cur_locks.get(dec.id, 0) >= rnd.number:
+                        continue
+                    cur_opt = scenario.option_for(dec.id, chosen[dec.id])
+                    if any(t in forb_tags for t in cur_opt.tags):
+                        for opt in dec.options:
+                            if not any(t in forb_tags for t in opt.tags):
+                                _, _, eff = SimulationEngine.compute_effort_for_option(
+                                    cur_choices[dec.id], opt, rnd.data_level
+                                )
+                                if eff <= effort_left:
+                                    chosen[dec.id] = opt.id
+                                    effort_left -= eff
+                                    break
+                # Atende tags obrigatórias ainda ausentes.
+                for tag in sorted(req_tags):
+                    active_now = {
+                        t
+                        for d in scenario.decisions
+                        for t in scenario.option_for(d.id, chosen[d.id]).tags
+                    }
+                    if tag in active_now:
+                        continue
+                    for dec in dec_order:
+                        if cur_locks.get(dec.id, 0) >= rnd.number:
+                            continue
+                        candidate = next(
+                            (
+                                o
+                                for o in dec.options
+                                if tag in o.tags and not any(t in forb_tags for t in o.tags)
+                            ),
+                            None,
+                        )
+                        if candidate is None:
+                            continue
+                        _, _, eff = SimulationEngine.compute_effort_for_option(
+                            cur_choices[dec.id], candidate, rnd.data_level
+                        )
+                        if eff <= effort_left:
+                            chosen[dec.id] = candidate.id
+                            effort_left -= eff
+                            break
+
+            for dec in dec_order:
+                want = target_map[dec.id]
+                if chosen[dec.id] == want:
+                    continue
+                if cur_locks.get(dec.id, 0) >= rnd.number:
+                    continue
+                # Se fulfill_tags está ligado, não troca uma opção que foi usada para cumprir tag.
+                if fulfill_tags:
+                    cur_opt = scenario.option_for(dec.id, chosen[dec.id])
+                    want_opt = scenario.option_for(dec.id, want)
+                    forb_tags = {
+                        r.forbidden_tag
+                        for r in rnd.requirements
+                        if r.kind == RequirementKind.BOOLEAN_TAG and r.forbidden_tag is not None
+                    }
+                    req_tags = {
+                        r.required_tag
+                        for r in rnd.requirements
+                        if r.kind == RequirementKind.BOOLEAN_TAG and r.required_tag is not None
+                    }
+                    if any(t in forb_tags for t in want_opt.tags):
+                        continue
+                    if any(t in req_tags for t in cur_opt.tags) and not any(
+                        t in req_tags for t in want_opt.tags
+                    ):
+                        continue
+                opt = scenario.option_for(dec.id, want)
+                # Esforço incremental em relação ao estado inicial da rodada.
+                trial = dict(chosen)
+                trial[dec.id] = want
+                q = SimulationEngine.quote(
+                    scenario, rnd, cur_choices, cur_locks, cash, trial, cur_commitments
+                )
+                if q.is_valid:
+                    chosen = trial
+                    effort_left = max(0, rnd.effort_limit - q.effort_used)
+                else:
+                    _ = opt
+
+            sim = SimulationEngine.simulate(
+                scenario, rnd, chosen, cur_choices, cur_locks, cash, cur_commitments
             )
-            delta_pts += round(req.weight * new_r, 1) - round(req.weight * old_r, 1)
-        return round(min(100.0, max(0.0, base_score + delta_pts)), 1)
+            scores.append(sim.score)
+            cur_choices = chosen
+            cur_locks = sim.new_locks
+            cur_commitments = sim.new_commitments
+            cash = sim.cash_balance_after
+        return round(sum(scores) / len(scores), 1)
+
+    @staticmethod
+    def _run_greedy_immediate(
+        scenario: ScenarioDef,
+        all_states: list[tuple[int, ...]],
+        round_table: list[list[tuple[float, float, float]]],
+    ) -> float:
+        """Política gulosa que escolhe o melhor estado legal imediato em cada rodada."""
+        cur_choices = scenario.initial_choices()
+        cur_locks = scenario.initial_locks()
+        cur_commitments: dict[str, float] = {}
+        cash = 0.0
+        scores: list[float] = []
+
+        for r_idx, rnd in enumerate(scenario.rounds):
+            cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                scenario, rnd.number, cur_choices, cur_locks, cur_commitments
+            )
+            rows = round_table[r_idx]
+            ranked_indices = sorted(
+                range(len(all_states)),
+                key=lambda s_i: (rows[s_i][0], rows[s_i][2]),
+                reverse=True,
+            )[:450]
+            best_sim = None
+            best_choice = cur_choices
+            for s_i in ranked_indices:
+                cand = BalanceSolver._state_choices(scenario, all_states[s_i])
+                q = SimulationEngine.quote(
+                    scenario, rnd, cur_choices, cur_locks, cash, cand, cur_commitments
+                )
+                if not q.is_valid:
+                    continue
+                sim = SimulationEngine.simulate(
+                    scenario, rnd, cand, cur_choices, cur_locks, cash, cur_commitments
+                )
+                if best_sim is None or (sim.score, sim.cash_delta) > (
+                    best_sim.score,
+                    best_sim.cash_delta,
+                ):
+                    best_sim = sim
+                    best_choice = cand
+            assert best_sim is not None
+            scores.append(best_sim.score)
+            cur_choices = best_choice
+            cur_locks = best_sim.new_locks
+            cur_commitments = best_sim.new_commitments
+            cash = best_sim.cash_balance_after
+        return round(sum(scores) / len(scores), 1)
+
+    @staticmethod
+    def _run_random_median(scenario: ScenarioDef, runs: int = 500, seed: int = 20261225) -> float:
+        """Mediana de 500 partidas aleatórias válidas com semente fixa."""
+        rng = random.Random(seed)
+        results: list[float] = []
+        for _ in range(runs):
+            cur_choices = scenario.initial_choices()
+            cur_locks = scenario.initial_locks()
+            cur_commitments: dict[str, float] = {}
+            cash = 0.0
+            scores: list[float] = []
+            for rnd in scenario.rounds:
+                cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                    scenario, rnd.number, cur_choices, cur_locks, cur_commitments
+                )
+                chosen = dict(cur_choices)
+                # Faz de 0 a 4 tentativas aleatórias válidas dentro do esforço e dos contratos.
+                n_moves = rng.randint(0, len(scenario.decisions))
+                decs = list(scenario.decisions)
+                rng.shuffle(decs)
+                for dec in decs[:n_moves]:
+                    if cur_locks.get(dec.id, 0) >= rnd.number:
+                        continue
+                    opt = rng.choice(dec.options)
+                    if opt.id == chosen[dec.id]:
+                        continue
+                    trial = dict(chosen)
+                    trial[dec.id] = opt.id
+                    q = SimulationEngine.quote(
+                        scenario, rnd, cur_choices, cur_locks, cash, trial, cur_commitments
+                    )
+                    if q.is_valid:
+                        chosen = trial
+                sim = SimulationEngine.simulate(
+                    scenario, rnd, chosen, cur_choices, cur_locks, cash, cur_commitments
+                )
+                scores.append(sim.score)
+                cur_choices = chosen
+                cur_locks = sim.new_locks
+                cur_commitments = sim.new_commitments
+                cash = sim.cash_balance_after
+            results.append(round(sum(scores) / len(scores), 1))
+        results.sort()
+        mid = len(results) // 2
+        if len(results) % 2 == 1:
+            return results[mid]
+        return round((results[mid - 1] + results[mid]) / 2.0, 1)
+
+    @staticmethod
+    def _run_min_cost_policy(
+        scenario: ScenarioDef,
+        all_states: list[tuple[int, ...]],
+    ) -> float:
+        """Política que minimiza o custo mensal dentro das regras da rodada."""
+        cur_choices = scenario.initial_choices()
+        cur_locks = scenario.initial_locks()
+        cur_commitments: dict[str, float] = {}
+        cash = 0.0
+        scores: list[float] = []
+        for rnd in scenario.rounds:
+            cur_choices, cur_locks, cur_commitments, _ = SimulationEngine.advance_round_state(
+                scenario, rnd.number, cur_choices, cur_locks, cur_commitments
+            )
+            chosen = dict(cur_choices)
+            for dec in scenario.decisions:
+                if cur_locks.get(dec.id, 0) >= rnd.number:
+                    continue
+                cheapest = min(dec.options, key=lambda o: o.monthly_cost)
+                trial = dict(chosen)
+                trial[dec.id] = cheapest.id
+                q = SimulationEngine.quote(
+                    scenario, rnd, cur_choices, cur_locks, cash, trial, cur_commitments
+                )
+                if q.is_valid:
+                    chosen = trial
+            _ = all_states
+            sim = SimulationEngine.simulate(
+                scenario, rnd, chosen, cur_choices, cur_locks, cash, cur_commitments
+            )
+            scores.append(sim.score)
+            cur_choices = chosen
+            cur_locks = sim.new_locks
+            cur_commitments = sim.new_commitments
+            cash = sim.cash_balance_after
+        return round(sum(scores) / len(scores), 1)
 
     @staticmethod
     def _beam_search(
@@ -189,41 +399,43 @@ class BalanceSolver:
         all_states: list[tuple[int, ...]],
         round_table: list[list[tuple[float, float, float]]],
         structural_idx: list[int],
-        beam_per_family: int = 8,
-        global_beam: int = 180,
+        beam_per_family: int = 6,
+        global_beam: int = 160,
         forced_decision_idx: int | None = None,
         forced_option_idx: int | None = None,
         forced_round_idx: int | None = None,
     ) -> list[FoundPath]:
-        """Busca por feixe preservando diversidade entre famílias estruturais."""
+        """Busca por feixe com expiração de contrato, piso mínimo e teto de saldo."""
+        init_choices = scenario.initial_choices()
+        init_locks = scenario.initial_locks()
         init_state = tuple(
-            next(i for i, o in enumerate(dec.options) if o.id == dec.initial_option_id)
+            next(i for i, o in enumerate(dec.options) if o.id == init_choices[dec.id])
             for dec in scenario.decisions
         )
-        init_locks = tuple(dec.initial_lock_through_round for dec in scenario.decisions)
 
-        # Cada nó: (prioridade_saldo_nota, soma_notas, saldo, estado, travas, histórico).
+        # Nó: (prioridade, soma_notas, saldo, estado, travas_dict, compromissos_tuple, histórico).
         Node = tuple[
             float,
             float,
             float,
             tuple[int, ...],
             tuple[int, ...],
+            tuple[tuple[str, float], ...],
             tuple[tuple[int, ...], ...],
         ]
-        frontier: list[Node] = [(0.0, 0.0, 0.0, init_state, init_locks, ())]
+        init_locks_t = tuple(init_locks.get(d.id, 0) for d in scenario.decisions)
+        frontier: list[Node] = [(0.0, 0.0, 0.0, init_state, init_locks_t, (), ())]
 
-        # Pré-filtra os estados mais promissores por rodada (incluindo o forçado quando houver).
         n_states = len(all_states)
+        n_rounds = len(scenario.rounds)
         for r_idx, rnd in enumerate(scenario.rounds):
             rows = round_table[r_idx]
-            # Ordena por nota base e um leve bônus de economia para não perder caminhos de caixa.
             ranked = sorted(
                 range(n_states),
                 key=lambda s_i: (rows[s_i][0], rows[s_i][2]),
                 reverse=True,
             )
-            candidates = ranked[: min(n_states, 600)]
+            candidates = ranked[: min(n_states, 520)]
             if (
                 forced_round_idx == r_idx
                 and forced_decision_idx is not None
@@ -235,39 +447,64 @@ class BalanceSolver:
                     if all_states[s_i][forced_decision_idx] == forced_option_idx
                 ]
                 candidates.sort(key=lambda s_i: (rows[s_i][0], rows[s_i][2]), reverse=True)
-                candidates = candidates[: min(len(candidates), 400)]
+                candidates = candidates[: min(len(candidates), 360)]
 
             next_nodes: list[Node] = []
-            for _, score_sum, cash, state, locks, history in frontier:
+            for _, score_sum, cash, prev_state, prev_locks_t, prev_comm_t, history in frontier:
+                prev_choices = BalanceSolver._state_choices(scenario, prev_state)
+                prev_locks_d = {
+                    dec.id: prev_locks_t[i]
+                    for i, dec in enumerate(scenario.decisions)
+                    if prev_locks_t[i] > 0
+                }
+                prev_comm_d = dict(prev_comm_t)
+                cur_choices, cur_locks, cur_comm, _ = SimulationEngine.advance_round_state(
+                    scenario, rnd.number, prev_choices, prev_locks_d, prev_comm_d
+                )
                 for s_i in candidates:
                     new_state = all_states[s_i]
-                    ok, effort, next_locks = BalanceSolver._transition_cost(
-                        scenario=scenario,
-                        prev_state=state,
-                        prev_locks=locks,
-                        new_state=new_state,
-                        round_number=rnd.number,
-                        data_level=rnd.data_level,
-                    )
-                    if not ok or effort > rnd.effort_limit:
+                    chosen = BalanceSolver._state_choices(scenario, new_state)
+                    # Checagem rápida de contrato e esforço antes da simulação completa.
+                    ok = True
+                    eff = 0
+                    for dec_i, dec in enumerate(scenario.decisions):
+                        prev_id = cur_choices[dec.id]
+                        new_id = chosen[dec.id]
+                        if prev_id != new_id:
+                            if cur_locks.get(dec.id, 0) >= rnd.number:
+                                ok = False
+                                break
+                            opt = dec.options[new_state[dec_i]]
+                            base = opt.transition_effort.get(prev_id, opt.effort_to_adopt)
+                            eff += base + opt.effort_per_data_level * rnd.data_level
+                            if eff > rnd.effort_limit:
+                                ok = False
+                                break
+                    if not ok:
                         continue
-                    base_score, monthly_cost, cash_delta = rows[s_i]
-                    actual_score = BalanceSolver._score_with_cash(
-                        scenario, r_idx, new_state, cash, base_score, monthly_cost
+                    sim = SimulationEngine.simulate(
+                        scenario, rnd, chosen, cur_choices, cur_locks, cash, cur_comm
                     )
-                    new_cash = cash + cash_delta
-                    new_sum = score_sum + actual_score
-                    # Heurística leve: nota acumulada + pequeno peso de caixa em rodadas futuras.
-                    prio = new_sum + 0.0002 * new_cash
+                    new_sum = score_sum + sim.score
+                    new_locks_t = tuple(sim.new_locks.get(d.id, 0) for d in scenario.decisions)
+                    new_comm_t = tuple(sorted(sim.new_commitments.items()))
+                    prio = new_sum + 0.0001 * sim.cash_balance_after
                     next_nodes.append(
-                        (prio, new_sum, new_cash, new_state, next_locks, (*history, new_state))
+                        (
+                            prio,
+                            new_sum,
+                            sim.cash_balance_after,
+                            new_state,
+                            new_locks_t,
+                            new_comm_t,
+                            (*history, new_state),
+                        )
                     )
 
             if not next_nodes:
                 return []
 
-            if r_idx == len(scenario.rounds) - 1:
-                # Mantém todos os melhores distintos na última rodada para achar famílias A+.
+            if r_idx == n_rounds - 1:
                 by_sig: dict[tuple[int, ...], Node] = {}
                 for node in next_nodes:
                     sig = tuple(node[3][i] for i in structural_idx)
@@ -277,31 +514,44 @@ class BalanceSolver:
                 frontier = sorted(by_sig.values(), key=lambda n: n[1], reverse=True)
                 break
 
-            # Poda mantendo os melhores por assinatura estrutural + feixe global.
             by_family: dict[tuple[int, ...], list[Node]] = {}
             for node in next_nodes:
-                sig = tuple(node[3][i] for i in structural_idx)
+                # Agrupa por estrutura + estado de trava para nunca podar caminhos sem contrato.
+                lock_sig = tuple(1 if v >= rnd.number else 0 for v in node[4])
+                sig = (*tuple(node[3][i] for i in structural_idx), *lock_sig)
                 by_family.setdefault(sig, []).append(node)
             kept: list[Node] = []
-            seen: set[tuple[tuple[int, ...], tuple[int, ...], float]] = set()
+            seen: set[
+                tuple[tuple[int, ...], tuple[int, ...], tuple[tuple[str, float], ...], float]
+            ] = set()
             for fam_nodes in by_family.values():
                 fam_nodes.sort(key=lambda n: n[0], reverse=True)
-                for node in fam_nodes[:beam_per_family]:
-                    key = (node[3], node[4], round(node[2], -2))
+                for node in fam_nodes[: min(beam_per_family, 2)]:
+                    key = (node[3], node[4], node[5], round(node[2], -2))
                     if key not in seen:
                         seen.add(key)
                         kept.append(node)
             kept.sort(key=lambda n: n[0], reverse=True)
-            frontier = kept[:global_beam]
+            # Garante diversidade entre nós travados e não travados no feixe global.
+            unlocked = [n for n in kept if not any(v >= rnd.number for v in n[4])]
+            locked = [n for n in kept if any(v >= rnd.number for v in n[4])]
+            half = global_beam // 2
+            frontier = (unlocked[:half] + locked[:half])[:global_beam]
+            if len(frontier) < global_beam:
+                used = {id(n) for n in frontier}
+                frontier.extend(
+                    [n for n in kept if id(n) not in used][: global_beam - len(frontier)]
+                )
 
         results: list[FoundPath] = []
-        n_rounds = len(scenario.rounds)
         for node in frontier:
             avg_score = round(node[1] / n_rounds, 1)
-            struct_sig = tuple(tuple(st[i] for i in structural_idx) for st in node[5])
+            struct_sig = tuple(tuple(st[i] for i in structural_idx) for st in node[6])
             results.append(
                 FoundPath(
-                    score=avg_score, choices_by_round=node[5], structural_signature=struct_sig
+                    score=avg_score,
+                    choices_by_round=node[6],
+                    structural_signature=struct_sig,
                 )
             )
         results.sort(key=lambda p: p.score, reverse=True)
@@ -325,75 +575,14 @@ class BalanceSolver:
         scenario: ScenarioDef,
         all_states: list[tuple[int, ...]],
         round_table: list[list[tuple[float, float, float]]],
-        structural_idx: list[int],
     ) -> tuple[str, str, int, int, float] | None:
-        """Detecta uma opção com contrato ou custo de saída que é boa numa rodada e cara depois."""
-        # Verifica opções que criam trava de contrato (`contract_rounds >= 2`) ou alto custo
-        # de migração de saída e compara sua nota local na rodada r vs perda forçada em r+1.
-        init_state = tuple(
-            next(i for i, o in enumerate(dec.options) if o.id == dec.initial_option_id)
-            for dec in scenario.decisions
-        )
+        """Encontra decisão com contrato ou alto esforço boa cedo que cobra preço depois."""
         for dec_i, dec in enumerate(scenario.decisions):
             for opt_i, opt in enumerate(dec.options):
                 if opt.contract_rounds < 2 and opt.effort_to_adopt < 3:
                     continue
                 for r_idx in range(len(scenario.rounds) - 1):
-                    # Procura estado válido na rodada r com essa opção com boa nota (>= 75).
-                    best_with = max(
-                        (
-                            (round_table[r_idx][s_i][0], all_states[s_i])
-                            for s_i in range(len(all_states))
-                            if all_states[s_i][dec_i] == opt_i
-                        ),
-                        key=lambda x: x[0],
-                        default=None,
-                    )
-                    if best_with is None or best_with[0] < 75.0:
-                        continue
-                    score_r1, state_r1 = best_with
-                    # Confere se o estado é alcançável a partir do estado inicial ou anterior.
-                    if r_idx == 0:
-                        ok, eff, locks = BalanceSolver._transition_cost(
-                            scenario,
-                            init_state,
-                            tuple(d.initial_lock_through_round for d in scenario.decisions),
-                            state_r1,
-                            scenario.rounds[0].number,
-                            scenario.rounds[0].data_level,
-                        )
-                        if not ok or eff > scenario.rounds[0].effort_limit:
-                            continue
-                    # Na rodada r+1, mantendo a opção (trava), qual o melhor alcançável?
-                    next_rnd = scenario.rounds[r_idx + 1]
-                    best_locked_next = max(
-                        (
-                            round_table[r_idx + 1][s_i][0]
-                            for s_i in range(len(all_states))
-                            if all_states[s_i][dec_i] == opt_i
-                        ),
-                        default=0.0,
-                    )
-                    best_free_next = max(
-                        (round_table[r_idx + 1][s_i][0] for s_i in range(len(all_states))),
-                        default=0.0,
-                    )
-                    penalty = round(best_free_next - best_locked_next, 1)
-                    if opt.contract_rounds >= 2 and penalty >= 10.0 and score_r1 >= 75.0:
-                        return (
-                            dec.id,
-                            opt.id,
-                            scenario.rounds[r_idx].number,
-                            next_rnd.number,
-                            penalty,
-                        )
-        # Fallback: checa esforço de migração elevado depois (mesmo sem trava de contrato).
-        for dec_i, dec in enumerate(scenario.decisions):
-            for opt_i, opt in enumerate(dec.options):
-                if opt.effort_to_adopt == 0 and opt.effort_per_data_level == 0:
-                    continue
-                for r_idx in range(len(scenario.rounds) - 1):
-                    r1_score = max(
+                    r1_best = max(
                         (
                             round_table[r_idx][s_i][0]
                             for s_i in range(len(all_states))
@@ -401,30 +590,79 @@ class BalanceSolver:
                         ),
                         default=0.0,
                     )
-                    if r1_score < 75.0:
+                    if r1_best < 75.0:
                         continue
-                    r2_stay = max(
-                        (
-                            round_table[r_idx + 1][s_i][0]
-                            for s_i in range(len(all_states))
-                            if all_states[s_i][dec_i] == opt_i
-                        ),
-                        default=0.0,
-                    )
-                    r2_free = max(
-                        (round_table[r_idx + 1][s_i][0] for s_i in range(len(all_states))),
-                        default=0.0,
-                    )
-                    penalty = round(r2_free - r2_stay, 1)
-                    if penalty >= 12.0:
-                        return (
-                            dec.id,
-                            opt.id,
-                            scenario.rounds[r_idx].number,
-                            scenario.rounds[r_idx + 1].number,
-                            penalty,
+                    next_rnd = scenario.rounds[r_idx + 1]
+                    if opt.contract_rounds >= 2:
+                        # Simula a penalidade considerando piso mínimo de contrato quando houver.
+                        r1_best_state = max(
+                            (
+                                s_i
+                                for s_i in range(len(all_states))
+                                if all_states[s_i][dec_i] == opt_i
+                            ),
+                            key=lambda s_i: round_table[r_idx][s_i][0],
                         )
+                        r1_choices = BalanceSolver._state_choices(
+                            scenario, all_states[r1_best_state]
+                        )
+                        init_choices = scenario.initial_choices()
+                        locks, comms = SimulationEngine.compute_locks_and_commitments(
+                            scenario,
+                            scenario.rounds[r_idx].number,
+                            init_choices,
+                            {},
+                            {},
+                            r1_choices,
+                        )
+                        r2_locked_best = 0.0
+                        for s_i in sorted(
+                            range(len(all_states)),
+                            key=lambda x: round_table[r_idx + 1][x][0],
+                            reverse=True,
+                        )[:250]:
+                            cand = BalanceSolver._state_choices(scenario, all_states[s_i])
+                            if cand[dec.id] != opt.id:
+                                continue
+                            sim_next = SimulationEngine.simulate(
+                                scenario, next_rnd, cand, r1_choices, locks, 0.0, comms
+                            )
+                            if sim_next.score > r2_locked_best:
+                                r2_locked_best = sim_next.score
+                        r2_free_best = max(
+                            (round_table[r_idx + 1][s_i][0] for s_i in range(len(all_states))),
+                            default=0.0,
+                        )
+                        penalty = round(r2_free_best - r2_locked_best, 1)
+                        if penalty >= 10.0:
+                            return (
+                                dec.id,
+                                opt.id,
+                                scenario.rounds[r_idx].number,
+                                next_rnd.number,
+                                penalty,
+                            )
         return None
+
+    @staticmethod
+    def _best_round_two_from_initial_r1(
+        scenario: ScenarioDef, all_states: list[tuple[int, ...]]
+    ) -> float:
+        """Melhor nota alcançável na rodada 2 saindo do estado inicial (sem adivinhar o futuro)."""
+        if len(scenario.rounds) < 2:
+            return 100.0
+        r2 = scenario.rounds[1]
+        init = scenario.initial_choices()
+        best = 0.0
+        for st in all_states:
+            cand = BalanceSolver._state_choices(scenario, st)
+            q = SimulationEngine.quote(scenario, r2, init, {}, 0.0, cand, {})
+            if not q.is_valid:
+                continue
+            sim = SimulationEngine.simulate(scenario, r2, cand, init, {}, 0.0, {})
+            if sim.score > best:
+                best = sim.score
+        return best
 
     @staticmethod
     def analyze(scenario: ScenarioDef, gabarito: GabaritoDef) -> BalanceReport:
@@ -434,34 +672,70 @@ class BalanceSolver:
         round_table = BalanceSolver._precompute_round_table(scenario, all_states)
         structural_idx = BalanceSolver._structural_indices(scenario, gabarito)
 
-        # Baselines obrigatórios (ignorando limite de esforço caso uma linha de base fixe opções).
-        init_state = tuple(
-            next(i for i, o in enumerate(dec.options) if o.id == dec.initial_option_id)
-            for dec in scenario.decisions
-        )
-        first_state = tuple(0 for _ in scenario.decisions)
-        max_state = tuple(
-            max(range(len(dec.options)), key=lambda i: dec.options[i].monthly_cost)
-            for dec in scenario.decisions
-        )
+        init_choices = scenario.initial_choices()
+        r1_do_nothing = SimulationEngine.simulate(
+            scenario, scenario.rounds[0], init_choices, init_choices, {}, 0.0, {}
+        ).score
+
         n_rounds = len(scenario.rounds)
-        do_nothing_score, _, _ = BalanceSolver._simulate_sequence(
-            scenario, tuple(init_state for _ in range(n_rounds)), enforce_rules=False
-        )
-        all_first_score, _, _ = BalanceSolver._simulate_sequence(
-            scenario, tuple(first_state for _ in range(n_rounds)), enforce_rules=False
-        )
-        buy_max_score, _, _ = BalanceSolver._simulate_sequence(
-            scenario, tuple(max_state for _ in range(n_rounds)), enforce_rules=False
+        first_map = {d.id: d.options[0].id for d in scenario.decisions}
+        mid_map = {d.id: d.options[len(d.options) // 2].id for d in scenario.decisions}
+        max_map = {
+            d.id: max(d.options, key=lambda o: o.monthly_cost).id for d in scenario.decisions
+        }
+        contract_opt = None
+        contract_dec_id = None
+        for d in scenario.decisions:
+            best_c = min(d.options, key=lambda o: o.cost_multiplier)
+            if best_c.cost_multiplier < 1.0:
+                contract_dec_id = d.id
+                contract_opt = best_c.id
+                break
+        contract_mid_map = dict(mid_map)
+        contract_max_map = dict(max_map)
+        if contract_dec_id is not None and contract_opt is not None:
+            contract_mid_map[contract_dec_id] = contract_opt
+            contract_max_map[contract_dec_id] = contract_opt
+
+        policy_scores = {
+            "do_nothing": BalanceSolver._run_stepwise_policy(scenario, [init_choices] * n_rounds),
+            "all_first": BalanceSolver._run_stepwise_policy(scenario, [first_map] * n_rounds),
+            "mid_top_down": BalanceSolver._run_stepwise_policy(
+                scenario, [mid_map] * n_rounds, order_reversed=False
+            ),
+            "mid_bottom_up": BalanceSolver._run_stepwise_policy(
+                scenario, [mid_map] * n_rounds, order_reversed=True
+            ),
+            "mid_plus_tags": BalanceSolver._run_stepwise_policy(
+                scenario, [mid_map] * n_rounds, order_reversed=False, fulfill_tags=True
+            ),
+            "contract_plus_mid": BalanceSolver._run_stepwise_policy(
+                scenario, [contract_mid_map] * n_rounds, order_reversed=True
+            ),
+            "contract_plus_max": BalanceSolver._run_stepwise_policy(
+                scenario, [contract_max_map] * n_rounds, order_reversed=True
+            ),
+            "max_within_effort": BalanceSolver._run_stepwise_policy(
+                scenario, [max_map] * n_rounds, order_reversed=False
+            ),
+            "min_cost": BalanceSolver._run_min_cost_policy(scenario, all_states),
+            "min_effort": BalanceSolver._run_stepwise_policy(scenario, [init_choices] * n_rounds),
+            "greedy_immediate": BalanceSolver._run_greedy_immediate(
+                scenario, all_states, round_table
+            ),
+        }
+        random_median_500 = BalanceSolver._run_random_median(scenario, runs=500, seed=20261225)
+        r2_from_r1_initial_best = BalanceSolver._best_round_two_from_initial_r1(
+            scenario, all_states
         )
 
         paths = BalanceSolver._beam_search(scenario, all_states, round_table, structural_idx)
+        best_score = paths[0].score if paths else 0.0
         a_paths = [p for p in paths if p.score >= 75.0]
-        # Conta famílias distintas pela assinatura estrutural da rodada final.
         family_counts: dict[str, int] = {}
         for p in a_paths:
             key = ",".join(
-                f"{scenario.decisions[idx].options[p.structural_signature[-1][pos]].id}"
+                scenario.decisions[idx].options[p.structural_signature[-1][pos]].id
                 for pos, idx in enumerate(structural_idx)
             )
             family_counts[key] = family_counts.get(key, 0) + 1
@@ -478,7 +752,6 @@ class BalanceSolver:
             if distinct_pair is not None:
                 break
 
-        # Opções úteis e opções sempre obrigatórias.
         justified = {
             (item.decision_id, item.option_id) for item in gabarito.justified_mandatory_options
         }
@@ -489,7 +762,6 @@ class BalanceSolver:
             for opt_i, opt in enumerate(dec.options):
                 used_in_a = any(st[dec_i] == opt_i for p in a_paths for st in p.choices_by_round)
                 if not used_in_a:
-                    # Busca direcionada forçando a opção em alguma rodada.
                     found_for_opt = False
                     for r_idx in range(n_rounds):
                         forced_paths = BalanceSolver._beam_search(
@@ -497,8 +769,8 @@ class BalanceSolver:
                             all_states,
                             round_table,
                             structural_idx,
-                            beam_per_family=3,
-                            global_beam=80,
+                            beam_per_family=2,
+                            global_beam=60,
                             forced_decision_idx=dec_i,
                             forced_option_idx=opt_i,
                             forced_round_idx=r_idx,
@@ -509,13 +781,11 @@ class BalanceSolver:
                     if not found_for_opt:
                         useless.append((dec.id, opt.id))
 
-                # Checa se a opção aparece em *todas* as rodadas de *todos* os caminhos A+.
                 if (dec.id, opt.id) in justified:
                     continue
                 if a_paths and all(
                     all(st[dec_i] == opt_i for st in p.choices_by_round) for p in a_paths
                 ):
-                    # Tenta achar um caminho A+ que não use essa opção em pelo menos uma rodada.
                     avoided = False
                     for alt_opt_i in range(len(dec.options)):
                         if alt_opt_i == opt_i:
@@ -526,8 +796,8 @@ class BalanceSolver:
                                 all_states,
                                 round_table,
                                 structural_idx,
-                                beam_per_family=3,
-                                global_beam=60,
+                                beam_per_family=2,
+                                global_beam=50,
                                 forced_decision_idx=dec_i,
                                 forced_option_idx=alt_opt_i,
                                 forced_round_idx=r_idx,
@@ -540,15 +810,18 @@ class BalanceSolver:
                     if not avoided:
                         always_mandatory.append((dec.id, opt.id))
 
-        trap = BalanceSolver._find_trap(scenario, all_states, round_table, structural_idx)
+        trap = BalanceSolver._find_trap(scenario, all_states, round_table)
+        greedy_gap = round(best_score - policy_scores["greedy_immediate"], 1)
 
         return BalanceReport(
             scenario_id=scenario.id,
             state_space_per_round=len(all_states),
-            best_score=paths[0].score if paths else 0.0,
-            do_nothing_score=do_nothing_score,
-            all_first_score=all_first_score,
-            buy_max_score=buy_max_score,
+            best_score=best_score,
+            round_one_do_nothing_score=r1_do_nothing,
+            policy_scores=policy_scores,
+            random_median_500=random_median_500,
+            greedy_gap_below_best=greedy_gap,
+            r2_from_r1_initial_best=r2_from_r1_initial_best,
             a_family_count=len(family_counts),
             distinct_a_pair=distinct_pair,
             useless_options=useless,

@@ -1,4 +1,4 @@
-// Testes da barra de orçamento em tempo real (sem desempenho) e do bloqueio de submissão.
+// Testes da barra de orçamento em tempo real (custo, piso, saldo, esforço e bloqueio).
 import { render, screen } from "@testing-library/react";
 import { QuoteBar } from "../components/QuoteBar";
 import { strings } from "../strings";
@@ -7,11 +7,15 @@ import type { QuoteResponse } from "../types";
 const invalidQuote: QuoteResponse = {
   base_cost: 20000,
   discount_amount: 0,
-  monthly_cost: 20000,
+  calculated_cost: 20000,
+  committed_floor: 22000,
+  monthly_cost: 22000,
   cost_multiplier: 1,
   budget_monthly: 18000,
-  cash_balance: 2000,
-  effective_budget: 20000,
+  cash_balance: 5000,
+  applied_cash: 3600,
+  cash_cap_amount: 3600,
+  effective_budget: 21600,
   effort_used: 7,
   effort_limit: 5,
   effort_breakdown: [
@@ -27,12 +31,13 @@ const invalidQuote: QuoteResponse = {
       total_effort: 7,
     },
   ],
+  stage_loads: [],
   violations: ["Esforço total (7) passa do limite da rodada (5)."],
   is_valid: false,
   missing_to_estimate: ["Tempo de resposta por fluxo e região."],
 };
 
-test("desabilita Colocar no ar quando há violação de esforço e exibe o aviso", () => {
+test("desabilita Colocar no ar quando há violação e exibe piso e teto com saldo limitado", () => {
   render(
     <QuoteBar
       quote={invalidQuote}
@@ -46,4 +51,5 @@ test("desabilita Colocar no ar quando há violação de esforço e exibe o aviso
   expect(screen.getByText("Esforço total (7) passa do limite da rodada (5).")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: strings.deployButton })).toBeDisabled();
   expect(screen.getByText("7 / 5")).toBeInTheDocument();
+  expect(screen.getByText(/R\$ 18\.000 \+ R\$ 3\.600 = R\$ 21\.600/)).toBeInTheDocument();
 });

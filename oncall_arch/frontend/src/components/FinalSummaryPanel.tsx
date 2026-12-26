@@ -86,7 +86,7 @@ export function FinalSummaryPanel({
         </div>
       </section>
 
-      {/* Outros caminhos que funcionam (do gabarito) */}
+      {/* Outros caminhos que funcionam (somente nome, ideia em prosa e nota — sem escolhas) */}
       <section className="rounded-token border border-line bg-surface p-4">
         <h3 className="text-sm font-bold text-fg">{strings.altPathsTitle}</h3>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -99,9 +99,6 @@ export function FinalSummaryPanel({
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted">{path.summary}</p>
-              <p className="mt-2 font-code text-[11px] text-muted">
-                {strings.pathRoundScores}: {path.round_scores.map((s) => formatScore(s)).join(" → ")}
-              </p>
             </article>
           ))}
         </div>

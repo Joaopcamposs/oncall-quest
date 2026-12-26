@@ -8,10 +8,10 @@ Contrato de módulo: [docs/MODULES.md](../docs/MODULES.md). Regras do jogo, mode
 
 1. Escolha um cenário na tela inicial (`Entregaí` — Médio, 5 rodadas; ou `Bilheteria Já` — Difícil, 6 rodadas).
 2. Leia o contexto, a carga por fluxo (`req/s`), as regiões, o nível de volume de dados e as metas com pesos (soma 100).
-3. Ajuste as 8 decisões comparando as opções lado a lado (no celular, uma decisão por vez com abas). O custo mensal, o saldo acumulado e o esforço atualizam na hora; tempo de resposta, disponibilidade e falhas por saturação ficam para você estimar até colocar no ar.
+3. Ajuste as 8 decisões comparando as opções lado a lado (no celular, uma decisão por vez com abas). O custo faturado (considerando piso de contrato), o saldo aplicado (teto positivo de 20%), o esforço (inclusive para desligar etapas) e a carga/uso (`u`) por etapa atualizam na hora; tempo de resposta, disponibilidade e nota ficam para você estimar até colocar no ar.
 4. Consulte **Como o modelo calcula** (fórmulas + exemplo resolvido independente, *Rádio Bairro*) e o **Glossário** quando precisar.
-5. Ao colocar no ar, veja o resultado por requisito, o gargalo, a tabela etapa por etapa e a seção **O que passou batido** (comparação real com uma vizinha válida).
-6. Ao final da última rodada, confira a linha do tempo, a nota final, o saldo acumulado, a nota sobre a armadilha do cenário e caminhos alternativos que funcionam.
+5. Ao colocar no ar, veja o resultado por requisito (com marcação de **Eliminatório** quando aplicável), o gargalo, a tabela etapa por etapa e a seção **O que passou batido** (comparação real com uma vizinha válida).
+6. Ao final da última rodada, confira a linha do tempo, a nota final, o saldo acumulado, a nota sobre a armadilha do cenário e outros caminhos que funcionam (nome, ideia em prosa e nota, sem lista de escolhas).
 
 ## Desenvolvimento
 
@@ -34,6 +34,9 @@ make test M=oncall_arch
 make front-check M=oncall_arch
 make front-build M=oncall_arch
 make test T=app/tests
+
+# Integração com Postgres descartável
+POSTGRES_TEST_URL=postgresql://postgres:x@127.0.0.1:55432/postgres make test-int M=oncall_arch
 ```
 
 ## Banco de dados
@@ -71,8 +74,8 @@ oncall_arch/
 |---|---|
 | `GET /scenarios` | Lista pública de cenários |
 | `POST /sessions` | Cria partida (`201 {session_id}`) |
-| `GET /sessions/{sid}` | Estado atual, rodada corrente, decisões e histórico (sem rodadas futuras nem gabarito antecipado) |
-| `POST /sessions/{sid}/quote` | Custo mensal, desconto, saldo, esforço e violações (nunca devolve tempo, disponibilidade ou nota) |
+| `GET /sessions/{sid}` | Estado atual, piso contratual, avisos de contrato vencido, rodada corrente, decisões e histórico (sem rodadas futuras nem gabarito antecipado) |
+| `POST /sessions/{sid}/quote` | Custo (calculado, piso, faturado), desconto, saldo aplicado, esforço, violações e carga/uso (`u`) por etapa e fluxo (nunca devolve tempo, disponibilidade nem nota) |
 | `POST /sessions/{sid}/rounds/{n}` | Aplica escolhas da rodada atual, avalia requisitos e devolve trade-off (`409` se repetida ou fora de ordem) |
 
 ## Criar cenários

@@ -1,65 +1,89 @@
 scenario_id: entregai
 structural_decision_ids: [db_shape, cache, async_work, edge, regions, backup_failover]
 trap_note: >-
-  Assinar duas regiões ativas em Portugal na rodada 3 resolve a latência com folga, mas
-  prende R$ 14.000/mês por duas rodadas justamente quando o corte de custo chega na rodada 4.
-  A borda com cache encurta a distância sem esse compromisso rígido.
+  Assinar contrato reservado longo ou duas regiões ativas antes do corte de orçamento da rodada 4
+  cria um piso mínimo de cobrança que impede reduzir a fatura quando o orçamento cai. Contratos
+  mais curtos ou borda na leitura preservam margem de manobra.
 
 example_paths:
-  - id: lean_edge_cache
-    title: Borda + cache enxuto
-    summary: Controla o crescimento com cache e borda, evitando travar o caixa em duas regiões ativas.
-    expected_grade: A
+  - id: replicas_edge_queue_ha
+    title: Réplicas + borda + fila redundante
+    summary: Usa réplicas de leitura, borda completa na leitura e contrato curto antes do corte da rodada 4; atende à contingência de fornecedor pela fila redundante.
+    expected_grade: S
     choices_by_round:
-      - app_tier: small
-        db_shape: single
-        cache: short
-        async_work: queue
-        edge: none
-        regions: br_only
-        backup_failover: manual
-        billing: on_demand
       - app_tier: medium
         db_shape: single
-        cache: redundant
+        cache: none
+        async_work: inline
+        edge: basic
+        regions: br_only
+        backup_failover: auto
+        billing: on_demand
+      - app_tier: medium
+        db_shape: replicas
+        cache: none
         async_work: queue
         edge: basic
         regions: br_only
-        backup_failover: manual
-        billing: on_demand
-      - app_tier: medium
-        db_shape: single
-        cache: redundant
-        async_work: queue
-        edge: smart
-        regions: br_only
-        backup_failover: manual
+        backup_failover: auto
         billing: reserve_2
       - app_tier: medium
-        db_shape: single
-        cache: redundant
-        async_work: queue
-        edge: smart
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_2
-      - app_tier: medium
-        db_shape: single
-        cache: redundant
+        db_shape: replicas
+        cache: none
         async_work: queue_ha
         edge: smart
         regions: br_only
         backup_failover: auto
         billing: reserve_2
+      - app_tier: medium
+        db_shape: replicas
+        cache: none
+        async_work: inline
+        edge: basic
+        regions: br_only
+        backup_failover: manual
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: replicas
+        cache: none
+        async_work: queue_ha
+        edge: smart
+        regions: br_only
+        backup_failover: auto
+        billing: reserve_3
 
-  - id: replica_multi_provider
-    title: Réplicas + reserva de fornecedor
-    summary: Alivia o banco com réplicas de leitura e protege a disponibilidade pela troca automática.
-    expected_grade: A
+  - id: replicas_edge_provider_reserve
+    title: Réplicas + borda + fornecedor reserva
+    summary: Mantém a mesma base de réplicas com borda na leitura, enxuga no corte de custo com contrato novo e garante a contingência pela camada de continuidade com fornecedor reserva.
+    expected_grade: S
     choices_by_round:
-      - app_tier: small
+      - app_tier: medium
         db_shape: single
-        cache: short
+        cache: none
+        async_work: inline
+        edge: basic
+        regions: br_only
+        backup_failover: auto
+        billing: on_demand
+      - app_tier: medium
+        db_shape: replicas
+        cache: none
+        async_work: queue
+        edge: basic
+        regions: br_only
+        backup_failover: auto
+        billing: reserve_2
+      - app_tier: medium
+        db_shape: replicas
+        cache: none
+        async_work: queue_ha
+        edge: smart
+        regions: br_only
+        backup_failover: auto
+        billing: reserve_2
+      - app_tier: medium
+        db_shape: replicas
+        cache: none
         async_work: inline
         edge: basic
         regions: br_only
@@ -67,51 +91,27 @@ example_paths:
         billing: reserve_3
       - app_tier: medium
         db_shape: replicas
-        cache: short
-        async_work: inline
-        edge: basic
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: replicas
-        cache: short
-        async_work: inline
-        edge: smart
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: replicas
-        cache: short
-        async_work: inline
-        edge: smart
-        regions: br_only
-        backup_failover: manual
-        billing: reserve_3
-      - app_tier: medium
-        db_shape: replicas
-        cache: short
-        async_work: inline
+        cache: none
+        async_work: queue
         edge: smart
         regions: br_only
         backup_failover: auto_multi
-        billing: on_demand
+        billing: reserve_3
 
 tradeoff_comments:
   - round_id: r2_growth
-    decision_id: cache
-    option_id: redundant
-    comment: Quando a leitura dispara 10x, cortar a carga que chega no banco rende mais por real do que aumentar o banco sozinho.
+    decision_id: db_shape
+    option_id: replicas
+    comment: Com muita leitura e pouca escrita, réplicas desafogam o banco sem o custo de particionar.
   - round_id: r3_portugal
     decision_id: edge
     option_id: smart
-    comment: A borda tira boa parte da distância de Portugal sem criar fidelidade contratual antes do corte de orçamento.
+    comment: A borda encurta a distância de rede apenas na leitura sem travar contrato regional.
   - round_id: r3_portugal
     decision_id: regions
     option_id: pt_active
-    comment: Atenção ao contrato — duas regiões ativas derrubam a latência agora, mas travam esse custo por duas rodadas.
+    comment: Duas regiões ativas derrubam a distância em todos os fluxos, mas prendem a cobrança por duas rodadas.
   - round_id: r5_outage
     decision_id: backup_failover
     option_id: auto_multi
-    comment: Com o fornecedor reserva ligado na camada de continuidade, a fila não precisa ser trocada na pressa.
+    comment: Atender à contingência pela camada de continuidade evita trocar a fila sob pressão.

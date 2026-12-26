@@ -1,6 +1,7 @@
 // Comparação de opções lado a lado (desktop) e uma decisão por vez (celular).
 import { useState } from "react";
 import {
+  formatAvailability,
   formatCurrency,
   formatCurrencyDelta,
   formatMs,
@@ -30,13 +31,16 @@ function optionMetricsLines(
   const lines: string[] = [];
   if (opt.cost_multiplier !== 1) {
     const pct = Math.round((1 - opt.cost_multiplier) * 100);
-    lines.push(`Multiplicador: ${pct > 0 ? `-${pct}%` : `+${Math.abs(pct)}%`} ${strings.discountMultiplierPrefix}`);
+    lines.push(
+      `Multiplicador: ${pct > 0 ? `-${pct}%` : `+${Math.abs(pct)}%`} ${strings.discountMultiplierPrefix}`,
+    );
   }
   for (const st of opt.stages) {
     if (st.passthrough) {
       lines.push(strings.passthrough);
       continue;
     }
+    const servedFlowNames: string[] = [];
     for (const flow of flows) {
       const cap = st.capacity[flow.id];
       const lat = st.base_latency_ms[flow.id];
@@ -46,20 +50,23 @@ function optionMetricsLines(
       if (lat !== undefined) parts.push(`base ${formatMs(lat)}`);
       if (abs !== undefined && abs > 0) parts.push(`absorve ${Math.round(abs * 100)}%`);
       if (parts.length > 0) {
-        lines.push(`${flow.label.split(" ")[0]}: ${parts.join(" · ")}`);
+        const shortName = flow.label.split(" ")[0] ?? flow.label;
+        servedFlowNames.push(shortName.toLowerCase());
+        lines.push(`${shortName}: ${parts.join(" · ")}`);
       }
     }
     const avail = stageAvailability(st.availability, st.replicas);
     const repLabel = st.replicas > 1 ? ` (${st.replicas}x ${formatPercent(st.availability, 1)})` : "";
-    lines.push(`Disp. etapa: ${formatPercent(avail, 2)}${repLabel}`);
+    lines.push(`Disp. (etapa própria): ${formatAvailability(avail)}${repLabel}`);
     for (const [rid, red] of Object.entries(st.region_rtt_reduction_ms)) {
       const rName = regions.find((r) => r.id === rid)?.label ?? rid;
-      lines.push(`${strings.reducesRttLabel} ${rName}: -${formatMs(red)}`);
+      const scope = servedFlowNames.length > 0 ? ` (${servedFlowNames.join(", ")})` : "";
+      lines.push(`${strings.reducesRttLabel} ${rName}${scope}: -${formatMs(red)}`);
     }
   }
   for (const [rid, red] of Object.entries(opt.region_rtt_reduction_ms)) {
     const rName = regions.find((r) => r.id === rid)?.label ?? rid;
-    lines.push(`${strings.reducesRttLabel} ${rName}: -${formatMs(red)}`);
+    lines.push(`${strings.reducesRttLabel} ${rName} (todos os fluxos): -${formatMs(red)}`);
   }
   return lines;
 }
@@ -177,7 +184,7 @@ function DecisionCard({
                 </span>
               </div>
 
-              {/* Esforço de migração (explicita base + volume de dados) */}
+              {/* Esforço de migração ou desligamento */}
               <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted">{strings.effort}</span>
                 <span className="font-code font-bold text-fg">
@@ -188,13 +195,20 @@ function DecisionCard({
                       : opt.total_effort_from_current}
                 </span>
               </div>
+              {!opt.is_current && opt.remove_reason && (
+                <p className="mt-1 text-[11px] text-muted">{opt.remove_reason}</p>
+              )}
 
-              {/* Aviso antecipado de contrato / fidelidade */}
+              {/* Aviso antecipado de contrato / fidelidade / piso */}
               {opt.contract_rounds > 1 && (
-                <p className="mt-2 rounded border border-warn bg-warn-soft px-2 py-1 font-code text-[11px] text-warn">
-                  {strings.contractWarning} {opt.contract_rounds} {strings.roundsWord}
-                  {lockEnd !== null ? ` (${strings.contractAppliesNote}${lockEnd})` : ""}
-                </p>
+                <div className="mt-2 space-y-0.5 rounded border border-warn bg-warn-soft px-2 py-1.5 font-code text-[11px] text-warn">
+                  <p>
+                    {strings.contractWarning} {opt.contract_rounds} {strings.roundsWord}
+                    {lockEnd !== null ? ` (${strings.contractAppliesNote}${lockEnd})` : ""}
+                  </p>
+                  {opt.commit_floor_ratio > 0 && <p>{strings.contractFloorNote}</p>}
+                  {opt.auto_revert_to_initial && <p>{strings.contractAutoRevertNote}</p>}
+                </div>
               )}
 
               {/* Números do modelo usados para estimar à mão */}

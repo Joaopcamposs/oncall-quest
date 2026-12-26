@@ -120,6 +120,7 @@ export function ArchitectureDiagram({
     return "var(--color-border)";
   }
 
+  const flowLabelById = Object.fromEntries(flows.map((f) => [f.id, f.label.split(" ")[0] ?? f.label]));
   const flowLabels = flows.map((f) => f.label.split(" ")[0]).join(" → ");
 
   return (
@@ -242,7 +243,7 @@ export function ArchitectureDiagram({
                   fontSize="9"
                   fontFamily="var(--font-mono)"
                 >
-                  {node.component.flows.join(" · ")}
+                  {node.component.flows.map((fid) => flowLabelById[fid] ?? fid).join(" · ")}
                 </text>
                 {i < nodes.length - 1 && (
                   <g>

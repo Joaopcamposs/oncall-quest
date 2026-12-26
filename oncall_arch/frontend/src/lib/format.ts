@@ -1,4 +1,4 @@
-// Formatação de números, moeda, latência e disponibilidade em português brasileiro.
+// Formatação de números, moeda, tempo e disponibilidade em português brasileiro.
 
 /** Formata valor monetário inteiro (ex.: R$ 12.000). */
 export function formatCurrency(value: number, symbol = "R$"): string {
@@ -28,6 +28,12 @@ export function formatPercent(ratio: number, decimals = 2): string {
   })}%`;
 }
 
+/** Formata disponibilidade sem arredondar valores abaixo de 1 para 100,00%. */
+export function formatAvailability(ratio: number): string {
+  if (ratio < 1 && ratio >= 0.99995) return "99,99%";
+  return formatPercent(ratio, 2);
+}
+
 /** Formata número decimal curto (ex.: 86,5). */
 export function formatScore(value: number): string {
   return value.toLocaleString("pt-BR", {
@@ -36,12 +42,12 @@ export function formatScore(value: number): string {
   });
 }
 
-/** Formata throughput inteiro (ex.: 2.400/s). */
+/** Formata pedidos por segundo (ex.: 2.400/s). */
 export function formatRps(value: number): string {
   return `${Math.round(value).toLocaleString("pt-BR")}/s`;
 }
 
-/** Calcula disponibilidade combinada de uma etapa com réplicas independentes. */
+/** Calcula disponibilidade combinada de uma etapa com cópias independentes. */
 export function stageAvailability(availability: number, replicas: number): number {
   return 1 - Math.pow(1 - availability, replicas);
 }
