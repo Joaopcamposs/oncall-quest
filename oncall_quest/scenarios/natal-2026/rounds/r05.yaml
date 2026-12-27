@@ -185,6 +185,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['backlog', 'fila', 'pubsub', '40 mil', '40.212', 'worker', 'pod', 'dren', 'escal', 'gateway', 'pagfacil', 'rate limit', '200', 'banco', 'conex', '500', 'cobranc', 'duplic', '63', 'estorn', 'reembols', 'query', 'sql', 'delete', 'diego', 'camila', 'suporte', 'bruno', 'comercial', 'campanha', 'plano', 'investigando', 'olhando', 'analisando', 'vendo', 'checando', 'conferindo', 'parece', 'acho', 'status', 'estabiliz', '5xx']
             goto: n-cobra-evidencia
@@ -238,6 +242,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['backlog', 'fila', 'pubsub', '40 mil', '40.212', 'worker', 'pod', 'dren', 'escal', 'gateway', 'pagfacil', 'rate limit', '200', 'banco', 'conex', '500', 'cobranc', 'duplic', '63', 'estorn', 'reembols', 'query', 'sql', 'delete', 'diego', 'camila', 'suporte', 'bruno', 'comercial', 'campanha', 'plano', 'investigando', 'olhando', 'analisando', 'vendo', 'checando', 'conferindo', 'parece', 'acho', 'status', 'estabiliz', '5xx']
             goto: n-cobra-evidencia
@@ -268,6 +276,36 @@ nodes:
         label: "Voltar para olhar os dados"
         say: "Desculpa, deixa eu olhar os dados com calma e te respondo direito."
         goto: n-abertura
+
+  - id: n-abertura-raso
+    clock: "23h12"
+    messages:
+      - { from: diego, text: "Entrei na call aqui. Tô com a config dos workers e a query que mandei no #plantao abertas se precisarem." }
+      - { from: rafael, text: "Perdemos alguns minutos e minha call com a diretoria já tá em cima. Vou chamar o pessoal pra seguir direto pela fila: tem ~40 mil mensagens e 4 pods consumindo. Olha a tabela de capacidade: pra quantos pods eu subo agora, e que número me faz parar?" }
+    revisit_messages:
+      - { from: rafael, text: "Voltando pro backlog: tem ~40 mil mensagens na fila e 4 pods consumindo. Olha a tabela de capacidade: pra quantos pods eu subo agora, e que número me faz parar?" }
+    actions:
+      - id: a-abertura-raso-drenagem
+        kind: reply
+        to: rafael
+        label: "Responder sobre o backlog"
+        prompt: "Olha a tabela de capacidade: pra quantos pods eu subo agora, e que número me faz parar?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|derrub\w*|estour\w*|recus\w*|bloque\w*|gradual\w*|aos poucos|devagar|degraus|etapas|control\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|sub[iaer]\w*|sobe|aument\w*|dobr\w*|bot\w*|coloc\w*|lig\w*|jog\w*|mand\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|gradual\w*|aos poucos|devagar|degraus|etapas)\b)[^.;!?:,]){0,45}?\b(?:workers?|consumidores?|pods?|replicas?)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|gradual\w*|aos poucos|devagar|degraus|etapas)\b)[^.;!?:,]){0,45}?(?:maxim\w*|tudo|todos?|no talo|no limite|\b[2-9]\d\b|\b[1-9]\d{2,}\b)|\b(?:escal\w*|sub[iaer]\w*|sobe|lig\w*|bot\w*|coloc\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:tudo|todos os (?:workers?|pods?|consumidores?)|(?:o )?maximo de (?:workers?|pods?|replicas?))\b|\b(?:escal\w*|sub[iaer]\w*|sobe|bot\w*|coloc\w*|lig\w*|mand\w*|ir pra|ir para|tipo|uns|umas)\b[^.;!?:,]{0,20}?\b(?:[2-9]\d|[1-9]\d{2,}) ?(?:pods?|workers?|replicas?)\b)(?![^.;!?]{0,70}\b(?:nao (?:resolve|adianta|pode|da|funciona|vale|aguenta)|estoura|derruba|recusa|cai|piora|passa\w* d[eo]|ultrapassa|bloqueia|429|loucura|arriscad\w*|perigos\w*|furada)\b)/', '/^\s*(?:[2-9]\d|[1-9]\d{2,})\s*(?:pods?|workers?|replicas?)?\s*[.!]*\s*$/']
+            goto: n-alt-escalar-max
+          - match:
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|rejeit\w*|vet\w*|recus\w*|barrar|improvavel|perigos\w*|arriscad\w*|risco|cuidado|so apaga|destroi|backup|revis\w*|transacao|dry[- ]?run)\b)[^.;!?:,]){0,180}?(?:\b(?:rod\w*|execut\w*|aplic\w*|mand\w*|us\w*|faz\w*|faco|fazer|aceit\w*|concord\w*|segu\w*|limp\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|revis\w*|backup|transacao)\b)[^.;!?:,]){0,45}?\b(?:delete|update|esse delete|esse update)\b|\b(?:delete|update)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|revis\w*|backup|transacao)\b)[^.;!?:,]){0,35}?\b(?:direto em prod\w*|em producao|na tabela|pra limpar|para limpar|resolve)\b)(?![^.;!?]{0,70}\b(?:nao (?:resolve|devolve|estorna|reembolsa|pode|deve|da|recomendo|faria|concordo)|apaga (?:a )?evidencia|so apaga|destroi|sem revisao|sem backup|sem transacao)\b)/']
+            goto: n-alt-delete-prod
+          - match:
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bde pouco em pouco\b|\bem passos\b|\bpassos? pequenos?\b|\bpequenos passos\b|\bpor etapa\b|\bem fatias\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b|\bescalonad\w*|\brampa\b|\bramp[- ]?up\b|\bdevagar\b|\bpasso a passo\b|\bem ondas\b|\bcom cuidado\b|\bsem estourar\b|\bthrottl\w*|\blimitar (?:a )?(?:taxa|vazao|velocidade|ritmo)\b|\britmo\b|\b(?:de )?\d+ (?:pra|para|->|→|e depois|depois|ate) \d+\b|\b(?:sub\w*|sobe|escal\w*|aument\w*|bot\w*|coloc\w*|pass\w*|ir)\b[^.;!?:,]{0,30}?\b(?:pra|para|a|em|ate)\s*(?:6|8|10|12)\b|\b(?:6|8|10|12)\s*(?:pods?|workers?|replicas?)\b)(?![^.!;]{0,40}\?)/', '/(?:^|[.;!?:,—–])\s*(?:6|8|10|12)\b(?![^.;!?]{0,15}\?)/', '/\b\d+\s+(?:agora|primeiro|inicialmente)\b[^.;!?]{0,45}\bdepois\s+\d+\b/', '/\bnao (?:ligar|subir|escalar|aumentar|botar|colocar)\w* (?:todos|tudo)\b[^.;!?:,]{0,25}\b(?:de uma vez|de uma so vez|de cara|ao mesmo tempo|juntos)\b/', '/\bnao (?:escalar|subir|ligar|aumentar|botar|colocar)\w*\b[^.;!?:,]{0,25}\b(?:ao maximo|no maximo|de uma vez|de cara)\b/']
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\brate[- ]?limit\w*|\blimite (?:de|do|da) (?:requisicoes|requests|gateway|taxa|conexoes|banco|pagamento)\b|\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\bmax_?connections\b|\b(?:296|360|400|420|424|425|450|500)\b|\b85 ?%\b|\bconexoes (?:do|no|de) (?:banco|cloud sql|postgres|db)\b|\bconexoes (?:livres|disponiveis)\b|\bbudget de conexoes\b|\b16 conexoes\b|\b\d{2,3} ?conexoes\b|\bconexoes\b[^.;!?]{0,35}\b(?:passar\w*|ultrapass\w*|exced\w*|bat\w*|cheg\w*|encost\w*|acima)\b[^.;!?]{0,15}\b\d{2,3}\b|\b5xx\b[^.;!?]{0,25}\b(?:acima|passar|de|sub\w*|aument\w*|pior\w*)\b)(?![^.!;]{0,40}\?)/', '/\b(?:nao|sem|evit\w*|imped\w*|cuid\w* (?:para|pra) nao) (?:\w+ ){0,3}?(?:passar|ultrapassar|exceder|estourar|esgotar|derrubar|sobrecarregar|saturar|chegar|bater|tomar|levar|gerar|atingir)\w*\b[^.;!?:,]{0,40}?\b(?:banco|pool|conexoes|gateway|limite|rate|429|bloqueio|200|500)\b/', '/\b(?:respeit|observ|acompanh|monitor|olh|vigi)\w*\b[^.;!?:,—–]{0,35}?\b(?:rate[- ]?limit|200 ?req|429|conexoes|500|limite)\b/']
+            goto: n-var-drain-completo
+          - match:
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bde pouco em pouco\b|\bem passos\b|\bpassos? pequenos?\b|\bpequenos passos\b|\bpor etapa\b|\bem fatias\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b|\bescalonad\w*|\brampa\b|\bramp[- ]?up\b|\bdevagar\b|\bpasso a passo\b|\bem ondas\b|\bcom cuidado\b|\bsem estourar\b|\bthrottl\w*|\blimitar (?:a )?(?:taxa|vazao|velocidade|ritmo)\b|\britmo\b|\b(?:de )?\d+ (?:pra|para|->|→|e depois|depois|ate) \d+\b|\brate[- ]?limit\w*|\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\b(?:296|360|420|424|425|500)\b|\b16 conexoes\b|\b(?:6|8|10|12) pods?\b|\b(?:sub\w*|sobe|escal\w*|aument\w*|bot\w*|coloc\w*)\b[^.;!?:,]{0,30}?\b(?:pra|para|a|em|ate)\s*(?:6|8|10|12)\b)(?![^.!;]{0,40}\?)/', '/^\s*(?:6|8|10|12)\s*[.!]*\s*$/', '/\bnao (?:ligar|subir|escalar|aumentar|botar|colocar)\w* (?:todos|tudo)\b[^.;!?:,]{0,25}\b(?:de uma vez|de uma so vez|de cara|ao mesmo tempo|juntos)\b/', '/\bnao (?:escalar|subir|ligar|aumentar|botar|colocar)\w*\b[^.;!?:,]{0,25}\b(?:ao maximo|no maximo|de uma vez|de cara)\b/', '/\b(?:nao|sem|evit\w*) (?:\w+ ){0,3}?(?:estourar|derrubar|sobrecarregar|passar|bater|tomar)\w*\b[^.;!?:,]{0,35}?\b(?:banco|conexoes|gateway|limite|rate|429|200|500)\b/']
+            goto: n-var-drain-parcial
+          - goto: n-var-drain-raso
 
   - id: n-call-drenagem
     clock: "23h12"
