@@ -118,13 +118,6 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 
 - Diagnóstico: Rafael conduzia uma prova oral ("Primeira/Segunda/Última pergunta"), recitava a resposta técnica a cada acerto, comentava de fora as respostas rasas e repetia as mesmas frases em todas as rodadas.
 - Direção adotada: Rafael (CTO) comanda o incidente e fala de decisão, prazo e Comercial; Lucas (autor do PR #2231) entra na call e confirma a parte técnica como colega; resposta rasa tem custo dentro da história; nós de desvio usam fala de call, sem ids de artefato.
-
-## Gravação de partidas, modo treino e playtest (2026-12-27)
-
-- **Duas tabelas novas sem migração:** `RecordedStep` guarda `shown_json`, `prompt`, `closing_json` e `content_version` (SHA-256 curto calculado uma vez na carga do cenário) na mesma transação do `TurnLog`; `PracticeSession` marca partidas de treino restritas a uma rodada.
-- **Partida antiga e não vazamento:** `SessionRecorder` remonta partidas anteriores à gravação usando o roteiro atual (`exact: false`) e omite falas caso o roteiro tenha mudado demais. A rota `GET /sessions/{id}/recording` nunca expõe id de nó, rota, `decided_by` nem rubrica aberta.
-- **Treino simples:** `_scenario_of` devolve uma cópia do cenário contendo só a rodada treinada e omite `next_narrative` no resultado.
-- **`playtest/explore.py`:** reutiliza `ScenarioLoader`, `Database`, `SessionRecorder` e `GameService` para `report`, `export` (com bloco `debug`) e `replay` em SQLite em memória.
 - Regra de conteúdo: nós parciais e rasos nunca entregam a peça que faltou, só apontam onde olhar, porque a pergunta extra (`probe`) pergunta exatamente essa peça e o jogador poderia copiar a fala. Perguntas não listam opções de resposta.
 - O campo `say` das escolhas é fala do jogador e precisa do mesmo cuidado de tom.
 - Próximo passo: o dono aprova o tom jogando a rodada 1; depois, as rodadas 2 a 6 com a mesma direção.
@@ -138,3 +131,19 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 
 - Na partida real do dono (sem chave do Gemini), o roteiro ignorou "aumentar conexoes", não cobrou o horário, fez o Lucas citar uma conta que ninguém tinha feito, não pontuou `c-cpu` ("a cpu nao esta sobrecarregada") e ainda disparou perguntas `probe` depois da decisão. A R1 passou a ter uma pergunta por fala, no máximo um acompanhamento por assunto (onde aumentar conexão, se cabe no banco / piora, o que faltou no PR, ação e horário), reações presas apenas ao que o jogador disse, e zero `probe` nas seis stacks; a decisão encerra a call. Os regex de `c-cpu` e `c-comms` foram ajustados para falas curtas e negações, e a seção obsoleta "Voz dos personagens com LLM" saiu de `docs/STORY.md`.
 
+## Gravação de partidas, modo treino e playtest (2026-12-27)
+
+- **Duas tabelas novas sem migração:** `RecordedStep` guarda `shown_json`, `prompt`, `closing_json` e `content_version` (SHA-256 curto calculado uma vez na carga do cenário) na mesma transação do `TurnLog`; `PracticeSession` marca partidas de treino restritas a uma rodada.
+- **Partida antiga e não vazamento:** `SessionRecorder` remonta partidas anteriores à gravação usando o roteiro atual (`exact: false`) e omite falas caso o roteiro tenha mudado demais. A rota `GET /sessions/{id}/recording` nunca expõe id de nó, rota, `decided_by` nem rubrica aberta.
+- **Treino simples:** `_scenario_of` devolve uma cópia do cenário contendo só a rodada treinada e omite `next_narrative` no resultado.
+- **`playtest/explore.py`:** reutiliza `ScenarioLoader`, `Database`, `SessionRecorder` e `GameService` para `report`, `export` (com bloco `debug`) e `replay` em SQLite em memória.
+
+## Três levas de jogadores às cegas (2026-12-27)
+
+- Seis agentes por leva (dois juniores, dois plenos, dois seniores), cada um só com `play.py`, a persona e as regras, sem ver roteiro nem código. Notas somadas, de 360: 278 no roteiro anterior, 315 e 343 nas duas revisões. Perguntas com clareza 1 ou 2 para os juniores: 28, 28 e 18; plenos e seniores não marcaram nenhuma.
+- **Nota subir não quer dizer pergunta clara:** na segunda leva os juniores ganharam 29 pontos e continuaram com 28 perguntas confusas. Eles entendiam o assunto, não o tipo de resposta. O que resolveu foi a fala trazer o fato que já está na tela e pedir um número, um nome, um lugar ou sim/não.
+- **Quem responde curto omite o que a pergunta já disse:** "se o pedido já foi cobrado", "tira o nome", "roda". A regex tem de reconhecer a resposta no contexto da pergunta, não a frase completa.
+- **Resposta certa não reconhecida custa duas vezes:** perde o ponto e ouve a mesma pergunta de novo. Foi a queixa mais comum de plenos e seniores.
+- **Contexto lido como pedido:** "rollback ainda sobe pod extra num banco já lotado" derrubava o banco, como se fosse pedido para aumentar o limite. Rota de armadilha exige o pedido explícito.
+- Limites do método: dois jogadores por nível mostram tendência, não medida; o resultado de cada rodada explica a causa e ajuda na seguinte. Um pleno e um sênior acharam a nota generosa; endurecer ou não é decisão do dono.
+- As falas reais ficam em `tests/fixtures/playtest/` e rodam em `test_playtest_phrases.py`: mudou pergunta ou regex, elas dizem se alguém deixou de ser entendido.

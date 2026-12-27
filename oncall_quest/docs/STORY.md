@@ -152,6 +152,10 @@ O dono e os juniores do teste às cegas travaram em perguntas abertas ("O que te
 7. **A rota padrão significa "não reconheci", não "está errado".** A reação dela nunca diz que a proposta não funciona nem que nada foi dito; no máximo segue com o que dá para fazer.
 8. **O desfecho não elogia mais do que a nota.** Nada de "tá redondo" num final a que se chega com metade dos critérios, nem de "ficou solta" para algo que pontuou; o final não atribui ao jogador ação que ele não pediu.
 9. **O botão não fala pelo jogador** nada que ele não tenha dito ("Vou conferir o runbook"): use uma fala neutra e curta.
+10. **A fala traz o fato e pede uma resposta fechada:** um número, um nome, um lugar, sim ou não. "Em quantos pods eu deixo ele?" em vez de "O que eu faço com ele agora?".
+11. **Resposta curta vale.** Quem responde só o que falta ("19", "se já foi cobrado", "tira o nome") é reconhecido, porque a pergunta já disse o assunto. Toda pergunta nova é testada com respostas curtas certas e erradas em `tests/fixtures/playtest/`.
+12. **A repescagem (`probe`) pede só o pedaço que faltou.** Se a call já fez a pergunta, a repescagem não a repete com outras palavras.
+13. **Rótulo e feedback do critério descrevem o que ele mede**, sem elogiar conta ou número que o jogador não disse.
 
 ### Padrão de roteiro das calls
 
