@@ -43,8 +43,8 @@ artifacts:
 nodes:
   n-var-causa-completo:
     messages:
-      - { from: lucas, text: "Bate com o que tava no PR #2231: o N+1 em `/home` segurando a conexão na chamada externa e a soma dos pools por processo (560) acima do `max_connections` de 500." }
-      - { from: rafael, text: "Isso fecha a causa raiz sem deixar ponta solta. Vou travar essa frase no documento." }
+      - { from: lucas, text: "Bate com o que tava no PR #2231: o N+1 em `/home` segurando a conexão durante a chamada externa aos banners." }
+      - { from: rafael, text: "Isso fecha a parte do código. Vamos conferir os outros pontos antes de travar a causa raiz no documento." }
 
   n-fim-bom:
     outcome:
