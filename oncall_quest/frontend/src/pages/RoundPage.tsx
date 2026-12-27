@@ -58,6 +58,7 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
   if (!roundId) return <Navigate to="/summary" replace />;
 
   const stackLabel = scenario.data?.stacks.find((st) => st.id === stackId)?.label ?? stackId;
+  const isPractice = session.data.practice_round_id !== null;
 
   return (
     <RoundScreen
@@ -65,6 +66,7 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
       sessionId={sessionId}
       roundId={roundId}
       stackLabel={stackLabel}
+      isPractice={isPractice}
       glossary={scenario.data?.glossary ?? []}
       characters={scenario.data?.characters}
       notice={notice}
@@ -84,6 +86,7 @@ interface ScreenProps {
   sessionId: string;
   roundId: string;
   stackLabel?: string;
+  isPractice?: boolean;
   glossary: GlossaryEntry[];
   characters?: Character[];
   notice: string | null;
@@ -93,7 +96,7 @@ interface ScreenProps {
 }
 
 /** Decide entre rodada em turnos (grafo) e rodada linear clássica. */
-function RoundScreen({ sessionId, roundId, stackLabel, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
+function RoundScreen({ sessionId, roundId, stackLabel, isPractice = false, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
   const round = useQuery({ queryKey: ["round", sessionId, roundId], queryFn: () => api.getRound(sessionId, roundId) });
 
   if (isSessionGone(round.error)) return <SessionLost />;
@@ -106,6 +109,7 @@ function RoundScreen({ sessionId, roundId, stackLabel, glossary, characters, not
         sessionId={sessionId}
         round={round.data}
         stackLabel={stackLabel}
+        isPractice={isPractice}
         glossary={glossary}
         characters={characters}
         notice={notice}
@@ -120,6 +124,7 @@ function RoundScreen({ sessionId, roundId, stackLabel, glossary, characters, not
       sessionId={sessionId}
       round={round.data}
       stackLabel={stackLabel}
+      isPractice={isPractice}
       glossary={glossary}
       notice={notice}
       onResult={onResult}
@@ -132,6 +137,7 @@ interface LinearProps {
   sessionId: string;
   round: Round;
   stackLabel?: string;
+  isPractice?: boolean;
   glossary: GlossaryEntry[];
   notice: string | null;
   onResult: (r: RoundResult) => void;
@@ -139,7 +145,7 @@ interface LinearProps {
 }
 
 /** Sala de guerra linear: abas no celular (Caso, Investigar, Responder); no desktop, duas colunas. */
-function LinearRound({ sessionId, round, stackLabel, glossary, notice, onResult, onAlreadyAnswered }: LinearProps) {
+function LinearRound({ sessionId, round, stackLabel, isPractice = false, glossary, notice, onResult, onAlreadyAnswered }: LinearProps) {
   const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [tab, setTab] = useState<TabId>("case");
@@ -170,7 +176,7 @@ function LinearRound({ sessionId, round, stackLabel, glossary, notice, onResult,
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-wider text-muted">
-              Rodada {round.order}{stackLabel ? ` · ${stackLabel}` : ""}
+              {isPractice ? `Treino · Rodada ${round.order}` : `Rodada ${round.order}`}{stackLabel ? ` · ${stackLabel}` : ""}
             </p>
             <h1 className="text-2xl font-black"><InlineMarkdown>{round.title}</InlineMarkdown></h1>
           </div>

@@ -1,9 +1,9 @@
 // Rota /summary: nota final e nota por rodada (o título vem do cenário, pois o resultado não traz).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isSessionGone } from "../api/client";
-import { clearSession, loadSession } from "../lib/storage";
+import { clearSession, loadSession, markHistoryFinished, recordHistory, saveSession } from "../lib/storage";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 import { InlineMarkdown } from "../components/Markdown";
 import { GradeBadge } from "../components/ResultView";
@@ -30,6 +30,37 @@ export function SummaryPage() {
     queryFn: () => api.getScenario(stored!.scenarioId, stackId),
     enabled: !!stored && (session.isSuccess || session.isError),
   });
+  const practiceAgain = useMutation({
+    mutationFn: (vars: { scenarioId: string; stack?: string; roundId: string }) =>
+      api.createSession(vars.scenarioId, vars.stack, vars.roundId),
+    onSuccess: (data, vars) => {
+      const startedAt = new Date().toISOString();
+      const stack = vars.stack ?? null;
+      saveSession({
+        sessionId: data.session_id,
+        scenarioId: vars.scenarioId,
+        stack,
+        startedAt,
+        practiceRoundId: vars.roundId,
+      });
+      recordHistory({
+        sessionId: data.session_id,
+        scenarioId: vars.scenarioId,
+        stack,
+        startedAt,
+        practiceRoundId: vars.roundId,
+        finished: false,
+      });
+      navigate("/play");
+    },
+  });
+
+  useEffect(() => {
+    if (stored && session.data && session.data.current_round_id === null) {
+      markHistoryFinished(stored.sessionId);
+    }
+  }, [stored, session.data]);
+
   if (!stored) return <Navigate to="/" replace />;
   if (summary.isPending || session.isPending || scenario.isPending) return <Loading label="Calculando resultado final…" />;
   if (isSessionGone(summary.error) || isSessionGone(session.error)) return <SessionLost />;
@@ -37,14 +68,25 @@ export function SummaryPage() {
   const s = summary.data;
   const roundTitle = (id: string) => scenario.data?.rounds.find((r) => r.id === id);
   const stackLabel = scenario.data?.stacks.find((st) => st.id === stackId)?.label ?? stackId;
+  const practiceRoundId = session.data?.practice_round_id ?? null;
+  const practiceInfo = practiceRoundId ? roundTitle(practiceRoundId) : undefined;
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">
       <header className="flex flex-col items-center gap-3 text-center">
-        <p className="text-sm uppercase tracking-wider text-muted">Plantão encerrado</p>
-        {stackLabel && (
-          <p className="rounded-full border border-line bg-surface px-3 py-0.5 font-code text-xs text-muted">{stackLabel}</p>
-        )}
+        <p className="text-sm uppercase tracking-wider text-muted">
+          {practiceRoundId ? "Treino encerrado" : "Plantão encerrado"}
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {stackLabel && (
+            <p className="rounded-full border border-line bg-surface px-3 py-0.5 font-code text-xs text-muted">{stackLabel}</p>
+          )}
+          {practiceRoundId && (
+            <p className="rounded-full border border-accent bg-accent-soft px-3 py-0.5 font-code text-xs text-accent">
+              Treino da rodada {practiceInfo?.order ?? practiceRoundId}
+            </p>
+          )}
+        </div>
         <GradeBadge grade={s.grade} />
         <h1 className="text-2xl font-bold">{s.total_score} / {s.total_max} pontos</h1>
       </header>
@@ -104,8 +146,23 @@ export function SummaryPage() {
         </section>
       )}
 
-      <div className="flex justify-center">
-        <Button onClick={() => { clearSession(); navigate("/"); }}>Jogar de novo</Button>
+      {practiceAgain.isError && <ErrorBox error={practiceAgain.error} />}
+
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="ghost" onClick={() => navigate(`/replay/${stored.sessionId}`)}>
+          Rever partida
+        </Button>
+        {practiceRoundId && (
+          <Button
+            disabled={practiceAgain.isPending}
+            onClick={() => practiceAgain.mutate({ scenarioId: stored.scenarioId, stack: stackId, roundId: practiceRoundId })}
+          >
+            {practiceAgain.isPending ? "Iniciando…" : "Treinar de novo"}
+          </Button>
+        )}
+        <Button variant={practiceRoundId ? "ghost" : "primary"} onClick={() => { clearSession(); navigate("/"); }}>
+          Jogar de novo
+        </Button>
       </div>
     </div>
   );

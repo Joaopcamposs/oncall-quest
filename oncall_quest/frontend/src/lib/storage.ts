@@ -1,8 +1,26 @@
-// Persistência local (localStorage) da partida em andamento e dos artefatos já abertos.
+// Persistência local (localStorage) da partida em andamento, do histórico e dos artefatos já abertos.
 const KEY = "oncall-quest:session";
+const HISTORY_KEY = "oncall-quest:history";
+const MAX_HISTORY = 50;
 
 /** Partida salva no navegador. */
-export interface StoredSession { sessionId: string; scenarioId: string }
+export interface StoredSession {
+  sessionId: string;
+  scenarioId: string;
+  stack?: string | null;
+  startedAt?: string;
+  practiceRoundId?: string | null;
+}
+
+/** Entrada no histórico local de partidas deste navegador. */
+export interface HistoryEntry {
+  sessionId: string;
+  scenarioId: string;
+  stack: string | null;
+  startedAt: string;
+  practiceRoundId: string | null;
+  finished?: boolean;
+}
 
 /** Lê a partida salva; null se não houver ou se estiver corrompida. */
 export function loadSession(): StoredSession | null {
@@ -16,6 +34,70 @@ export function loadSession(): StoredSession | null {
 /** Guarda a partida em andamento. */
 export function saveSession(s: StoredSession) {
   localStorage.setItem(KEY, JSON.stringify(s));
+}
+
+function isHistoryEntry(value: unknown): value is HistoryEntry {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.sessionId === "string" && typeof v.scenarioId === "string" && typeof v.startedAt === "string";
+}
+
+/** Lê o histórico local de partidas (mais nova primeiro); vazio se ausente ou corrompido. */
+export function loadHistory(): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isHistoryEntry).slice(0, MAX_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+function writeHistory(entries: HistoryEntry[]) {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, MAX_HISTORY)));
+}
+
+/** Adiciona ou move uma partida para o topo do histórico, respeitando o limite de 50 entradas. */
+export function recordHistory(entry: HistoryEntry): HistoryEntry[] {
+  const current = loadHistory().filter((item) => item.sessionId !== entry.sessionId);
+  const next = [entry, ...current].slice(0, MAX_HISTORY);
+  writeHistory(next);
+  return next;
+}
+
+/** Marca uma partida do histórico como concluída, para não oferecer "Continuar" nela. */
+export function markHistoryFinished(sessionId: string): void {
+  const current = loadHistory();
+  let changed = false;
+  const next = current.map((item) => {
+    if (item.sessionId !== sessionId || item.finished) return item;
+    changed = true;
+    return { ...item, finished: true };
+  });
+  if (changed) writeHistory(next);
+}
+
+/** Remove uma partida do histórico local (ex.: quando o servidor responde 404). */
+export function removeHistory(sessionId: string): HistoryEntry[] {
+  const next = loadHistory().filter((item) => item.sessionId !== sessionId);
+  writeHistory(next);
+  return next;
+}
+
+/** Migra a partida salva antes da versão de histórico para a lista local, sem apagá-la. */
+export function migrateSessionToHistory(): HistoryEntry[] {
+  const current = loadHistory();
+  const stored = loadSession();
+  if (!stored || current.some((item) => item.sessionId === stored.sessionId)) return current;
+  return recordHistory({
+    sessionId: stored.sessionId,
+    scenarioId: stored.scenarioId,
+    stack: stored.stack ?? null,
+    startedAt: stored.startedAt ?? new Date().toISOString(),
+    practiceRoundId: stored.practiceRoundId ?? null,
+  });
 }
 /** Rascunho das respostas, por sessão e rodada (o celular costuma descartar abas). */
 const draftPrefix = (sid: string) => `oncall-quest:draft:${sid}:`;

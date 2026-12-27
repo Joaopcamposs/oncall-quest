@@ -1,7 +1,8 @@
-// Rotas do app, sob /quest/: / (cenários), /play (rodada) e /summary (resumo).
+// Rotas do app, sob /quest/: / (cenários), /play (rodada), /summary (resumo) e /replay/:sessionId (gravação).
 import { createBrowserRouter, RouterProvider, type RouteObject } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
+import { ReplayPage } from "./pages/ReplayPage";
 import { RoundPage } from "./pages/RoundPage";
 import { SummaryPage } from "./pages/SummaryPage";
 
@@ -13,6 +14,7 @@ export const routes: RouteObject[] = [
       { path: "/", element: <HomePage /> },
       { path: "/play", element: <RoundPage /> },
       { path: "/summary", element: <SummaryPage /> },
+      { path: "/replay/:sessionId", element: <ReplayPage /> },
       { path: "*", element: <p className="p-8">Página não encontrada.</p> },
     ],
   },

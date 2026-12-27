@@ -74,18 +74,13 @@ function CriterionRow({ c }: { c: CriterionResult }) {
   );
 }
 
-/** Tela de resultado; `onNext` avança para a próxima rodada ou o resumo. */
-export function ResultView({ result, onNext, nextLabel }: { result: RoundResult; onNext: () => void; nextLabel?: string }) {
-  // O resultado entra no lugar do formulário, com a página já rolada: volta ao topo para mostrar a nota.
-  // Com chaves de propósito: o Chrome recente devolve uma Promise em scrollTo, e o React a tomaria por função de limpeza.
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+/** Miolo do resultado (nota, critérios, penalidades e explicação), sem rolagem automática nem botão de avançar. */
+export function ResultDetails({ result, showNextNarrative = true }: { result: RoundResult; showNextNarrative?: boolean }) {
   const scored = result.criteria.filter((c) => c.kind !== "penalty");
   const suffered = result.criteria.filter((c) => c.kind === "penalty" && c.hit);
   const avoided = result.criteria.filter((c) => c.kind === "penalty" && !c.hit);
   return (
-    <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">
+    <div className="space-y-6">
       <header className="flex flex-col items-center gap-3 text-center">
         <GradeBadge grade={result.grade} />
         <p className="text-2xl font-bold">{result.score} / {result.max} pontos</p>
@@ -122,11 +117,25 @@ export function ResultView({ result, onNext, nextLabel }: { result: RoundResult;
         <Markdown>{result.explanation}</Markdown>
       </section>
 
-      {result.next_narrative && (
+      {showNextNarrative && result.next_narrative && (
         <section aria-label="Próximo capítulo" className="rounded-token border border-accent bg-accent-soft p-4 md:p-6">
           <Markdown>{result.next_narrative}</Markdown>
         </section>
       )}
+    </div>
+  );
+}
+
+/** Tela de resultado; `onNext` avança para a próxima rodada ou o resumo. */
+export function ResultView({ result, onNext, nextLabel }: { result: RoundResult; onNext: () => void; nextLabel?: string }) {
+  // O resultado entra no lugar do formulário, com a página já rolada: volta ao topo para mostrar a nota.
+  // Com chaves de propósito: o Chrome recente devolve uma Promise em scrollTo, e o React a tomaria por função de limpeza.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+  return (
+    <div className="mx-auto max-w-3xl space-y-8 p-4 md:p-8">
+      <ResultDetails result={result} />
 
       <div className="flex justify-center">
         <Button onClick={onNext}>{nextLabel ?? (result.next_round_id ? "Próxima rodada" : "Ver resumo final")}</Button>

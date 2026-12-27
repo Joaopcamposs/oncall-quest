@@ -54,6 +54,7 @@ export interface SessionState {
   completed_round_ids: string[];
   total_score: number;
   total_max: number;
+  practice_round_id: string | null;
 }
 
 export interface Artifact {
@@ -165,4 +166,41 @@ export interface Summary {
   total_max: number;
   grade: Grade;
   report?: PlayerReport | null;
+}
+
+/** Artefato aberto antes de uma resposta na gravação da partida. */
+export interface RecordingArtifact {
+  id: string;
+  title: string;
+}
+
+/** Passo gravado dentro de uma rodada: falas exibidas, pergunta, resposta, tempo e telas abertas. */
+export interface RecordingStep {
+  seq: number;
+  answered_at: string;
+  seconds: number;
+  shown: TranscriptEntry[];
+  prompt: string;
+  answer: string;
+  opened: RecordingArtifact[];
+}
+
+/** Rodada gravada da partida. */
+export interface RecordingRound {
+  round_id: string;
+  title: string;
+  exact: boolean;
+  steps: RecordingStep[];
+  closing: TranscriptEntry[];
+  result: RoundResult | null;
+}
+
+/** Gravação completa devolvida por GET /sessions/{session_id}/recording. */
+export interface SessionRecording {
+  session_id: string;
+  scenario_id: string;
+  stack: string;
+  created_at: string;
+  practice_round_id: string | null;
+  rounds: RecordingRound[];
 }

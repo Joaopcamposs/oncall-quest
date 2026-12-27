@@ -1,24 +1,48 @@
-// Tela inicial: lista de cenários, início de partida e retomada da sessão salva.
+// Tela inicial: lista de cenários, histórico local, início de partida e retomada da sessão salva.
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import { clearSession, loadSession, loadStack, saveSession, saveStack } from "../lib/storage";
-import { DIFFICULTY_LABEL } from "../lib/format";
+import {
+  clearSession,
+  loadSession,
+  loadStack,
+  migrateSessionToHistory,
+  recordHistory,
+  saveSession,
+  saveStack,
+  type HistoryEntry,
+} from "../lib/storage";
+import { DIFFICULTY_LABEL, formatDateTime } from "../lib/format";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 
 /** Rota `/`. */
 export function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeNotice = (location.state as { notice?: string } | null)?.notice ?? null;
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: api.listScenarios });
-  const stored = loadSession();
+  const [stored, setStored] = useState(loadSession);
+  const [history, setHistory] = useState<HistoryEntry[]>(migrateSessionToHistory);
   const [savedStack, setSavedStack] = useState<string | null>(loadStack);
   const [selectedByScenario, setSelectedByScenario] = useState<Record<string, string>>({});
 
   const start = useMutation({
     mutationFn: (vars: { scenarioId: string; stack?: string }) => api.createSession(vars.scenarioId, vars.stack),
     onSuccess: (data, vars) => {
-      saveSession({ sessionId: data.session_id, scenarioId: vars.scenarioId });
+      const startedAt = new Date().toISOString();
+      const stack = vars.stack ?? null;
+      saveSession({ sessionId: data.session_id, scenarioId: vars.scenarioId, stack, startedAt, practiceRoundId: null });
+      setHistory(
+        recordHistory({
+          sessionId: data.session_id,
+          scenarioId: vars.scenarioId,
+          stack,
+          startedAt,
+          practiceRoundId: null,
+          finished: false,
+        }),
+      );
       navigate("/play");
     },
   });
@@ -31,18 +55,41 @@ export function HomePage() {
     return stacks[0]?.id;
   }
 
+  function handleContinueHistory(entry: HistoryEntry) {
+    saveSession({
+      sessionId: entry.sessionId,
+      scenarioId: entry.scenarioId,
+      stack: entry.stack,
+      startedAt: entry.startedAt,
+      practiceRoundId: entry.practiceRoundId,
+    });
+    navigate("/play");
+  }
+
+  function stackLabelFor(scenarioId: string, stackId: string | null): string | null {
+    if (!stackId) return null;
+    const scenario = scenarios.data?.find((s) => s.id === scenarioId);
+    return scenario?.stacks.find((st) => st.id === stackId)?.label ?? stackId;
+  }
+
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-8">
       <a href="/" className="tap mb-4 inline-flex items-center font-code text-sm text-accent hover:underline">← Todos os jogos</a>
       <h1 className="text-3xl font-black">Plantão on-call</h1>
       <p className="mt-2 text-muted">Investigue incidentes reais de produção, responda como engenheiro de plantão e receba a avaliação por critério.</p>
 
+      {routeNotice && (
+        <p role="status" className="mt-4 rounded-token border border-warn bg-warn-soft p-3 text-sm text-warn">
+          {routeNotice}
+        </p>
+      )}
+
       {stored && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-token border border-accent bg-accent-soft p-4">
           <p>Você tem um plantão em andamento{resumeTitle ? `: ${resumeTitle}` : ""}.</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={() => navigate("/play")}>Retomar plantão</Button>
-            <Button variant="ghost" onClick={() => { clearSession(); navigate(0); }}>Descartar</Button>
+            <Button variant="ghost" onClick={() => { clearSession(); setStored(null); }}>Descartar</Button>
           </div>
         </div>
       )}
@@ -107,6 +154,54 @@ export function HomePage() {
           );
         })}
       </ul>
+
+      {history.length > 0 && (
+        <section aria-label="Minhas partidas" className="mt-10">
+          <h2 className="mb-3 text-xl font-bold">Minhas partidas</h2>
+          <ul className="space-y-3">
+            {history.map((entry) => {
+              const title = scenarios.data?.find((s) => s.id === entry.scenarioId)?.title ?? entry.scenarioId;
+              const stackLabel = stackLabelFor(entry.scenarioId, entry.stack);
+              const practiceLabel = entry.practiceRoundId
+                ? `treino da rodada ${entry.practiceRoundId.replace(/^[^\d]*0*/, "") || entry.practiceRoundId}`
+                : null;
+              return (
+                <li
+                  key={entry.sessionId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-token border border-line bg-surface p-4"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-semibold break-words">{title}</p>
+                    <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                      <span>{formatDateTime(entry.startedAt)}</span>
+                      {stackLabel && (
+                        <span className="rounded-full border border-line bg-surface-2 px-2 py-0.5 font-code">
+                          {stackLabel}
+                        </span>
+                      )}
+                      {practiceLabel && (
+                        <span className="rounded-full border border-accent bg-accent-soft px-2 py-0.5 font-code text-accent">
+                          {practiceLabel}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {!entry.finished && (
+                      <Button variant="ghost" onClick={() => handleContinueHistory(entry)}>
+                        Continuar
+                      </Button>
+                    )}
+                    <Button onClick={() => navigate(`/replay/${entry.sessionId}`)}>
+                      Rever
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

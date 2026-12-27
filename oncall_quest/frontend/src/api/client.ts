@@ -7,6 +7,7 @@ import type {
   ScenarioDetail,
   ScenarioListItem,
   SessionCreated,
+  SessionRecording,
   SessionState,
   Summary,
   TurnRequest,
@@ -57,12 +58,17 @@ export const api = {
   listScenarios: () => request<ScenarioListItem[]>("/scenarios"),
   getScenario: (id: string, stack?: string) =>
     request<ScenarioDetail>(stack ? `/scenarios/${id}?stack=${encodeURIComponent(stack)}` : `/scenarios/${id}`),
-  createSession: (scenario_id: string, stack?: string) =>
-    request<SessionCreated>("/sessions", {
+  createSession: (scenario_id: string, stack?: string, round_id?: string | null) => {
+    const body: { scenario_id: string; stack?: string; round_id?: string } = { scenario_id };
+    if (stack) body.stack = stack;
+    if (round_id) body.round_id = round_id;
+    return request<SessionCreated>("/sessions", {
       method: "POST",
-      body: JSON.stringify(stack ? { scenario_id, stack } : { scenario_id }),
-    }),
+      body: JSON.stringify(body),
+    });
+  },
   getSession: (sid: string) => request<SessionState>(`/sessions/${sid}`),
+  getRecording: (sid: string) => request<SessionRecording>(`/sessions/${sid}/recording`),
   getLlmKeyStatus: (sid: string) => request<LlmKeyStatus>(`/sessions/${sid}/llm-key`),
   setLlmKey: (sid: string, api_key: string) =>
     request<LlmKeyStatus>(`/sessions/${sid}/llm-key`, {

@@ -1,7 +1,20 @@
 // Handlers MSW que simulam a API (docs/CONTRACT.md) com os cenários de exemplo; usados em `pnpm dev:mock` e nos testes.
 import { http, HttpResponse } from "msw";
 import { buildGraphOutcome, getGraphArtifact, mockGraphNodes, mockGraphProbe, mockRounds, mockScenarioList, mockScenarios } from "./data";
-import type { LlmKeyStatus, PublicAction, PublicProbe, RoundResult, TranscriptEntry, TurnRequest, TurnState, TurnTimer } from "../types";
+import type {
+  LlmKeyStatus,
+  PublicAction,
+  PublicProbe,
+  RecordingArtifact,
+  RecordingRound,
+  RecordingStep,
+  RoundResult,
+  SessionRecording,
+  TranscriptEntry,
+  TurnRequest,
+  TurnState,
+  TurnTimer,
+} from "../types";
 
 interface MockGraphState {
   node_id: string;
@@ -15,11 +28,17 @@ interface MockGraphState {
 }
 
 interface MockSession {
+  session_id: string;
   scenario_id: string;
   stack: string;
+  created_at: string;
+  practice_round_id: string | null;
   current_round_id: string | null;
   completed: RoundResult[];
   opened: Set<string>;
+  openedUnreported: RecordingArtifact[];
+  lastEventAt: number;
+  recordedRounds: Map<string, RecordingRound>;
   graph?: MockGraphState;
   llmKey?: LlmKeyStatus;
 }
@@ -108,12 +127,35 @@ function toTurnState(g: MockGraphState, timer: TurnTimer | null = null): TurnSta
   };
 }
 
+function artifactTitleFor(roundId: string, aid: string): string {
+  const fromGraph = getGraphArtifact(aid);
+  if (fromGraph) return fromGraph.title;
+  const round = mockRounds[roundId];
+  return round?.artifacts.find((a) => a.id === aid)?.title ?? aid;
+}
+
+function getOrCreateRecordingRound(s: MockSession, roundId: string): RecordingRound {
+  let rec = s.recordedRounds.get(roundId);
+  if (!rec) {
+    rec = {
+      round_id: roundId,
+      title: mockRounds[roundId]?.title ?? roundId,
+      exact: true,
+      steps: [],
+      closing: [],
+      result: null,
+    };
+    s.recordedRounds.set(roundId, rec);
+  }
+  return rec;
+}
+
 /** Corretor de mentira: acerta por palavras-chave simples, só para exercitar a UI. */
-function buildResult(round_id: string, answers: Record<string, string>, opened: Set<string>): RoundResult {
+function buildResult(round_id: string, answers: Record<string, string>, opened: Set<string>, isPractice = false): RoundResult {
   const text = Object.values(answers).join(" ").toLowerCase();
   const hitPool = /pool|conex/.test(text);
   const hitEvidence = opened.has("stacktrace-sentry") || opened.has("runbook");
-  const nextId = round_id === "r01" ? "r02" : null;
+  const nextId = isPractice ? null : (round_id === "r01" ? "r02" : null);
   const criteria: RoundResult["criteria"] = [
     {
       id: "c-pool", label: "Identificou esgotamento do pool de conexões", kind: "concept", points: 2,
@@ -170,7 +212,11 @@ export const handlers = [
     return HttpResponse.json(scenario);
   }),
   http.post("/api/sessions", async ({ request }) => {
-    const { scenario_id, stack } = (await request.json()) as { scenario_id: string; stack?: string };
+    const { scenario_id, stack, round_id } = (await request.json()) as {
+      scenario_id: string;
+      stack?: string;
+      round_id?: string | null;
+    };
     const scenario = mockScenarios[scenario_id];
     if (!scenario) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
     const resolvedStack = stack ?? scenario.stacks[0]!.id;
@@ -180,15 +226,28 @@ export const handlers = [
         { status: 422 },
       );
     }
+    const practiceRoundId = round_id ?? null;
+    if (practiceRoundId !== null && !scenario.rounds.some((r) => r.id === practiceRoundId)) {
+      return HttpResponse.json(
+        { error: "Rodada inválida", details: [{ field: "body.round_id", message: "rodada inválida" }] },
+        { status: 422 },
+      );
+    }
     const session_id = `mock-${++counter}`;
-    const firstRoundId = scenario.rounds[0]!.id;
+    const firstRoundId = practiceRoundId ?? scenario.rounds[0]!.id;
     const isGraph = mockRounds[firstRoundId]?.mode === "graph";
     sessions.set(session_id, {
+      session_id,
       scenario_id,
       stack: resolvedStack,
+      created_at: new Date().toISOString(),
+      practice_round_id: practiceRoundId,
       current_round_id: firstRoundId,
       completed: [],
       opened: new Set(),
+      openedUnreported: [],
+      lastEventAt: Date.now(),
+      recordedRounds: new Map(),
       graph: isGraph ? initGraphState() : undefined,
     });
     return HttpResponse.json({ session_id, current_round_id: firstRoundId }, { status: 201 });
@@ -203,7 +262,26 @@ export const handlers = [
       completed_round_ids: s.completed.map((r) => r.round_id),
       total_score: s.completed.reduce((a, r) => a + r.score, 0),
       total_max: s.completed.reduce((a, r) => a + r.max, 0),
+      practice_round_id: s.practice_round_id,
     });
+  }),
+  http.get("/api/sessions/:sid/recording", ({ params }) => {
+    const s = sessions.get(params.sid as string);
+    if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    const scenario = mockScenarios[s.scenario_id];
+    const order = scenario ? scenario.rounds.map((r) => r.id) : [...s.recordedRounds.keys()];
+    const rounds = order
+      .map((id) => s.recordedRounds.get(id))
+      .filter((r): r is RecordingRound => r !== undefined && r.steps.length > 0);
+    const payload: SessionRecording = {
+      session_id: s.session_id,
+      scenario_id: s.scenario_id,
+      stack: s.stack,
+      created_at: s.created_at,
+      practice_round_id: s.practice_round_id,
+      rounds,
+    };
+    return HttpResponse.json(payload);
   }),
   http.get("/api/sessions/:sid/llm-key", ({ params }) => {
     const s = sessions.get(params.sid as string);
@@ -270,6 +348,10 @@ export const handlers = [
     if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ error: "Rodada já concluída" }, { status: 409 });
 
     const body = (await request.json()) as TurnRequest;
+    const prevTranscriptLen = s.graph.transcript.length;
+    const recRound = getOrCreateRecordingRound(s, rid);
+    const now = Date.now();
+    const elapsedSeconds = Math.max(0, Math.round((now - s.lastEventAt) / 1000));
     if (s.graph.pendingProbes.length > 0) {
       if (body.action_id !== "probe") {
         return HttpResponse.json({ error: "Ação indisponível neste momento." }, { status: 422 });
@@ -278,9 +360,22 @@ export const handlers = [
       if (!text) return HttpResponse.json({ error: "Resposta vazia" }, { status: 422 });
       if (text.length > 800) return HttpResponse.json({ error: "Resposta acima do limite" }, { status: 422 });
 
+      const probeQuestion = s.graph.pendingProbes[0]!.question;
       s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "player", from: "player", text });
       s.graph.replies.push(text);
       s.graph.pendingProbes.shift();
+
+      const step: RecordingStep = {
+        seq: recRound.steps.length,
+        answered_at: new Date(now).toISOString(),
+        seconds: elapsedSeconds,
+        shown: prevTranscriptLen > 0 ? s.graph.transcript.slice(prevTranscriptLen - 1, prevTranscriptLen) : [],
+        prompt: probeQuestion,
+        answer: text,
+        opened: s.openedUnreported.splice(0),
+      };
+      recRound.steps.push(step);
+      s.lastEventAt = now;
 
       if (s.graph.pendingProbes.length > 0) {
         s.graph.transcript.push({
@@ -291,6 +386,7 @@ export const handlers = [
         });
       } else {
         const dest = mockGraphNodes[s.graph.node_id]!;
+        const closingStart = s.graph.transcript.length;
         for (const m of dest.messages) {
           s.graph.transcript.push({ seq: s.graph.transcript.length, kind: "message", from: m.from, text: m.text });
         }
@@ -299,6 +395,8 @@ export const handlers = [
         s.graph.result = result;
         s.completed.push(result);
         s.current_round_id = result.next_round_id;
+        recRound.closing = s.graph.transcript.slice(closingStart);
+        recRound.result = result;
       }
       return HttpResponse.json(toTurnState(s.graph));
     }
@@ -338,6 +436,22 @@ export const handlers = [
       nextNodeId = matched?.goto ?? s.graph.node_id;
     }
 
+    const shownBefore = recRound.steps.length === 0
+      ? s.graph.transcript.slice(0, prevTranscriptLen)
+      : s.graph.transcript.slice(Math.max(0, prevTranscriptLen - 1), prevTranscriptLen).filter((e) => e.kind === "message");
+
+    const step: RecordingStep = {
+      seq: recRound.steps.length,
+      answered_at: new Date(now).toISOString(),
+      seconds: elapsedSeconds,
+      shown: shownBefore,
+      prompt: action.prompt ?? action.label,
+      answer: playerText,
+      opened: s.openedUnreported.splice(0),
+    };
+    recRound.steps.push(step);
+    s.lastEventAt = now;
+
     s.graph.transcript.push({ seq: s.graph.transcript.length, kind: playerKind, from: "player", text: playerText });
     if (action.kind === "reply") s.graph.replies.push(playerText);
 
@@ -345,6 +459,7 @@ export const handlers = [
     const stayedInPlace = action.kind === "investigate" && !action.goto;
     const hitPool = s.graph.replies.some((r) => /pool|conex/i.test(r));
     const triggerProbe = !stayedInPlace && dest.ending && dest.ending !== "bad" && !hitPool;
+    const afterPlayerLen = s.graph.transcript.length;
 
     let timer: TurnTimer | null = null;
     if (!stayedInPlace) {
@@ -382,6 +497,8 @@ export const handlers = [
       s.graph.result = result;
       s.completed.push(result);
       s.current_round_id = result.next_round_id;
+      recRound.closing = s.graph.transcript.slice(afterPlayerLen);
+      recRound.result = result;
     }
 
     return HttpResponse.json(toTurnState(s.graph, timer));
@@ -393,7 +510,11 @@ export const handlers = [
     if (s.graph && !s.graph.revealed.includes(aid)) {
       return HttpResponse.json({ error: "Artefato não encontrado" }, { status: 404 });
     }
-    s.opened.add(aid);
+    if (!s.opened.has(aid)) {
+      s.opened.add(aid);
+      const rid = s.current_round_id ?? "";
+      s.openedUnreported.push({ id: aid, title: artifactTitleFor(rid, aid) });
+    }
     return new HttpResponse(null, { status: 204 });
   }),
   http.post("/api/sessions/:sid/rounds/:rid/answers", async ({ params, request }) => {
@@ -403,9 +524,29 @@ export const handlers = [
     if (mockRounds[rid]?.mode === "graph") return HttpResponse.json({ error: "Rodada usa turnos" }, { status: 409 });
     if (s.completed.some((r) => r.round_id === rid)) return HttpResponse.json({ error: "Rodada já respondida" }, { status: 409 });
     const { answers } = (await request.json()) as { answers: Record<string, string> };
-    const result = buildResult(rid, answers, s.opened);
+    const result = buildResult(rid, answers, s.opened, s.practice_round_id !== null);
     s.completed.push(result);
     s.current_round_id = result.next_round_id;
+    const round = mockRounds[rid];
+    const now = Date.now();
+    const elapsedSeconds = Math.max(0, Math.round((now - s.lastEventAt) / 1000));
+    const recRound = getOrCreateRecordingRound(s, rid);
+    const openedSnapshot = s.openedUnreported.splice(0);
+    if (round) {
+      round.questions.forEach((q, idx) => {
+        recRound.steps.push({
+          seq: idx,
+          answered_at: new Date(now).toISOString(),
+          seconds: idx === 0 ? elapsedSeconds : 0,
+          shown: idx === 0 ? [{ seq: 0, kind: "message", from: "narrador", text: round.narrative }] : [],
+          prompt: q.prompt,
+          answer: answers[q.id] ?? "",
+          opened: idx === 0 ? openedSnapshot : [],
+        });
+      });
+    }
+    recRound.result = result;
+    s.lastEventAt = now;
     return HttpResponse.json(result);
   }),
   http.get("/api/sessions/:sid/summary", ({ params }) => {

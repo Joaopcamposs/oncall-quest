@@ -11,6 +11,7 @@ export interface DisplayTranscriptEntry extends TranscriptEntry {
 interface Props {
   entries: DisplayTranscriptEntry[];
   characters?: Character[];
+  autoScroll?: boolean;
 }
 
 function formatSender(from: string, characters?: Character[]): string {
@@ -22,12 +23,13 @@ function formatSender(from: string, characters?: Character[]): string {
 }
 
 /** Transcrição em ordem cronológica; mantém o fim visível quando chegam novas entradas. */
-export function Transcript({ entries, characters }: Props) {
+export function Transcript({ entries, characters, autoScroll = true }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!autoScroll) return;
     bottomRef.current?.scrollIntoView?.({ block: "end" });
-  }, [entries.length]);
+  }, [entries.length, autoScroll]);
 
   return (
     <section aria-label="Conversa do plantão" className="space-y-2.5">
