@@ -142,3 +142,83 @@ scores:
   misses:
   - c-cpu
   - c-math
+- who: math-ok-1
+  replies:
+  - - a-escala-ok
+    - o banco aceita 500 conexões e cada pod abre mais ate 20
+  hits:
+  - c-math
+- who: math-ok-2
+  replies:
+  - - a-escala-ok
+    - cada pod novo abre mais 40 conexões e passa do limite de 500 do banco
+  hits:
+  - c-math
+- who: math-miss-1
+  replies:
+  - - a-escala-ok
+    - nao sei quantas conexões cada pod abre nem qual o limite do banco
+  misses:
+  - c-math
+- who: math-miss-2
+  replies:
+  - - a-escala-ok
+    - os pods estao lentos e a home ta demorando demais
+  misses:
+  - c-math
+- who: cpu-ok-1
+  replies:
+  - - a-escala-ok
+    - cpu do banco ta sob controle, nao e maquina
+  hits:
+  - c-cpu
+- who: cpu-ok-2
+  replies:
+  - - a-escala-ok
+    - uso da cpu ta controlado dentro do normal, nao e falta de servidor
+  hits:
+  - c-cpu
+- who: cpu-miss-1
+  replies:
+  - - a-escala-ok
+    - cpu do banco nao ta controlada, falta maquina
+  misses:
+  - c-cpu
+- who: cpu-miss-2
+  replies:
+  - - a-escala-ok
+    - nao sei como ta a cpu nem se falta maquina
+  misses:
+  - c-cpu
+- who: comms-ok-1
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - 21h30 eu retorno com o status dos erros
+  hits:
+  - c-comms
+- who: comms-ok-2
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - 21:25, olho os 5xx e conexões do banco
+  hits:
+  - c-comms
+- who: comms-miss-1
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - o deploy das 18h40 começou o problema
+  misses:
+  - c-comms
+- who: comms-miss-2
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - nao sei quando consigo voltar com os erros
+  misses:
+  - c-comms

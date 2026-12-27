@@ -184,7 +184,9 @@ golden_paths:
     text: É uma causa independente que veio no mesmo deploy, mas piora a pressão no banco porque cada cache miss do cardápio vira query no Postgres (efeito dominó).
   - action: a-var2-ok-next
   - action: a-call-correcao
-    text: Voltar a chave da home por cidade ou segmento, deixar recomendações pré-calculadas em lote ou fora do caminho crítico com TTL próprio, e criar alertas de memória e evicted_keys no Memorystore.
+    text: Voltar a chave da home por cidade ou segmento, deixar recomendações pré-calculadas em lote ou fora do caminho crítico com TTL próprio.
+  - action: a-call-alerta
+    text: Criar alertas de memória e evicted_keys no Memorystore.
   expected_ending: good
   expected_hits:
   - c-cardinal
@@ -209,6 +211,8 @@ golden_paths:
   - action: a-var2-raso-next
   - action: a-call-correcao
     text: Vamos continuar monitorando os logs e reiniciar a instância se piorar.
+  - action: a-call-alerta-vago
+    text: Não sei bem.
   expected_ending: medium
   expected_hits:
   - c-evict
@@ -236,7 +240,9 @@ golden_paths:
     text: É outro problema que veio no mesmo PR, não é só consequência do pool, e joga mais carga no banco a cada cache miss.
   - action: a-var2-ok-next
   - action: a-call-correcao
-    text: Voltar a chave pra cidade, recomendações em batch fora do caminho crítico com TTL curto, e alarme de memória e despejo de chaves.
+    text: Voltar a chave pra cidade, recomendações em batch fora do caminho crítico com TTL curto.
+  - action: a-call-alerta
+    text: Alarme de memória e despejo de chaves.
   expected_ending: good
   expected_hits:
   - c-cardinal
@@ -262,7 +268,9 @@ golden_paths:
     text: É uma causa independente do pool (mesmo deploy), mas piora a pressão no banco com cache miss.
   - action: a-var2-ok-next
   - action: a-call-correcao
-    text: Voltar a chave por cidade, recomendações em lote com TTL próprio e alertas de memória e evicted_keys.
+    text: Voltar a chave por cidade, recomendações em lote com TTL próprio.
+  - action: a-call-alerta
+    text: Alertas de memória e evicted_keys.
   expected_ending: medium
   expected_hits:
   - c-cardinal

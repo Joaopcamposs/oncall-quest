@@ -52,3 +52,27 @@ scores:
     - nao sei se tem relacao
   misses:
   - c-relation
+- who: relation-ok-1
+  replies:
+  - - a-call-relacao
+    - a flag nao altera a chave do cache e cada miss joga leitura no banco
+  hits:
+  - c-relation
+- who: relation-ok-2
+  replies:
+  - - a-call-relacao
+    - a chave fica fora da flag home_pra_voce, entao o cardapio sem cache joga trafego pro banco
+  hits:
+  - c-relation
+- who: relation-miss-1
+  replies:
+  - - a-call-relacao
+    - nao sei se a flag muda a chave do cache
+  misses:
+  - c-relation
+- who: relation-miss-2
+  replies:
+  - - a-call-relacao
+    - acho que desligar a flag ja resolve tudo no redis
+  misses:
+  - c-relation
