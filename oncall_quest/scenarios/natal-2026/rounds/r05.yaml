@@ -396,15 +396,15 @@ nodes:
   - id: n-var-cobr-parcial
     clock: "23h15"
     messages:
-      - { from: diego, text: "Antes de mexer nas linhas, vale bater a doc da PagFácil com a minha query pra não faltar nada na conciliação." }
-      - { from: rafael, text: "Não autorizo mexer em dinheiro com ponta solta — vou precisar de tudo conferido antes de aprovar." }
+      - { from: diego, text: "Tranquilo, seguro o `DELETE` aqui e não mexo direto na tabela." }
+      - { from: rafael, text: "Boa — nada de comando manual direto no banco." }
     revisit_messages:
-      - { from: rafael, text: "Ainda ficou faltando fechar os detalhes da conciliação." }
+      - { from: rafael, text: "O `DELETE` já está segurado; nada roda direto no banco." }
     actions:
       - id: a-var2-parc-next
         kind: choice
         label: "Seguir na call"
-        say: "Vou revisar a doc da PagFácil e a query."
+        say: "Combinado, vamos seguir."
         goto: n-call-reembolso
 
   - id: n-var-cobr-raso
@@ -442,15 +442,15 @@ nodes:
   - id: n-call-validar
     clock: "23h15"
     messages:
-      - { from: diego, text: "Só uma coisa antes de passar pra Camila: depois que a gente disparar os estornos, como você valida que bateu tudo com o gateway?" }
+      - { from: diego, text: "Olha a doc da PagFácil: como você confere que os 63 estornos bateram?" }
     revisit_messages:
-      - { from: diego, text: "Como você valida depois dos estornos que bateu tudo com o gateway?" }
+      - { from: diego, text: "Olha a doc da PagFácil: como você confere que os 63 estornos bateram?" }
     actions:
       - id: a-call-validar
         kind: reply
         to: diego
         label: "Responder sobre a validação"
-        prompt: "Depois de disparar os estornos, como você valida que bateu tudo com o gateway?"
+        prompt: "Olha a doc da PagFácil: como você confere que os 63 estornos bateram?"
         max_chars: 800
         routes:
           - goto: n-call-comunicacao
@@ -958,6 +958,10 @@ rubric:
       -
         - ['/\b63\b[^.;!?]{0,25}?\bestornos?\b|\b63\b[^.;!?]{0,25}?\b4\.?318/']
         - ['/\b4\.?318(?:[.,]60?)?\b|\bestornos?\b/']
+      # Comparar charge_id/pedido_id/cobranças com o que o gateway tem (mesmo com "acho que").
+      -
+        - ['/(?:^|[.;!?:,—–])(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?]){0,100}?\b(?:compar\w*|cruz\w*|bat\w*|confer\w*|confront\w*|valid\w*)\b[^.;!?]{0,60}?\b(?:charge_?id|pedido_?id|cobranc\w*|estorn\w*)\b(?![^.!;]{0,40}\?)/']
+        - ['/(?:^|[.;!?:,—–])(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?]){0,100}?\b(?:gateway|pagfacil|relatorio|settlements?|conciliacao|extrato)\b(?![^.!;]{0,40}\?)/']
     feedback_hit: "Boa: conferir pelo relatório do gateway (`/v1/reports/settlements`) comparando com a tabela `cobrancas` e batendo os 63 estornos e R$ 4.318,60. Dica extra: rodar a consulta antes e fazer um dry-run ajuda ainda mais."
     feedback_miss: "Faltou a conferência depois dos estornos: puxar o relatório do gateway e comparar com a tabela `cobrancas`, batendo os 63 estornos e R$ 4.318,60. Dica: consulta antes e dry-run também ajudam."
   - id: p-escalar-max
