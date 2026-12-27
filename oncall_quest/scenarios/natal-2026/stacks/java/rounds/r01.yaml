@@ -360,8 +360,8 @@ rubric:
   c-n1:
     feedback_hit: 'Certo: `RecomendacoesService.paraVoce` faz 2 queries por restaurante em um laço, por lazy loading do Hibernate (cerca de 81 queries por `/home`). A correção é `JOIN FETCH`/`@EntityGraph` ou uma agregação em uma query.'
   c-math:
-    feedback_hit: 'Boa conta: 14 pods x 40 (`maximum-pool-size`) = 560 conexões possíveis contra `max_connections = 500`.'
-    feedback_miss: 'Faltou a aritmética: o pool é por pod. 14 pods x 40 (`maximum-pool-size`) = 560 conexões possíveis, contra um banco que só aceita 500.'
+    feedback_hit: 'Isso: cada pod a mais abre novas conexões e estoura o limite de 500 do banco. A conta completa é 14 pods x 40 (`maximum-pool-size`) = 560 conexões possíveis.'
+    feedback_miss: 'Faltou ligar mais pods ao limite de conexões do banco. A conta completa é: 14 pods x 40 (`maximum-pool-size`) = 560 conexões possíveis contra um banco que só aceita 500.'
   c-hold:
     feedback_hit: 'Exato: o `@Transactional` empresta a conexão no início e só devolve ao fim da requisição, inclusive durante a chamada a `servico_banners` (~800 ms).'
 golden_paths:

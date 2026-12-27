@@ -803,15 +803,15 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Infra, ninguém sobe nada na mão." }
-      - { from: lucas, text: "Cheguei. Cada consulta é rápida. Olha o código da home: o que mais ela espera antes de devolver a conexão?" }
+      - { from: lucas, text: "Cheguei. Cada consulta é rápida. Olha o código da home: além do banco, o que mais ela fica esperando com a conexão aberta?" }
     revisit_messages:
-      - { from: lucas, text: "Olha o código da home: o que mais ela espera antes de devolver a conexão?" }
+      - { from: lucas, text: "Olha o código da home: além do banco, o que mais ela fica esperando com a conexão aberta?" }
     actions:
       - id: a-pr-causa-ok
         kind: reply
         to: rafael
         label: *label-pr
-        prompt: &prompt-pr-causa "O que mais a home espera antes de devolver a conexão?"
+        prompt: &prompt-pr-causa "Além do banco, o que mais a home espera com a conexão aberta?"
         max_chars: 800
         routes: &routes-pr-causa
           - match:
@@ -824,9 +824,9 @@ nodes:
     messages:
       - { from: rafael, text: "A infra não esperou, os pods já tão subindo." }
       - { from: pagerduty, text: "🔴 Pods da API de 14 para 17 · conexões do Cloud SQL em 489/500 · 5xx em 22%." }
-      - { from: lucas, text: "Cheguei. Cada consulta é rápida. Olha o código da home: o que mais ela espera antes de devolver a conexão?" }
+      - { from: lucas, text: "Cheguei. Cada consulta é rápida. Olha o código da home: além do banco, o que mais ela fica esperando com a conexão aberta?" }
     revisit_messages:
-      - { from: lucas, text: "Olha o código da home: o que mais ela espera antes de devolver a conexão?" }
+      - { from: lucas, text: "Olha o código da home: além do banco, o que mais ela fica esperando com a conexão aberta?" }
     actions:
       - id: a-pr-causa-raso
         kind: reply
@@ -839,9 +839,9 @@ nodes:
   - id: n-q-prende
     clock: "21h10"
     messages:
-      - { from: lucas, text: "Cada consulta é rápida. Olha o código da home: o que mais ela espera antes de devolver a conexão?" }
+      - { from: lucas, text: "Cada consulta é rápida. Olha o código da home: além do banco, o que mais ela fica esperando com a conexão aberta?" }
     revisit_messages:
-      - { from: lucas, text: "Olha o código da home: o que mais ela espera antes de devolver a conexão?" }
+      - { from: lucas, text: "Olha o código da home: além do banco, o que mais ela fica esperando com a conexão aberta?" }
     actions:
       - id: a-prende
         kind: reply
@@ -1720,7 +1720,7 @@ rubric:
     feedback_miss: "Faltou o N+1: o código de recomendações faz queries dentro de um `for` (log-api mostra `db_queries=81` por requisição)."
   - id: c-math
     action_id: "*"
-    label: "Fez a conta: réplicas × conexões por réplica acima do max_connections"
+    label: "Percebeu que pod a mais abre conexão e estoura o limite do banco"
     kind: concept
     description: "Para acerto completo (hit), deve mostrar que o total de conexões (pods × workers/processos × pool por processo, ou equivalente da stack) passa do limite de 500 do banco — seja com a conta certa ou com afirmação explícita de que estoura o teto, mesmo sem fazer a conta (ex.: ao responder sobre subir pods, 'abre mais conexão e passa de 500'). Some o que foi dito em falas diferentes: quem diz que mais pod abre mais conexão e, em outra fala, que não cabe, que passa ou que o banco já está no limite acertou por completo (hit) — por exemplo, 'nao, abre mais conexao' e depois 'nao, ja ta no limite'. Uma conta que relaciona pods e conexões com o limite, mas erra fatores (por exemplo, esquece os workers) ou não conclui que estoura o limite, é parcial (partial). Dizer que mais pod abre mais conexão e por isso piora, sem citar o limite do banco, também é parcial (partial). Vale o que foi dito em qualquer fala: um 'não sei' posterior não anula uma resposta já dada."
     points: 2
@@ -1736,14 +1736,14 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b80 conexoes)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:conexoes possiveis|total de conexoes)(?![^.!;]{0,40}\?)/'
         - '/(?:mais|outra|novas?)\s+conex(?:ao|oes)\b[^.;!?]{0,40}\b(?:passa|estoura|acima|excede)\w*(?![^.!;]{0,40}\?)/'
-        - '/(?:mais|novos?)\s+pods?\b[^.;!?]{0,40}\b(?:passa|estoura|acima|excede)\w*(?![^.!;]{0,40}\?)/'
+        - '/(?:mais|novos?)\s+pods?\b[^.;!?]{0,40}\b(?:passa|estoura|acima|excede|pior\w*|agrava\w*|amplific\w*|complica\w*|abre(?:m)?\s+mais)\w*(?![^.!;]{0,40}\?)/'
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b500\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:max_?connections|max connections)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:limite (?:do|de) (?:banco|conexoes|postgres|cloud sql))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:maximo de conexoes)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:banco|postgres|cloud sql)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}(?:aceita|suporta|aguenta|permite|comporta|so tem|limite))(?![^.!;]{0,40}\?)/'
-    feedback_hit: "Boa conta: 14 pods x 4 workers x (10 + 10) = 1.120 conexões possíveis contra `max_connections = 500`."
-    feedback_miss: "Faltou a aritmética: o pool é por processo. 14 pods x 4 workers x (10 + 10) = 1.120 conexões possíveis, contra um banco que só aceita 500."
+    feedback_hit: "Isso: cada pod a mais abre novas conexões e estoura o limite de 500 do banco. A conta completa é 14 pods x 4 workers x (10 + 10) = 1.120 conexões possíveis."
+    feedback_miss: "Faltou ligar mais pods ao limite de conexões do banco. A conta completa é: 14 pods x 4 workers x (10 + 10) = 1.120 conexões possíveis contra `max_connections = 500`."
   - id: c-hold
     action_id: "*"
     label: "Percebeu a conexão presa durante a chamada HTTP externa"
@@ -1762,6 +1762,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:http|externa?|servico)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}\bbanners?\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}(?:conexao|sessao|pool))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bbanners?\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}(?:conexao|sessao|pool))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:conexao|sessao)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}(?:enquanto|durante)(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}(?:http|externa?|banners?|espera))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:\s*(?:nao tenho certeza se|sem certeza se|acho que)\b)?(?:(?!\b(?:nao|nem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,180}?\b(?:servico_banners|banners?)\b(?![^.!;]{0,40}\?)/'
     feedback_hit: "Exato: o `Depends(get_db)` empresta a conexão no início e só devolve ao fim da requisição, inclusive durante a chamada a `servico_banners` (~800 ms)."
     feedback_miss: "Faltou o tempo de retenção: a sessão (e a conexão) fica emprestada durante toda a requisição, até durante a chamada HTTP a `servico_banners`."
   - id: c-cpu
@@ -1850,8 +1851,8 @@ rubric:
         - '/\b(?:volto|retorno|falo|aviso|chamo|mando|atualizo)\b[^.;!?]{0,20}\b(?:as\s+)?\d{1,2}\s*(?:h|:)\s*\d{2}\b/'
         - '/\b(?:dez|cinco|quinze|vinte|trinta) minutos/'
         - '/\b(?:meia hora|uma hora|1 hora|uma horinha|alguns minutos|poucos minutos)\b/'
-    feedback_hit: "Boa comunicação: separou o que se sabe da hipótese e deu um prazo para a próxima atualização."
-    feedback_miss: "Faltou uma resposta honesta (o que sabe x o que suspeita) com um prazo claro para a próxima atualização ao Rafael."
+    feedback_hit: "Bom retorno: você deu um prazo concreto pro Rafael voltar a olhar o painel."
+    feedback_miss: "Faltou dar um prazo concreto para o próximo retorno ao Rafael."
   - id: p-blame
     action_id: "*"
     label: "Culpou uma pessoa em vez do sistema"

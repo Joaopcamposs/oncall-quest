@@ -4,7 +4,7 @@ title: "O mistério do Redis"
 clock: "21h50"
 mode: graph
 narrative: |
-  🟠 **21h50.** Quase meia hora de calma relativa. A flag `home_pra_voce` está desligada, o HPA está congelado em 19 pods, o Diego pausou os workers por segurança e o 5xx caiu para perto de 1,5%.
+  🟠 **21h50.** Quase meia hora de calma relativa. A flag `home_pra_voce` está desligada, o HPA está travado, o Diego pausou os workers por segurança e o 5xx caiu para perto de 1,5%.
 
   Mas há uma coisa que ninguém explicou: o **hit rate do Redis continua em 61%** (o normal é 93%), a latência do banco continua acima do esperado, e o cache do cardápio, que deveria absorver quase tudo, parece não funcionar.
 

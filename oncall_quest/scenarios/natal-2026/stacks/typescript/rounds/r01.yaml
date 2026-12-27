@@ -356,7 +356,7 @@ nodes:
 rubric:
   c-pool: {feedback_hit: 'Isso: o erro `P2024` diz que as conexões do pool acabaram e as requisições ficaram esperando por uma.', feedback_miss: 'Faltou reconhecer que o pool de conexões do Prisma está esgotado. O erro `P2024: Timed out fetching a new connection from the connection pool` aparece no Sentry e nos logs e é o sintoma central.'}
   c-n1: {feedback_hit: 'Certo: `recomendarParaVoce` faz 2 queries por restaurante em um laço (cerca de 81 queries por `/home`).'}
-  c-math: {feedback_hit: 'Boa conta: 14 pods x 4 processos x 20 = 1.120 conexões possíveis contra `max_connections = 500`.', feedback_miss: 'Faltou a aritmética: o pool é por processo. 14 pods x 4 processos x 20 = 1.120 conexões possíveis, contra um banco que só aceita 500.'}
+  c-math: {feedback_hit: 'Isso: cada pod a mais abre novas conexões e estoura o limite de 500 do banco. A conta completa é 14 pods x 4 processos x 20 = 1.120 conexões possíveis.', feedback_miss: 'Faltou ligar mais pods ao limite de conexões do banco. A conta completa é: 14 pods x 4 processos x 20 = 1.120 conexões possíveis contra um banco que só aceita 500.'}
   c-hold: {feedback_hit: 'Exato: o `prisma.$transaction(async (tx) => ...)` empresta a conexão no início e só devolve quando a função termina, inclusive durante a chamada a `servico_banners` (~800 ms).', feedback_miss: 'Faltou o tempo de retenção: a transação (e a conexão) fica emprestada durante toda a requisição, até durante a chamada HTTP a `servico_banners`.'}
 golden_paths:
   - label: good

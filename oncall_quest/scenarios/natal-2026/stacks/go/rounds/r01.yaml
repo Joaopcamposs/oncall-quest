@@ -396,8 +396,8 @@ rubric:
   c-n1:
     feedback_hit: "Certo: `RecomendacoesParaVoce` faz 2 queries por restaurante em um `for` (cerca de 81 queries por `/home`)."
   c-math:
-    feedback_hit: "Boa conta: 14 pods x 40 (`SetMaxOpenConns`) = 560 conexões possíveis contra `max_connections = 500`."
-    feedback_miss: "Faltou a aritmética: o pool é por processo. 14 pods x 40 = 560 conexões possíveis, contra um banco que só aceita 500."
+    feedback_hit: "Isso: cada pod a mais abre novas conexões e estoura o limite de 500 do banco. A conta completa é 14 pods x 40 (`SetMaxOpenConns`) = 560 conexões possíveis."
+    feedback_miss: "Faltou ligar mais pods ao limite de conexões do banco. A conta completa é: 14 pods x 40 (`SetMaxOpenConns`) = 560 conexões possíveis contra um banco que só aceita 500."
     match_extra:
       - - ['/\b14 ?[x*×] ?40\b/', '/\b560\b/', '/\b40 conexoes\b/']
         - ['/\b500\b/', 'max_connections', 'max connections', 'limite do banco']

@@ -354,8 +354,8 @@ rubric:
     feedback_hit: 'Certo: `RecomendacoesService::paraVoce` dispara lazy loading do Eloquent dentro de um `foreach` (cerca de 81 queries por `/home`).'
     feedback_miss: 'Faltou o N+1: o código de recomendações dispara lazy loading do Eloquent dentro de um `foreach` (log-api mostra `db_queries=81` por requisição).'
   c-math:
-    feedback_hit: 'Boa conta: 14 pods x 40 (`pm.max_children`) = 560 conexões possíveis contra `max_connections = 500`.'
-    feedback_miss: 'Faltou a aritmética: cada worker do FPM segura uma conexão. 14 pods x 40 (`pm.max_children`) = 560 conexões possíveis, contra um banco que só aceita 500.'
+    feedback_hit: 'Isso: cada pod a mais abre novas conexões e estoura o limite de 500 do banco. A conta completa é 14 pods x 40 (`pm.max_children`) = 560 conexões possíveis.'
+    feedback_miss: 'Faltou ligar mais pods ao limite de conexões do banco. A conta completa é: 14 pods x 40 (`pm.max_children`) = 560 conexões possíveis contra um banco que só aceita 500.'
     match_extra:
     - - - /\b14 ?[x*×] ?40\b/
         - /\b560\b/
