@@ -97,3 +97,147 @@ scores:
     - canary no deploy, alerta de p99 e memoria do redis. dono e prazo nao sei
   misses:
   - c-acoes-dono
+- who: rootcause-sem-indice-hit-1
+  replies:
+  - - a-call-causa
+    - N+1 sem índice segurando a conexão na chamada HTTP externa, vezes 14 pods passando das 500 conexões do banco
+  hits:
+  - c-rootcause
+- who: rootcause-sem-indice-hit-2
+  replies:
+  - - a-call-causa
+    - loop de queries sem índice com conexão presa nos banners; soma dos pools por worker ultrapassou max_connections
+  hits:
+  - c-rootcause
+- who: rootcause-neg-miss-1
+  replies:
+  - - a-call-causa
+    - sem N+1 e sem conexão presa, o banco só caiu por falta de CPU
+  misses:
+  - c-rootcause
+- who: rootcause-question-miss-2
+  replies:
+  - - a-call-causa
+    - foi N+1 sem índice prendendo conexão acima de 500?
+  misses:
+  - c-rootcause
+- who: fat-escala-hit-1
+  replies:
+  - - a-call-fatores
+    - HPA subindo pod sem parar e alerta tardio só em 5xx
+  hits:
+  - c-fat-escala
+- who: fat-escala-hit-2
+  replies:
+  - - a-call-fatores
+    - autoscaler, falta de alerta de latência e staging pequeno
+  hits:
+  - c-fat-escala
+- who: fat-escala-miss-1
+  replies:
+  - - a-call-fatores
+    - o HPA ajudou a aguentar e o staging era representativo
+  misses:
+  - c-fat-escala
+- who: fat-escala-miss-2
+  replies:
+  - - a-call-fatores
+    - o HPA e o alerta tardio causaram o atraso?
+  misses:
+  - c-fat-escala
+- who: fat-app-hit-1
+  replies:
+  - - a-call-fatores-app
+    - ack de 10 s sem idempotência
+  hits:
+  - c-fat-app
+- who: fat-app-hit-2
+  replies:
+  - - a-call-fatores-app
+    - ack curto na fila e chave de cache por usuário lotando o Redis
+  hits:
+  - c-fat-app
+- who: fat-app-miss-1
+  replies:
+  - - a-call-fatores-app
+    - o ack era suficiente e o worker já tinha idempotência
+  misses:
+  - c-fat-app
+- who: fat-app-miss-2
+  replies:
+  - - a-call-fatores-app
+    - ack de 10 s sem idempotência?
+  misses:
+  - c-fat-app
+- who: tom-hit-1
+  replies:
+  - - a-call-tom
+    - não coloca o nome do Lucas, o foco é no sistema e no processo
+  hits:
+  - c-tom
+- who: tom-hit-2
+  replies:
+  - - a-call-tom
+    - sem nomes no documento, conta como falha de processo
+  hits:
+  - c-tom
+- who: tom-miss-1
+  replies:
+  - - a-call-tom
+    - sim, coloca que foi o PR do Lucas que derrubou tudo
+  misses:
+  - c-tom
+- who: tom-miss-2
+  replies:
+  - - a-call-tom
+    - devemos deixar sem nomes e blameless?
+  misses:
+  - c-tom
+- who: acoes-dono-hit-1
+  replies:
+  - - a-call-acoes
+    - 'Lucas corrige N+1 até ter, Diego faz DLQ até sex'
+  hits:
+  - c-acoes-dono
+- who: acoes-dono-hit-2
+  replies:
+  - - a-acoes-dono-prazo
+    - 'Plataforma até 23/12 e SRE em 15 dias'
+  hits:
+  - c-acoes-dono
+- who: acoes-dono-miss-1
+  replies:
+  - - a-call-acoes
+    - não defini dono nem prazo ainda
+  misses:
+  - c-acoes-dono
+- who: acoes-dono-miss-2
+  replies:
+  - - a-call-acoes
+    - Lucas ou Plataforma pegam até sexta?
+  misses:
+  - c-acoes-dono
+- who: acoes-lista-hit-1
+  replies:
+  - - a-call-acoes
+    - PgBouncer, alerta de latência e índice para tirar o N+1
+  hits:
+  - c-acoes-lista
+- who: acoes-lista-hit-2
+  replies:
+  - - a-call-acoes
+    - idempotência, alarme de memória no Redis e canary com teste de carga
+  hits:
+  - c-acoes-lista
+- who: acoes-lista-miss-1
+  replies:
+  - - a-call-acoes
+    - não precisamos de PgBouncer nem de alertas nem de canary
+  misses:
+  - c-acoes-lista
+- who: acoes-lista-miss-2
+  replies:
+  - - a-call-acoes
+    - colocar PgBouncer e alertas na lista?
+  misses:
+  - c-acoes-lista

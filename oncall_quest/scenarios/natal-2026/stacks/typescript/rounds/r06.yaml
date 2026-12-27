@@ -141,6 +141,8 @@ golden_paths:
   - {action: a-var2-ok-next}
   - {action: a-call-fatores, text: 'Na infra e detecção: HPA por CPU cego ao banco, sem alerta de latência (p99) ou conexões (2h20 até detectar) e staging não representativo (3 usuários, 200 restaurantes). Na aplicação: worker sem idempotência com ack deadline de 10 s menor que os 25 s de processamento e chave de cache por usuário enchendo o Redis.'}
   - {action: a-var3-ok-next}
+  - {action: a-call-fatores-app, text: 'Worker sem idempotência com ack deadline de 10 s menor que os 25 s de processamento e chave de cache por usuário enchendo o Redis.'}
+  - {action: a-call-tom, text: 'Não coloca o nome do Lucas: foco no sistema e no processo, sem culpados.'}
   - {action: a-call-acoes, text: 'Ações com dono e prazo: calcular o connection_limit a partir do max_connections e eliminar o N+1 com índice em avaliacoes (Backend, até 22/12); PgBouncer em produção (Plataforma, 08/01); Idempotency-Key e DLQ (Pagamentos, 23/12); alertas de p99, conexões e evicted_keys (SRE, 21/12); teste de carga e canary com feature flag (Plataforma, 15/01). Foco no processo, sem culpados.'}
   expected_ending: good
   expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
@@ -155,7 +157,9 @@ golden_paths:
   - {action: a-vago-reformula, text: Um problema no banco de dados com a instabilidade do sistema.}
   - {action: a-var2-vago-next}
   - {action: a-call-fatores, text: 'Não tinha alerta de latência, o HPA escalou demais e o staging era pequeno.'}
-  - {action: a-var3-parc-next}
+  - {action: a-var3-ok-next}
+  - {action: a-call-fatores-app, text: 'Acho que foi um problema geral no sistema.'}
+  - {action: a-call-tom, text: 'Vamos contar só os fatos técnicos do ocorrido.'}
   - {action: a-call-acoes, text: Vamos melhorar o monitoramento e fazer mais testes antes de subir.}
   expected_ending: medium
   expected_hits: [c-resumo-impacto, c-fat-escala, p-vago]
@@ -174,6 +178,8 @@ golden_paths:
   - {action: a-var2-ok-next}
   - {action: a-call-fatores, text: 'HPA por CPU cego ao banco, falta de alerta de p99 e staging pequeno; worker sem idempotência, ack deadline de 10 s e chave de cache por usuário.'}
   - {action: a-var3-ok-next}
+  - {action: a-call-fatores-app, text: 'Worker sem idempotência, ack deadline de 10 s e chave de cache por usuário.'}
+  - {action: a-call-tom, text: 'Sem culpados, foco no sistema e no processo.'}
   - {action: a-call-acoes, text: 'connection_limit por pod calculado a partir do max_connections e PgBouncer (Plataforma, 08/01), índice e fim do N+1 (Backend, 22/12), idempotency key e DLQ (Pagamentos, 23/12), alertas de p99 (SRE, 21/12), teste de carga e canary (Plataforma, 15/01).'}
   expected_ending: medium
   expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista, p-culpa]
@@ -189,6 +195,8 @@ golden_paths:
   - {action: a-var2-ok-next}
   - {action: a-call-fatores, text: 'HPA escalava por CPU sem olhar o banco, faltou alerta de p99 e conexões, staging era pequeno (3 usuários), worker sem idempotência com ack deadline de 10s contra 25s e chave de cache por usuário derrubou o Redis.'}
   - {action: a-var3-ok-next}
+  - {action: a-call-fatores-app, text: 'Worker sem idempotência com ack deadline de 10s contra 25s e chave de cache por usuário derrubou o Redis.'}
+  - {action: a-call-tom, text: 'Sem nomes no documento, o foco é blameless no processo.'}
   - {action: a-call-acoes, text: 'Backend (22/12): calcular o connection_limit por pod a partir do max_connections e índice para eliminar N+1. Plataforma (08/01): PgBouncer; (15/01): teste de carga e canary com flag. Pagamentos (23/12): idempotency key e DLQ. SRE (21/12): alertas de latência e conexões. Tudo blameless, foco no processo.'}
   expected_ending: good
   expected_hits: [c-resumo-impacto, c-timeline, c-rootcause, c-fat-escala, c-fat-app, c-tom, c-acoes-dono, c-acoes-lista]
