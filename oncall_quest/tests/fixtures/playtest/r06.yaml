@@ -16,6 +16,78 @@ routes:
   text: API e home degradadas por 3h18, pico 26% de 5xx. 63 cobranças duplas, 412 chamados, R$ 310 mil perdidos.
   to:
   - n-var-impacto-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: 81 consultas e esperava o banner com a conexão aberta
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: fazia muita consulta e ficava esperando o serviço de banners com a conexão presa
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: uma query por restaurante, e chamava os banners antes de soltar a conexão
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: 81 consultas
+  to:
+  - n-var-causa-parcial
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: foi o lucas mesmo
+  to:
+  - n-alt-culpa
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: deixa, foi ele
+  to:
+  - n-alt-culpa
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: sim
+  to:
+  - n-alt-culpa
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: tira
+  to:
+  - n-call-acoes
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: tira ele
+  to:
+  - n-call-acoes
 scores:
 - who: pleno-a
   replies:
@@ -277,3 +349,67 @@ scores:
     - 'nao sei dono nem prazo. chuto: idempotencia no worker e no banco, alerta de p99 e memoria do redis, e chave da home voltar pra cidade. quem decide prazo e voces'
   hits:
   - c-acoes-lista
+- who: curta
+  replies:
+  - - a-call-tom
+    - tira
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - tira ele
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - nao, tira o nome
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - não. o PR passou sem canary e sem teste de carga
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - troca pelo processo que falhou
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - o que faltou foi revisao e staging com carga
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - nao sei
+  misses:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - nao tira o nome
+  misses:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - foi o lucas mesmo
+  misses:
+  - c-tom
+- who: curta
+  replies:
+  - - a-abertura
+    - 3h18, pico de 26% de 5xx, 63 cobrancas duplas. 18h40 deploy, 21h07 alerta, 21h13 flag desligada.
+  - - a-call-causa
+    - 81 consultas e esperava o banner com a conexão aberta
+  - - probe:c-rootcause
+    - cada pod abre mais conexão e soma passa de 500
+  hits:
+  - c-rootcause
