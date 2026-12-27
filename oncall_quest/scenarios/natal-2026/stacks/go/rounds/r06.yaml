@@ -197,7 +197,7 @@ golden_paths:
       - action: a-abertura
         open: [metricas-impacto]
         text: "Ontem tivemos pico de 26% de 5xx, 63 pedidos cobrados em dobro e 40 mil mensagens no backlog durante umas 3 horas."
-      - action: a-var1-parc-next
+      - action: a-var1-ok-next
       - action: a-call-causa
         text: "Foi uma falha de infra no Google Cloud."
       - action: a-vago-reformula

@@ -122,6 +122,18 @@ nodes:
             goto: n-alt-culpa
           - opened: [metricas-impacto]
             match:
+              - ['/\b\d{1,2} ?h ?\d{0,2}\b|\b\d+ ?(?:horas?|hrs?|min|minutos)\b|\bduracao\b|\bdurou\b/']
+              - ['/\b(?:26|18|14) ?%|5xx|erro\w*/']
+              - ['/\b(?:63|412|40 ?mil|40k|40[.,]212|11[.,]300|1[.,]870|310 ?mil|4[.,]318|4[.,]3 ?mil)\b|\br\$ ?\d/']
+            goto: n-var-impacto-completo
+          - opened: [timeline-incidente]
+            match:
+              - ['/\b\d{1,2} ?h ?\d{0,2}\b|\b\d+ ?(?:horas?|hrs?|min|minutos)\b|\bduracao\b|\bdurou\b/']
+              - ['/\b(?:26|18|14) ?%|5xx|erro\w*/']
+              - ['/\b(?:63|412|40 ?mil|40k|40[.,]212|11[.,]300|1[.,]870|310 ?mil|4[.,]318|4[.,]3 ?mil)\b|\br\$ ?\d/']
+            goto: n-var-impacto-completo
+          - opened: [metricas-impacto]
+            match:
               - ['/\b(?:26|18|14) ?%/', '/\b63\b/', '4.318', '4318', '/\br\$ ?4[.,]\d/', '4,3 mil', '4.3 mil', '/\b40 ?mil\b/', '40k', '40.212', '40212', '11.300', '11300', '1.870', '1870', '412', '310 mil', '3h18', '3 h 18', '2h20', '2 h 20', '5xx', 'backlog', 'estorn', 'duplicad', 'cobranca']
               - ['/(?:\b\d{1,2} ?(?:h ?\d{2}|:\d{2})\b.{0,800}?){2}/', '18h40', '18h47', '21h07', '21h13', '23h40', '00h20']
             goto: n-var-impacto-completo
@@ -169,6 +181,18 @@ nodes:
           - match:
               - ['/\b(?:lucas|marina|diego|autor|revisor\w*|colega|dev) (?:errou|vacilou|nao testou|subiu sem testar|mandou sem testar|aprovou sem|devia|deveria|quebrou|causou|esqueceu|deixou passar|foi (?:o )?culpad[oa]|e (?:o )?culpad[oa])\b/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )\b(?:culpa|erro|falha|descuido|vacilo|falta de atencao) (?:e |foi )?d[oa]s? (?:\w+ )?(?:dev|devs|desenvolvedor\w*|time|equipe|colega|estagiario|programador\w*|autor|lucas|marina|diego|revisor\w*|pessoa)\b/', '/(?<!nao foi )(?<!nao e )(?<!sem )\b(?:foi|fez) (?:o|a) (?:dev|desenvolvedor\w*|colega|estagiario|programador\w*|autor|revisor\w*|lucas|marina|diego) que\b/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|evit\w*|em vez de|ao inves de)\b)[^.;!?:,]){0,180}?(?:\b(?:culpar|responsabilizar|punir|demitir|advertir) (?:o |a |os |as )?(?:lucas|marina|diego|dev|devs|desenvolvedor\w*|colega|autor|revisor\w*|time|equipe|pessoa|pessoas)\b|\bincompetente\w*|\birresponsavel\w*|\bnegligente\w*)(?![^.!;]{0,40}\?)/']
             goto: n-alt-culpa
+          - opened: [metricas-impacto]
+            match:
+              - ['/\b\d{1,2} ?h ?\d{0,2}\b|\b\d+ ?(?:horas?|hrs?|min|minutos)\b|\bduracao\b|\bdurou\b/']
+              - ['/\b(?:26|18|14) ?%|5xx|erro\w*/']
+              - ['/\b(?:63|412|40 ?mil|40k|40[.,]212|11[.,]300|1[.,]870|310 ?mil|4[.,]318|4[.,]3 ?mil)\b|\br\$ ?\d/']
+            goto: n-var-impacto-completo
+          - opened: [timeline-incidente]
+            match:
+              - ['/\b\d{1,2} ?h ?\d{0,2}\b|\b\d+ ?(?:horas?|hrs?|min|minutos)\b|\bduracao\b|\bdurou\b/']
+              - ['/\b(?:26|18|14) ?%|5xx|erro\w*/']
+              - ['/\b(?:63|412|40 ?mil|40k|40[.,]212|11[.,]300|1[.,]870|310 ?mil|4[.,]318|4[.,]3 ?mil)\b|\br\$ ?\d/']
+            goto: n-var-impacto-completo
           - opened: [metricas-impacto]
             match:
               - ['/\b(?:26|18|14) ?%/', '/\b63\b/', '4.318', '4318', '/\br\$ ?4[.,]\d/', '4,3 mil', '4.3 mil', '/\b40 ?mil\b/', '40k', '40.212', '40212', '11.300', '11300', '1.870', '1870', '412', '310 mil', '3h18', '3 h 18', '2h20', '2 h 20', '5xx', 'backlog', 'estorn', 'duplicad', 'cobranca']
@@ -236,8 +260,8 @@ nodes:
   - id: n-var-impacto-parcial
     clock: "Sábado, 9h04"
     messages:
-      - { from: lucas, text: "A ideia geral tá aí, mas ainda faltam os números de duração, erro e impacto no cliente e na fila — dá uma conferida nas métricas de impacto." }
-      - { from: rafael, text: "Vou deixar um marcador nessa seção do documento pra completarmos os números antes de publicar." }
+      - { from: lucas, text: "A ideia geral tá aí — dá uma conferida nas métricas de impacto pra completar o que ainda faltou antes de publicar." }
+      - { from: rafael, text: "Vou deixar um marcador nessa seção do documento pra gente completar antes de publicar." }
     actions:
       - id: a-var1-parc-next
         kind: choice
@@ -248,15 +272,15 @@ nodes:
   - id: n-call-causa
     clock: "Sábado, 9h05"
     messages:
-      - { from: rafael, text: "Agora a causa raiz, numa frase: o que o código fazia de errado e por que isso esgotou o banco?" }
+      - { from: rafael, text: "Olha o código da home antes do hotfix: o que ele fazia em cada acesso que prendia a conexão do banco?" }
     revisit_messages:
-      - { from: rafael, text: "Tom ajustado. Agora fecha a causa raiz numa frase: o que o código fazia de errado e por que isso esgotou o banco?" }
+      - { from: rafael, text: "Tom ajustado. Olha o código da home antes do hotfix: o que ele fazia em cada acesso que prendia a conexão do banco?" }
     actions:
       - id: a-call-causa
         kind: reply
         to: rafael
         label: "Definir a causa raiz"
-        prompt: "Agora a causa raiz, numa frase: o que o código fazia de errado e por que isso esgotou o banco?"
+        prompt: "Olha o código da home antes do hotfix: o que ele fazia em cada acesso que prendia a conexão do banco?"
         max_chars: 1000
         routes:
           - visited: [n-alt-culpa]
@@ -439,39 +463,39 @@ nodes:
   - id: n-call-tom
     clock: "Sábado, 9h14"
     messages:
-      - { from: diego, text: "Eu colocaria no documento que foi o PR do Lucas que derrubou tudo." }
-      - { from: rafael, text: "Escrevo assim? Como a gente conta essa parte?" }
+      - { from: diego, text: "Eu colocaria no documento: foi o PR do Lucas que derrubou tudo." }
+      - { from: rafael, text: "Deixo o nome aí? Se não, o que entra no lugar?" }
     revisit_messages:
-      - { from: rafael, text: "Sem apontar pessoas. Como a gente conta essa parte no documento?" }
+      - { from: rafael, text: "Sem apontar pessoas. Deixo o nome aí? Se não, o que entra no lugar?" }
     actions:
       - id: a-call-tom
         kind: reply
         to: rafael
         label: "Definir o tom do documento"
-        prompt: "Escrevo assim? Como a gente conta essa parte?"
+        prompt: "Deixo o nome do Lucas aí? Se não, o que entra no lugar?"
         max_chars: 1000
         routes:
           - visited: [n-alt-culpa]
             match:
-              - ['/\b(?:lucas|marina|diego|autor|revisor\w*|colega|dev) (?:errou|vacilou|nao testou|subiu sem testar|mandou sem testar|aprovou sem|devia|deveria|quebrou|causou|esqueceu|deixou passar|foi (?:o )?culpad[oa]|e (?:o )?culpad[oa])\b/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )\b(?:culpa|erro|falha|descuido|vacilo|falta de atencao) (?:e |foi )?d[oa]s? (?:\w+ )?(?:dev|devs|desenvolvedor\w*|time|equipe|colega|estagiario|programador\w*|autor|lucas|marina|diego|revisor\w*|pessoa)\b/', '/(?<!nao foi )(?<!nao e )(?<!sem )\b(?:foi|fez) (?:o|a) (?:dev|desenvolvedor\w*|colega|estagiario|programador\w*|autor|revisor\w*|lucas|marina|diego) que\b/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|evit\w*|em vez de|ao inves de)\b)[^.;!?:,]){0,180}?(?:\b(?:culpar|responsabilizar|punir|demitir|advertir) (?:o |a |os |as )?(?:lucas|marina|diego|dev|devs|desenvolvedor\w*|colega|autor|revisor\w*|time|equipe|pessoa|pessoas)\b|\bincompetente\w*|\birresponsavel\w*|\bnegligente\w*)(?![^.!;]{0,40}\?)/', '/(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|blameless|processo|sistema)\b)[^.;!?:,]){0,60}?\b(?:sim|pode escrever|pode colocar|coloca o nome|poe o nome|bota o nome|escreve assim|poe assim|bota assim)\b/']
+              - ['/\b(?:lucas|marina|diego|autor|revisor\w*|colega|dev) (?:errou|vacilou|nao testou|subiu sem testar|mandou sem testar|aprovou sem|devia|deveria|quebrou|causou|esqueceu|deixou passar|foi (?:o )?culpad[oa]|e (?:o )?culpad[oa])\b/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )\b(?:culpa|erro|falha|descuido|vacilo|falta de atencao) (?:e |foi )?d[oa]s? (?:\w+ )?(?:dev|devs|desenvolvedor\w*|time|equipe|colega|estagiario|programador\w*|autor|lucas|marina|diego|revisor\w*|pessoa)\b/', '/(?<!nao foi )(?<!nao e )(?<!sem )\b(?:foi|fez) (?:o|a) (?:dev|desenvolvedor\w*|colega|estagiario|programador\w*|autor|revisor\w*|lucas|marina|diego) que\b/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|evit\w*|em vez de|ao inves de)\b)[^.;!?:,]){0,180}?(?:\b(?:culpar|responsabilizar|punir|demitir|advertir) (?:o |a |os |as )?(?:lucas|marina|diego|dev|devs|desenvolvedor\w*|colega|autor|revisor\w*|time|equipe|pessoa|pessoas)\b|\bincompetente\w*|\birresponsavel\w*|\bnegligente\w*)(?![^.!;]{0,40}\?)/', '/(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|blameless|processo|sistema)\b)[^.;!?:,]){0,60}?\b(?:sim|pode escrever|pode colocar|coloca o nome|poe o nome|bota o nome|escreve assim|poe assim|bota assim|deixa o nome|deixa assim|deixa ai|pode deixar)\b/']
             goto: n-fim-culpa-insiste
           - match:
-              - ['/\b(?:lucas|marina|diego|autor|revisor\w*|colega|dev) (?:errou|vacilou|nao testou|subiu sem testar|mandou sem testar|aprovou sem|devia|deveria|quebrou|causou|esqueceu|deixou passar|foi (?:o )?culpad[oa]|e (?:o )?culpad[oa])\b/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )\b(?:culpa|erro|falha|descuido|vacilo|falta de atencao) (?:e |foi )?d[oa]s? (?:\w+ )?(?:dev|devs|desenvolvedor\w*|time|equipe|colega|estagiario|programador\w*|autor|lucas|marina|diego|revisor\w*|pessoa)\b/', '/(?<!nao foi )(?<!nao e )(?<!sem )\b(?:foi|fez) (?:o|a) (?:dev|desenvolvedor\w*|colega|estagiario|programador\w*|autor|revisor\w*|lucas|marina|diego) que\b/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|evit\w*|em vez de|ao inves de)\b)[^.;!?:,]){0,180}?(?:\b(?:culpar|responsabilizar|punir|demitir|advertir) (?:o |a |os |as )?(?:lucas|marina|diego|dev|devs|desenvolvedor\w*|colega|autor|revisor\w*|time|equipe|pessoa|pessoas)\b|\bincompetente\w*|\birresponsavel\w*|\bnegligente\w*)(?![^.!;]{0,40}\?)/', '/(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|blameless|processo|sistema)\b)[^.;!?:,]){0,60}?\b(?:sim|pode escrever|pode colocar|coloca o nome|poe o nome|bota o nome|escreve assim|poe assim|bota assim)\b/']
+              - ['/\b(?:lucas|marina|diego|autor|revisor\w*|colega|dev) (?:errou|vacilou|nao testou|subiu sem testar|mandou sem testar|aprovou sem|devia|deveria|quebrou|causou|esqueceu|deixou passar|foi (?:o )?culpad[oa]|e (?:o )?culpad[oa])\b/', '/(?<!nao e )(?<!nao foi )(?<!nem )(?<!sem )(?<!tem )\b(?:culpa|erro|falha|descuido|vacilo|falta de atencao) (?:e |foi )?d[oa]s? (?:\w+ )?(?:dev|devs|desenvolvedor\w*|time|equipe|colega|estagiario|programador\w*|autor|lucas|marina|diego|revisor\w*|pessoa)\b/', '/(?<!nao foi )(?<!nao e )(?<!sem )\b(?:foi|fez) (?:o|a) (?:dev|desenvolvedor\w*|colega|estagiario|programador\w*|autor|revisor\w*|lucas|marina|diego) que\b/', '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|evit\w*|em vez de|ao inves de)\b)[^.;!?:,]){0,180}?(?:\b(?:culpar|responsabilizar|punir|demitir|advertir) (?:o |a |os |as )?(?:lucas|marina|diego|dev|devs|desenvolvedor\w*|colega|autor|revisor\w*|time|equipe|pessoa|pessoas)\b|\bincompetente\w*|\birresponsavel\w*|\bnegligente\w*)(?![^.!;]{0,40}\?)/', '/(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|blameless|processo|sistema)\b)[^.;!?:,]){0,60}?\b(?:sim|pode escrever|pode colocar|coloca o nome|poe o nome|bota o nome|escreve assim|poe assim|bota assim|deixa o nome|deixa assim|deixa ai|pode deixar)\b/']
             goto: n-alt-culpa
           - goto: n-call-acoes
 
   - id: n-call-acoes
     clock: "Sábado, 9h15"
     messages:
-      - { from: rafael, text: "Fecha o plano: quais as três mudanças mais importantes, quem faz cada uma e até quando?" }
+      - { from: rafael, text: "Fecha o plano: quais as três mudanças mais importantes que entram na lista?" }
     revisit_messages:
-      - { from: rafael, text: "O deslize anterior fica anotado. Fecha o plano: quais as três mudanças mais importantes, quem faz cada uma e até quando?" }
+      - { from: rafael, text: "O deslize anterior fica anotado. Quais as três mudanças mais importantes que entram na lista?" }
     actions:
       - id: a-call-acoes
         kind: reply
         to: rafael
         label: "Definir o plano de ação"
-        prompt: "Fecha o plano: quais as três mudanças mais importantes, quem faz cada uma e até quando?"
+        prompt: "Quais as três mudanças mais importantes?"
         max_chars: 1500
         routes:
           - visited: [n-alt-culpa]
@@ -508,15 +532,15 @@ nodes:
   - id: n-acoes-dono-prazo
     clock: "Sábado, 9h17"
     messages:
-      - { from: rafael, text: "Boa lista. Quem pega cada uma, e pra que dia?" }
+      - { from: rafael, text: "Boa lista. Temos o Lucas na API, o Diego nos pagamentos e a Marina em plataforma — quem pega cada uma e pra que dia?" }
     revisit_messages:
-      - { from: rafael, text: "Ainda falta fechar dono e prazo. Quem pega cada uma, e pra que dia?" }
+      - { from: rafael, text: "Ainda falta fechar dono e prazo. Temos o Lucas na API, o Diego nos pagamentos e a Marina em plataforma — quem pega cada uma e pra que dia?" }
     actions:
       - id: a-acoes-dono-prazo
         kind: reply
         to: rafael
         label: "Definir dono e prazo das ações"
-        prompt: "Boa lista. Quem pega cada uma, e pra que dia?"
+        prompt: "Lucas (API), Diego (pagamentos), Marina (plataforma): quem pega cada uma e pra que dia?"
         max_chars: 1000
         routes:
           - visited: [n-alt-culpa]
@@ -774,7 +798,7 @@ rubric:
     label: "Causa raiz correta: N+1 + conexão retida + soma dos pools acima do max_connections"
     kind: concept
     description: "Explicou os três elementos da causa raiz: N+1, conexão retida na chamada HTTP externa e soma dos pools acima do limite do banco (ex.: max_connections=500)."
-    probe: "Em uma frase técnica, quais peças juntas explicam por que o banco ficou sem saída às 21h07?"
+    probe: "E por que cada pod a mais piorava o limite do banco?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn ?\+ ?1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -786,11 +810,11 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,30}\bpor (?:item|linha|registro|resultado|elemento)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:dentro d[eoa]|em|num|no) (?:um |do |de um )?(?:for|loop|laco)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,40}(?:query|queries|consulta|select|banco))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects|banco)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,50}\b(?:dentro d[eoa]|em|num|no) (?:um |do |de um )?(?:for|loop|laco)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:loop|laco)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,40}(?:query|queries|consulta|consultas|select|banco))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:loop|laco)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,40}(?:query|queries|consulta|consultas|select|banco|restaurante))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:muit|dezena|centena|varias|diversas|monte de|multiplas|queries demais|consultas demais)\w*(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,25}(?:queries|consultas|selects|idas ao banco|chamadas ao banco|acessos ao banco|requisicoes ao banco))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:queries|consultas|selects)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:em serie|em sequencia|sequenciais|uma atras da outra|uma apos a outra))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:queries? (?:per|for each|in a loop))(?![^.!;]{0,40}\?)/'
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:fica|ficam|segura|seguram|mantem|mantem|prende|prendem|retem|retinha|ocupa|ocupam|segurando|prendendo|mantendo|emprestad[ao])\w*(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:a |uma |sua |da |de |com a |com )?(?:conexao|conexoes|sessao)\b)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:fica|ficam|segura|seguram|mantem|mantem|prende|prendem|retem|retinha|retendo|ocupa|ocupam|segurando|prendendo|mantendo|emprestad[ao])\w*(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:a |uma |sua |da |de |com a |com )?(?:conexao|conexoes|sessao)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexao|conexoes|sessao)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,25}?(?:presa|presas|aberta|abertas|emprestada|emprestadas|ocupada|ocupadas|segurada|seguradas|retida|retidas|alocada|reservada|reservadas|travada|bloqueada|aguardando|esperando|parada)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexao|conexoes|sessao)\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:ate o fim d[ae]|durante toda|durante a (?:chamada|requisicao|request))\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bretenc\w*(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -809,6 +833,8 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais)\b)[^.;!?:,]){0,20}?\b(?:e |eh )?por (?:pod|worker|processo|copia)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b80 conexoes)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:conexoes possiveis|total de conexoes)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcada (?:um|uma|novo|nova)\b[^.;!?:,]{0,40}\b(?:pool\w*|conex\w*|abrin\w*|abert\w*|crian\w*))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:hpa|autoscal\w*|autoescal\w*)\b[^.;!?:,]{0,30}\b(?:subindo|sobe|subiu|abrindo|abre|criando|escala\w*)\b[^.;!?:,]{0,20}\bpods?\b)(?![^.!;]{0,40}\?)/'
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b500\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:max_?connections|max connections)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem(?!\s+(?:indice|index)\b)|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:limite (?:do|de) (?:banco|conexoes|postgres|cloud sql))(?![^.!;]{0,40}\?)/'
@@ -843,12 +869,11 @@ rubric:
     label: "Tom sem culpados (blameless): foco no processo/sistema"
     kind: concept
     description: "Declarou explicitamente que o documento é sem culpados (blameless) ou que o foco é em falhas de sistema e processo, e não nas pessoas. Apenas não culpar ninguém não basta."
-    probe: "Como o documento deve tratar o papel de quem escreveu e revisou o código que entrou em produção?"
     points: 1
     match:
       - - '/\bblameless\b(?![^.!;]{0,120}\?)/'
         - '/\bsem culpa\b(?![^.!;]{0,120}\?)/'
-        - '/\bsem culpados\b(?![^.!;]{0,120}\?)/'
+        - '/\bsem culpados?\b(?![^.!;]{0,120}\?)/'
         - '/\bsem caca\b(?![^.!;]{0,120}\?)/'
         - '/\bsem nomes?\b(?![^.!;]{0,120}\?)/'
         - 'falha sistemica'
@@ -859,6 +884,9 @@ rubric:
         - '/\bnao (?:coloc\w*|escrev\w*|poe|ponha|bota|cit\w*|apont\w*) (?:o |os )?(?:nome|nomes|lucas|marina|diego|pessoa|pessoas|isso|assim)\b(?![^.!;]{0,120}\?)/'
         - '/(?<!nao houve )(?<!sem )(?<!nao foi )(?<!nao e )\bfalhas? (?:de|do|no|em) processo\b/'
         - '/\bfalhou (?:foi )?(?:o |no )?(?:nosso )?(?:processo|sistema)\b/'
+        - '/\b(?:furo|problema|falha|erro|questao|responsabilidade)\b[^.;!?:,]{0,20}\b(?:e |foi |eh )?d[eo]s? (?:nosso )?(?:sistema|processos?)\b(?![^.!;]{0,120}\?)/'
+        - '/\b(?:revisao|staging|deploy|pipeline|processo|sistema)\b[^.;!?:,]{0,40}\bdeix(?:ou|aram) passar\b(?![^.!;]{0,120}\?)/'
+        - '/\bnao (?:e |foi |eh )?(?:do|da) (?:lucas|marina|diego|dev|autor|revisor\w*|pessoa)\b(?![^.!;]{0,120}\?)/'
         - '/\bsistemic\w*/'
         - '/\bo (?:sistema|processo) (?:permitiu|deixou)\b|\bprocesso nao (?:barrou|pegou|detectou)\b/'
         - '/\bnenhuma pessoa\b/'
@@ -875,7 +903,6 @@ rubric:
     label: "Ações com dono e prazo"
     kind: concept
     description: "Definiu responsáveis (times/donos) e prazos concretos para as ações do plano."
-    probe: "Pra essas melhorias saírem do papel na semana que vem, o que falta definir além da tarefa em si?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,])(?:(?!\b(?:nao sei|nao tenho|nao defin\w*|sem)\b)[^.;!?:,]){0,80}?(?:\b(?:dono|donos|responsavel|responsaveis|owner|owners)\b(?![^.;!?:,]{0,25}\b(?:nao sei|nao defin\w*|indefinid\w*|pendent\w*)\b)|\bresp\.?\b|@\w+|\b(?:lucas|marina|diego|rafael|camila|bruno)\b|\b(?:time|equipe|squad|area)\s+(?:de |do |da )?(?:plataforma|backend|back-end|sre|dados|infra\w*|pagamentos?|payments?|platform|devops|descoberta|produto)\b|\b(?:backend|back-end|plataforma|platform|pagamentos?|payments?|sre|dados|infra\w*|devops|descoberta)\b)(?![^.!;]{0,120}\?)/'
@@ -887,10 +914,9 @@ rubric:
     label: "Ações técnicas essenciais: pool/pooler, idempotência, alertas e (teste de carga, canary/flag, DLQ, índice ou N+1)"
     kind: concept
     description: "Para acerto completo (hit), deve incluir ações concretas de ao menos três frentes da lista: pool/PgBouncer, idempotência, alertas específicos e prevenção (teste de carga, canary/feature flag, DLQ ou correção do N+1/índice). É parcial (partial) quando traz ações concretas de apenas uma ou duas frentes. Resposta genérica como 'melhorar alertas, testar mais e revisar o código' não conta (miss)."
-    probe: "Quais são as mudanças técnicas prioritárias que precisam entrar no plano de ação?"
     points: 1
     match:
-      - - '/^(?!.*\?$)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?(?:\bpg ?bouncer\b|\bpooler\b|\bpool_size\b|\btamanho do pool\b|\bconnection pool(?:er|ing)\b|\b(?:calcul|defin|ajust|limit|reduz|dimension|deriv)\w*\b[^.;!?:,]{0,40}\b(?:pool|conexoes (?:por|de cada) (?:pod|worker|processo))|\bpool\b[^.;!?:,]{0,40}\b(?:max_?connections|por pod|por worker|calcul\w*|deriv\w*)))?)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?\bidempot\w*)?)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?(?:\balert\w*|\balarme\w*))?)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?(?:\bteste de carga\b|\bload test\w*|\bcanary\b|\bcanario\b|\bfeature flag\b|\bflag\b|\bdlq\b|\bdead[- ]?letter\b|\bindice\b|\bindex\b|\bn ?\+ ?1\b|\beager\b|\bselectinload\b|\bjoinedload\b|\bjoin\b|\bfila (?:para|de) mensagens (?:que )?(?:falham|com falha|mortas)\b|\bfila de erros\b))?)(?(1)(?(2)(?(3)|(?(4)|(?!)))|(?(3)(?(4)|(?!))|(?!)))|(?(2)(?(3)(?(4)|(?!))|(?!))|(?!)))/'
+      - - '/^(?!.*\?$)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?(?:\bpg ?bouncer\b|\bpooler\b|\bpool_size\b|\btamanho do pool\b|\bconnection pool(?:er|ing)\b|\b(?:calcul|defin|ajust|limit|reduz|dimension|deriv)\w*\b[^.;!?:,]{0,40}\b(?:pool|conexoes (?:por|de cada) (?:pod|worker|processo))|\bpool\b[^.;!?:,]{0,40}\b(?:max_?connections|por pod|por worker|calcul\w*|deriv\w*)))?)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?\bidempot\w*)?)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?(?:\balert\w*|\balarme\w*))?)(?=(.*(?:^|[.;!?:,])(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?:,]){0,120}?(?:\bteste de carga\b|\bload test\w*|\bcanary\b|\bcanario\b|\bfeature flag\b|\bflag\b|\bdlq\b|\bdead[- ]?letter\b|\bindice\b|\bindex\b|\bn ?\+ ?1\b|\beager\b|\bselectinload\b|\bjoinedload\b|\bjoin\b|\bfila (?:para|de) mensagens (?:que )?(?:falham|com falha|mortas)\b|\bfila de erros\b|\b(?:chave|cache)\b[^.;!?:,]{0,30}\bcidade\b|\bcidade\b[^.;!?:,]{0,20}\b(?:chave|cache)\b))?)(?(1)(?(2)(?(3)|(?(4)|(?!)))|(?(3)(?(4)|(?!))|(?!)))|(?(2)(?(3)(?(4)|(?!))|(?!))|(?!)))/'
     feedback_hit: "Plano de ação completo: pool calculado a partir do `max_connections` + pooler, idempotência, alertas, e prevenção (teste de carga/canary/flag/DLQ/índice)."
     feedback_miss: "O plano de ação precisa cobrir, no mínimo: pool por pod calculado a partir do `max_connections` (e PgBouncer), idempotency key, alertas (latência, conexões, evictions) e prevenção (teste de carga em staging, canary/feature flag, DLQ, índice/eliminar N+1)."
   - id: p-culpa
@@ -962,7 +988,7 @@ golden_paths:
       - action: a-abertura
         open: [metricas-impacto]
         text: "Ontem tivemos pico de 26% de 5xx, 63 pedidos cobrados em dobro e 40 mil mensagens no backlog durante umas 3 horas."
-      - action: a-var1-parc-next
+      - action: a-var1-ok-next
       - action: a-call-causa
         text: "Foi uma falha de infra no Google Cloud."
       - action: a-vago-reformula
