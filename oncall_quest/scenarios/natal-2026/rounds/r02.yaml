@@ -134,15 +134,15 @@ nodes:
       - { from: pagerduty, text: "🔴 **CRÍTICO (21h11)**: 26% de respostas 5xx na API · p99 de `/home` em 11,8 s · conexões Cloud SQL em 496/500 · 19 pods (HPA quer 24) · backlog Pub/Sub em 9.800." }
       - { from: camila, text: "3 clientes já reclamaram no suporte de cobrança em dobro no cartão. Tô anotando os pedidos num doc." }
       - { from: bruno, text: "Rafael, a campanha de Natal dispara às 22h (R$ 380 mil de mídia paga rodando). Se adiar preciso avisar a agência até 21h45. Vocês vão conseguir segurar?" }
-      - { from: rafael, text: "Tenho 5 minutos para decidir. O runbook tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora? A campanha a gente vê já já." }
+      - { from: rafael, text: "Tenho 5 minutos para decidir. Antes de eu executar, confirma comigo: o runbook tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora? A campanha a gente vê já já." }
     revisit_messages:
-      - { from: rafael, text: "O runbook tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora?" }
+      - { from: rafael, text: "Antes de eu executar, confirma comigo: qual opção do runbook a gente usa pra tirar do ar a mudança das 18h40?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Responder ao Rafael qual opção usar"
-        prompt: "O runbook tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora?"
+        label: "Confirmar opção ao Rafael"
+        prompt: "Antes de eu executar, confirma comigo: qual opção do runbook a gente usa pra tirar do ar a mudança das 18h40?"
         max_chars: 800
         routes:
           - match:
@@ -421,7 +421,7 @@ nodes:
       - id: a-var1-ok-next
         kind: choice
         label: "Seguir na call"
-        say: "Boa, manda desligar. E os pods que o HPA tá subindo?"
+        say: "Seguir na call."
         goto: n-call-hpa
 
   - id: n-var-estancar-parcial
@@ -472,7 +472,8 @@ nodes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|horizontal pod autoscaler)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|teto|reduz|deslig|segur|impe)\w*)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|estanc|reduz|deslig|segur|impe|par(?:a|ar|e|o|ando))\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|ele)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:max ?replicas|min ?replicas)\b|\bmin\s*(?:=|e|igual a)\s*max\b)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:max ?replicas|min ?replicas)\b|\bmin\s*(?:=|e|igual(?: a)?)\s*max\b)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:trav|congel|fix|segur|limit|deix|mant)\w*\s+(?:em|nos?|a)\s+(?:[1-9]|1[0-9])\b)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:limit|reduz|trav|fix|segur|congel)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:numero|quantidade|qtd|maximo|max)\b (?:de |maximo de )?(?:pods|replicas|instancias|servidores)\b|\b(?:congel|fix|trav|segur|limit)\w* (?:em |nos |nas |no |a )?\d+ (?:pods?|replicas))/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:parar de|pare de|para de|chega de|nao adianta|nao precisa|nao vale a pena) (?:ligar|subir|criar|adicionar|escalar|aumentar|abrir)\w* (?:mais )?(?:pods?|replicas?|servidor\w*|instancias?|copias?|maquinas?)\b)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:deixa\w*|dei\w*|permit\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:hpa|autoscal\w*|escalar|subir mais|mais pods|ligar mais))/'
@@ -518,9 +519,9 @@ nodes:
   - id: n-var-hpa-raso
     clock: "21h14"
     messages:
-      - { from: rafael, text: "Sem uma ação clara pra segurar a escala automática, o cluster continua abrindo réplicas enquanto a gente conversa. Vou perder mais um minuto alinhando isso com infra." }
+      - { from: rafael, text: "Vou pedir pro time de infra segurar a escala automática enquanto a gente fecha o resto." }
     revisit_messages:
-      - { from: rafael, text: "Ainda tô sem definição clara pro cluster, e os pods seguem subindo." }
+      - { from: rafael, text: "O time de infra segurou a escala automática por enquanto." }
     actions:
       - id: a-var2-raso-next
         kind: choice
@@ -557,14 +558,14 @@ nodes:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|criterio|quando|se |ate |5xx|conex|lote|adiar|pausar)\b)[^.;!?:,]){0,160}?(?:\b(?:cancel\w*|abort\w*|deslig\w*|mat\w*|enterr\w*|esquece\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|criterio|quando|5xx|conex)\b)[^.;!?:,]){0,40}?\b(?:campanha|tudo|disparo|push|natal|midia)\b)(?![^.;!?]{0,80}\b(?:criterio|5xx|conex|lote|depois|retom|voltar|estabiliz)\b)/'
             goto: n-fim-campanha-cancelar
           - match:
-              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b|\batras(?:ar|o|aria|e|ado)\b|\bposterg\w*|\bsegur(?:ar|aria|ariamos|a|o|e|em)\b|\breduz\w*|\bdiminu\w*|\bpaus\w*|\bsuspen\w*|\blotes? menor\w*|\bbatches menor\w*|\bem lotes\b|\bem batches\b|\bgradual\w*|\bem ondas\b|\bescalonad\w*|\bespac\w*|\bfatia\w*|\bhold\b|\bnao (?:disparar|dispare|liberar|libere|soltar|enviar)\b|\b(?:so|somente) (?:libera|dispara|solta|envia)\w*|\besperar\b|\baguard\w*|\bparcial\w*)(?![^.!;]{0,40}\?)/'
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b|\batras(?:ar|o|aria|e|ado)\b|\bposterg\w*|\bsegur(?:ar|aria|ariamos|a|o|e|em)\b|\breduz\w*|\bdiminu\w*|\bpaus\w*|\bsuspen\w*|\blotes? menor\w*|\bbatches menor\w*|\bem lotes\b|\bem batches\b|\bgradual\w*|\bem ondas\b|\bescalonad\w*|\bespac\w*|\bfatia\w*|\bhold\b|\bnao (?:disparar|dispare|liberar|libere|soltar|enviar)\b|\b(?:so|somente) (?:libera|dispara|solta|envia)\w*|\besperar\b|\baguard\w*|\bparcial\w*|\b(?:decid[eo]|reavali[eo])\b|\bdispara(?:r)?\s+(?:se|quando|so\s+(?:se|quando|com))\b)(?![^.!;]{0,40}\?)/'
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:quando|se|enquanto|ate|ate que|so depois|depois que|apos|assim que|desde que)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\b(?:5xx|erros?|latencia|p99|p95|conexoes|conexao|backlog|taxa de erro|metricas?|indicador\w*))(?![^.!;]{0,40}\?)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:abaixo|menos|menor|inferior|<) ?(?:de |que |do que )?\d)(?![^.!;]{0,40}\?)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcriterio\w*|\bmetric\w*|\bindicador\w*)(?![^.!;]{0,40}\?)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|erros?|latencia|p99|conexoes|backlog)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:abaixo|menos|menor|voltar|baix\w+|cair|cai|normaliz\w*))(?![^.!;]{0,40}\?)/'
             goto: n-var-campanha-completo
           - match:
-              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b|\batras(?:ar|o|aria|e|ado)\b|\bposterg\w*|\bsegur(?:ar|aria|ariamos|a|o|e|em)\b|\breduz\w*|\bdiminu\w*|\bpaus\w*|\bsuspen\w*|\blotes? menor\w*|\bbatches menor\w*|\bem lotes\b|\bem batches\b|\bgradual\w*|\bem ondas\b|\bescalonad\w*|\bespac\w*|\bfatia\w*|\bhold\b|\bnao (?:disparar|dispare|liberar|libere|soltar|enviar)\b|\b(?:so|somente) (?:libera|dispara|solta|envia)\w*|\besperar\b|\baguard\w*|\bparcial\w*)(?![^.!;]{0,40}\?)/'
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\badi(?:ar|a|o|aria|ariamos|amos|e|amento|ado)\b|\batras(?:ar|o|aria|e|ado)\b|\bposterg\w*|\bsegur(?:ar|aria|ariamos|a|o|e|em)\b|\breduz\w*|\bdiminu\w*|\bpaus\w*|\bsuspen\w*|\blotes? menor\w*|\bbatches menor\w*|\bem lotes\b|\bem batches\b|\bgradual\w*|\bem ondas\b|\bescalonad\w*|\bespac\w*|\bfatia\w*|\bhold\b|\bnao (?:disparar|dispare|liberar|libere|soltar|enviar)\b|\b(?:so|somente) (?:libera|dispara|solta|envia)\w*|\besperar\b|\baguard\w*|\bparcial\w*|\b(?:decid[eo]|reavali[eo])\b|\bdispara(?:r)?\s+(?:se|quando|so\s+(?:se|quando|com))\b)(?![^.!;]{0,40}\?)/'
             goto: n-var-campanha-parcial
           - goto: n-var-campanha-raso
 
@@ -595,19 +596,23 @@ nodes:
         prompt: "O 5xx tá em 26%. Tem que cair pra quanto pra eu liberar o disparo?"
         max_chars: 800
         routes:
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:abaixo|menos|menor|inferior|<) ?(?:de |que |do que )?\d|\b(?:perto|proximo|quase) (?:de |do )?zero\b|\b0[,.]1\s*%?|\b1\s*%|\bzerar\b|\bcriterio\w*|\bmetric\w*|\bindicador\w*|\b(?:5xx|erros?|latencia|p99|conexoes|backlog)\b[^.;!?:,]{0,30}?\b(?:abaixo|menos|menor|voltar|baix\w+|cair|cai|normaliz\w*))/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)\s*(?:(?:abaixo|menos)\s+(?:de\s+)?)?(?:0[,.][1-9]|1)\s*%?\s*[.!?]?\s*$/'
+            goto: n-var-campanha-completo
           - goto: n-call-metricas
 
   - id: n-var-campanha-raso
     clock: "21h15"
     messages:
-      - { from: bruno, text: "Isso não me dá posição nenhuma pra agência antes das 21h45 — vou ter que pedir um hold no escuro por conta própria e arriscar a janela." }
+      - { from: bruno, text: "Vou pedir um hold pra agência antes das 21h45 enquanto a gente fecha o critério." }
     revisit_messages:
-      - { from: bruno, text: "Tive que segurar a agência sem critério definido, antes que estourasse as 21h45." }
+      - { from: bruno, text: "Pedi um hold pra agência antes das 21h45 enquanto fechamos o critério." }
     actions:
       - id: a-var3-raso-next
         kind: choice
         label: "Seguir na call"
-        say: "Certo. O que mais falta alinhar antes de desligar?"
+        say: "Seguir na call."
         goto: n-call-metricas
 
   - id: n-call-metricas
@@ -628,14 +633,6 @@ nodes:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
                 - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
-          - visited: [n-var-estancar-raso]
-            goto: n-fim-vago
-          - visited: [n-var-hpa-raso]
-            goto: n-fim-vago
-          - visited: [n-var-campanha-raso]
-            goto: n-fim-vago
-          - visited: [n-var-campanha-parcial]
-            goto: n-fim-vago
           - visited: [n-alt-maxconn]
             match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
@@ -644,6 +641,18 @@ nodes:
             match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
             goto: n-fim-recuperado
+          - visited: [n-var-estancar-raso]
+            goto: n-fim-vago
+          - visited: [n-var-hpa-raso]
+            goto: n-fim-vago
+          - visited: [n-var-campanha-raso]
+            goto: n-fim-vago
+          - visited: [n-var-campanha-completo]
+            match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
+            goto: n-fim-bom
+          - visited: [n-var-campanha-parcial]
+            goto: n-fim-vago
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
             goto: n-fim-bom
@@ -707,23 +716,23 @@ nodes:
     clock: "21h25"
     ending: medium
     messages:
-      - { from: rafael, text: "Não dava pra sair da call sem decisão fechada às 21h11 — acionei a flag e travei o HPA daqui pro app não cair de vez, e o Bruno ficou sem critério claro. Às 21h25 o 5xx baixou pra ~4% sem zerar, o backlog continua subindo e já são 7 clientes cobrados em dobro." }
+      - { from: rafael, text: "A flag foi desligada, o autoscaler foi travado e a campanha ficou em espera até a próxima leitura. Às 21h25 o 5xx baixou pra ~4% sem zerar, o backlog continua subindo e já são 7 clientes cobrados em dobro." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
 
-        **Faltou fechar decisões concretas na call.** Em um incidente com 26% de 5xx e uma campanha de R$ 380 mil chegando, respostas genéricas sobre "continuar olhando" deixam a amplificação rodando e o Comercial sem resposta objetiva antes das 21h45.
+        **Parte das decisões da call ficou aberta para fechamento depois do alerta.** Em um incidente com 26% de 5xx e uma campanha de R$ 380 mil chegando, alinhar cada ponto (flag, autoscaler, critério de campanha e métricas) agiliza a recuperação.
 
         **Reverter era seguro, e a flag era o melhor caminho.** O PR #2231 não tem migration: o rollback leva 8 a 12 minutos, enquanto desligar `home_pra_voce` propaga em ~30 s sem deploy.
 
         **Por que o HPA piora tudo.** Ele escala por **CPU da API**, e o gargalo é o **banco**. Cada pod novo abre até 80 conexões contra 500 totais. Congelar o HPA (`min = max`) trava a amplificação; no médio prazo, vale reduzir `pool_size`/`max_overflow` e colocar um **PgBouncer**.
 
-        **A campanha e métricas.** A resposta boa dá ação (adiar ou reduzir lotes) + critério mensurável (ex.: 5xx < 1% e conexões < 300 por 10 min) e define exatamente quais números acompanhar depois (5xx, conexões no Cloud SQL, p99, backlog).
+        **A campanha e métricas.** A resposta boa dá ação (adiar ou reduzir lotes) + critério mensurável (ex.: 5xx < 1% e conexões < 300 por 10 min) e define quais números acompanhar depois (5xx, conexões no Cloud SQL, p99, backlog).
 
         ✅ Tirar a feature de cena e conter o HPA reduz rapidamente a pressão no banco.
-        ❌ Sair da call sem critério de campanha ou sem métricas claras atrasa a recuperação.
+        ❌ Deixar critério de campanha ou métricas em aberto atrasa a liberação segura.
       next_narrative: |
-        Apesar da hesitação na call, a flag `home_pra_voce` foi desligada e o HPA congelado. O **5xx caiu de 26% para ~4%**. 🟡
+        A flag `home_pra_voce` foi desligada e o HPA travado. O **5xx caiu de 26% para ~4%**. 🟡
 
         Mas **não zera**. Às **21h25**, o backlog do Pub/Sub segue crescendo e o Suporte confirma: **já são 7 clientes** reclamando de cobrança em dobro.
 
@@ -834,7 +843,8 @@ rubric:
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|horizontal pod autoscaler)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|teto|reduz|deslig|segur|impe)\w*)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|estanc|reduz|deslig|segur|impe|par(?:a|ar|e|o|ando))\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|ele)\b)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:max ?replicas|min ?replicas)\b|\bmin\s*(?:=|e|igual a)\s*max\b)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:max ?replicas|min ?replicas)\b|\bmin\s*(?:=|e|igual(?: a)?)\s*max\b)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:trav|congel|fix|segur|limit|deix|mant)\w*\s+(?:em|nos?|a)\s+(?:[1-9]|1[0-9])\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:limit|reduz|trav|fix|segur|congel)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:numero|quantidade|qtd|maximo|max)\b (?:de |maximo de )?(?:pods|replicas|instancias|servidores)\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:congel|fix|trav|segur|limit)\w* (?:em |nos |nas |no |a )?\d+ (?:pods?|replicas))/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:parar de|pare de|para de|chega de|nao adianta|nao precisa|nao vale a pena) (?:ligar|subir|criar|adicionar|escalar|aumentar|abrir)\w* (?:mais )?(?:pods?|replicas?|servidor\w*|instancias?|copias?|maquinas?)\b)/'
@@ -847,7 +857,7 @@ rubric:
     label: "Reduzir o pool por pod / limitar o total de conexões"
     kind: concept
     description: "Para acerto completo (hit), deve propor reduzir o pool por processo/pod (ex.: pool_size/max_overflow) ou limitar o total de conexões para caber no limite do banco (ex.: max_connections=500). É parcial (partial) quando fala apenas em 'mexer no pool' ou 'ajustar o pool' sem dizer reduzir ou limitar."
-    probe: "Cada processo abre até 20 conexões: pool_size 10 mais max_overflow 10. Pra 19 pods caberem nos 500, que valor você coloca aí?"
+    probe: "19 pods são 76 processos, e cada um abre até 20 conexões. Pra caber nos 500, quantas cada processo pode abrir?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh|mud|alter|troc)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|connection_limit|maximum[-_ ]?pool[-_ ]?size|max ?pool ?size|setmaxopenconns|pm\.max_children|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
@@ -858,6 +868,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:pool_size|max_?overflow|connection_limit|maximum[-_ ]?pool[-_ ]?size|max ?pool ?size|setmaxopenconns|pm\.max_children)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bpool\s+\d+(?:\s*(?:e|\+|mais|,)\s*(?:(?:max_?)?overflow\s+)?\d+)?\b)(?![^.!;]{0,40}\?)/'
         - '/^\s*(?:[1-9]|10)\s*(?:e|,|\+|mais)\s*(?:0|[1-9]|10)\s*[.!?]?\s*$/'
+        - '/^\s*(?:uns?|umas?|chuto|acho que|talvez|no maximo|ate)?\s*[1-9]\s*(?:conex(?:ao|oes))?\s*[.!?]?\s*$/'
         - '/^\s*(?:abaix\w*|baix\w*|diminu\w*|reduz\w*)\s+(?:pra|para|a|em)?\s*(?:[1-9]|1[0-5])\b/'
         - '/\b(?:abaix\w*|baix\w*|diminu\w*|reduz\w*)\s+(?:os\s+dois|ambos|ess[ae]s?\s+valor\w*)\b/'
     feedback_hit: "Boa: o pool de cada processo precisa caber na conta do banco (pods x workers x pool <= max_connections)."
@@ -900,7 +911,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:disparar|dispare|liberar|libere|soltar|enviar)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:so|somente) (?:libera|dispara|solta|envia)\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\besperar\b|\baguard\w*)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bparcial\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bparcial\w*|\b(?:decid[eo]|reavali[eo])\b|\bdispara(?:r)?\s+(?:se|quando|so\s+(?:se|quando|com))\b)(?![^.!;]{0,40}\?)/'
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:quando|se|enquanto|ate|ate que|so depois|depois que|apos|assim que|desde que)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\b(?:5xx|erros?|latencia|p99|p95|conexoes|conexao|backlog|taxa de erro|metricas?|indicador\w*))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:abaixo|menos|menor|inferior|<) ?(?:de |que |do que )?\d)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:perto|proximo|quase) (?:de |do )?zero\b|\b0[,.]1\s*%?|\bzerar\b)(?![^.!;]{0,40}\?)/'

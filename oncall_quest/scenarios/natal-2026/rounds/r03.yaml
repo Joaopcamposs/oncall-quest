@@ -701,7 +701,7 @@ nodes:
     clock: "21h29"
     messages:
       - { from: bruno, text: "Com essa contenção no ar, os pedidos novos ainda entram no app? Não posso perder venda agora." }
-      - { from: diego, text: "Entram sim, Bruno: a API segue publicando normalmente e o Pub/Sub retém as mensagens por até 7 dias sem perder nada. Até o código estar blindado, os workers ficam pausados por segurança." }
+      - { from: diego, text: "Entram sim, Bruno: a API segue publicando normalmente e o Pub/Sub retém as mensagens por até 7 dias sem perder nada. Já apliquei o que você pediu e, por segurança, deixo os workers pausados até o código estar blindado." }
       - { from: rafael, text: "Contenção aplicada agora pra estancar as cobranças duplas sem perder venda." }
     revisit_messages:
       - { from: rafael, text: "Contenção no ar e backlog seguro no Pub/Sub." }
@@ -716,7 +716,7 @@ nodes:
     clock: "21h29"
     messages:
       - { from: bruno, text: "Só me confirma se a gente não vai perder pedido novo fazendo isso." }
-      - { from: diego, text: "Isso já ajuda a conter a cobrança dupla agora. Até o código estar blindado, os workers ficam pausados por segurança — dá uma olhada na config da subscription pra ver como o Pub/Sub trata as mensagens que ficam na fila." }
+      - { from: diego, text: "Apliquei o que você pediu e, por segurança, deixo os workers pausados até o código estar blindado. Dá uma olhada na config da subscription pra ver como o Pub/Sub trata as mensagens que ficam na fila." }
       - { from: rafael, text: "Vou acionar essa contenção com o time enquanto a gente fecha o resto." }
     revisit_messages:
       - { from: rafael, text: "Contenção no ar, mas ainda falta confirmar a retenção da fila." }
@@ -775,15 +775,15 @@ nodes:
     clock: "21h31"
     messages:
       - { from: diego, text: "Boa, com essa proteção no código o mesmo pedido não cobra duas vezes." }
-      - { from: rafael, text: "O prazo do ack tá em 10 segundos e o processamento leva 25. Sobe pra quanto? E a mensagem que falha sempre, vai pra onde?" }
+      - { from: rafael, text: "Hoje, a mensagem que sempre falha fica voltando pra fila. Pra onde ela deveria ir?" }
     revisit_messages:
-      - { from: rafael, text: "O prazo do ack tá em 10 segundos e o processamento leva 25. Sobe pra quanto? E a mensagem que falha sempre, vai pra onde?" }
+      - { from: rafael, text: "Hoje, a mensagem que sempre falha fica voltando pra fila. Pra onde ela deveria ir?" }
     actions:
       - id: a-call-subscription
         kind: reply
         to: rafael
-        label: "Responder sobre prazo e falhas na subscription"
-        prompt: "O prazo do ack tá em 10 segundos e o processamento leva 25. Sobe pra quanto? E a mensagem que falha sempre, vai pra onde?"
+        label: "Responder sobre o destino das falhas"
+        prompt: "Hoje, a mensagem que sempre falha fica voltando pra fila. Pra onde ela deveria ir?"
         max_chars: 800
         routes:
           - match:
@@ -798,15 +798,15 @@ nodes:
   - id: n-call-subscription-vago
     clock: "21h31"
     messages:
-      - { from: rafael, text: "Vou deixar esse ponto do código anotado pro Diego revisar. O prazo do ack tá em 10 segundos e o processamento leva 25. Sobe pra quanto? E a mensagem que falha sempre, vai pra onde?" }
+      - { from: rafael, text: "Vou deixar esse ponto do código anotado pro Diego revisar. Hoje, a mensagem que sempre falha fica voltando pra fila. Pra onde ela deveria ir?" }
     revisit_messages:
-      - { from: rafael, text: "O prazo do ack tá em 10 segundos e o processamento leva 25. Sobe pra quanto? E a mensagem que falha sempre, vai pra onde?" }
+      - { from: rafael, text: "Hoje, a mensagem que sempre falha fica voltando pra fila. Pra onde ela deveria ir?" }
     actions:
       - id: a-call-subscription-vago
         kind: reply
         to: rafael
-        label: "Responder sobre prazo e falhas na subscription"
-        prompt: "O prazo do ack tá em 10 segundos e o processamento leva 25. Sobe pra quanto? E a mensagem que falha sempre, vai pra onde?"
+        label: "Responder sobre o destino das falhas"
+        prompt: "Hoje, a mensagem que sempre falha fica voltando pra fila. Pra onde ela deveria ir?"
         max_chars: 800
         routes:
           - match:
@@ -1020,7 +1020,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\bmax ?delivery ?attempts?\b|\blimite de tentativas\b|\bmaximo de tentativas\b|\bdepois de \d+ tentativas?\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\bfila\s+(?:separada|aparte|a\s+parte|auxiliar|secundaria)\b|\bsai(?:r|em)?\s+da\s+fila(?:\s+principal)?\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\b(?:(?:sobe|subir|aument\w*|uns?)\s+(?:pra\s+|para\s+)?|^(?:uns?\s+)?)(?:30|45|60|90|120|180|300)\s*(?:s|seg|segundos?)?\b|\b(?:30|45|60|90|120|180|300)\s*(?:s|seg|segundos?)\b)/'
-    feedback_hit: "Complemento certo: ajustar o ack deadline (ou estendê-lo com `modifyAckDeadline`) e configurar uma DLQ reduz reentregas e evita mensagens em loop."
+    feedback_hit: "Isso: mandar mensagens que falham repetidamente para uma DLQ (fila de mensagens mortas) evita loop infinito. Ajustar ou estender o ack deadline (`modifyAckDeadline`) também reduz reentregas."
     feedback_miss: "Faltou o complemento: estender o ack deadline dinamicamente (modack), usar outbox para confirmar antes, e configurar uma DLQ (hoje a subscription não tem `deadLetterPolicy`)."
   - id: c-imediato
     action_id: "*"
