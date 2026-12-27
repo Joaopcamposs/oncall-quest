@@ -348,6 +348,7 @@ class Scenario(StrictModel):
     rounds: list[Round]
     stack: Stack
     stacks: list[Stack] = Field(default_factory=list)
+    round_versions: dict[str, str] = Field(default_factory=dict)
 
     @property
     def id(self) -> str:

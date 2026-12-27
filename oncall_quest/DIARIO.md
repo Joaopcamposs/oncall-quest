@@ -118,6 +118,13 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 
 - Diagnóstico: Rafael conduzia uma prova oral ("Primeira/Segunda/Última pergunta"), recitava a resposta técnica a cada acerto, comentava de fora as respostas rasas e repetia as mesmas frases em todas as rodadas.
 - Direção adotada: Rafael (CTO) comanda o incidente e fala de decisão, prazo e Comercial; Lucas (autor do PR #2231) entra na call e confirma a parte técnica como colega; resposta rasa tem custo dentro da história; nós de desvio usam fala de call, sem ids de artefato.
+
+## Gravação de partidas, modo treino e playtest (2026-12-27)
+
+- **Duas tabelas novas sem migração:** `RecordedStep` guarda `shown_json`, `prompt`, `closing_json` e `content_version` (SHA-256 curto calculado uma vez na carga do cenário) na mesma transação do `TurnLog`; `PracticeSession` marca partidas de treino restritas a uma rodada.
+- **Partida antiga e não vazamento:** `SessionRecorder` remonta partidas anteriores à gravação usando o roteiro atual (`exact: false`) e omite falas caso o roteiro tenha mudado demais. A rota `GET /sessions/{id}/recording` nunca expõe id de nó, rota, `decided_by` nem rubrica aberta.
+- **Treino simples:** `_scenario_of` devolve uma cópia do cenário contendo só a rodada treinada e omite `next_narrative` no resultado.
+- **`playtest/explore.py`:** reutiliza `ScenarioLoader`, `Database`, `SessionRecorder` e `GameService` para `report`, `export` (com bloco `debug`) e `replay` em SQLite em memória.
 - Regra de conteúdo: nós parciais e rasos nunca entregam a peça que faltou, só apontam onde olhar, porque a pergunta extra (`probe`) pergunta exatamente essa peça e o jogador poderia copiar a fala. Perguntas não listam opções de resposta.
 - O campo `say` das escolhas é fala do jogador e precisa do mesmo cuidado de tom.
 - Próximo passo: o dono aprova o tom jogando a rodada 1; depois, as rodadas 2 a 6 com a mesma direção.

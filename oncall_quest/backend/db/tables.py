@@ -1,4 +1,4 @@
-"""Tabelas do SQLModel: seis tabelas, usadas direto pelo serviço (sem camada de repositório)."""
+"""Tabelas do SQLModel: oito tabelas, usadas direto pelo serviço (sem camada de repositório)."""
 
 from datetime import UTC, datetime
 
@@ -70,3 +70,23 @@ class SessionReport(SQLModel, table=True):
     session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
     report_json: str
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class RecordedStep(SQLModel, table=True):
+    """Snapshot do que foi exibido ao jogador em cada turno respondido."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    round_id: str = Field(primary_key=True)
+    seq: int = Field(primary_key=True)
+    shown_json: str
+    prompt: str
+    closing_json: str | None = None
+    content_version: str
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class PracticeSession(SQLModel, table=True):
+    """Marca partidas de treino restritas a uma única rodada do cenário."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    round_id: str

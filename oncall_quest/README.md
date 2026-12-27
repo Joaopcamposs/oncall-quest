@@ -21,6 +21,12 @@ Por padrão, o jogo e a correção rodam de forma 100% determinística, com rote
 3. **Sem chave ou com falha:** sem `LLM_DEFAULT_API_KEY` nem chave informada na partida, ou diante de timeout/erro do Gemini, o jogo segue normalmente com a correção determinística por regex e monta o relatório final por regras (`source="rules"`).
 4. **Privacidade e prazo da chave:** a chave é enviada uma vez, cifrada no servidor (Fernet) com prazo de 2 horas ou até o fim da última rodada (o que vier antes), nunca é salva no navegador nem exibida em logs/respostas. No plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar seus produtos, com revisão humana; não envie dados pessoais ou de empresa.
 
+## Gravação, modo treino e playtest
+
+- Cada turno em grafo grava um snapshot fiel do que foi exibido (`RecordedStep`), exposto em `GET /quest/api/sessions/{session_id}/recording` sem dados internos do grafo.
+- `POST /quest/api/sessions` aceita `round_id` opcional para jogar uma partida de treino restrita a uma única rodada.
+- As ferramentas de playtest (`play.py` e `explore.py`) e os alvos `make playtest-report`, `playtest-export` e `make playtest-replay` estão descritos em [playtest/README.md](playtest/README.md).
+
 ## Como criar um cenário
 
 Os cenários ficam em `oncall_quest/scenarios/<id>/` com `scenario.yaml` e `rounds/rNN.yaml`, e são validados na subida da aplicação. O formato completo, regras de casamento e exemplos estão em [docs/CONTRACT.md](docs/CONTRACT.md).

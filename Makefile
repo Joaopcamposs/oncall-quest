@@ -1,5 +1,5 @@
 # Atalhos de desenvolvimento. Uso: make <alvo> [M=oncall_review]. Sem M, vale para todos os módulos.
-.PHONY: install format lint ty check test test-int run front-install front front-check front-build deploy up down logs
+.PHONY: install format lint ty check test test-int run front-install front front-check front-build deploy up down logs playtest-report playtest-export playtest-replay
 
 # Módulos achados pelas pastas `oncall_*` da raiz; `M` restringe a um.
 MODULES := $(if $(M),$(M),$(wildcard oncall_*))
@@ -69,3 +69,15 @@ down:
 # Acompanha os logs da aplicação no Docker.
 logs:
 	docker compose logs -f app
+
+# Gera relatório Markdown das gravações de partidas. Uso: make playtest-report [DB=sqlite:///...]
+playtest-report:
+	uv run python -m oncall_quest.playtest.explore $(if $(DB),--db $(DB)) report
+
+# Exporta um JSON por partida gravada. Uso: make playtest-export [DB=sqlite:///...]
+playtest-export:
+	uv run python -m oncall_quest.playtest.explore $(if $(DB),--db $(DB)) export
+
+# Reaplica uma partida no roteiro atual em memória. Uso: make playtest-replay S=<id> ou F=<arquivo>
+playtest-replay:
+	uv run python -m oncall_quest.playtest.explore $(if $(DB),--db $(DB)) replay $(if $(S),--session $(S),$(if $(F),--json $(F)))

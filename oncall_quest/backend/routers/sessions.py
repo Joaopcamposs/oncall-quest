@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Response
 
-from oncall_quest.backend.deps import GameDep
+from oncall_quest.backend.deps import GameDep, RecorderDep
 from oncall_quest.backend.schemas import (
     AnswersBody,
     ApiDocs,
@@ -10,6 +10,7 @@ from oncall_quest.backend.schemas import (
     PublicRound,
     RoundResult,
     SessionCreated,
+    SessionRecording,
     SessionState,
     Summary,
     TurnRequest,
@@ -23,12 +24,15 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
     "",
     status_code=201,
     summary="Abrir uma partida",
-    description="Cria a sessão no cenário escolhido, já apontando para a primeira rodada.",
+    description=(
+        "Cria a sessão no cenário escolhido, apontando para a primeira rodada "
+        "ou para a rodada de treino informada em `round_id`."
+    ),
     responses=ApiDocs.error_responses([404, 422]),
 )
 def create_session(body: CreateSession, game: GameDep) -> SessionCreated:
-    """Abre uma partida; 404 se o cenário não existir e 422 se a stack for inválida."""
-    return game.create_session(body.scenario_id, body.stack)
+    """Abre uma partida; 404 sem cenário e 422 se stack ou rodada forem inválidas."""
+    return game.create_session(body.scenario_id, body.stack, body.round_id)
 
 
 @router.get(
@@ -40,6 +44,20 @@ def create_session(body: CreateSession, game: GameDep) -> SessionCreated:
 def get_session(session_id: str, game: GameDep) -> SessionState:
     """Estado da partida."""
     return game.get_state(session_id)
+
+
+@router.get(
+    "/{session_id}/recording",
+    summary="Gravação da partida",
+    description=(
+        "Devolve as falas exibidas, perguntas, respostas, telas abertas e tempo por turno, "
+        "sem ids de nó, rotas tomadas nem `decided_by`."
+    ),
+    responses=ApiDocs.error_responses([404]),
+)
+def get_recording(session_id: str, recorder: RecorderDep) -> SessionRecording:
+    """Gravação pública da partida; 404 se a sessão não existir."""
+    return recorder.get_recording(session_id)
 
 
 @router.get(

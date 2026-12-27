@@ -330,6 +330,7 @@ class CreateSession(BaseModel):
 
     scenario_id: str
     stack: str | None = None
+    round_id: str | None = None
 
 
 class SessionCreated(BaseModel):
@@ -348,6 +349,48 @@ class SessionState(BaseModel):
     completed_round_ids: list[str]
     total_score: float
     total_max: float
+    practice_round_id: str | None = None
+
+
+class OpenedRef(BaseModel):
+    """Referência curta a uma tela aberta durante um passo da gravação."""
+
+    id: str
+    title: str
+
+
+class RecordedStepView(BaseModel):
+    """Um passo respondido na gravação pública de uma rodada."""
+
+    seq: int
+    answered_at: str
+    seconds: int
+    shown: list[TranscriptEntry]
+    prompt: str
+    answer: str
+    opened: list[OpenedRef]
+
+
+class RecordedRoundView(BaseModel):
+    """Gravação pública de uma rodada com ao menos uma resposta."""
+
+    round_id: str
+    title: str
+    exact: bool
+    steps: list[RecordedStepView]
+    closing: list[TranscriptEntry]
+    result: RoundResult | None = None
+
+
+class SessionRecording(BaseModel):
+    """Gravação pública completa de uma partida, sem dados internos do grafo."""
+
+    session_id: str
+    scenario_id: str
+    stack: str
+    created_at: str
+    practice_round_id: str | None = None
+    rounds: list[RecordedRoundView]
 
 
 class AnswersBody(BaseModel):

@@ -1,5 +1,7 @@
 """Leitura e validação dos cenários: conteúdo inválido impede a aplicação de subir."""
 
+import hashlib
+import json
 from pathlib import Path
 
 import yaml
@@ -283,7 +285,11 @@ class ScenarioLoader:
             )
             return {
                 default_stack.id: Scenario(
-                    meta=meta, rounds=rounds, stack=default_stack, stacks=[default_stack]
+                    meta=meta,
+                    rounds=rounds,
+                    stack=default_stack,
+                    stacks=[default_stack],
+                    round_versions=self._round_versions(default_stack.id, rounds),
                 )
             }
 
@@ -305,7 +311,11 @@ class ScenarioLoader:
                 )
                 errors.extend(stack_errors)
             result[stack.id] = Scenario(
-                meta=merged_meta, rounds=merged_rounds, stack=stack, stacks=all_stacks
+                meta=merged_meta,
+                rounds=merged_rounds,
+                stack=stack,
+                stacks=all_stacks,
+                round_versions=self._round_versions(stack.id, merged_rounds),
             )
         if errors:
             raise ScenarioError("Cenário inválido:\n  - " + "\n  - ".join(errors))
@@ -365,6 +375,19 @@ class ScenarioLoader:
             errors.extend(ScenarioValidator.validate_round(merged, where, terms=stack.terms))
             merged_rounds.append(merged)
         return merged_rounds, errors
+
+    @staticmethod
+    def _round_versions(stack_id: str, rounds: list[Round]) -> dict[str, str]:
+        """Calcula um hash curto e estável do conteúdo de cada rodada na stack."""
+        versions: dict[str, str] = {}
+        for round in rounds:
+            payload = json.dumps(
+                {"stack": stack_id, "round": round.model_dump(mode="json")},
+                sort_keys=True,
+                ensure_ascii=False,
+            )
+            versions[round.id] = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
+        return versions
 
     @staticmethod
     def _read_yaml(path: Path) -> dict[str, object]:

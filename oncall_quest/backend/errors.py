@@ -10,6 +10,7 @@ from oncall_quest.backend.services.game import (
     ActionNotAvailableError,
     ArtifactNotFoundError,
     InvalidAnswerError,
+    InvalidRoundError,
     InvalidStackError,
     RoundAlreadyAnsweredError,
     RoundLockedError,
@@ -94,6 +95,15 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(InvalidStackError)
     async def invalid_stack(_: Request, exc: InvalidStackError) -> JSONResponse:
         """Stack desconhecida para o cenário; aponta o campo sem ecoar o valor enviado."""
+        body = ErrorResponse(
+            error="Requisição inválida.",
+            details=[FieldError(field=exc.field, message=exc.message)],
+        )
+        return JSONResponse(status_code=422, content=body.model_dump())
+
+    @app.exception_handler(InvalidRoundError)
+    async def invalid_round(_: Request, exc: InvalidRoundError) -> JSONResponse:
+        """Rodada desconhecida para o cenário; aponta o campo sem ecoar o valor enviado."""
         body = ErrorResponse(
             error="Requisição inválida.",
             details=[FieldError(field=exc.field, message=exc.message)],

@@ -14,6 +14,7 @@ from oncall_quest.backend.services.game import GameService
 from oncall_quest.backend.services.judge import RubricJudge
 from oncall_quest.backend.services.llm import GeminiClient
 from oncall_quest.backend.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
+from oncall_quest.backend.services.recorder import SessionRecorder
 from oncall_quest.backend.services.report import ReportWriter
 from oncall_quest.backend.services.scenario_loader import ScenarioLoader
 from oncall_quest.backend.services.scorer import RubricScorer
@@ -66,6 +67,7 @@ def create_app(
     app.state.llm_keys = llm_keys
     app.state.gemini = gemini_client
     app.state.default_judge = bool(settings.llm_default_api_key)
+    app.state.recorder = SessionRecorder(scenarios, database)
     app.state.game = GameService(
         scenarios,
         database,

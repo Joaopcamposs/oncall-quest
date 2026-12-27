@@ -293,8 +293,9 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `GET /config` | | `{"llm_available": bool, "default_judge": bool}` (se aceita chave do jogador e se há chave padrão no servidor) |
 | `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count,stacks:[{id,label}]}]` (`stacks` na ordem de `order`) |
 | `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
-| `POST /sessions` | `{scenario_id, stack?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). Stack inválida/desconhecida responde 422 em `body.stack` |
-| `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max}` |
+| `POST /sessions` | `{scenario_id, stack?, round_id?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). `round_id` opcional: cria uma partida de **treino** restrita àquela rodada (sem rodada seguinte e sem `next_narrative`). Stack ou `round_id` inválidos respondem 422 em `body.stack` / `body.round_id` sem ecoar o valor |
+| `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max, practice_round_id}` |
+| `GET /sessions/{sid}/recording` | | `SessionRecording` (abaixo): gravação pública da partida, sem ids de nó, rotas tomadas, `decided_by` nem rubrica de rodada aberta. 404 se a sessão não existir |
 | `POST /sessions/{sid}/llm-key` | `{api_key}` | `200` `LlmKeyStatus` (abaixo). Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. `422` em `body.api_key` se inválida; `502` se o Gemini falhar/expirar; `503` se LLM indisponível no servidor |
 | `GET /sessions/{sid}/llm-key` | | `LlmKeyStatus` da sessão (nunca devolve a chave) |
 | `DELETE /sessions/{sid}/llm-key` | | `204`. Remove a chave da sessão |
@@ -340,6 +341,46 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - `probe` (`{"criterion_id": str, "question": str} | null`): pergunta extra do Rafael antes de concluir uma rodada cujo desfecho não é `bad` (até 2 por rodada, na ordem da rubrica, para critérios `concept` com `probe` ainda não acertados pela regex). Quando `probe` está presente, `actions` vem vazio (`[]`), `result` permanece `null` e o front mostra apenas a caixa de resposta livre, enviando `POST .../turns` com `{"action_id": "probe", "text": "..."}` (`text` obrigatório, até 800 caracteres).
 - `TurnLog.decided_by`: `"regex"`, `"default"` ou `"probe"` (turnos de resposta às perguntas extras, gravados com `action_id = "probe:<criterion_id>"`, sem contar no limite de 200 turnos por rodada).
 - Nunca vão para o cliente: `routes`, `rubric`, `red_herring`, `goto`, nós não visitados, `ending` antes do fim e ações cuja condição (`requires_opened` / `requires_visited`) não vale.
+
+### Gravação da partida (`SessionRecording`)
+
+`GET /api/sessions/{sid}/recording` devolve as rodadas com pelo menos uma resposta, na ordem do cenário:
+
+```json
+{
+  "session_id": "…",
+  "scenario_id": "natal-2026",
+  "stack": "python",
+  "created_at": "2026-12-27T13:57:56Z",
+  "practice_round_id": null,
+  "rounds": [{
+    "round_id": "r01",
+    "title": "Triagem",
+    "exact": true,
+    "steps": [{
+      "seq": 0,
+      "answered_at": "2026-12-27T13:58:14Z",
+      "seconds": 18,
+      "shown": [{"seq": 0, "kind": "message", "from": "rafael", "text": "…"}],
+      "prompt": "Que erro tá derrubando a API?",
+      "answer": "esgotamento de pool",
+      "opened": [{"id": "config-cloudsql", "title": "Cloud SQL…"}]
+    }],
+    "closing": [{"seq": 17, "kind": "message", "from": "rafael", "text": "…"}],
+    "result": null
+  }]
+}
+```
+
+- `shown`: falas exibidas entre a resposta anterior e esta (na primeira, a abertura).
+- `prompt`: pergunta ou rótulo da ação respondida (na pergunta extra, o texto do `probe`).
+- `answer`: texto digitado pelo jogador, fala da escolha (`say`) ou rótulo da ação.
+- `seconds`: segundos desde a resposta anterior (na primeira, desde a criação da partida ou o fim da rodada anterior).
+- `opened`: telas abertas pela primeira vez desde a resposta anterior.
+- `closing`: falas do desfecho; lista vazia enquanto a rodada não terminou.
+- `result`: o mesmo `RoundResult` já existente, ou `null`.
+- `exact`: `true` quando há snapshot gravado em `RecordedStep` na hora da resposta; `false` quando a partida é anterior à gravação e foi remontada com o roteiro atual (se o roteiro mudou a ponto de impedir a remontagem, as falas são omitidas com `shown: []`).
+- Nunca expõe id de nó, rota tomada, `decided_by`, rubrica de rodada aberta nem conteúdo ainda não visto.
 
 ### Relatório final (`PlayerReport` e `ReportSource`)
 

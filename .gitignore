@@ -9,6 +9,7 @@ __pycache__/
 .fastapicloud/
 node_modules/
 oncall_*/frontend/dist/
+oncall_quest/playtest/recordings/
 .idea/
 .DS_Store
 .vscode/

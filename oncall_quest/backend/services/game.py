@@ -18,9 +18,11 @@ from oncall_quest.backend.db.database import Database
 from oncall_quest.backend.db.tables import (
     GameSession,
     OpenedArtifact,
+    PracticeSession,
     SessionReport,
     StoredRoundResult,
     TurnLog,
+    utc_now,
 )
 from oncall_quest.backend.domain.scenario import (
     Action,
@@ -74,6 +76,16 @@ class InvalidStackError(Exception):
 
     def __init__(self, field: str, message: str) -> None:
         """Guarda o campo (`body.stack` ou `query.stack`) e a mensagem sem ecoar o valor."""
+        super().__init__(message)
+        self.field = field
+        self.message = message
+
+
+class InvalidRoundError(Exception):
+    """A rodada pedida para treino não existe neste cenário."""
+
+    def __init__(self, field: str, message: str) -> None:
+        """Guarda o campo (`body.round_id`) e a mensagem sem ecoar o valor."""
         super().__init__(message)
         self.field = field
         self.message = message
@@ -174,14 +186,23 @@ class GameService:
         """Devolve um cenário na stack pedida (ou na padrão), ou levanta erro."""
         return self._resolve_scenario(scenario_id, stack, "query.stack")
 
-    def create_session(self, scenario_id: str, stack: str | None = None) -> SessionCreated:
-        """Abre uma partida na primeira rodada do cenário e na stack escolhida."""
+    def create_session(
+        self, scenario_id: str, stack: str | None = None, round_id: str | None = None
+    ) -> SessionCreated:
+        """Abre uma partida na primeira rodada (ou na rodada de treino) e na stack escolhida."""
         scenario = self._resolve_scenario(scenario_id, stack, "body.stack")
+        current_round_id = scenario.rounds[0].id
+        if round_id is not None:
+            if not any(r.id == round_id for r in scenario.rounds):
+                raise InvalidRoundError("body.round_id", "Rodada desconhecida para este cenário.")
+            current_round_id = round_id
         session_id = uuid.uuid4().hex
         with self._database.session() as db:
             db.add(GameSession(id=session_id, scenario_id=scenario.id, stack=scenario.stack.id))
+            if round_id is not None:
+                db.add(PracticeSession(session_id=session_id, round_id=round_id))
             db.commit()
-        return SessionCreated(session_id=session_id, current_round_id=scenario.rounds[0].id)
+        return SessionCreated(session_id=session_id, current_round_id=current_round_id)
 
     def _resolve_scenario(self, scenario_id: str, stack: str | None, stack_field: str) -> Scenario:
         """Resolve cenário e stack, levantando `ScenarioNotFoundError` ou `InvalidStackError`."""
@@ -196,10 +217,11 @@ class GameService:
         return resolved
 
     def get_state(self, session_id: str) -> SessionState:
-        """Andamento da partida: rodada atual, concluídas e pontos."""
+        """Andamento da partida: rodada atual, concluídas, pontos e eventual modo treino."""
         with self._database.session() as db:
             scenario = self._scenario_of(db, session_id)
             results = self._results(db, session_id)
+            practice = db.get(PracticeSession, session_id)
         current = self._current_round(scenario, set(results))
         return SessionState(
             scenario_id=scenario.id,
@@ -208,6 +230,7 @@ class GameService:
             completed_round_ids=[r.id for r in scenario.rounds if r.id in results],
             total_score=sum(r.score for r in results.values()),
             total_max=sum(r.max_points for r in scenario.rounds),
+            practice_round_id=practice.round_id if practice is not None else None,
         )
 
     def get_round(self, session_id: str, round_id: str) -> Round:
@@ -275,6 +298,8 @@ class GameService:
             opened = self._opened_artifacts(db, session_id)
             result = self._scorer.score(round, answers, opened)
             result.next_round_id = self._next_round_id(scenario, round)
+            if db.get(PracticeSession, session_id) is not None:
+                result.next_narrative = None
             if result.next_round_id is None:
                 prior_replies = self._collect_replies(db, session_id)
 
@@ -348,20 +373,25 @@ class GameService:
             opened = self._opened_artifacts(db, session_id)
             progress = self._reconstruct_graph(round, logs)
             is_last_round = self._next_round_id(scenario, round) is None
+            is_practice = db.get(PracticeSession, session_id) is not None
             prior_results = dict(results) if is_last_round else {}
             prior_replies = self._collect_replies(db, session_id) if is_last_round else {}
             action: Action | None = None
+            probe_criterion_id: str | None = None
+            step_created_at = utc_now()
 
             if progress.pending_probes:
+                probe_criterion_id = progress.pending_probes[0]
                 log = self._build_probe_log(
                     session_id=session_id,
                     round_id=round_id,
                     seq=len(logs),
                     node_id=progress.current_node.id,
-                    criterion_id=progress.pending_probes[0],
+                    criterion_id=probe_criterion_id,
                     action_id=action_id,
                     text=text,
                 )
+                log.created_at = step_created_at
             else:
                 normal_turns = sum(
                     1 for entry in logs if not entry.action_id.startswith(PROBE_PREFIX)
@@ -410,6 +440,7 @@ class GameService:
                     node_to=target_id,
                     decided_by=decided_by,
                     probe_ids=probe_ids_json,
+                    created_at=step_created_at,
                 )
 
             updated_logs = [*logs, log]
@@ -428,6 +459,23 @@ class GameService:
                     scenario.stack.terms,
                 )
                 result.next_round_id = self._next_round_id(scenario, round)
+                if is_practice:
+                    result.next_narrative = None
+
+            from oncall_quest.backend.services.recorder import SessionRecorder
+
+            recorded_step = SessionRecorder.build_recorded_step(
+                session_id=session_id,
+                round=round,
+                seq=log.seq,
+                before_transcript=progress.transcript,
+                after_transcript=updated_progress.transcript,
+                action=action,
+                probe_criterion_id=probe_criterion_id,
+                content_version=scenario.round_versions.get(round.id, ""),
+                finished=result is not None,
+                created_at=step_created_at,
+            )
 
         report: PlayerReport | None = None
         if result is not None:
@@ -447,6 +495,7 @@ class GameService:
 
         with self._database.session() as db:
             db.add(log)
+            db.add(recorded_step)
             if result is not None:
                 db.add(
                     StoredRoundResult(
@@ -707,7 +756,7 @@ class GameService:
         )
 
     def _scenario_of(self, db: Session, session_id: str) -> Scenario:
-        """Cenário e stack da partida; 404 de partida vem antes do de cenário."""
+        """Cenário e stack da partida (ou só a rodada de treino); 404 de partida vem antes."""
         game_session = db.get(GameSession, session_id)
         if game_session is None:
             raise SessionNotFoundError(session_id)
@@ -717,7 +766,18 @@ class GameService:
         scenario = stacks_map.get(game_session.stack)
         if scenario is None:
             raise SessionNotFoundError(session_id)
-        return scenario
+        practice = db.get(PracticeSession, session_id)
+        if practice is None:
+            return scenario
+        target = next((r for r in scenario.rounds if r.id == practice.round_id), None)
+        if target is None:
+            raise SessionNotFoundError(session_id)
+        version_map = (
+            {target.id: scenario.round_versions[target.id]}
+            if target.id in scenario.round_versions
+            else {}
+        )
+        return scenario.model_copy(update={"rounds": [target], "round_versions": version_map})
 
     @staticmethod
     def _results(db: Session, session_id: str) -> dict[str, RoundResult]:

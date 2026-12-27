@@ -7,11 +7,17 @@ from fastapi import Depends, Request
 from oncall_quest.backend.services.game import GameService
 from oncall_quest.backend.services.llm import GeminiClient
 from oncall_quest.backend.services.llm_keys import LlmKeyStore
+from oncall_quest.backend.services.recorder import SessionRecorder
 
 
 def get_game(request: Request) -> GameService:
     """Entrega o serviço do jogo guardado no estado da aplicação (criado em `create_app`)."""
     return request.app.state.game
+
+
+def get_recorder(request: Request) -> SessionRecorder:
+    """Entrega o serviço de gravação de partidas guardado em `app.state`."""
+    return request.app.state.recorder
 
 
 def get_llm_keys(request: Request) -> LlmKeyStore | None:
@@ -30,6 +36,7 @@ def get_default_judge(request: Request) -> bool:
 
 
 GameDep = Annotated[GameService, Depends(get_game)]
+RecorderDep = Annotated[SessionRecorder, Depends(get_recorder)]
 LlmKeysDep = Annotated[LlmKeyStore | None, Depends(get_llm_keys)]
 GeminiDep = Annotated[GeminiClient | None, Depends(get_gemini)]
 DefaultJudgeDep = Annotated[bool, Depends(get_default_judge)]
