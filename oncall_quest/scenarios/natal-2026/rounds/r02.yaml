@@ -703,8 +703,6 @@ nodes:
             match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
             goto: n-fim-recuperado
-          - visited: [n-abertura-raso]
-            goto: n-fim-vago
           - visited: [n-var-estancar-raso]
             goto: n-fim-vago
           - visited: [n-var-hpa-raso]
