@@ -96,6 +96,46 @@ routes:
   text: Não deixa. O banco já tá com 478 de 500 conexões, cada pod novo abre mais até 20 e estoura de vez. CPU tá em 52%, não é máquina.
   to:
   - n-q-pr-ok
+- who: curta
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: pool do banco
+  to:
+  - n-q-escala-ok
+- who: curta
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: timeout
+  to:
+  - n-erro-estreita
+- who: curta
+  from:
+  - n-q-prende
+  action:
+    n-q-prende: a-prende
+  text: o banner
+  to:
+  - n-q-agora-ok
+- who: curta
+  from:
+  - n-q-prende
+  action:
+    n-q-prende: a-prende
+  text: os banners
+  to:
+  - n-q-agora-ok
+- who: curta
+  from:
+  - n-q-prende
+  action:
+    n-q-prende: a-prende
+  text: espera o banner
+  to:
+  - n-q-agora-ok
 - who: junior-a-2
   from:
   - n-q-agora-ok
@@ -292,3 +332,21 @@ scores:
     - não sobe. cpu 52% tá ok, conexão 478 de 500. cada pod abre mais pool, só piora
   hits:
   - c-cpu
+- who: curta
+  replies:
+  - - a-status
+    - pool do banco
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - a-status
+    - acabou a conexao do pool
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - a-status
+    - timeout
+  misses:
+  - c-pool

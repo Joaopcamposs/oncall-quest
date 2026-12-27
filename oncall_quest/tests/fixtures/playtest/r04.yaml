@@ -67,6 +67,46 @@ routes:
   text: Volta a chave pra home:{usuario.cidade}, fazendo rollback do PR. Com a flag desligada não tem recomendação pra personalizar mesmo.
   to:
   - n-call-alerta
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: era por cidade e virou por usuario. apaga as menos usadas
+  to:
+  - n-var-queda-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: virou por usuario, e ele joga fora o cardapio
+  to:
+  - n-var-queda-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: agora é uma por usuario. quando enche expulsa o resto
+  to:
+  - n-var-queda-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: mudou pra id do usuario
+  to:
+  - n-var-queda-parcial
+- who: curta
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: porque a chave continua por usuario, e o banco recebe mais consulta
+  to:
+  - n-var-relacao-completo
 scores:
 - who: senior-a
   replies:
@@ -165,4 +205,46 @@ scores:
   - - a-call-alerta-vago
     - Alerta de memória acima de 80% e de evicted_keys maior que zero. Hit rate caindo de 93% também.
   hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-queda
+    - mudou pra id do usuario
+  hits:
+  - c-cardinal
+- who: curta
+  replies:
+  - - a-call-relacao
+    - porque a chave continua por usuario, e o banco recebe mais consulta
+  hits:
+  - c-relation
+- who: curta
+  replies:
+  - - a-call-alerta
+    - memoria e evictions
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - de memoria cheia e de chave expulsa
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - uso de memoria alto
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - cpu
+  misses:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - nao sei
+  misses:
   - c-alertas

@@ -754,7 +754,7 @@ nodes:
         routes: &routes-pr
           - match: &match-pr-completo
               - &match-n1-list ['/\bn ?\+ ?1\b/', 'n mais 1', '81 queries', '80 queries', 'por restaurante', 'cada restaurante', '/\b(?:for|loop|laco)\b/', 'em serie', 'em sequencia', 'muitas queries', 'dezenas de queries', 'varias queries', 'consultas', 'selects', 'recomendacoes_para_voce', 'recomendacoes']
-              - &match-retencao ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', 'banners', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'servico externo', 'api externa', '800 ms', '800ms', 'get_db']
+              - &match-retencao ['presa', 'retida', 'retencao', 'retem', 'segura', 'segurando', 'mantem', 'mantendo', 'emprestada', 'nao devolve', 'nao solta', 'nao libera', 'so devolve', 'so solta', 'so libera', 'durante toda', 'ate o fim', 'hold', '/\bbanners?\b/', 'servico_banners', 'chamada http', 'chamada externa', 'http externa', 'servico externo', 'api externa', '800 ms', '800ms', 'get_db']
             goto: n-q-agora-ok
           - match:
               - *match-n1-list
@@ -1499,7 +1499,7 @@ nodes:
           - match: *match-erro-causa
             goto: n-q-escala-causa
           - match:
-              - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', 'flag', 'deploy', 'recomendacoes', 'banners', 'queries', 'cache', 'home']
+              - ['/pr ?#?2231/', '2231', '18h40', '18:40', 'pra voce', 'home_pra_voce', 'migration', 'flag', 'deploy', 'recomendacoes', '/\bbanners?\b/', 'queries', 'cache', 'home']
             goto: n-q-escala-deploy
           - goto: n-fim-rollback-cego
 
@@ -1680,6 +1680,7 @@ rubric:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:pool|queue ?pool|connection pool|pool de conex\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?(?:esgot|cheio|cheia|lotad|estour|acab|satur|sobrecarreg|exaust|exhaust|starv|limite|time ?out|sem conex|ocupad|no talo|bate|encheu|zerou|insuficien|apertad|curto|pequen))(?![^.!;]{0,40}\?)/'
         - '/\bfalt(?:ou|a|am|aram|ando) conex(?:ao|oes)\b/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:problema|erro|erros|gargalo|falha|causa)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:pool|queue ?pool)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:pool|queue ?pool)\s+d[eo]\s+(?:banco|conex\w*|sql|postgres|cloud sql|prisma|sqlalchemy|hikari)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:e|eh|foi|seria|esta no|esta em) (?:o |um |no |na |do |de )?(?:pool|queue ?pool)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bqueue ?pool\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:esgot|estour|acab|encheu|satur|sobrecarreg|exaust|zerou|lotou|lotaram|bateu|atingiu|chegou)\w*(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:pool|conexoes|conexao|limite de conexoes|max_?connections))(?![^.!;]{0,40}\?)/'
