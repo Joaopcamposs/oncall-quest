@@ -134,15 +134,15 @@ nodes:
       - { from: pagerduty, text: "🔴 **CRÍTICO (21h11)**: 26% de respostas 5xx na API · p99 de `/home` em 11,8 s · conexões Cloud SQL em 496/500 · 19 pods (HPA quer 24) · backlog Pub/Sub em 9.800." }
       - { from: camila, text: "3 clientes já reclamaram no suporte de cobrança em dobro no cartão. Tô anotando os pedidos num doc." }
       - { from: bruno, text: "Rafael, a campanha de Natal dispara às 22h (R$ 380 mil de mídia paga rodando). Se adiar preciso avisar a agência até 21h45. Vocês vão conseguir segurar?" }
-      - { from: rafael, text: "Tenho 5 minutos para decidir. Antes de eu executar, confirma comigo: o runbook tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora? A campanha a gente vê já já." }
+      - { from: rafael, text: "Tenho 5 minutos para decidir. Antes de eu executar, abre o runbook: ele tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora? A campanha a gente vê já já." }
     revisit_messages:
-      - { from: rafael, text: "Antes de eu executar, confirma comigo: qual opção do runbook a gente usa pra tirar do ar a mudança das 18h40?" }
+      - { from: rafael, text: "Qual opção do runbook a gente usa agora pra tirar do ar a mudança das 18h40?" }
     actions:
       - id: a-status
         kind: reply
         to: rafael
-        label: "Confirmar opção ao Rafael"
-        prompt: "Antes de eu executar, confirma comigo: qual opção do runbook a gente usa pra tirar do ar a mudança das 18h40?"
+        label: "Dizer qual opção usar"
+        prompt: "Qual opção do runbook a gente usa agora pra tirar do ar a mudança das 18h40?"
         max_chars: 800
         routes:
           - match:
