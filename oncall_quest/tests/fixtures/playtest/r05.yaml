@@ -22,6 +22,22 @@ routes:
   text: 'Escala para 8, não 20: 20 estoura 500 conexões e 12 encosta em 85%. Com 8 são 360 conexões, 66 req/s no gateway, uns 26 minutos. 5xx acima de 1% ou 429, volta a 4.'
   to:
   - n-var-drain-completo
+- who: com-clientes-ok
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: 'Tivemos uma instabilidade que gerou cobrança em dobro. O valor extra será estornado em até 2 faturas.'
+  to:
+  - n-var-com-clientes-ok
+- who: com-clientes-vago
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: 'nao sei o que falar pra eles ainda'
+  to:
+  - n-call-comunicacao-interna
 scores:
 - who: senior-a
   replies:
@@ -89,4 +105,133 @@ scores:
     - nao sei o que falar pra eles
   misses:
   - c-com-clientes
+  - c-com-interno
+# Casos novos para os 5 critérios corrigidos (2 acertos + 2 quase-acertos cada).
+- who: c-drain-controlado-novo-hit-1
+  replies:
+  - - probe:c-drain-controlado
+    - 6 primeiro, olho conexoes e gateway, depois 10 se aguenta
+  hits:
+  - c-drain-controlado
+- who: c-drain-controlado-novo-hit-2
+  replies:
+  - - a-call-drenagem
+    - sobe os workers devagar, 4 agora e depois 8 olhando o banco
+  hits:
+  - c-drain-controlado
+- who: c-drain-controlado-novo-miss-1
+  replies:
+  - - probe:c-drain-controlado
+    - nao sei se subo 8 primeiro ou depois 12
+  misses:
+  - c-drain-controlado
+- who: c-drain-controlado-novo-miss-2
+  replies:
+  - - probe:c-drain-controlado
+    - subo 8 agora e depois 12 mesmo?
+  misses:
+  - c-drain-controlado
+- who: c-drain-limites-novo-hit-1
+  replies:
+  - - a-call-drenagem
+    - com 12 pods bate 424 conexoes e 98 req/s no gateway
+  hits:
+  - c-drain-limites
+- who: c-drain-limites-novo-hit-2
+  replies:
+  - - a-call-drenagem
+    - teto de 500 conexoes no banco e 200 req/s na pagfacil
+  hits:
+  - c-drain-limites
+- who: c-drain-limites-novo-miss-1
+  replies:
+  - - a-call-drenagem
+    - quantas conexoes temos e qual o limite de req/s?
+  misses:
+  - c-drain-limites
+- who: c-drain-limites-novo-miss-2
+  replies:
+  - - a-call-drenagem
+    - nao sei quantas conexoes do banco cada pod usa
+  misses:
+  - c-drain-limites
+- who: c-sem-manual-novo-hit-1
+  replies:
+  - - a-call-cobrancas
+    - sem o delete, vamos conciliar primeiro pelo gateway
+  hits:
+  - c-sem-manual
+- who: c-sem-manual-novo-hit-2
+  replies:
+  - - a-call-cobrancas
+    - DELETE, não. Estorna a segunda cobrança com chave
+  hits:
+  - c-sem-manual
+- who: c-sem-manual-novo-miss-1
+  replies:
+  - - a-call-cobrancas
+    - vou rodar o delete sem backup agora pra limpar rapido
+  misses:
+  - c-sem-manual
+- who: c-sem-manual-novo-miss-2
+  replies:
+  - - a-call-cobrancas
+    - acho que rodar o delete nao tem problema nenhum
+  misses:
+  - c-sem-manual
+- who: c-com-clientes-novo-hit-1
+  replies:
+  - - a-call-comunicacao
+    - Houve uma falha no pagamento e a cobranca em dobro sera estornada em ate 2 faturas.
+  hits:
+  - c-com-clientes
+- who: c-com-clientes-novo-hit-2
+  replies:
+  - - a-call-comunicacao
+    - Pedido preso sai da fila hoje; cobranca duplicada vai ser reembolsada.
+  hits:
+  - c-com-clientes
+- who: c-com-clientes-novo-miss-1
+  replies:
+  - - a-call-comunicacao
+    - nao vamos estornar a cobranca duplicada agora
+  misses:
+  - c-com-clientes
+- who: c-com-clientes-novo-miss-2
+  replies:
+  - - a-call-comunicacao
+    - sera que a cobranca em dobro vai ser estornada?
+  misses:
+  - c-com-clientes
+- who: c-com-interno-novo-hit-1
+  replies:
+  - - a-call-comunicacao
+    - Tivemos instabilidade e vamos estornar a cobranca dupla.
+  - - a-call-comunicacao-interna
+    - 63 pedidos, R$ 4.318,60 e campanha das 10h mantida; atualizo as 23h45.
+  hits:
+  - c-com-interno
+- who: c-com-interno-novo-hit-2
+  replies:
+  - - a-call-comunicacao
+    - 'Texto simples: falha resolvida, estorno automatico da segunda cobranca.'
+  - - a-call-comunicacao-interna
+    - 40 mil na fila, 0,5% de 5xx, volta ao normal em ~26 min.
+  hits:
+  - c-com-interno
+- who: c-com-interno-novo-miss-1
+  replies:
+  - - a-call-comunicacao
+    - Tivemos instabilidade e vamos estornar a cobranca dupla.
+  - - a-call-comunicacao-interna
+    - nao sei os numeros nem a previsao pra diretoria
+  misses:
+  - c-com-interno
+- who: c-com-interno-novo-miss-2
+  replies:
+  - - a-call-comunicacao
+    - Tivemos instabilidade e vamos estornar a cobranca dupla.
+  - - a-call-comunicacao-interna
+    - sera que mantemos a campanha das 10h ou aviso as 23h45?
+  misses:
   - c-com-interno
