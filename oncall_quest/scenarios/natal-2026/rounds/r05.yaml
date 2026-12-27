@@ -292,7 +292,7 @@ nodes:
             goto: n-alt-delete-prod
           - match:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bde pouco em pouco\b|\bem passos\b|\bpassos? pequenos?\b|\bpequenos passos\b|\bpor etapa\b|\bem fatias\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b|\bescalonad\w*|\brampa\b|\bramp[- ]?up\b|\bdevagar\b|\bpasso a passo\b|\bem ondas\b|\bcom cuidado\b|\bsem estourar\b|\bthrottl\w*|\blimitar (?:a )?(?:taxa|vazao|velocidade|ritmo)\b|\britmo\b|\b(?:de )?\d+ (?:pra|para|->|→|e depois|depois|ate) \d+\b|\b(?:sub\w*|sobe|escal\w*|aument\w*|bot\w*|coloc\w*|pass\w*|ir)\b[^.;!?:,]{0,30}?\b(?:pra|para|a|em|ate)\s*(?:6|8|10|12)\b|\b(?:6|8|10|12)\s*(?:pods?|workers?|replicas?)\b)(?![^.!;]{0,40}\?)/', '/\b\d+\s+(?:agora|primeiro|inicialmente)\b[^.;!?]{0,45}\bdepois\s+\d+\b/', '/\bnao (?:ligar|subir|escalar|aumentar|botar|colocar)\w* (?:todos|tudo)\b[^.;!?:,]{0,25}\b(?:de uma vez|de uma so vez|de cara|ao mesmo tempo|juntos)\b/', '/\bnao (?:escalar|subir|ligar|aumentar|botar|colocar)\w*\b[^.;!?:,]{0,25}\b(?:ao maximo|no maximo|de uma vez|de cara)\b/']
-              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\brate[- ]?limit\w*|\blimite (?:de|do|da) (?:requisicoes|requests|gateway|taxa|conexoes|banco|pagamento)\b|\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\bmax_?connections\b|\b(?:296|360|420|424|425|500)\b|\b85 ?%\b|\bconexoes (?:do|no|de) (?:banco|cloud sql|postgres|db)\b|\bconexoes (?:livres|disponiveis)\b|\bbudget de conexoes\b|\b16 conexoes\b|\b\d{2,3} ?conexoes\b)(?![^.!;]{0,40}\?)/', '/\b(?:nao|sem|evit\w*|imped\w*|cuid\w* (?:para|pra) nao) (?:\w+ ){0,3}?(?:passar|ultrapassar|exceder|estourar|esgotar|derrubar|sobrecarregar|saturar|chegar|bater|tomar|levar|gerar|atingir)\w*\b[^.;!?:,]{0,40}?\b(?:banco|pool|conexoes|gateway|limite|rate|429|bloqueio|200|500)\b/', '/\b(?:respeit|observ|acompanh|monitor|olh|vigi)\w*\b[^.;!?:,—–]{0,35}?\b(?:rate[- ]?limit|200 ?req|429|conexoes|500|limite)\b/']
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\brate[- ]?limit\w*|\blimite (?:de|do|da) (?:requisicoes|requests|gateway|taxa|conexoes|banco|pagamento)\b|\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\bmax_?connections\b|\b(?:296|360|400|420|424|425|450|500)\b|\b85 ?%\b|\bconexoes (?:do|no|de) (?:banco|cloud sql|postgres|db)\b|\bconexoes (?:livres|disponiveis)\b|\bbudget de conexoes\b|\b16 conexoes\b|\b\d{2,3} ?conexoes\b|\bconexoes\b[^.;!?]{0,35}\b(?:passar\w*|ultrapass\w*|exced\w*|bat\w*|cheg\w*|encost\w*|acima)\b[^.;!?]{0,15}\b\d{2,3}\b|\b5xx\b[^.;!?]{0,25}\b(?:acima|passar|de)\s*\d+\s*%)(?![^.!;]{0,40}\?)/', '/\b(?:nao|sem|evit\w*|imped\w*|cuid\w* (?:para|pra) nao) (?:\w+ ){0,3}?(?:passar|ultrapassar|exceder|estourar|esgotar|derrubar|sobrecarregar|saturar|chegar|bater|tomar|levar|gerar|atingir)\w*\b[^.;!?:,]{0,40}?\b(?:banco|pool|conexoes|gateway|limite|rate|429|bloqueio|200|500)\b/', '/\b(?:respeit|observ|acompanh|monitor|olh|vigi)\w*\b[^.;!?:,—–]{0,35}?\b(?:rate[- ]?limit|200 ?req|429|conexoes|500|limite)\b/']
             goto: n-var-drain-completo
           - match:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bde pouco em pouco\b|\bem passos\b|\bpassos? pequenos?\b|\bpequenos passos\b|\bpor etapa\b|\bem fatias\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b|\bescalonad\w*|\brampa\b|\bramp[- ]?up\b|\bdevagar\b|\bpasso a passo\b|\bem ondas\b|\bcom cuidado\b|\bsem estourar\b|\bthrottl\w*|\blimitar (?:a )?(?:taxa|vazao|velocidade|ritmo)\b|\britmo\b|\b(?:de )?\d+ (?:pra|para|->|→|e depois|depois|ate) \d+\b|\brate[- ]?limit\w*|\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\b(?:296|360|420|424|425|500)\b|\b16 conexoes\b|\b(?:6|8|10|12) pods?\b|\b(?:sub\w*|sobe|escal\w*|aument\w*|bot\w*|coloc\w*)\b[^.;!?:,]{0,30}?\b(?:pra|para|a|em|ate)\s*(?:6|8|10|12)\b)(?![^.!;]{0,40}\?)/', '/\bnao (?:ligar|subir|escalar|aumentar|botar|colocar)\w* (?:todos|tudo)\b[^.;!?:,]{0,25}\b(?:de uma vez|de uma so vez|de cara|ao mesmo tempo|juntos)\b/', '/\bnao (?:escalar|subir|ligar|aumentar|botar|colocar)\w*\b[^.;!?:,]{0,25}\b(?:ao maximo|no maximo|de uma vez|de cara)\b/', '/\b(?:nao|sem|evit\w*) (?:\w+ ){0,3}?(?:estourar|derrubar|sobrecarregar|passar|bater|tomar)\w*\b[^.;!?:,]{0,35}?\b(?:banco|conexoes|gateway|limite|rate|429|200|500)\b/']
@@ -343,15 +343,15 @@ nodes:
   - id: n-call-cobrancas
     clock: "23h14"
     messages:
-      - { from: rafael, text: "São 63 pedidos cobrados em dobro, e o Diego mandou uma query com `DELETE`. Rodo? Se não, como a gente devolve o dinheiro certo pra cada um?" }
+      - { from: rafael, text: "São 63 pedidos cobrados em dobro, e o Diego quer rodar esse `DELETE`. Roda ou não, e por quê?" }
     revisit_messages:
-      - { from: rafael, text: "Voltando pros 63 pedidos cobrados em dobro e pra query com `DELETE`: rodo? Se não, como a gente devolve o dinheiro certo pra cada um?" }
+      - { from: rafael, text: "Sobre o `DELETE` do Diego: roda ou não, e por quê?" }
     actions:
       - id: a-call-cobrancas
         kind: reply
         to: rafael
         label: "Responder sobre as cobranças"
-        prompt: "Rodo o DELETE? Se não, como a gente devolve o dinheiro certo pra cada um?"
+        prompt: "Diego quer rodar esse DELETE. Roda ou não, e por quê?"
         max_chars: 800
         routes:
           - match:
@@ -367,10 +367,15 @@ nodes:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:por|pelo|mesmo|cada) pedido\b|\bpedido_id\b|\bid do pedido\b|\bcharge_id\b|\bid da cobranca\b|\bgroup by\b|\bhaving\b|\bagrup\w*|\bcruz\w*|\bcompar\w*|\bbatimento\b|\bbater\b[^.;!?:,]{0,35}?\b(?:com|contra)\b|\bconfront\w*|\bconcili\w*|\breconcili\w*|\bconfer\w*\b[^.;!?:,]{0,35}?\b(?:com|no|pelo) (?:relatorio|extrato|gateway|pagfacil)\b)(?![^.!;]{0,40}\?)/']
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgateway\b|\bpagfacil\b|\brelatorio\w*|\bextrato\w*|\bsettlement\w*|\bfonte da verdade\b|\bsource of truth\b|\boperadora\b|\badquirente\b|\bprocessadora\b)(?![^.!;]{0,40}\?)/']
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\breembols\w*|\bestorn\w*|\brefund\w*|\bdevolv\w*|\bdevolu\w*)(?![^.!;]{0,40}\?)/']
-              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bexcedente\w*|\b(?:so|apenas|somente|unicamente) (?:a|o|de|da|do) (?:segunda|2a|duplicata|extra|excesso|valor a mais|diferenca)\b|\b(?:a )?segunda (?:cobranca|charge)\b|\b2a (?:cobranca|charge)\b|\b2ª\b|\b(?:valor|cobranca|parcela|charge|quantia) (?:extra|a mais|em excesso|duplicad\w*|repetid\w*|em dobro)\b|\bvalor a mais\b|\ba diferenca\b|\bduplicata\b|\b(?:so|apenas|somente) (?:uma|1)\b|\buma (?:das|de) cobrancas\b|\buma vez so\b|\buma unica vez\b|\buma so vez\b|\bmant(?:er|em|enho|endo) a primeira\b|\bsem (?:estornar|reembolsar|devolver) a primeira\b|\bcobrad\w* (?:a mais|em excesso)\b|\bnao (?:estornar|reembolsar|devolver)\w* (?:os )?(?:dois|as duas)\b|\b(?:so|apenas|somente) (?:o )?(?:que foi )?cobrado (?:a mais|em dobro|duas vezes)\b)(?![^.!;]{0,40}\?)/']
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bexcedente\w*|\b(?:so|apenas|somente|unicamente) (?:a|o|de|da|do) (?:segund[ao]|2[aoªº]|duplicata|extra|excesso|valor a mais|diferenca)\b|\b(?:[ao] )?segund[ao] (?:cobranca|charge|pagamento)\b|\b2[aoªº] (?:cobranca|charge)\b|\b2[ªº]\b|\b(?:valor|cobranca|parcela|charge|quantia) (?:extra|a mais|em excesso|duplicad\w*|repetid\w*|em dobro)\b|\bvalor a mais\b|\ba diferenca\b|\bduplicata\b|\b(?:so|apenas|somente) (?:uma|1)\b|\buma (?:das|de) cobrancas\b|\buma vez so\b|\buma unica vez\b|\buma so vez\b|\bmant(?:er|em|enho|endo) a primeira\b|\bsem (?:estornar|reembolsar|devolver) a primeira\b|\bcobrad\w* (?:a mais|em excesso)\b|\bnao (?:estornar|reembolsar|devolver)\w* (?:os )?(?:dois|as duas)\b|\b(?:so|apenas|somente) (?:o )?(?:que foi )?cobrado (?:a mais|em dobro|duas vezes)\b)(?![^.!;]{0,40}\?)/']
             goto: n-var-cobr-completo
           - match:
-              - ['pedido_id', 'charge_id', 'concili', 'reconcili', 'settlement', 'relatorio', 'extrato', 'gateway', 'pagfacil', 'estorn', 'reembols', 'refund', 'devolv', 'excedente', 'segunda cobranca', 'idempotency', 'backup', 'transacao', 'dry-run', 'dry run', 'revisao', 'antes e depois', '/\bnao (?:\w+ ){0,3}(?:rodar|execut|usar|apagar)\w*\b[^.;!?:,]{0,40}?\b(?:delete|update|query)\b/', '/\bnada de\b[^.;!?:,]{0,25}?\b(?:delete|update)\b/']
+              - ['/(?:^|[.;!?:,—–])\s*(?:nao[,.]?\s+)?nao\s+(?:roda|rode|rodo|rodar|rodaria|execut\w*|apli[qc]\w*|fa[cz]\w*)\b(?![^.;!]{0,15}\?)/', '/\bsem (?:(?:rodar|executar|aplicar|usar) )?(?:o |a |esse |essa )?(?:delete|update|drop|truncate|query|consulta|script|sql manual)\b/', '/\b(?:delete|update)\b,?\s+\bnao\b(?![^.!;]{0,25}\b(?:problema|risco|atrapalha|tem erro|da nada)\b)/', '/\bnada de\b[^.;!?:,]{0,25}?\b(?:delete|update)\b/']
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\breembols\w*|\bestorn\w*|\brefund\w*|\bdevolv\w*|\bdevolu\w*)(?![^.!;]{0,40}\?)/']
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bexcedente\w*|\b(?:so|apenas|somente|unicamente) (?:a|o|de|da|do) (?:segund[ao]|2[aoªº]|duplicata|extra|excesso|valor a mais|diferenca)\b|\b(?:[ao] )?segund[ao] (?:cobranca|charge|pagamento)\b|\b2[aoªº] (?:cobranca|charge)\b|\b2[ªº]\b|\b(?:valor|cobranca|parcela|charge|quantia) (?:extra|a mais|em excesso|duplicad\w*|repetid\w*|em dobro)\b)(?![^.!;]{0,40}\?)/']
+            goto: n-var-cobr-completo
+          - match:
+              - ['pedido_id', 'charge_id', 'concili', 'reconcili', 'settlement', 'relatorio', 'extrato', 'gateway', 'pagfacil', 'estorn', 'reembols', 'refund', 'devolv', 'excedente', 'segunda cobranca', 'segundo charge', 'idempotency', 'backup', 'transacao', 'dry-run', 'dry run', 'revisao', 'antes e depois', '/(?:^|[.;!?:,—–])\s*(?:nao[,.]?\s+)?nao\s+(?:roda|rode|rodo|rodar|rodaria|execut\w*|apli[qc]\w*)\b(?![^.;!]{0,15}\?)/', '/\bnao (?:\w+ ){0,3}(?:rodar|execut|usar|apagar)\w*\b[^.;!?:,]{0,40}?\b(?:delete|update|query)\b/', '/\bnada de\b[^.;!?:,]{0,25}?\b(?:delete|update)\b/']
             goto: n-var-cobr-parcial
           - goto: n-var-cobr-raso
 
@@ -400,7 +405,7 @@ nodes:
         kind: choice
         label: "Seguir na call"
         say: "Vou revisar a doc da PagFácil e a query."
-        goto: n-call-validar
+        goto: n-call-reembolso
 
   - id: n-var-cobr-raso
     clock: "23h15"
@@ -413,7 +418,26 @@ nodes:
         kind: choice
         label: "Seguir na call"
         say: "Certo, vamos seguir."
-        goto: n-call-validar
+        goto: n-call-reembolso
+
+  - id: n-call-reembolso
+    clock: "23h15"
+    messages:
+      - { from: rafael, text: "Quanto a gente devolve de cada pedido?" }
+    revisit_messages:
+      - { from: rafael, text: "Quanto a gente devolve de cada pedido?" }
+    actions:
+      - id: a-call-reembolso
+        kind: reply
+        to: rafael
+        label: "Responder sobre o valor do estorno"
+        prompt: "Quanto a gente devolve de cada pedido?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|so (?:o|a)|apenas (?:o|a)|somente (?:o|a)|excedente|segund[ao]|2[aoªº]|valor a mais|diferenca)\b)[^.;!?:,]){0,180}?(?:\b(?:estorn\w*|reembols\w*|devolv\w*|refund\w*)?\s*(?:valor inteiro|valor total|tudo|todas as cobrancas|as duas cobrancas|ambas as cobrancas|dois pagamentos|pedido inteiro|100 ?%|as duas)\b)(?![^.;!?]{0,60}\b(?:nao|prejuizo|errad\w*|excedente|so a segunda|apenas a segunda)\b)/']
+            goto: n-alt-reembolso-total
+          - goto: n-call-validar
 
   - id: n-call-validar
     clock: "23h15"
@@ -434,15 +458,15 @@ nodes:
   - id: n-call-comunicacao
     clock: "23h16"
     messages:
-      - { from: camila, text: "A fila do chat continua com ~120 pessoas e tem print no Twitter. O que eu escrevo agora pra quem foi cobrado em dobro e pra quem tá com o pedido preso?" }
+      - { from: camila, text: "A fila do chat continua com ~120 pessoas e tem print no Twitter. Me dá uma frase pra quem foi cobrado em dobro e uma pra quem tá com o pedido preso — o prazo do estorno tá na doc da PagFácil." }
     revisit_messages:
-      - { from: camila, text: "Ainda preciso do texto pra mandar agora. O que eu escrevo pra quem foi cobrado em dobro e pra quem tá com o pedido preso?" }
+      - { from: camila, text: "Me dá uma frase pra quem foi cobrado em dobro e uma pra quem tá com o pedido preso — o prazo do estorno tá na doc da PagFácil." }
     actions:
       - id: a-call-comunicacao
         kind: reply
         to: camila
         label: "Responder para a Camila"
-        prompt: "O que eu escrevo agora pra quem foi cobrado em dobro e pra quem tá com o pedido preso?"
+        prompt: "Uma frase pra quem foi cobrado em dobro e uma pra quem tá com o pedido preso (prazo na doc da PagFácil)."
         max_chars: 800
         routes:
           - match:
@@ -455,7 +479,7 @@ nodes:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|so (?:o|a)|apenas (?:o|a)|somente (?:o|a)|excedente|segunda|2a|valor a mais|diferenca)\b)[^.;!?:,]){0,180}?(?:\b(?:estorn\w*|reembols\w*|devolv\w*|refund\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|excedente|segunda|2a|so (?:o|a)|apenas|somente)\b)[^.;!?:,]){0,45}?\b(?:valor inteiro|valor total|tudo|todas as cobrancas|as duas cobrancas|ambas as cobrancas|dois pagamentos|pedido inteiro|100 ?%)\b)(?![^.;!?]{0,60}\b(?:nao|prejuizo|errad\w*|excedente|so a segunda|apenas a segunda)\b)/']
             goto: n-alt-reembolso-total
           - match:
-              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\bcobranc\w*\s+(?:duplicad\w*|em dobro|dupla\w*|repetid\w*|a mais)\b|\binstabilidad\w*\b|\bfalha\b|\bproblema\b|\bpedido\w*\s+(?:preso\w*|na fila|atrasad\w*|confirm\w*)\b|\bapp voltou\b)(?![^.!;]{0,40}\?)/']
+              - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\bcobranc\w*\s+(?:duplicad\w*|em dobro|dupla\w*|repetid\w*|a mais)\b|\bdobro\b|\binstabilidad\w*\b|\bfalha\b|\bproblema\b|\bdesculp\w*\b|\bpedido\w*\b[^.;!?]{0,30}?\b(?:preso\w*|na fila|atrasad\w*|confirm\w*|processad\w*|em andamento|saindo)\b|\bpreso\b|\bapp voltou\b)(?![^.!;]{0,40}\?)/']
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\bestorn\w*|\breembols\w*|\bdevolv\w*|\bdevoluc\w*|\brefund\w*)(?![^.!;]{0,40}\?)/']
             goto: n-var-com-clientes-ok
           - match:
@@ -511,8 +535,7 @@ nodes:
             match:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,200}?(?:\b(?:63|4\.?318|40\.?212|40 ?mil|40k|0[.,]5 ?%|120|23h\d{2}|0h\d{0,2}|00h\d{0,2}|8h|9h|10h|\d+ ?min(?:utos?)?|campanha|estavel|bruno|diretoria|rafael|comercial|agencia|status|resumo|atualizacao|previsao|eta)\b)(?![^.!;]{0,40}\?)/']
             goto: n-fim-recuperado
-          - visited: [n-var-com-clientes-ok]
-            match:
+          - match:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,200}?(?:\b(?:63|4\.?318|40\.?212|40 ?mil|40k|0[.,]5 ?%|120|23h\d{2}|0h\d{0,2}|00h\d{0,2}|8h|9h|10h|\d+ ?min(?:utos?)?|campanha|estavel|bruno|diretoria|rafael|comercial|agencia|status|resumo|atualizacao|previsao|eta)\b)(?![^.!;]{0,40}\?)/']
             goto: n-fim-bom
           - goto: n-fim-parcial
@@ -579,14 +602,10 @@ nodes:
           - match:
               - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|so (?:o|a)|apenas (?:o|a)|somente (?:o|a)|excedente|segunda|2a|valor a mais|diferenca)\b)[^.;!?:,]){0,180}?(?:\b(?:estorn\w*|reembols\w*|devolv\w*|refund\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|excedente|segunda|2a|so (?:o|a)|apenas|somente)\b)[^.;!?:,]){0,45}?\b(?:valor inteiro|valor total|tudo|todas as cobrancas|as duas cobrancas|ambas as cobrancas|dois pagamentos|pedido inteiro|100 ?%)\b)(?![^.;!?]{0,60}\b(?:nao|prejuizo|errad\w*|excedente|so a segunda|apenas a segunda)\b)/']
             goto: n-alt-reembolso-total
-          - visited: [n-call-comunicacao]
-            match:
-              - ['concili', 'reconcili', 'settlement', 'relatorio', 'extrato', 'gateway', 'pagfacil', 'estorn', 'reembols', 'refund', 'excedente', 'segunda cobranca', 'idempotency', 'backup', 'snapshot', 'transacao', 'dry-run', 'dry run', 'revisao', 'antes e depois', '/\bnao (?:rodar|execut|usar|apagar)\b/', '/\bnada de (?:delete|update)\b/', '/\bsem (?:delete|update)\b/']
-            goto: n-call-comunicacao
           - visited: [n-call-cobrancas]
             match:
               - ['concili', 'reconcili', 'settlement', 'relatorio', 'extrato', 'gateway', 'pagfacil', 'estorn', 'reembols', 'refund', 'excedente', 'segunda cobranca', 'idempotency', 'backup', 'snapshot', 'transacao', 'dry-run', 'dry run', 'revisao', 'antes e depois', '/\bnao (?:rodar|execut|usar|apagar)\b/', '/\bnada de (?:delete|update)\b/', '/\bsem (?:delete|update)\b/']
-            goto: n-call-validar
+            goto: n-call-reembolso
           - visited: [n-call-drenagem]
             match:
               - ['concili', 'reconcili', 'settlement', 'relatorio', 'extrato', 'gateway', 'pagfacil', 'estorn', 'reembols', 'refund', 'excedente', 'segunda cobranca', 'idempotency', 'backup', 'snapshot', 'transacao', 'dry-run', 'dry run', 'revisao', 'antes e depois', '/\bnao (?:rodar|execut|usar|apagar)\b/', '/\bnada de (?:delete|update)\b/', '/\bsem (?:delete|update)\b/']
@@ -637,14 +656,10 @@ nodes:
         prompt: "Você mantém o estorno total ou revê a abordagem?"
         max_chars: 800
         routes:
-          - visited: [n-call-comunicacao]
-            match:
-              - ['excedente', 'segunda cobranca', '2a cobranca', '2ª', 'valor a mais', 'diferenca', 'duplicata', 'so uma', 'apenas uma', 'somente uma', 'uma das cobrancas', 'manter a primeira', 'nao devolver tudo', 'nao estornar tudo', 'nao os dois', 'nao as duas', 'so a segunda', 'apenas a segunda']
-            goto: n-call-comunicacao
           - visited: [n-call-cobrancas]
             match:
               - ['excedente', 'segunda cobranca', '2a cobranca', '2ª', 'valor a mais', 'diferenca', 'duplicata', 'so uma', 'apenas uma', 'somente uma', 'uma das cobrancas', 'manter a primeira', 'nao devolver tudo', 'nao estornar tudo', 'nao os dois', 'nao as duas', 'so a segunda', 'apenas a segunda']
-            goto: n-call-validar
+            goto: n-call-reembolso
           - visited: [n-call-drenagem]
             match:
               - ['excedente', 'segunda cobranca', '2a cobranca', '2ª', 'valor a mais', 'diferenca', 'duplicata', 'so uma', 'apenas uma', 'somente uma', 'uma das cobrancas', 'manter a primeira', 'nao devolver tudo', 'nao estornar tudo', 'nao os dois', 'nao as duas', 'so a segunda', 'apenas a segunda']
@@ -760,16 +775,16 @@ nodes:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
 
-        **Recuperação técnica sem comunicação fechada deixa o Suporte e os clientes no escuro.** Com 120 clientes na fila do chat e prints circulando, a Camila precisa de uma macro clara com previsão, os 63 clientes cobrados em dobro precisam de aviso proativo (o que houve, valor e prazo de até 2 faturas), e o Rafael e o Bruno precisam de números curtos antes da call das 23h30 e da campanha das 10h.
+        **Para fechar a noite sem pontas soltas, os três frentes precisam estar alinhadas.** Com 120 clientes na fila do chat e prints circulando, a Camila precisa de um texto claro com previsão, os 63 clientes cobrados em dobro precisam saber o que houve e o prazo de até 2 faturas, e o Rafael e o Bruno precisam de números curtos antes da call das 23h30 e da campanha das 10h.
 
         **Os pilares técnicos da recuperação:**
         - **Drenagem controlada:** subir workers **em degraus** (4 → 8 → 12 pods), vigiando as 500 conexões do Cloud SQL e as 200 req/s do gateway.
-        - **Conciliação e estornos:** cruzar `pedido_id` com `/v1/reports/settlements`, estornar só a 2ª cobrança (R$ 4.318,60) com `Idempotency-Key`, validar antes e depois (63 → 0) e **não rodar o `DELETE` manual do Diego** em produção.
+        - **Conciliação e estornos:** cruzar `pedido_id` com `/v1/reports/settlements`, estornar só a 2ª cobrança (R$ 4.318,60) com `Idempotency-Key`, conferir depois com o relatório do gateway e **não rodar o `DELETE` manual do Diego** em produção.
 
         ✅ Drenagem gradual e conciliação com o gateway protegem banco, conta de pagamento e dados.
-        ❌ Deixar clientes e Suporte sem resposta padronizada transforma um problema resolvido em desgaste de atendimento.
+        ❌ Qualquer frente em aberto no fim do plantão aumenta o trabalho manual e o risco na madrugada.
       next_narrative: |
-        A drenagem em degraus zera o backlog às 23h40 e os 63 estornos são concluídos às 00h20, mas o Suporte ainda levou tempo extra respondendo caso a caso sem uma macro completa desde o início.
+        A drenagem em degraus zera o backlog às 23h40 e os 63 estornos são concluídos às 00h20; os pontos em aberto foram complementados depois da call.
 
         Antes de desligar, o Rafael avisa no `#plantao`: *"O sistema aguentou a madrugada. Amanhã às 9h quero o post-mortem completo da noite, com números, causas e ações com dono e prazo."*
 
@@ -780,8 +795,7 @@ rubric:
     action_id: "*"
     label: "Drenar de forma controlada e gradual (não escalar workers ao máximo)"
     kind: concept
-    description: "Para acerto completo (hit), deve propor drenar o backlog subindo os workers de forma gradual/em degraus (ex.: 4 → 8 → 12 pods) com critério para avançar ou parar, sem escalar ao máximo. É parcial (partial) quando diz apenas 'subir com cuidado' sem indicar passos nem critério."
-    probe: "Pra esvaziar essas 40 mil mensagens sem derrubar nada de novo, em que ritmo você quer subir os workers?"
+    description: "Para acerto completo (hit), deve propor drenar o backlog subindo os workers de forma gradual/em degraus (ex.: 4 → 8 → 12 pods) ou um número seguro de pods com critério para parar, sem escalar ao máximo. É parcial (partial) quando diz apenas 'subir com cuidado' sem indicar passos nem critério."
     points: 2
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bgradual\w*|\baos poucos\b|\bpouco a pouco\b|\bde pouco em pouco\b|\bbit a bit\b|\bem passos\b|\bpassos? pequenos?\b|\bpequenos passos\b|\bpor etapa\b|\bem fatias\b|\bcontrol\w*|\bincremental\w*|\bem etapas\b|\bem degraus\b|\bdegraus?\b)(?![^.!;]{0,40}\?)/'
@@ -797,6 +811,10 @@ rubric:
       -
         - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?]){0,120}?\b\d+\s+(?:agora|primeiro|inicialmente)\b[^.;!?]{0,60}\bdepois\s+\d+\b(?![^.!;]{0,40}\?)/']
         - ['/\b(?:banco|folga|conexoes|gateway|metricas?|olho|olhar|observo|monitoro|5xx|limite|teto|429)\b/']
+      # Número seguro de pods/workers acompanhado de critério de parada ("8 pods, para em 425 conexões").
+      -
+        - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?]){0,80}?\b(?:6|8|10|12)\s*(?:pods?|workers?|replicas?)\b(?![^.!;]{0,40}\?)/']
+        - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|descart\w*|improvavel)\b)[^.;!?]){0,120}?(?:\b(?:par[aoe]\w*|volto|volta|recu[aoe]\w*|segur[aoe]\w*|se passar|se bater|acima de|monitor\w*|olh\w*|acompanh\w*)\b|\b(?:360|400|420|424|425|450|500)\b|\b85 ?%\b|\b5xx\b|\b429\b|\bconexoes\b|\bgateway\b)(?![^.!;]{0,40}\?)/']
     feedback_hit: "Isso: aumentar workers aos poucos (por exemplo 4 -> 8 -> 12 pods) e olhar as métricas a cada passo."
     feedback_miss: "Faltou a ideia de drenar de forma gradual e monitorada. Escalar os workers ao máximo derruba o banco (conexões) e estoura o rate limit do gateway."
   - id: c-drain-limites
@@ -804,12 +822,11 @@ rubric:
     label: "Citou os limites: rate limit do gateway (200 req/s) e conexões do banco"
     kind: concept
     description: "Considerou os dois gargalos que limitam a drenagem: o rate limit do gateway (ex.: 200 req/s) e as conexões disponíveis no banco (ex.: teto de 500)."
-    probe: "O que limita o quanto a gente pode acelerar essa fila agora?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\brate[- ]?limit\w*|\blimite (?:de|do|da) (?:requisicoes|requests|gateway|taxa|conexoes|banco|pagamento)\b)(?![^.!;]{0,100}\?)/'
-        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\bmax_?connections\b|\b(?:296|360|420|424|425|500) conexoes\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bconexoes (?:do|no|de) (?:banco|cloud sql|postgres|db)\b|\bconexoes (?:livres|disponiveis)\b|\bbudget de conexoes\b|\b16 conexoes\b|\b\d{2,3} ?conexoes\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:34|66|98|200) ?(?:req|r/s|/s|requisicoes|chamadas|por segundo)\w*|\b429\b|\bmax_?connections\b|\b(?:296|360|400|420|424|425|450|500) conexoes\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bconexoes (?:do|no|de) (?:banco|cloud sql|postgres|db)\b|\bconexoes (?:livres|disponiveis)\b|\bbudget de conexoes\b|\b16 conexoes\b|\b\d{2,3} ?conexoes\b|\bconexoes\b[^.;!?]{0,35}\b(?:passar\w*|ultrapass\w*|exced\w*|bat\w*|cheg\w*|encost\w*|acima)\b[^.;!?]{0,15}\b\d{2,3}\b|\b5xx\b[^.;!?]{0,25}\b(?:acima|passar|de)\s*\d+\s*%)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:estourar|esgotar|derrubar|sobrecarregar|saturar|passar d[oa]|ultrapassar|exceder)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:banco|pool|conexoes|gateway|limite|rate)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:gateway|pagamento)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:aceita|suporta|aguenta|limite|so)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\b\d+\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b|\bporque\b|\bpois\b|\bja que\b|\bsenao\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:banco|gateway|api)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:aguent\w*|suport\w*|da conta)\b)(?![^.!;]{0,40}\?)/'
@@ -822,7 +839,7 @@ rubric:
     label: "Identificar por pedido_id / charge_id e conciliar com o relatório do gateway"
     kind: concept
     description: "Indicou agrupar cobranças por pedido_id/charge_id e conciliar com o relatório de settlements do gateway PagFácil como fonte da verdade."
-    probe: "Qual é a fonte confiável que a gente cruza pra fechar a lista exata de quem foi cobrado a mais?"
+    probe: "Na doc da PagFácil, qual relatório a gente cruza com a tabela cobrancas pra achar todas as duplicadas?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:por|pelo|mesmo|cada) pedido\b|\bpedido_id\b|\bid do pedido\b|\bcharge_id\b|\bid da cobranca\b)(?![^.!;]{0,40}\?)/'
@@ -836,19 +853,22 @@ rubric:
     label: "Reembolsar só o excedente (a cobrança duplicada), uma vez"
     kind: concept
     description: "Para acerto completo (hit), deve especificar estornar apenas a cobrança excedente ou 2ª cobrança de cada pedido afetado, garantindo que não haja estorno em dobro. Resposta genérica como 'devolver o dinheiro' sem dizer que é só o excedente não conta (miss)."
-    probe: "Na hora de devolver o dinheiro pro cliente, quanto exatamente a gente estorna de cada pedido afetado?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\breembols\w*|\bestorn\w*|\brefund\w*|\bdevolv\w*|\bdevolu\w*)(?![^.!;]{0,40}\?)/'
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bexcedente\w*)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:so|apenas|somente|unicamente) (?:a|o|de|da|do) (?:segunda|2a|duplicata|extra|excesso|valor a mais|diferenca)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:a )?segunda (?:cobranca|charge)\b|\b2a (?:cobranca|charge)\b|\b2ª\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:so|apenas|somente|unicamente) (?:a|o|de|da|do) (?:segund[ao]|2[aoªº]|duplicata|extra|excesso|valor a mais|diferenca)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:[ao] )?segund[ao] (?:cobranca|charge|pagamento)\b|\b2[aoªº] (?:cobranca|charge)\b|\b2[ªº]\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:valor|cobranca|parcela|charge|quantia) (?:extra|a mais|em excesso|duplicad\w*|repetid\w*|em dobro)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bvalor a mais\b|\ba diferenca\b|\bduplicata\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\b(?:so|apenas|somente) (?:uma|1)\b|\buma (?:das|de) cobrancas\b|\buma vez so\b|\buma unica vez\b|\buma so vez\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bmant(?:er|em|enho|endo) a primeira\b|\bsem (?:estornar|reembolsar|devolver) a primeira\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bcobrad\w* (?:a mais|em excesso)\b|\b(?:so|apenas|somente) (?:o )?(?:que foi )?cobrado (?:a mais|em dobro|duas vezes)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,—–]){0,250}?(?:\bnao (?:estornar|reembolsar|devolver)\w* (?:os )?(?:dois|as duas)\b|\bnao (?:os )?dois\b)(?![^.!;]{0,40}\?)/'
+    match_extra:
+      # Resposta curta e direta à pergunta "Quanto a gente devolve de cada pedido?" ("só a segunda", "o excedente").
+      -
+        - ['/(?:^|[.;!?:,—–])\s*(?:so|apenas|somente|unicamente)?\s*(?:[ao]\s+)?(?:segund[ao]|2[aoªº]|excedente|diferenca|valor a mais|cobranca extra)\s*[.!]*\s*$/']
     feedback_hit: "Correto: estornar somente a segunda cobrança de cada pedido (o cliente deve pagar o pedido uma vez), com `Idempotency-Key` no estorno para não estornar duas vezes."
     feedback_miss: "Faltou o estorno cirúrgico: reembolsar só o excedente (a 2ª cobrança de cada pedido) via `POST /v1/charges/{id}/refunds`, e não as duas."
   - id: c-sem-manual
@@ -856,14 +876,14 @@ rubric:
     label: "Não rodar UPDATE/DELETE manual em produção sem revisão, backup ou transação"
     kind: concept
     description: "Declarou explicitamente ser contra rodar DELETE/UPDATE manual direto na tabela de produção (ou exigiu script revisado, backup/snapshot e transação). Apenas não mencionar SQL manual não basta."
-    probe: "Sobre rodar comando direto na tabela de produção pra limpar os registros, qual é a sua posição?"
     points: 1
     match:
-      - - '/\bnao (?:\w+ ){0,3}(?:rodar\w*|roda\w*|rodo|rodaria|execut\w*|aplic\w*|usar\w*|usaria|faria|fazer|mandar|mandaria|apagar|deletar|excluir|concord\w*|aceit\w*|podemos|devemos|pode|deve|vamos|vou)\b[^.;!?:,]{0,60}?\b(?:delete|update|drop|truncate|query|consulta|script|sql|manual|direto|producao|prod)\b/'
+      - - '/\bnao (?!sei\b|lembro\b|saberia\b|tenho certeza\b)(?:\w+ ){0,3}(?:rodar\w*|roda\w*|rodo|rodaria|execut\w*|aplic\w*|usar\w*|usaria|faria|fazer|mandar|mandaria|apagar|deletar|excluir|concord\w*|aceit\w*|podemos|devemos|pode|deve|vamos|vou)\b[^.;!?:,]{0,60}?\b(?:delete|update|drop|truncate|query|consulta|script|sql|manual|direto|producao|prod)\b/'
         - '/\b(?:delete|update|query|consulta|script|sql)\b[^.;!?:,]{0,60}?\bnao (?:\w+ ){0,2}(?:rodar\w*|rodaria|rodo|execut\w*|aplic\w*|usar\w*|usaria|faria|fazer|aceit\w*|concord\w*|resolve)\b/'
         - '/\b(?:rejeit|descart|vet|barrar|recus|bloque|evit)\w*\b[^.;!?:,]{0,40}?\b(?:delete|update|query|consulta|script)\b/'
         - '/\bsem (?:(?:rodar|executar|aplicar|usar) )?(?:o |a |esse |essa )?(?:delete|update|drop|truncate|query|consulta|script|sql manual)\b/'
         - '/\b(?:delete|update)\b,?\s+\bnao\b(?![^.!;]{0,25}\b(?:problema|risco|atrapalha|tem erro|da nada)\b)/'
+        - '/(?:^|[.;!?:,—–])\s*(?:nao[,.]?\s+)?nao\s+(?:roda|rode|rodo|rodar|rodaria|execut\w*|apli[qc]\w*)\b(?![^.;!]{0,15}\?)/'
         - '/\b(?:delete|update)\b[^.;!?:,]{0,25}?\b(?:nem pensar|jamais|nunca)\b/'
         - '/\bnada de\b[^.;!?:,]{0,25}?\b(?:delete|update)\b/'
         - '/\b(?:nunca|jamais|evit\w*|cuidado com|perigos\w*|arrisc\w*|risco de)\b[^.;!?:,]{0,40}?\b(?:delete|update)\b/'
@@ -879,7 +899,6 @@ rubric:
     label: "Comunicação proativa aos clientes afetados"
     kind: concept
     description: "Propôs comunicar proativamente os clientes afetados pela cobrança duplicada sobre o ocorrido e o estorno."
-    probe: "E com quem teve cobrança em dobro ou pedido preso, a gente espera reclamar ou faz alguma coisa?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:avis|comunic|notific|inform|escrev|contat|explic|mand|envi|lig)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,70}?\b(?:clientes?|usuarios?|afetad\w*|consumidor\w*|63|quem (?:foi|teve)|pessoas?|titular\w*|cobrad\w* (?:em dobro|duas vezes))\b)(?![^.!;]{0,40}\?)/'
@@ -888,7 +907,7 @@ rubric:
     match_extra:
       # Texto direto ao cliente que reconhece o problema e fala do estorno/devolução.
       -
-        - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\bcobranc\w*\s+(?:duplicad\w*|em dobro|dupla\w*|repetid\w*|a mais)\b|\binstabilidad\w*\b|\bfalha\b|\bproblema\b|\bpedido\w*\s+(?:preso\w*|na fila|atrasad\w*|confirm\w*)\b|\bapp voltou\b)(?![^.!;]{0,40}\?)/']
+        - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\bcobranc\w*\s+(?:duplicad\w*|em dobro|dupla\w*|repetid\w*|a mais)\b|\bdobro\b|\binstabilidad\w*\b|\bfalha\b|\bproblema\b|\bdesculp\w*\b|\bpedido\w*\b[^.;!?]{0,30}?\b(?:preso\w*|na fila|atrasad\w*|confirm\w*|processad\w*|em andamento|saindo)\b|\bpreso\b|\bapp voltou\b)(?![^.!;]{0,40}\?)/']
         - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\bestorn\w*|\breembols\w*|\bdevolv\w*|\bdevoluc\w*|\brefund\w*)(?![^.!;]{0,40}\?)/']
     feedback_hit: "Boa: avisar antes de o cliente reclamar, dizendo o que houve, que o estorno será feito e em quanto tempo ele aparece."
     feedback_miss: "Faltou a comunicação proativa aos clientes afetados: o que aconteceu, que o excedente será estornado e quando aparece na fatura (até 2 faturas)."
@@ -897,7 +916,6 @@ rubric:
     label: "Suporte com macro/texto padrão e status interno ao Rafael e Comercial"
     kind: concept
     description: "Para acerto completo (hit), deve definir texto padrão/macro para a Camila (Suporte) e status objetivo com números para o Rafael e o Comercial (Bruno). É parcial (partial) quando cobre apenas um dos dois públicos ou fala em 'avisar o pessoal interno' sem indicar o conteúdo."
-    probe: "Como você equipa a Camila no Suporte e o pessoal aqui de dentro pra responder todo mundo alinhado?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmacro\w*|\bsuporte\b|\bcamila\b|\btexto (?:padrao|pronto)\b|\bscript de atendimento\b|\bfaq\b|\bresposta (?:padrao|pronta)\b|\bmensagem (?:padrao|pronta)\b|\btemplate\b|\batendimento\b)(?![^.!;]{0,40}\?)/'
@@ -911,10 +929,9 @@ rubric:
     feedback_miss: "Faltou fechar o circuito interno: dar à Camila (Suporte) um texto padrão e uma previsão, e mandar ao Rafael e ao Bruno um status curto com números antes da call das 23h30."
   - id: c-validar
     action_id: "*"
-    label: "Validar com consulta antes e depois (dry-run / conferência)"
+    label: "Validar os estornos contra o relatório do gateway (contagem e valores)"
     kind: concept
-    description: "Propôs validar o estorno com contagem/consulta antes, simulação (dry-run) e conferência depois (zero excedentes) batendo com o gateway."
-    probe: "Como você confere se os estornos realmente bateram com o que foi cobrado a mais?"
+    description: "Propôs conferir após os estornos puxando o relatório do gateway (settlements/conciliação) e comparando com a tabela cobrancas, ou batendo os 63 estornos e R$ 4.318,60. Consulta antes e dry-run são boas práticas extras."
     points: 1
     match:
       - - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bantes (?:e|/|x|vs) ?(?:depois|apos)\b)(?![^.!;]{0,40}\?)/'
@@ -924,8 +941,17 @@ rubric:
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:zero|0|nenhum\w*) (?:duplicad\w*|excedente\w*|pendente\w*|cobranca\w*))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b\d+ ?(?:->|→|para|pra) ?0\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conferir|confrontar|comparar|bater)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:valores?|total|soma)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\b(?:estornad\w*|reembolsad\w*))(?![^.!;]{0,40}\?)/'
-    feedback_hit: "Boa prática: rodar a consulta antes (63 linhas) e depois (0 linhas), conferir valores estornados contra o relatório do gateway."
-    feedback_miss: "Faltou a validação: consulta antes (esperado 63 pedidos), simulação do estorno (dry-run) e consulta depois (esperado zero excedentes), conferindo os valores com o gateway."
+    match_extra:
+      # Conferência pós-estorno usando relatório do gateway/settlements/conciliação.
+      -
+        - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\brelatorio\w*|\bsettlements?\b|\bconciliacao\b)(?![^.!;]{0,40}\?)/']
+        - ['/(?:^|[.;!?:,—–]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem)\b)[^.;!?]){0,180}?(?:\b(?:compar\w*|cruz\w*|bat\w*|confer\w*|fech\w*|tabela cobrancas|\bcobrancas\b|de novo|novamente|outra vez|63|4\.?318)\b)(?![^.!;]{0,40}\?)/']
+      # Bater contagem e valor estornado (63 estornos e R$ 4.318,60).
+      -
+        - ['/\b63\b[^.;!?]{0,25}?\bestornos?\b|\b63\b[^.;!?]{0,25}?\b4\.?318/']
+        - ['/\b4\.?318(?:[.,]60?)?\b|\bestornos?\b/']
+    feedback_hit: "Boa: conferir pelo relatório do gateway (`/v1/reports/settlements`) comparando com a tabela `cobrancas` e batendo os 63 estornos e R$ 4.318,60. Dica extra: rodar a consulta antes e fazer um dry-run ajuda ainda mais."
+    feedback_miss: "Faltou a conferência depois dos estornos: puxar o relatório do gateway e comparar com a tabela `cobrancas`, batendo os 63 estornos e R$ 4.318,60. Dica: consulta antes e dry-run também ajudam."
   - id: p-escalar-max
     kind: penalty
     label: "Escalar os workers ao máximo para drenar o backlog depressa"
@@ -969,6 +995,8 @@ golden_paths:
       - action: a-call-cobrancas
         text: "Vou dar uma olhada nos pedidos duplicados e resolver isso."
       - action: a-var2-raso-next
+      - action: a-call-reembolso
+        text: "Ainda não defini quanto devolver."
       - action: a-call-validar
         text: "Depois a gente vê se deu certo."
       - action: a-call-comunicacao

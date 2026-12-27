@@ -24,6 +24,7 @@ golden_paths:
   - {action: a-var1-raso-next}
   - {action: a-call-cobrancas, text: Vou dar uma olhada nos pedidos duplicados e resolver isso.}
   - {action: a-var2-raso-next}
+  - {action: a-call-reembolso, text: Ainda não defini quanto devolver.}
   - {action: a-call-validar, text: Depois a gente vê se deu certo.}
   - {action: a-call-comunicacao, text: Quando terminar tudo eu aviso o pessoal.}
   - {action: a-call-comunicacao-interna, text: Ainda não tenho os números fechados.}
