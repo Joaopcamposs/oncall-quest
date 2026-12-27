@@ -147,7 +147,7 @@ nodes:
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - match:
               - - '/^(?!.*(?:flag|home_pra_voce|rollback|rollout|revert|hpa|autoscal|pool|pgbouncer|pooler|desligar|adiar|pausar|reduz)).*(?:(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|pior\w*|derrub\w*|cair|cai|arrisc\w*)\b)[^.;!?:,]){0,140}?(?:\b(?:dispar\w*|rod\w*|solt\w*|mand\w*|mant\w*|liber\w*|deix\w*|pode ir)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reduz\w*|lote|menor|gradual|depois|apos|quando|se |ate )\b)[^.;!?:,]){0,35}?\b(?:normal\w*|como esta|como ta|as 22|no horario|mesmo assim|sem pausar|sem adiar)\b))/'
@@ -200,7 +200,7 @@ nodes:
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - match:
               - - '/^(?!.*(?:flag|home_pra_voce|rollback|rollout|revert|hpa|autoscal|pool|pgbouncer|pooler|desligar|adiar|pausar|reduz)).*(?:(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|pior\w*|derrub\w*|cair|cai|arrisc\w*)\b)[^.;!?:,]){0,140}?(?:\b(?:dispar\w*|rod\w*|solt\w*|mand\w*|mant\w*|liber\w*|deix\w*|pode ir)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reduz\w*|lote|menor|gradual|depois|apos|quando|se |ate )\b)[^.;!?:,]){0,35}?\b(?:normal\w*|como esta|como ta|as 22|no horario|mesmo assim|sem pausar|sem adiar)\b))/'
@@ -278,7 +278,7 @@ nodes:
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - opened: [runbook]
             match:
@@ -373,7 +373,7 @@ nodes:
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bflag\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -454,20 +454,20 @@ nodes:
   - id: n-call-hpa
     clock: "21h13"
     messages:
-      - { from: rafael, text: "O autoscaler já subiu pra 19 pods e tá pedindo 24. O que eu faço com ele agora?" }
+      - { from: rafael, text: "O autoscaler tá em 19 pods e pedindo 24, e cada pod novo abre mais conexão. Em quantos pods eu deixo ele?" }
     revisit_messages:
-      - { from: rafael, text: "O autoscaler já subiu pra 19 pods e tá pedindo 24. O que eu faço com ele agora?" }
+      - { from: rafael, text: "O autoscaler tá em 19 pods e pedindo 24, e cada pod novo abre mais conexão. Em quantos pods eu deixo ele?" }
     actions:
       - id: a-call-hpa
         kind: reply
         to: rafael
         label: "Responder ao Rafael sobre o autoscaler"
-        prompt: "O autoscaler já subiu pra 19 pods e tá pedindo 24. O que eu faço com ele agora?"
+        prompt: "O autoscaler tá em 19 pods e pedindo 24, e cada pod novo abre mais conexão. Em quantos pods eu deixo ele?"
         max_chars: 800
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:hpa|autoscal\w*|autoescal\w*|escalonador|escala automatica|horizontal pod autoscaler)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,60}?\b(?:congel|trav|fix|limit|desativ|desabilit|paus|suspend|bloque|teto|reduz|deslig|segur|impe)\w*)/'
@@ -476,6 +476,7 @@ nodes:
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:limit|reduz|trav|fix|segur|congel)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:numero|quantidade|qtd|maximo|max)\b (?:de |maximo de )?(?:pods|replicas|instancias|servidores)\b|\b(?:congel|fix|trav|segur|limit)\w* (?:em |nos |nas |no |a )?\d+ (?:pods?|replicas))/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:parar de|pare de|para de|chega de|nao adianta|nao precisa|nao vale a pena) (?:ligar|subir|criar|adicionar|escalar|aumentar|abrir)\w* (?:mais )?(?:pods?|replicas?|servidor\w*|instancias?|copias?|maquinas?)\b)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:deixa\w*|dei\w*|permit\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:hpa|autoscal\w*|escalar|subir mais|mais pods|ligar mais))/'
+                - '/^\s*(?:em |nos? |deix\w* (?:em |nos? )?|trav\w* (?:em |nos? )?|mant\w* (?:em |nos? )?)?(?:[1-9]|1[0-9])\s*(?:pods?|replicas?)?\s*[.!?]?\s*$/'
             goto: n-var-hpa-completo
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
@@ -531,20 +532,20 @@ nodes:
     clock: "21h14"
     messages:
       - { from: bruno, text: "Falta pouco pras 21h45 — se eu for adiar preciso avisar a agência agora. Posso contar que dispara às 22h?" }
-      - { from: rafael, text: "O Bruno precisa de duas coisas pra agência: dispara às 22h ou segura? E qual número no painel libera o disparo?" }
+      - { from: rafael, text: "Bruno precisa avisar a agência até 21h45: dispara às 22h ou segura?" }
     revisit_messages:
-      - { from: rafael, text: "O Bruno precisa de duas coisas pra agência: dispara às 22h ou segura? E qual número no painel libera o disparo?" }
+      - { from: rafael, text: "Bruno precisa avisar a agência até 21h45: dispara às 22h ou segura?" }
     actions:
       - id: a-call-campanha
         kind: reply
         to: rafael
         label: "Responder ao Rafael e ao Bruno sobre a campanha"
-        prompt: "O Bruno precisa de duas coisas pra agência: dispara às 22h ou segura? E qual número no painel libera o disparo?"
+        prompt: "Bruno precisa avisar a agência até 21h45: dispara às 22h ou segura?"
         max_chars: 800
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|pior\w*|derrub\w*|cair|cai|arrisc\w*)\b)[^.;!?:,]){0,160}?(?:\b(?:dispar\w*|rod\w*|solt\w*|mand\w*|mant\w*|liber\w*|segu\w*|deix\w*|faz\w*|pode ir)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reduz\w*|lote|menor|gradual|depois|apos|quando|se |ate )\b)[^.;!?:,]){0,35}?\b(?:normal\w*|como esta|como ta|as 22|no horario|mesmo assim|tudo bem|sem pausar|sem adiar|sem mexer)\b)(?![^.;!?]{0,60}\b(?:nao|piora|derruba|cai)\b)/'
@@ -583,15 +584,15 @@ nodes:
   - id: n-var-campanha-parcial
     clock: "21h15"
     messages:
-      - { from: bruno, text: "Seguro então. Mas qual número eu fico olhando pra poder soltar?" }
+      - { from: bruno, text: "O 5xx tá em 26%. Tem que cair pra quanto pra eu liberar o disparo?" }
     revisit_messages:
-      - { from: bruno, text: "Seguro então. Mas qual número eu fico olhando pra poder soltar?" }
+      - { from: bruno, text: "O 5xx tá em 26%. Tem que cair pra quanto pra eu liberar o disparo?" }
     actions:
       - id: a-var3-parc-reply
         kind: reply
         to: bruno
-        label: "Responder ao Bruno qual número libera o disparo"
-        prompt: "Qual número no painel libera o disparo?"
+        label: "Responder ao Bruno pra quanto o 5xx deve cair"
+        prompt: "O 5xx tá em 26%. Tem que cair pra quanto pra eu liberar o disparo?"
         max_chars: 800
         routes:
           - goto: n-call-metricas
@@ -625,7 +626,7 @@ nodes:
         routes:
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|sobe|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
             goto: n-alt-maxconn
           - visited: [n-var-estancar-raso]
             goto: n-fim-vago
@@ -838,6 +839,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|deveria|posso|podemos|sera)\b)[^.;!?:,]){0,250}?(?:\b(?:congel|fix|trav|segur|limit)\w* (?:em |nos |nas |no |a )?\d+ (?:pods?|replicas))/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:parar de|pare de|para de|chega de|nao adianta|nao precisa|nao vale a pena) (?:ligar|subir|criar|adicionar|escalar|aumentar|abrir)\w* (?:mais )?(?:pods?|replicas?|servidor\w*|instancias?|copias?|maquinas?)\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao (?:deixa\w*|dei\w*|permit\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}\b(?:hpa|autoscal\w*|escalar|subir mais|mais pods|ligar mais))/'
+        - '/^\s*(?:em |nos? |deix\w* (?:em |nos? )?|trav\w* (?:em |nos? )?|mant\w* (?:em |nos? )?)?(?:[1-9]|1[0-9])\s*(?:pods?|replicas?)?\s*[.!?]?\s*$/'
     feedback_hit: "Esse é o ponto contraintuitivo: o HPA olha CPU da API e pede mais pods, e cada pod novo abre até 80 conexões num banco que já está em 496/500."
     feedback_miss: "Faltou conter o HPA. Ele escala por CPU da API e cada pod novo (já são 19, desejado 24) abre mais conexões, piorando o gargalo no banco."
   - id: c-pool
@@ -845,15 +847,16 @@ rubric:
     label: "Reduzir o pool por pod / limitar o total de conexões"
     kind: concept
     description: "Para acerto completo (hit), deve propor reduzir o pool por processo/pod (ex.: pool_size/max_overflow) ou limitar o total de conexões para caber no limite do banco (ex.: max_connections=500). É parcial (partial) quando fala apenas em 'mexer no pool' ou 'ajustar o pool' sem dizer reduzir ou limitar."
-    probe: "Cada pod abre uma quantidade fixa de conexões. O que dá pra mudar nessa configuração pra todos caberem nos 500?"
+    probe: "Cada processo abre até 20 conexões: pool_size 10 mais max_overflow 10. Pra 19 pods caberem nos 500, que valor você coloca aí?"
     points: 1
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
-        - '/\b(?<!nao )baix(?:o|ar|aria|amos|ando) (?:o |os )?(?:tamanho do )?(?:pool|pool_size|max_overflow)\b(?![^.!;]{0,80}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:menor|reduzid|diminuid|por pod|por worker|por processo|calculad|ajustad|limitad))(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:conexoes|pool) (?:por|de cada|do) (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bconexoes totais\b|\btotal de conexoes\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:pool_size|max_overflow) ?[=(:]? ?\d+)(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:reduz|diminu|menor|limit|ajust|calcul|dimension|defin|deriv|enxug|encolh|mud|alter|troc)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:pool|pool_size|max_?overflow|overflow|connection_limit|maximum[-_ ]?pool[-_ ]?size|max ?pool ?size|setmaxopenconns|pm\.max_children|conexoes (?:por|de cada|totais|total|do pod)))(?![^.!;]{0,40}\?)/'
+        - '/\b(?<!nao )baix(?:a|e|o|ar|aria|amos|ando) (?:o |os )?(?:tamanho do )?(?:pool|pool_size|max_?overflow|connection_limit|maximum[-_ ]?pool[-_ ]?size|max ?pool ?size|setmaxopenconns|pm\.max_children)\b(?![^.!;]{0,80}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bpool\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:menor|reduzid|diminuid|por pod|por worker|por processo|calculad|ajustad|limitad))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:conexoes|pool) (?:por|de cada|do) (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bconexoes totais\b|\btotal de conexoes\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:pool_size|max_?overflow|connection_limit|maximum[-_ ]?pool[-_ ]?size|max ?pool ?size|setmaxopenconns|pm\.max_children)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bpool\s+\d+(?:\s*(?:e|\+|mais)\s*\d+)?\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa: o pool de cada processo precisa caber na conta do banco (pods x workers x pool <= max_connections)."
     feedback_miss: "Faltou olhar o pool por pod: com 24 pods, 24 x 4 x 20 = 1.920 conexões possíveis. É preciso reduzir `pool_size`/`max_overflow` ou limitar o total."
   - id: c-pgbouncer
@@ -861,7 +864,7 @@ rubric:
     label: "PgBouncer (ou pooler) como solução de médio prazo"
     kind: concept
     description: "Citou adotar um connection pooler como o PgBouncer na frente do Postgres como solução de médio prazo."
-    probe: "E mais pra frente, o que dá pra colocar entre os pods e o Postgres pra não depender dessa conta?"
+    probe: "O runbook cita uma peça que fica entre os pods e o Postgres. Qual é?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bpg ?bouncer\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
@@ -897,6 +900,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bparcial\w*)(?![^.!;]{0,40}\?)/'
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:quando|se|enquanto|ate|ate que|so depois|depois que|apos|assim que|desde que)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\b(?:5xx|erros?|latencia|p99|p95|conexoes|conexao|backlog|taxa de erro|metricas?|indicador\w*))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:abaixo|menos|menor|inferior|<) ?(?:de |que |do que )?\d)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:perto|proximo|quase) (?:de |do )?zero\b|\b0[,.]1 ?%|\b1 ?%|\bzerar\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcriterio\w*|\bmetric\w*|\bindicador\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|erros?|latencia|p99|conexoes|backlog)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:abaixo|menos|menor|voltar|baix\w+|cair|cai|normaliz\w*))(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa resposta ao Comercial: ação concreta (adiar ou reduzir lotes) amarrada a um critério mensurável de saúde, e dentro do prazo do Bruno (21h45)."
