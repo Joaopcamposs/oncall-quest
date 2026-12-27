@@ -93,7 +93,7 @@ class ReviewGameService:
         if scenario_id not in self.scenarios_by_id:
             raise ScenarioNotFoundError("Pull request não encontrado.")
 
-        session_id = uuid.uuid4().hex
+        session_id = uuid.uuid7().hex
         now = datetime.now(UTC)
         with self.database.session() as db:
             db.add(ReviewSessionRow(id=session_id, scenario_id=scenario_id, created_at=now))

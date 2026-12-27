@@ -1,4 +1,4 @@
-"""Tabelas do SQLModel: oito tabelas, usadas direto pelo serviço (sem camada de repositório)."""
+"""Tabelas do SQLModel: nove tabelas, usadas direto pelo serviço (sem camada de repositório)."""
 
 from datetime import UTC, datetime
 
@@ -91,3 +91,10 @@ class PracticeSession(SQLModel, table=True):
 
     session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
     round_id: str
+
+
+class SessionPlayer(SQLModel, table=True):
+    """Nome opcional do jogador de uma partida; partida sem nome não tem linha."""
+
+    session_id: str = Field(primary_key=True, foreign_key="gamesession.id")
+    name: str

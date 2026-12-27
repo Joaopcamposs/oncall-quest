@@ -13,6 +13,7 @@ from oncall_quest.backend.db.tables import (
     OpenedArtifact,
     PracticeSession,
     RecordedStep,
+    SessionPlayer,
     StoredRoundResult,
     TurnLog,
 )
@@ -169,12 +170,14 @@ class SessionRecorder:
             if include_debug:
                 debug_by_round[current_round.id] = debug_steps
 
+        player = db.get(SessionPlayer, session_id)
         recording = SessionRecording(
             session_id=game_session.id,
             scenario_id=scenario.id,
             stack=scenario.stack.id,
             created_at=self._iso_utc(game_session.created_at),
             practice_round_id=practice_round_id,
+            player_name=player.name if player is not None else None,
             rounds=rounds_view,
         )
         return recording, debug_by_round

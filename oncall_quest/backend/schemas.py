@@ -1,9 +1,10 @@
 """Contratos da API (corpos de requisição e resposta); o formato vem de docs/CONTRACT.md."""
 
+import unicodedata
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from oncall_quest.backend.domain.scenario import (
     ActionKind,
@@ -331,6 +332,22 @@ class CreateSession(BaseModel):
     scenario_id: str
     stack: str | None = None
     round_id: str | None = None
+    player_name: str | None = None
+
+    @field_validator("player_name")
+    @classmethod
+    def normalize_player_name(cls, value: str | None) -> str | None:
+        """Normaliza espaços, converte vazio em `None` e barra controle ou > 40 caracteres."""
+        if value is None:
+            return None
+        if any(unicodedata.category(ch) == "Cc" for ch in value):
+            raise ValueError("Nome contém caractere inválido.")
+        normalized = " ".join(value.split())
+        if not normalized:
+            return None
+        if len(normalized) > 40:
+            raise ValueError("Nome deve ter no máximo 40 caracteres.")
+        return normalized
 
 
 class SessionCreated(BaseModel):
@@ -350,6 +367,7 @@ class SessionState(BaseModel):
     total_score: float
     total_max: float
     practice_round_id: str | None = None
+    player_name: str | None = None
 
 
 class OpenedRef(BaseModel):
@@ -390,6 +408,7 @@ class SessionRecording(BaseModel):
     stack: str
     created_at: str
     practice_round_id: str | None = None
+    player_name: str | None = None
     rounds: list[RecordedRoundView]
 
 

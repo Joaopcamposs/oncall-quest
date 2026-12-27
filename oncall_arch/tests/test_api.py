@@ -1,5 +1,6 @@
 """Contrato HTTP, isolamento de sessões, conflitos 409 e prevenção de vazamento."""
 
+import uuid
 from pathlib import Path
 
 import yaml
@@ -24,6 +25,14 @@ def test_list_scenarios_returns_two_difficulties(client):
     assert ids == {"entregai", "bilheteria"}
     diffs = {item["difficulty"] for item in items}
     assert diffs == {"medium", "hard"}
+
+
+def test_session_id_is_uuid7(client):
+    resp = client.post("/api/sessions", json={"scenario_id": "entregai"})
+    assert resp.status_code == 201
+    sid = resp.json()["session_id"]
+    assert len(sid) == 32
+    assert uuid.UUID(sid).version == 7
 
 
 def test_create_unknown_scenario_returns_404(client):

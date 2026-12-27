@@ -31,8 +31,8 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
     responses=ApiDocs.error_responses([404, 422]),
 )
 def create_session(body: CreateSession, game: GameDep) -> SessionCreated:
-    """Abre uma partida; 404 sem cenário e 422 se stack ou rodada forem inválidas."""
-    return game.create_session(body.scenario_id, body.stack, body.round_id)
+    """Abre uma partida; 404 sem cenário e 422 se stack, rodada ou nome forem inválidos."""
+    return game.create_session(body.scenario_id, body.stack, body.round_id, body.player_name)
 
 
 @router.get(

@@ -1,6 +1,15 @@
 """Contrato HTTP, isolamento entre partidas e proteção contra vazamento do gabarito."""
 
 import json
+import uuid
+
+
+def test_session_id_is_uuid7(client):
+    created = client.post("/api/sessions", json={"scenario_id": "customer-order-history"})
+    assert created.status_code == 201
+    sid = created.json()["session_id"]
+    assert len(sid) == 32
+    assert uuid.UUID(sid).version == 7
 
 
 def test_unknown_api_route_is_json_404(client):

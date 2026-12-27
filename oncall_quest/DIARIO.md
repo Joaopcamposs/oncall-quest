@@ -137,6 +137,7 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Partida antiga e não vazamento:** `SessionRecorder` remonta partidas anteriores à gravação usando o roteiro atual (`exact: false`) e omite falas caso o roteiro tenha mudado demais. A rota `GET /sessions/{id}/recording` nunca expõe id de nó, rota, `decided_by` nem rubrica aberta.
 - **Treino simples:** `_scenario_of` devolve uma cópia do cenário contendo só a rodada treinada e omite `next_narrative` no resultado.
 - **`playtest/explore.py`:** reutiliza `ScenarioLoader`, `Database`, `SessionRecorder` e `GameService` para `report`, `export` (com bloco `debug`) e `replay` em SQLite em memória.
+- **Identificador e nome do jogador:** `player_name` vive na tabela própria `SessionPlayer` (sem migração em `GameSession`) e nunca vai para o Gemini nem para logs; ids novos usam `uuid.uuid7().hex` (ordena por data) nos três módulos, mantendo compatibilidade com UUIDv4 antigos.
 
 ## Três levas de jogadores às cegas (2026-12-27)
 

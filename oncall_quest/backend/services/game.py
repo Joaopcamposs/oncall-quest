@@ -19,6 +19,7 @@ from oncall_quest.backend.db.tables import (
     GameSession,
     OpenedArtifact,
     PracticeSession,
+    SessionPlayer,
     SessionReport,
     StoredRoundResult,
     TurnLog,
@@ -188,7 +189,11 @@ class GameService:
         return self._resolve_scenario(scenario_id, stack, "query.stack")
 
     def create_session(
-        self, scenario_id: str, stack: str | None = None, round_id: str | None = None
+        self,
+        scenario_id: str,
+        stack: str | None = None,
+        round_id: str | None = None,
+        player_name: str | None = None,
     ) -> SessionCreated:
         """Abre uma partida na primeira rodada (ou na rodada de treino) e na stack escolhida."""
         scenario = self._resolve_scenario(scenario_id, stack, "body.stack")
@@ -197,11 +202,13 @@ class GameService:
             if not any(r.id == round_id for r in scenario.rounds):
                 raise InvalidRoundError("body.round_id", "Rodada desconhecida para este cenário.")
             current_round_id = round_id
-        session_id = uuid.uuid4().hex
+        session_id = uuid.uuid7().hex
         with self._database.session() as db:
             db.add(GameSession(id=session_id, scenario_id=scenario.id, stack=scenario.stack.id))
             if round_id is not None:
                 db.add(PracticeSession(session_id=session_id, round_id=round_id))
+            if player_name is not None:
+                db.add(SessionPlayer(session_id=session_id, name=player_name))
             db.commit()
         return SessionCreated(session_id=session_id, current_round_id=current_round_id)
 
@@ -218,11 +225,12 @@ class GameService:
         return resolved
 
     def get_state(self, session_id: str) -> SessionState:
-        """Andamento da partida: rodada atual, concluídas, pontos e eventual modo treino."""
+        """Andamento da partida: rodada atual, concluídas, pontos, treino e nome do jogador."""
         with self._database.session() as db:
             scenario = self._scenario_of(db, session_id)
             results = self._results(db, session_id)
             practice = db.get(PracticeSession, session_id)
+            player = db.get(SessionPlayer, session_id)
         current = self._current_round(scenario, set(results))
         return SessionState(
             scenario_id=scenario.id,
@@ -232,6 +240,7 @@ class GameService:
             total_score=sum(r.score for r in results.values()),
             total_max=sum(r.max_points for r in scenario.rounds),
             practice_round_id=practice.round_id if practice is not None else None,
+            player_name=player.name if player is not None else None,
         )
 
     def get_round(self, session_id: str, round_id: str) -> Round:

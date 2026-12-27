@@ -359,7 +359,7 @@ class GameService:
         """Abre uma nova partida para o cenário informado."""
         if scenario_id not in self.scenarios:
             raise NotFoundError("Cenário não encontrado.")
-        session_id = uuid.uuid4().hex
+        session_id = uuid.uuid7().hex
         with self.database.session() as db:
             db.add(ArchSessionRow(id=session_id, scenario_id=scenario_id))
             db.commit()
