@@ -143,3 +143,51 @@ scores:
     - não sei direito. acho que checar se já cobrou antes e aumentar o prazo de ack?
   hits:
   - c-deadline-dlq
+- who: imediato-deadline-de-para
+  replies:
+  - - a-call-agora
+    - muda o ackDeadline de 10 para 90s
+  hits:
+  - c-imediato
+- who: imediato-escala-zero
+  replies:
+  - - a-call-agora
+    - escala pra zero agora, o pubsub segura 7 dias
+  hits:
+  - c-imediato
+- who: imediato-pergunta-genuina
+  replies:
+  - - a-call-agora
+    - e melhor pausar os workers ou aumentar o ackDeadline?
+  misses:
+  - c-imediato
+- who: imediato-negacao
+  replies:
+  - - a-call-agora
+    - nao vou parar os workers nem mudar o ackDeadline agora
+  misses:
+  - c-imediato
+- who: sub-dlq-interrogativa
+  replies:
+  - - a-call-subscription
+    - configura uma dead-letter e sobe o ackDeadline pra 60s?
+  hits:
+  - c-deadline-dlq
+- who: sub-modack-direto
+  replies:
+  - - a-call-subscription
+    - usar modifyAckDeadline e limitar tentativas
+  hits:
+  - c-deadline-dlq
+- who: sub-pergunta-genuina
+  replies:
+  - - a-call-subscription
+    - devemos configurar dlq ou aumentar o prazo?
+  misses:
+  - c-deadline-dlq
+- who: sub-negacao
+  replies:
+  - - a-call-subscription
+    - nao precisa de dlq nem alterar o ack deadline
+  misses:
+  - c-deadline-dlq

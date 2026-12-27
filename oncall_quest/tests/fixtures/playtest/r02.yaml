@@ -158,3 +158,81 @@ scores:
     - Adia a campanha, avisa a agência antes das 21h45.
   misses:
   - c-campanha
+- who: hpa-imperativo-curto
+  replies:
+  - - a-call-hpa
+    - trava o autoscaler em 19?
+  hits:
+  - c-hpa
+- who: hpa-min-e-max
+  replies:
+  - - a-call-hpa
+    - fixa min e max iguais em 19 pods
+  hits:
+  - c-hpa
+- who: hpa-pergunta-genuina
+  replies:
+  - - a-call-hpa
+    - devo travar o autoscaler ou deixar escalar?
+  misses:
+  - c-hpa
+- who: hpa-nao-mexer
+  replies:
+  - - a-call-hpa
+    - nao vamos mexer no autoscaler agora
+  misses:
+  - c-hpa
+- who: campanha-followup-reply
+  replies:
+  - - a-call-campanha
+    - segura o disparo por enquanto
+  - - a-var3-parc-reply
+    - so libera quando o 5xx cair abaixo de 1%
+  hits:
+  - c-campanha
+- who: campanha-lotes-criterio
+  replies:
+  - - a-call-campanha
+    - adiar ate as conexoes ficarem abaixo de 300 e liberar em lotes menores
+  hits:
+  - c-campanha
+- who: campanha-hpa-nao-vaza
+  replies:
+  - - a-call-hpa
+    - reduzir o pool por pod depois
+  - - a-call-metricas
+    - 5xx caindo e conexoes baixando
+  misses:
+  - c-campanha
+- who: campanha-sem-criterio
+  replies:
+  - - a-call-campanha
+    - segura a campanha
+  - - a-var3-parc-reply
+    - vamos avisar depois quando melhorar
+  misses:
+  - c-campanha
+- who: metricas-duas-diretas
+  replies:
+  - - a-call-metricas
+    - 5xx e p99 de /home
+  hits:
+  - c-metrics
+- who: metricas-sem-verbo
+  replies:
+  - - a-call-metricas
+    - conexoes do banco, backlog do pub/sub
+  hits:
+  - c-metrics
+- who: metricas-generico-painel
+  replies:
+  - - a-call-metricas
+    - acompanhar o dashboard e os numeros
+  misses:
+  - c-metrics
+- who: metricas-pergunta
+  replies:
+  - - a-call-metricas
+    - quais metricas como 5xx e p99 eu olho?
+  misses:
+  - c-metrics

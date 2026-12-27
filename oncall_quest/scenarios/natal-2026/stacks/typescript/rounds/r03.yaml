@@ -70,7 +70,8 @@ golden_paths:
   - {action: a-var1-ok-next}
   - {action: a-call-agora, text: Pausar os workers agora (scale 0) para estancar a cobrança dupla — o backlog fica seguro no Pub/Sub por 7 dias. Alternativa é subir o ack deadline para 60 s.}
   - {action: a-var2-ok-next}
-  - {action: a-call-codigo, text: 'Mandar Idempotency-Key com o pedido_id no gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar, além de usar modack e configurar uma DLQ.'}
+  - {action: a-call-codigo, text: 'Mandar Idempotency-Key com o pedido_id no gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar.'}
+  - {action: a-call-subscription, text: 'Usar modack e configurar uma DLQ.'}
   expected_ending: good
   expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
   expected_misses: [p-ack-antes]
@@ -84,6 +85,7 @@ golden_paths:
   - {action: a-call-agora, text: Vamos monitorar o painel e esperar o banco melhorar.}
   - {action: a-var2-raso-next}
   - {action: a-call-codigo, text: Melhorar os logs do worker e investigar melhor amanhã.}
+  - {action: a-call-subscription-vago, text: Ver isso com calma depois.}
   expected_ending: medium
   expected_hits: [c-atleast]
   expected_misses: [c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
@@ -97,7 +99,8 @@ golden_paths:
   - {action: a-var1-ok-next}
   - {action: a-call-agora, text: Pausar os workers agora até o banco normalizar.}
   - {action: a-var2-ok-next}
-  - {action: a-call-codigo, text: 'Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id), além de modack e DLQ.'}
+  - {action: a-call-codigo, text: 'Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id).'}
+  - {action: a-call-subscription, text: 'Usar modack e configurar DLQ.'}
   expected_ending: medium
   expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato, p-ack-antes]
   expected_misses: []
@@ -111,7 +114,8 @@ golden_paths:
   - {action: a-var1-ok-next}
   - {action: a-call-agora, text: Pausar os workers agora enquanto o banco está lento e depois retomar o consumo.}
   - {action: a-var2-ok-next}
-  - {action: a-call-codigo, text: 'Usar Idempotency-Key por pedido_id no gateway, constraint unique em cobrancas(pedido_id), renovar o ack deadline com modack e configurar DLQ.'}
+  - {action: a-call-codigo, text: 'Usar Idempotency-Key por pedido_id no gateway e constraint unique em cobrancas(pedido_id).'}
+  - {action: a-call-subscription, text: 'Renovar o ack deadline com modack e configurar DLQ.'}
   expected_ending: good
   expected_hits: [c-atleast, c-ackdeadline, c-naoidemp, c-fix-idemp, c-deadline-dlq, c-imediato]
   expected_misses: [p-ack-antes]

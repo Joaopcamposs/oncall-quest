@@ -76,7 +76,9 @@ golden_paths:
     text: Pausar os workers agora (scale 0) para estancar a cobrança dupla — o backlog fica seguro no Pub/Sub por 7 dias. Alternativa é subir o ack deadline para 60 s.
   - action: a-var2-ok-next
   - action: a-call-codigo
-    text: Mandar Idempotency-Key com o pedido_id no gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar, além de usar modack e configurar uma DLQ.
+    text: Mandar Idempotency-Key com o pedido_id no gateway, criar constraint unique em cobrancas(pedido_id) e checar antes de cobrar.
+  - action: a-call-subscription
+    text: Usar modack e configurar uma DLQ.
   expected_ending: good
   expected_hits:
   - c-atleast
@@ -102,6 +104,8 @@ golden_paths:
   - action: a-var2-raso-next
   - action: a-call-codigo
     text: Melhorar os logs do worker e investigar melhor amanhã.
+  - action: a-call-subscription-vago
+    text: Ver isso com calma depois.
   expected_ending: medium
   expected_hits:
   - c-atleast
@@ -162,7 +166,9 @@ golden_paths:
     text: Pausar os workers agora enquanto o banco está lento e depois retomar o consumo.
   - action: a-var2-ok-next
   - action: a-call-codigo
-    text: Usar Idempotency-Key por pedido_id no gateway, constraint unique em cobrancas(pedido_id), renovar o ack deadline com modack e configurar DLQ.
+    text: Usar Idempotency-Key por pedido_id no gateway e constraint unique em cobrancas(pedido_id).
+  - action: a-call-subscription
+    text: Renovar o ack deadline com modack e configurar DLQ.
   expected_ending: good
   expected_hits:
   - c-atleast
@@ -191,7 +197,9 @@ golden_paths:
     text: Pausar os workers agora até o banco normalizar.
   - action: a-var2-ok-next
   - action: a-call-codigo
-    text: Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id), além de modack e DLQ.
+    text: Enviar Idempotency-Key no gateway e criar unique em cobrancas(pedido_id).
+  - action: a-call-subscription
+    text: Usar modack e configurar DLQ.
   expected_ending: medium
   expected_hits:
   - c-atleast
@@ -219,7 +227,9 @@ golden_paths:
     text: Parar os consumidores por enquanto.
   - action: a-var2-parc-next
   - action: a-call-codigo
-    text: Idempotency-Key = pedido_id na chamada do gateway, índice único por pedido na tabela de cobranças, e renovar o prazo de ack durante o processamento.
+    text: Idempotency-Key = pedido_id na chamada do gateway e índice único por pedido na tabela de cobranças.
+  - action: a-call-subscription
+    text: Renovar o prazo de ack durante o processamento.
   expected_ending: good
   expected_hits:
   - c-atleast
@@ -245,6 +255,8 @@ golden_paths:
   - action: a-var2-raso-next
   - action: a-call-codigo
     text: Não precisa de idempotência nem de chave única ou DLQ, o código está certo.
+  - action: a-call-subscription-vago
+    text: Não precisa mudar o prazo nem criar DLQ.
   expected_ending: medium
   expected_hits: []
   expected_misses:

@@ -143,9 +143,9 @@ golden_paths:
   - {action: a-call-estancar, text: Reverter a versão com rollback pra voltar ao estado de antes.}
   - {action: a-var1-parc-next}
   - {action: a-call-hpa, text: Congelar o autoscaler porque ele está subindo pod demais.}
-  - {action: a-var2-parc-next}
+  - {action: a-var2-ok-next}
   - {action: a-call-campanha, text: 'Acho que vale segurar a campanha um pouco, vamos ver como fica.'}
-  - {action: a-var3-parc-next}
+  - {action: a-var3-parc-reply, text: "Vamos ver como fica depois."}
   - {action: a-call-metricas, text: Vamos vendo como o sistema reage daqui pra frente.}
   expected_ending: medium
   expected_hits: [c-reverter, c-hpa]
