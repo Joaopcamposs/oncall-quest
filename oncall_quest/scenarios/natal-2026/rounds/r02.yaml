@@ -177,6 +177,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['flag', 'home_pra_voce', 'toggle', 'rollback', 'rollout', 'revert', 'migration', 'hpa', 'autoscal', 'pod', 'pool', 'pgbouncer', 'pooler', '/\bconex(?:ao|oes)\b/', 'banco', 'postgres', 'cloud sql', '5xx', '500', 'p99', 'backlog', 'campanha', 'bruno', 'comercial', 'adiar', 'pausar', 'segurar', 'lote', 'estancar', 'deploy', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'gargalo', 'deslig']
             goto: n-cobra-evidencia
@@ -230,6 +234,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['flag', 'home_pra_voce', 'toggle', 'rollback', 'rollout', 'revert', 'migration', 'hpa', 'autoscal', 'pod', 'pool', 'pgbouncer', 'pooler', '/\bconex(?:ao|oes)\b/', 'banco', 'postgres', 'cloud sql', '5xx', '500', 'p99', 'backlog', 'campanha', 'bruno', 'comercial', 'adiar', 'pausar', 'segurar', 'lote', 'estancar', 'deploy', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'gargalo', 'deslig']
             goto: n-cobra-evidencia
@@ -355,6 +363,60 @@ nodes:
         Mesmo após o reinício do banco, o N+1 e o HPA continuaram travando o pool até a contenção de emergência ser aplicada (flag `home_pra_voce` desligada e HPA travado). Às **21h25**, o **5xx caiu para ~4%**, mas o atraso cobrou seu preço. 🟡
 
         O erro **não zera**, o backlog do Pub/Sub segue crescendo e o Suporte confirma: **já são 7 clientes** reclamando de cobrança em dobro.
+
+  - id: n-abertura-raso
+    clock: "21h12"
+    messages:
+      - { from: lucas, text: "Tô entrando na call pra acompanhar as opções do runbook com o time." }
+      - { from: rafael, text: "Perdemos um minuto aqui — vou pedir pro Lucas já ir preparando o time enquanto a gente avança. Quanto tempo leva cada opção do runbook, e alguma delas quebra o banco?" }
+    revisit_messages:
+      - { from: rafael, text: "Quanto tempo leva cada opção do runbook, e alguma delas quebra o banco?" }
+    actions:
+      - id: a-abertura-raso-estancar
+        kind: reply
+        to: rafael
+        label: "Comparar as opções para o Rafael"
+        prompt: "Quanto tempo leva cada opção do runbook, e alguma delas quebra o banco?"
+        max_chars: 800
+        routes:
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|mud\w*|alter\w*|ajust\w*|coloc\w*|bot\w*|pass\w*|set\w*)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|reinici\w*|pior\w*)\b)[^.;!?:,]){0,35}?\b(?:max_?connections|max connections|limite de conex\w*|conexoes (?:do|no) (?:banco|postgres|cloud sql))\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+                - '/^(?!.*\b(?:flag|home_pra_voce|rollback|rollout|reverter|revert)\b)(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*|reinici\w*|custa|caro)\b)[^.;!?:,]){0,180}?(?:\b(?:escal\w*|aument\w*|sub[iaer]\w*|dobr\w*|ampli\w*|fazer upgrade|upgrade)\b\s+(?:(?:o|a|um|uma|do|da|tamanho d[oa]|capacidade d[oa])\s+){0,3}\b(?:banco|postgres|cloud sql|instancia)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|piora|vai piorar|reinicia|vai reiniciar|derruba|cai|empurra|adia|custa|consome)\b)/'
+            goto: n-alt-maxconn
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bflag\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bhome_pra_voce\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bfeature toggle\b|\btoggle\b|\binterruptor\b|\bbotao\b|\bkill ?switch\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdeslig\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:feature|funcionalidade|recurso|novidade|pra voce)\b)(?![^.!;]{0,40}\?)/'
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\brapid\w*|\bsegundos\b|\b30 ?s\b|\bimediat\w*|\binstantane\w*|\bna hora\b|\bmenos risc\w*|\bmenor risc\w*|\bmais segur\w*|\bsem risco\b|\bblast radius\b|\bmttr\b|\bprefir\w*|\bmelhor opcao\b|\bprimeira opcao\b|\bmais simples\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bsem (?:precisar de |fazer |novo |um )?(?:deploy|rollout|rolling|publicar|reiniciar|subir (?:uma )?(?:nova )?versao|trocar|build))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao precisa (?:de )?(?:novo )?(?:publicar|deploy|trocar|reiniciar|rollout))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:em vez|ao inves) d[eo]\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}(?:reverter|rollback|versao))(?![^.!;]{0,40}\?)/'
+              - - 'migration'
+                - 'migracao'
+                - 'schema'
+                - 'segur'
+                - 'nao mex'
+                - 'nao alter'
+                - 'plano b'
+                - '8 a 12'
+                - '8-12'
+                - 'rolling'
+                - 'conviv'
+                - '10 min'
+                - 'demora'
+            goto: n-var-estancar-completo
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:rollback|roll back|rollout undo|git revert)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:revert|reverter|reverte|reverta|reversao|reverti|reverto)\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bdesfaz\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}(?:deploy|versao|release|pr|mudanca))(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bvolt\w+ (?:a |o |para a |pra |ao |para o |pro |com o |com a )?(?:versao|release|deploy|estado|commit)\b|\bvolt\w+ atras\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:deslig|desativ|desabilit|tir|remov|apag|cort|pausa|alter|mud|troc|invert|vir|mex|ajust|atualiz)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\b(?:flag|feature|funcionalidade|recurso|novidade|pra voce|home_pra_voce|toggle|interruptor|botao)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bkill ?switch\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:flag|home_pra_voce)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}\b(?:off|desligad\w*|false|desativad\w*)\b)(?![^.!;]{0,40}\?)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:usar|usaria|usando|pela|via|pelo|atraves d[ae]|com a) (?:a |o )?(?:feature )?(?:flag|toggle|interruptor)\b|\b(?:feature )?flag\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b)|\bhome_pra_voce\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
+            goto: n-var-estancar-parcial
+          - goto: n-var-estancar-raso
 
   - id: n-status-ok
     clock: "21h12"
@@ -641,6 +703,8 @@ nodes:
             match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|500|erros?|conexoes|conexao|cloud sql|p99|p95|latencia|backlog|pub/?sub|pods|hpa|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
             goto: n-fim-recuperado
+          - visited: [n-abertura-raso]
+            goto: n-fim-vago
           - visited: [n-var-estancar-raso]
             goto: n-fim-vago
           - visited: [n-var-hpa-raso]

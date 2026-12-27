@@ -264,6 +264,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['pubsub', 'pub/sub', 'at-least-once', 'reentreg', 'redeliver', 'delivery_attempt', 'msg-8841', '55120', 'ack', 'deadline', 'expir', 'idempot', 'dedup', 'unique', 'cobranca', 'cobrado', 'duas vezes', '2x', 'duplicad', 'worker', 'gateway', 'pagfacil', 'pausar', 'modack', 'dlq', 'backlog', 'banco', 'lento', 'timeout', 'erro', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'fila']
             goto: n-cobra-evidencia
@@ -319,6 +323,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['pubsub', 'pub/sub', 'at-least-once', 'reentreg', 'redeliver', 'delivery_attempt', 'msg-8841', '55120', 'ack', 'deadline', 'expir', 'idempot', 'dedup', 'unique', 'cobranca', 'cobrado', 'duas vezes', '2x', 'duplicad', 'worker', 'gateway', 'pagfacil', 'pausar', 'modack', 'dlq', 'backlog', 'banco', 'lento', 'timeout', 'erro', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'fila']
             goto: n-cobra-evidencia
@@ -372,6 +380,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['pubsub', 'pub/sub', 'at-least-once', 'reentreg', 'redeliver', 'delivery_attempt', 'msg-8841', '55120', 'ack', 'deadline', 'expir', 'idempot', 'dedup', 'unique', 'cobranca', 'cobrado', 'duas vezes', '2x', 'duplicad', 'worker', 'gateway', 'pagfacil', 'pausar', 'modack', 'dlq', 'backlog', 'banco', 'lento', 'timeout', 'erro', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'fila']
             goto: n-cobra-evidencia
@@ -425,6 +437,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/^(?!.*\b(?:ack|deadline|processamento|reentreg\w*|pubsub|idempot\w*|msg-8841)\b).*\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['pubsub', 'pub/sub', 'at-least-once', 'reentreg', 'redeliver', 'delivery_attempt', 'msg-8841', '55120', 'ack', 'deadline', 'expir', 'idempot', 'dedup', 'unique', 'cobranca', 'cobrado', 'duas vezes', '2x', 'duplicad', 'worker', 'gateway', 'pagfacil', 'pausar', 'modack', 'dlq', 'backlog', 'banco', 'lento', 'timeout', 'erro', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'fila']
             goto: n-cobra-evidencia
@@ -574,6 +590,47 @@ nodes:
         O Rafael segurou o estorno em massa e pausou os workers. As cobranças duplicadas **param**, mas o backlog segue guardado no Pub/Sub esperando drenagem segura.
 
         Às **21h50**, a API está mais estável, só que a home continua lenta e o **hit rate do Redis segue em 61%** (o normal é 93%). Algo ali não fecha. 🟠
+
+  - id: n-abertura-raso
+    clock: "21h26"
+    messages:
+      - { from: diego, text: "Tô abrindo o log e o código dos workers aqui do meu lado." }
+      - { from: rafael, text: "Perdemos um minuto aqui — vou pedir pro Diego puxar a leitura da `msg-8841` enquanto a gente avança. Por que a mensagem voltou, e o que o nosso código confere antes de cobrar de novo?" }
+    revisit_messages:
+      - { from: rafael, text: "Por que a mensagem voltou, e o que o nosso código confere antes de cobrar de novo?" }
+    actions:
+      - id: a-abertura-raso-causa
+        kind: reply
+        to: rafael
+        label: "Responder ao Rafael sobre a causa"
+        prompt: "Por que a mensagem voltou, e o que o nosso código confere antes de cobrar de novo?"
+        max_chars: 800
+        routes:
+          - match:
+              - ['/^(?!.*(?:outbox|retry|reprocess|dlq|dead[- ]?letter|compens|reconcili|idempot|se falhar|caso falhe|tabela de pendentes|fila de falha)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|evit\w*|risco|perd\w*)\b)[^.;!?:,]){0,140}?(?:\back\w* (?:antes|(?:logo )?(?:no inicio|no comeco|de cara)|primeiro)|(?:dar|fazer|mandar|dou|faco|mando|mover|colocar|subir|chamar) (?:o )?ack antes|ack antes)/']
+            goto: n-alt-ack-antes
+          - match:
+              - - '/^(?!.*(?:duplicad\w*|excedent\w*|reconcili\w*|so os 7|so os afetados|nao (?:reembols|estorn)\w*)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,120}?(?:\b(?:reembols|estorn|devolv)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais|duplicad|excedent)\b)[^.;!?:,]){0,35}?\b(?:todo mundo|todos|geral|tudo|em massa|ja|agora|imediato|clientes)\b)/'
+                - '/^(?!.*(?:workers?|consumo|consumidor\w*|fila|subscription|assinatura|nao (?:deslig|par|fech|tira)\w*)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,120}?(?:\b(?:deslig|tir|fech|par|derrub|bloque|suspend|desativ)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pagamentos?|gateway|pagfacil|checkout|vendas?|app|plataforma|loja|recebimento|cartao)\b)/'
+            goto: n-alt-panico
+          - match:
+              - ['/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|descart\w*|nada a ver)\b)[^.;!?:,]){0,220}?(?:\bat[- ]?least[- ]?once\b|\bpelo menos uma vez\b|\breentreg\w*|\breprocess\w*|\bredeliver\w*|\bdelivery_attempt\b|\bmsg-8841\b|\boutra vez\b|\bmand\w* (?:a mesma )?(?:mensagem|msg )?de novo\b|\benvi\w* de novo\b|\bvolt(?:a|ou|ando)\b|\back[ _-]?deadline(?:seconds)?\b|\bprazo\b[^.;!?:,]{0,25}?\b(?:ack|estour|venc|expir|pass|menor|curto|demor)|ack\b[^.;!?:,]{0,35}?\b(?:expir|venc|estour|pass|so vem no fim|no fim|depois|10 ?s|demor)|\b10 ?s\b|\b10 segundos\b|\b25 ?s\b|\b25 segundos\b|\btimeout de (?:ack|confirmacao|10)\b)(?![^.;!?]{0,40}\b(?:nao (?:tem|e|eh|foi|causa|explica)|nada a ver)\b)/']
+              - - '/\b(?:nao|nem)\s+(?:e|eh|era|foi|esta|ta|tem|possui|garante|usa|tinha|faz|havia|manda|envia|passa|mandou|enviou|passou|usou)\b[^.;!?:,]{0,25}?\bidempot\w*/'
+                - '/\b(?:nao|nem)\s+(?:checa|verifica|confere|conferimos|checamos|verificamos|valida|validamos|consulta|consultamos|olha|olhamos|impede|evita|tem|existe|ha|possui|usa)\w*\b[^.;!?:,]{0,35}?\b(?:nada(?!\s+a\s+ver\b)|nenhum\w*|ja|pago|cobrad\w*|cobranc\w*|duplic\w*|mesmo pedido|antes|unic\w*|unique|chave|idempot\w*|tabela|banco)\b/'
+                - '/\b(?:sem|falta\w*|ausencia)\b[^.;!?:,]{0,25}?\b(?:checa\w*|verific\w*|confer\w*|valid\w*|consult\w*|idempot\w*|dedup\w*|chave|trava|protecao|controle|unique|unicidade|ver se ja|saber se)\b/'
+                - '/\bcobr(?:a|ar|am|amos|ando|ava|ou)\s+direto\b/'
+                - '/\bantes de cobrar\b[^.;!?:,]{0,25}?\b(?:nao|nem|sem|nada(?!\s+a\s+ver\b))\b/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|descart\w*|nada a ver)\b)[^.;!?:,]){0,220}?(?:\bdedup\w*)/'
+                - '/(?:^|[.;!?])\s*nada\s*[.!?]?\s*$/'
+            goto: n-var-causa-completo
+          - match:
+              - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|descart\w*|nada a ver)\b)[^.;!?:,]){0,220}?(?:\bat[- ]?least[- ]?once\b|\bpelo menos uma vez\b|\breentreg\w*|\breprocess\w*|\bredeliver\w*|\bdelivery_attempt\b|\bmsg-8841\b|\btempo de processamento\b|\b25 ?s\b|\b25 segundos\b|\b10 ?s\b|\b10 segundos\b|\bmand\w* (?:a mesma )?(?:mensagem|msg)\w* de novo\b|\bvolt(?:a|ou|ando)\b)(?![^.;!?]{0,40}\b(?:nao (?:tem|e|eh|foi|causa|explica)|nada a ver)\b)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|descart\w*|nada a ver)\b)[^.;!?:,]){0,220}?(?:\back[ _-]?deadline(?:seconds)?\b|\bdeadline\b|\bprazo de (?:ack|confirmacao)\b|\btimeout de (?:ack|confirmacao|10)\b|ack\b[^.;!?:,]{0,35}?\b(?:expir|venc|estour|pass|no fim|demor))(?![^.;!?]{0,40}\b(?:nao (?:tem|e|eh|foi|causa|explica)|nada a ver)\b)/'
+                - '/\b(?:nao|nem)\s+(?:e|eh|era|foi|esta|ta|manda|envia|passa|usa|tem|mandou|enviou|passou|usou|confere|checa|verifica|consulta|conferimos|checamos|verificamos)\b[^.;!?:,]{0,30}?\b(?:idempot\w*|nada(?!\s+a\s+ver\b)|nenhum\w*|cobranc\w*|ja|pago|cobrad\w*|duplic\w*)\b/'
+                - '/\bsem\b[^.;!?:,]{0,20}?\b(?:idempot\w*|checar|verificar|conferir|ver se|chave|unique)\b/'
+                - '/\bdedup\w*|\bcobr(?:a|ar|am|amos)\s+direto\b/'
+            goto: n-var-causa-parcial
+          - goto: n-var-causa-raso
 
   - id: n-status-ok
     clock: "21h26"
