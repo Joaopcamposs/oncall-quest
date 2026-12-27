@@ -156,23 +156,23 @@ nodes:
             goto: n-alt-campanha-cego
           - opened: [runbook]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [dashboard-estado-atual]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [config-hpa-atual]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [chat-comercial]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [config-campanha]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
@@ -209,23 +209,23 @@ nodes:
             goto: n-alt-campanha-cego
           - opened: [runbook]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [dashboard-estado-atual]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [config-hpa-atual]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [chat-comercial]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - opened: [config-campanha]
             match:
-              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
+              - ['flag', 'home_pra_voce', 'toggle', 'interruptor', 'kill switch', 'killswitch', 'rollback', 'roll back', 'rollout', 'revert', 'reversao', 'versao anterior', 'versao de antes', 'volta a versao', 'volta pra versao', 'voltar a versao', 'voltar pra versao', 'migration', 'migracao', 'hpa', 'autoscal', 'autoescal', 'pods', 'pool', 'pgbouncer', 'pooler', 'conex', '496', '26%', '5xx', 'backlog', 'campanha', 'bruno', 'adiar', 'pausar', 'segurar', 'estancar', 'deploy', '18h40', '2231', 'funcionalidade', 'feature', 'deslig', 'desativ', 'lote']
             goto: n-status-ok
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
@@ -856,7 +856,10 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:conexoes|pool) (?:por|de cada|do) (?:pod|worker|processo)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bconexoes totais\b|\btotal de conexoes\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\b(?:pool_size|max_?overflow|connection_limit|maximum[-_ ]?pool[-_ ]?size|max ?pool ?size|setmaxopenconns|pm\.max_children)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bpool\s+\d+(?:\s*(?:e|\+|mais)\s*\d+)?\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|quanto|qual)\b)[^.;!?:,]){0,250}?(?:\bpool\s+\d+(?:\s*(?:e|\+|mais|,)\s*(?:(?:max_?)?overflow\s+)?\d+)?\b)(?![^.!;]{0,40}\?)/'
+        - '/^\s*(?:[1-9]|10)\s*(?:e|,|\+|mais)\s*(?:0|[1-9]|10)\s*[.!?]?\s*$/'
+        - '/^\s*(?:abaix\w*|baix\w*|diminu\w*|reduz\w*)\s+(?:pra|para|a|em)?\s*(?:[1-9]|1[0-5])\b/'
+        - '/\b(?:abaix\w*|baix\w*|diminu\w*|reduz\w*)\s+(?:os\s+dois|ambos|ess[ae]s?\s+valor\w*)\b/'
     feedback_hit: "Boa: o pool de cada processo precisa caber na conta do banco (pods x workers x pool <= max_connections)."
     feedback_miss: "Faltou olhar o pool por pod: com 24 pods, 24 x 4 x 20 = 1.920 conexões possíveis. É preciso reduzir `pool_size`/`max_overflow` ou limitar o total."
   - id: c-pgbouncer
@@ -900,7 +903,9 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bparcial\w*)(?![^.!;]{0,40}\?)/'
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:quando|se|enquanto|ate|ate que|so depois|depois que|apos|assim que|desde que)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,80}?\b(?:5xx|erros?|latencia|p99|p95|conexoes|conexao|backlog|taxa de erro|metricas?|indicador\w*))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:abaixo|menos|menor|inferior|<) ?(?:de |que |do que )?\d)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:perto|proximo|quase) (?:de |do )?zero\b|\b0[,.]1 ?%|\b1 ?%|\bzerar\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:perto|proximo|quase) (?:de |do )?zero\b|\b0[,.]1\s*%?|\bzerar\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b1\s*%)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)\s*(?:(?:abaixo|menos)\s+(?:de\s+)?)?(?:0[,.][1-9]|1)\s*%?\s*[.!?]?\s*$/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcriterio\w*|\bmetric\w*|\bindicador\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:5xx|erros?|latencia|p99|conexoes|backlog)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:abaixo|menos|menor|voltar|baix\w+|cair|cai|normaliz\w*))(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa resposta ao Comercial: ação concreta (adiar ou reduzir lotes) amarrada a um critério mensurável de saúde, e dentro do prazo do Bruno (21h45)."

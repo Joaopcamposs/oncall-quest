@@ -124,6 +124,62 @@ routes:
   text: 'Voltou porque o ack deadline é 10 s e o processamento leva 25 s. Antes de cobrar não conferimos nada: nem consulta em cobrancas, nem unique no pedido_id, nem Idempotency-Key.'
   to:
   - n-var-causa-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: ack de 10s estourou. nada
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: demorou mais de 10s e o codigo nao olha nada
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: se o pedido ja foi cobrado
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: se ja tem cobranca desse pedido
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: ver se o pedido_id ja ta na tabela cobrancas
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: o pedido_id na tabela cobrancas
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: consultar cobrancas antes
+  to:
+  - n-call-subscription
 - who: junior-a-2
   from:
   - n-call-codigo
@@ -295,3 +351,69 @@ scores:
     - nada hoje, nao tem checagem. acho que precisa ver se ja existe cobranca desse pedido antes de cobrar
   hits:
   - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - se o pedido ja foi cobrado
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - se ja tem cobranca desse pedido
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - ver se o pedido_id ja ta na tabela cobrancas
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - o pedido_id na tabela cobrancas
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - consultar cobrancas antes
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - o saldo do cartao
+  misses:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - nada
+  misses:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - nao sei
+  misses:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-subscription
+    - 60 segundos. vai pra uma fila separada
+  hits:
+  - c-deadline-dlq
+- who: curta
+  replies:
+  - - a-call-subscription
+    - sobe pra 120 e manda pra fila de mensagens mortas
+  hits:
+  - c-deadline-dlq
+- who: curta
+  replies:
+  - - a-call-subscription
+    - uns 60, e a que falha sai da fila principal depois de 5 tentativas
+  hits:
+  - c-deadline-dlq

@@ -88,6 +88,22 @@ routes:
   text: 'A flag, como falei: flagctl set home_pra_voce off. Pega em 30 s, sem reiniciar nada. Rollback leva 8 a 12 minutos e ainda sobe pod extra num banco já lotado.'
   to:
   - n-status-ok
+- who: curta
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: volta a versao anterior
+  to:
+  - n-status-ok
+- who: curta
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: volta pra versao de antes das 18h40
+  to:
+  - n-status-ok
 scores:
 - who: junior-a
   replies:
@@ -283,3 +299,99 @@ scores:
     - Acho que o PgBouncer, que o runbook cita, mas não sei direito o que faz
   hits:
   - c-pool
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - 1%
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - abaixo de 1
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - perto de zero
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - 0,1
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - 10%
+  misses:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - nao sei
+  misses:
+  - c-campanha
+- who: curta
+  replies:
+  - - probe:c-pool
+    - 5 e 0
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - pool 4 e overflow 2
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - abaixa pra 5
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - diminui os dois
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - aumenta pra 30
+  misses:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - nao sei
+  misses:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pgbouncer
+    - pgbouncer
+  hits:
+  - c-pgbouncer
+- who: curta
+  replies:
+  - - probe:c-pgbouncer
+    - um pooler
+  hits:
+  - c-pgbouncer

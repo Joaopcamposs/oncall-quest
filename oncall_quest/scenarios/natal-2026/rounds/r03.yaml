@@ -605,6 +605,7 @@ nodes:
                 - '/\bcobr(?:a|ar|am|amos|ando|ava|ou)\s+direto\b/'
                 - '/\bantes de cobrar\b[^.;!?:,]{0,25}?\b(?:nao|nem|sem|nada(?!\s+a\s+ver\b))\b/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|descart\w*|nada a ver)\b)[^.;!?:,]){0,220}?(?:\bdedup\w*)/'
+                - '/(?:^|[.;!?])\s*nada\s*[.!?]?\s*$/'
             goto: n-var-causa-completo
           - match:
               - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|descart\w*|nada a ver)\b)[^.;!?:,]){0,220}?(?:\bat[- ]?least[- ]?once\b|\bpelo menos uma vez\b|\breentreg\w*|\breprocess\w*|\bredeliver\w*|\bdelivery_attempt\b|\bmsg-8841\b|\btempo de processamento\b|\b25 ?s\b|\b25 segundos\b|\b10 ?s\b|\b10 segundos\b|\bmand\w* (?:a mesma )?(?:mensagem|msg)\w* de novo\b|\bvolt(?:a|ou|ando)\b)(?![^.;!?]{0,40}\b(?:nao (?:tem|e|eh|foi|causa|explica)|nada a ver)\b)/'
@@ -700,7 +701,7 @@ nodes:
     clock: "21h29"
     messages:
       - { from: bruno, text: "Com essa contenção no ar, os pedidos novos ainda entram no app? Não posso perder venda agora." }
-      - { from: diego, text: "Entram sim, Bruno: a API segue publicando normalmente e o Pub/Sub retém as mensagens por até 7 dias sem perder nada. Por segurança, se a ação for só subir o prazo, eu também pauso os workers até blindar o código." }
+      - { from: diego, text: "Entram sim, Bruno: a API segue publicando normalmente e o Pub/Sub retém as mensagens por até 7 dias sem perder nada. Até o código estar blindado, os workers ficam pausados por segurança." }
       - { from: rafael, text: "Contenção aplicada agora pra estancar as cobranças duplas sem perder venda." }
     revisit_messages:
       - { from: rafael, text: "Contenção no ar e backlog seguro no Pub/Sub." }
@@ -715,7 +716,7 @@ nodes:
     clock: "21h29"
     messages:
       - { from: bruno, text: "Só me confirma se a gente não vai perder pedido novo fazendo isso." }
-      - { from: diego, text: "Isso já ajuda a conter a cobrança dupla agora. Por segurança eu também pauso os workers até blindar o código — dá uma olhada na config da subscription pra ver como o Pub/Sub trata as mensagens que ficam na fila." }
+      - { from: diego, text: "Isso já ajuda a conter a cobrança dupla agora. Até o código estar blindado, os workers ficam pausados por segurança — dá uma olhada na config da subscription pra ver como o Pub/Sub trata as mensagens que ficam na fila." }
       - { from: rafael, text: "Vou acionar essa contenção com o time enquanto a gente fecha o resto." }
     revisit_messages:
       - { from: rafael, text: "Contenção no ar, mas ainda falta confirmar a retenção da fila." }
@@ -762,7 +763,10 @@ nodes:
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\b(?:unique|constraint|unicidade|indice unico|restricao de unicidade|primary key|on conflict|upsert)\b/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?(?:\bdedup\w*|\bdeduplic\w*|\boutbox\b)/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\b(?:mand|envi|pass|usar|usa|inclu|gerar|cri(?:ar|a|e|o|ando)|adicion|colocar|inserir|propag)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:id|chave|identificador|numero)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:pedido|pagamento|cobranca|transacao)\b/'
-                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\b(?:checar|verificar|conferir|consultar|validar|olhar|ver)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,55}?\b(?:antes de cobrar|se ja (?:foi|tinha|esta|exist\w*|ha|tem|cobr\w*)|se (?:o |esse |este |aquele )?pedido ja)\b/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\b(?:checar|verificar|conferir|consultar|validar|olhar|ver)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,55}?\b(?:antes de cobrar|se ja (?:foi|tinha|esta|ta|exist\w*|ha|tem|cobr\w*)|se (?:o |esse |este |aquele )?pedido(?:_id)? ja|cobranc\w*)\b/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\bse\s+(?:o\s+)?(?:pedido(?:_id)?\s+)?ja\s+(?:foi|esta|ta|tinha|exist\w*|tem|ha)\b[^.;!?:,]{0,30}?\b(?:cobr\w*|pag\w*|process\w*|tabela|registr\w*)/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\bpedido(?:_id)?\s+(?:ja\s+)?(?:ta|esta|na|em|no|existe)\s+(?:a\s+)?(?:tabela\s+)?(?:de\s+)?cobranc\w*/'
+                - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\b(?:consult|checa|verific|confer|olh|busca|procur)\w*\s+(?:a\s+)?(?:tabela\s+)?(?:de\s+)?cobranc\w*/'
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devo|devemos|e melhor)\b)[^.;!?:,]){0,250}?\bantes de cobrar\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:verific|confer|checa|consult|valid|olha)\w*/'
             goto: n-call-subscription
           - goto: n-call-subscription-vago
@@ -952,7 +956,7 @@ rubric:
     label: "Diagnosticou o worker como não idempotente (cobra sem verificar duplicata)"
     kind: concept
     description: "Identificou que o worker de pagamento não é idempotente: chama o gateway sem Idempotency-Key nem checagem prévia se pedido_id já foi cobrado."
-    probe: "Quando a mensagem chega repetida, o que o código do worker confere HOJE antes de chamar o gateway?"
+    probe: "Quando a mensagem chega repetida, o que o código do worker confere hoje antes de chamar o gateway?"
     points: 2
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?\b(?:nao (?:e|eh|era|foi|esta|ta|tem|possui|garante|usa|tinha|faz|havia|manda|envia|passa|mandou|enviou|passou|usou)\b(?! (?:so |apenas )?(?:falta|ausencia|problema|questao|culpa))(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\bidempot\w*)(?![^.!;]{0,40}\?)/'
@@ -991,7 +995,10 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:tabela|registro|controle) de (?:cobrancas? ja (?:feitas|processadas)|processados)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:mand|envi|pass|usar|usa|inclu|gerar|cri(?:ar|a|e|o|ando)|adicion|colocar|inserir|propag)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:id|chave|identificador|numero)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:pedido|pagamento|cobranca|transacao)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bignor\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:repeti\w*|duplic\w*|repetid\w*|segunda|mesma)\b)(?![^.!;]{0,40}\?)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:checar|verificar|conferir|consultar|validar|olhar|ver)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,55}?\b(?:antes de cobrar|se ja (?:foi|tinha|esta|exist\w*|ha|tem|cobr\w*)|se (?:o |esse |este |aquele )?pedido ja)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:checar|verificar|conferir|consultar|validar|olhar|ver)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,55}?\b(?:antes de cobrar|se ja (?:foi|tinha|esta|ta|exist\w*|ha|tem|cobr\w*)|se (?:o |esse |este |aquele )?pedido(?:_id)? ja|cobranc\w*)\b)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?\bse\s+(?:o\s+)?(?:pedido(?:_id)?\s+)?ja\s+(?:foi|esta|ta|tinha|exist\w*|tem|ha)\b[^.;!?:,]{0,30}?\b(?:cobr\w*|pag\w*|process\w*|tabela|registr\w*)(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?\bpedido(?:_id)?\s+(?:ja\s+)?(?:ta|esta|na|em|no|existe)\s+(?:a\s+)?(?:tabela\s+)?(?:de\s+)?cobranc\w*(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?\b(?:consult|checa|verific|confer|olh|busca|procur)\w*\s+(?:a\s+)?(?:tabela\s+)?(?:de\s+)?cobranc\w*(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bantes de cobrar\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}?\b(?:verific|confer|checa|consult|valid|olha)\w*)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:cobrar|cobranca)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?\b(?:uma unica vez|so uma vez|apenas uma vez)\b)(?![^.!;]{0,40}\?)/'
     feedback_hit: "Boa correção: conferir antes de cobrar (ou enviar `Idempotency-Key: pedido-<id>` ao gateway) evita reprocessamento sequencial, e a trava única em `cobrancas(pedido_id)` cobre a corrida entre dois workers."
@@ -1010,7 +1017,9 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\boutbox\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\b(?:aument|estend|extend|subir|sobe|ampli|elev|bump|renov|prolong|alongar|dobr|mud|ajust|troc)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?\b(?:ack[ _-]?deadline(?:seconds)?|ack|deadline|prazo|confirmacao|lease|timeout)\b)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\blease (?:extension|extend\w*)\b|\bestender o lease\b|\blease\b)/'
-        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\bmax ?delivery ?attempts?\b|\blimite de tentativas\b|\bmaximo de tentativas\b)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\bmax ?delivery ?attempts?\b|\blimite de tentativas\b|\bmaximo de tentativas\b|\bdepois de \d+ tentativas?\b)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\bfila\s+(?:separada|aparte|a\s+parte|auxiliar|secundaria)\b|\bsai(?:r|em)?\s+da\s+fila(?:\s+principal)?\b)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel|devemos|devo|e melhor)\b)[^.;!?:,]){0,250}?(?:\b(?:(?:sobe|subir|aument\w*|uns?)\s+(?:pra\s+|para\s+)?|^(?:uns?\s+)?)(?:30|45|60|90|120|180|300)\s*(?:s|seg|segundos?)?\b|\b(?:30|45|60|90|120|180|300)\s*(?:s|seg|segundos?)\b)/'
     feedback_hit: "Complemento certo: ajustar o ack deadline (ou estendê-lo com `modifyAckDeadline`) e configurar uma DLQ reduz reentregas e evita mensagens em loop."
     feedback_miss: "Faltou o complemento: estender o ack deadline dinamicamente (modack), usar outbox para confirmar antes, e configurar uma DLQ (hoje a subscription não tem `deadLetterPolicy`)."
   - id: c-imediato
