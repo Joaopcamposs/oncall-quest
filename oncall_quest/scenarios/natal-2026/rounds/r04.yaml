@@ -505,7 +505,7 @@ nodes:
   - id: n-var-queda-raso
     clock: "21h52"
     messages:
-      - { from: rafael, text: "Sem entender o que tá derrubando o Redis, não tenho como dar segurança pro Bruno ainda. Perdemos mais uns minutos aqui — vou tocar a call pra frente." }
+      - { from: rafael, text: "Anotado, vou seguir a call pra não perder a janela das 22h com o Bruno." }
     revisit_messages:
       - { from: rafael, text: "Ainda não tenho diagnóstico firme do Redis, então seguimos com o risco aberto pro pico das 22h." }
     actions:
@@ -597,7 +597,7 @@ nodes:
   - id: n-var-relacao-raso
     clock: "21h53"
     messages:
-      - { from: rafael, text: "Sem saber se as frentes estão ligadas, eu corro o risco de mandar o time pro lado errado. Já não tenho margem antes das 22h, então vou pular pra ação prática." }
+      - { from: rafael, text: "Não tenho margem antes das 22h, então vou seguir direto pro que dá pra mudar agora." }
     revisit_messages:
       - { from: rafael, text: "Ainda não fechamos essa relação, e o Bruno tá esperando posição pras 22h." }
     actions:
@@ -681,7 +681,7 @@ nodes:
     clock: "21h58"
     ending: good
     messages:
-      - { from: rafael, text: "Tô liberando a volta da chave pra cidade e separando as recomendações do caminho crítico — assim o cardápio respira antes das 22h. Já abri tarefa pros alertas de memória e `evicted_keys`. Assim que o pico passar, te chamo perto das 23h10 pra fecharmos o que ficou na fila." }
+      - { from: rafael, text: "Tô liberando a volta da chave pra cidade antes das 22h. Por aqui eu peço pro time separar as recomendações do caminho crítico e abrir tarefa pros alertas de memória e `evicted_keys`. Assim que o pico passar, te chamo perto das 23h10 pra fecharmos o que ficou na fila." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo
@@ -711,7 +711,7 @@ nodes:
     clock: "21h58"
     ending: medium
     messages:
-      - { from: rafael, text: "Ainda bem que a gente corrigiu o rumo a tempo de entrar nas 22h com a chave de volta pra cidade e as recomendações fora do caminho crítico. Perdemos uns minutos no desvio, mas o Redis vai respirar. Depois do pico, às 23h10, preciso de você pra gente limpar o resto da noite." }
+      - { from: rafael, text: "Ainda bem que a gente corrigiu o rumo a tempo de entrar nas 22h com a chave de volta pra cidade. Por aqui eu peço pro time tirar as recomendações do caminho crítico e criar os alertas que faltam no Redis. Depois do pico, às 23h10, preciso de você pra gente limpar o resto da noite." }
     outcome:
       explanation: |
         ## 🧩 O que realmente estava acontecendo

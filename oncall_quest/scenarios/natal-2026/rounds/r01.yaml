@@ -740,7 +740,7 @@ nodes:
     clock: "21h10"
     messages:
       - { from: rafael, text: "Infra, ninguém sobe nada na mão." }
-      - { from: lucas, text: "Cheguei, o PR das 18h40 é meu. Nunca parei pra pensar nos pods somados. Em staging passou liso." }
+      - { from: lucas, text: "Cheguei, o PR das 18h40 é meu. Em staging passou liso, não tô entendendo." }
       - { from: rafael, text: "Abre o código das recomendações e o log da API: quantas consultas a home faz ao banco em cada acesso, e por quê?" }
     revisit_messages:
       - { from: rafael, text: "Abre o código das recomendações e o log da API: quantas consultas a home faz ao banco em cada acesso, e por quê?" }
@@ -1058,15 +1058,15 @@ nodes:
   - id: n-q-acao-recuo
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Isso não segura o erro agora. O que dá pra fazer já?" }
+      - { from: rafael, text: "Não consegui fechar uma ação com isso. O que eu desligo, reverto ou mudo agora, sem mexer no banco?" }
     revisit_messages:
-      - { from: rafael, text: "O que dá pra fazer já?" }
+      - { from: rafael, text: "O que eu desligo, reverto ou mudo agora, sem mexer no banco?" }
     actions:
       - id: a-acao-recuo
         kind: reply
         to: rafael
         label: *label-agora
-        prompt: "O que dá pra fazer já?"
+        prompt: "O que desligar, reverter ou mudar agora, sem mexer no banco?"
         max_chars: 800
         routes:
           - match: *match-maxconn
@@ -1218,15 +1218,15 @@ nodes:
   - id: n-q-acao
     clock: "21h10"
     messages:
-      - { from: rafael, text: "Isso não segura o erro agora. O que dá pra fazer já?" }
+      - { from: rafael, text: "Não consegui fechar uma ação com isso. O que eu desligo, reverto ou mudo agora, sem mexer no banco?" }
     revisit_messages:
-      - { from: rafael, text: "O que dá pra fazer já?" }
+      - { from: rafael, text: "O que eu desligo, reverto ou mudo agora, sem mexer no banco?" }
     actions:
       - id: a-acao
         kind: reply
         to: rafael
         label: *label-agora
-        prompt: "O que dá pra fazer já?"
+        prompt: "O que desligar, reverter ou mudar agora, sem mexer no banco?"
         max_chars: 800
         routes:
           - match: *match-maxconn
@@ -1452,7 +1452,7 @@ nodes:
     messages:
       - { from: rafael, text: "Certo, vou acionar o DBA pra subir o `max_connections` no Cloud SQL." }
       - { from: pagerduty, text: "🔴 **QUEDA TOTAL**: Cloud SQL `entregai-prod-pg` reiniciando após mudança de `max_connections`. Indisponibilidade total (~90 s). 100% de 5xx na API; backlog do Pub/Sub disparando." }
-      - { from: rafael, text: "O banco reiniciou e a gente ficou 90 segundos fora do ar! E agora?" }
+      - { from: rafael, text: "O banco reiniciou e a gente ficou 90 segundos fora do ar! Aumentar o limite do banco foi a saída certa, ou você revê a decisão?" }
     revisit_messages:
       - { from: rafael, text: "De novo o max_connections? Já derrubou o banco uma vez. Recua ou insiste?" }
     actions:
@@ -1460,7 +1460,7 @@ nodes:
         kind: reply
         to: rafael
         label: "Recuar e assumir o erro"
-        prompt: "O que você fala pro Rafael?"
+        prompt: "Aumentar o limite do banco foi a saída certa, ou você revê a decisão?"
         max_chars: 800
         routes:
           - visited: [n-q-onde-flag]
