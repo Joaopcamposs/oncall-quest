@@ -615,15 +615,15 @@ nodes:
     clock: "21h53"
     messages:
       - { from: bruno, text: "O relógio tá correndo pras 22h — a gente precisa saber se dá pra segurar o pico da campanha." }
-      - { from: rafael, text: "A chave da home virou uma por usuário e lotou o Redis. Olha no diff do PR #2231 como era antes: pra segurar as 22h, a chave passa a ser por quê?" }
+      - { from: rafael, text: "Abre o diff do cache da home no PR #2231. Pra segurar as 22h, que dado a gente põe na chave no lugar do que tá lá hoje?" }
     revisit_messages:
-      - { from: rafael, text: "Olhando o diff do PR #2231: pra segurar as 22h, a chave da home passa a ser por quê?" }
+      - { from: rafael, text: "Pra segurar as 22h, que dado a gente põe na chave da home no lugar do que tá lá hoje?" }
     actions:
       - id: a-call-correcao
         kind: reply
         to: rafael
         label: "Propor correção da chave pro Rafael"
-        prompt: "Pra segurar as 22h, a chave da home passa a ser por quê?"
+        prompt: "Que dado entra na chave da home no lugar do que está lá hoje?"
         max_chars: 800
         routes:
           - match:
@@ -869,7 +869,7 @@ rubric:
     label: "Alertas de memória e de evicted_keys no Redis"
     kind: concept
     description: "Para acerto completo (hit), deve propor criar tanto alerta de uso de memória (ex.: > 80%) quanto alerta de evicted_keys (> 0) no Redis/Memorystore. É parcial (partial) quando propõe apenas um dos dois. Resposta genérica como 'colocar alertas' não conta (miss)."
-    probe: "No log do Redis, quais métricas ficam sem regra além de disponibilidade e CPU?"
+    probe: "Hoje o Redis só tem alerta de disponibilidade e CPU. Que duas métricas do log dele teriam avisado antes?"
     points: 1
     match:
       - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\balert\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,50}?\b(?:evict\w*|despej\w*|expuls\w*|memoria|memory|used_memory|hit rate|hit ratio|redis|cache|memorystore|evicted_keys)\b)(?![^.!;]{0,40}\?)/'
