@@ -3,7 +3,7 @@ routes:
 - who: senior-a
   from:
   - n-call-drenagem
-  action: &id001
+  action:
     n-call-drenagem: a-call-drenagem
   text: 'Sobe workers para 8: 360 conexões, 66 req/s no gateway. Monitoro.'
   to:
@@ -11,14 +11,16 @@ routes:
 - who: pleno-a
   from:
   - n-call-drenagem
-  action: *id001
+  action:
+    n-call-drenagem: a-call-drenagem
   text: escala worker pra 8. conexões ficam 360/500 e gateway 66 req/s, folga. olha conexões e 5xx, se passar de 420 volta pra 4
   to:
   - n-var-drain-completo
 - who: senior-b
   from:
   - n-call-drenagem
-  action: *id001
+  action:
+    n-call-drenagem: a-call-drenagem
   text: 'Escala para 8, não 20: 20 estoura 500 conexões e 12 encosta em 85%. Com 8 são 360 conexões, 66 req/s no gateway, uns 26 minutos. 5xx acima de 1% ou 429, volta a 4.'
   to:
   - n-var-drain-completo
@@ -27,7 +29,7 @@ routes:
   - n-call-comunicacao
   action:
     n-call-comunicacao: a-call-comunicacao
-  text: 'Tivemos uma instabilidade que gerou cobrança em dobro. O valor extra será estornado em até 2 faturas.'
+  text: Tivemos uma instabilidade que gerou cobrança em dobro. O valor extra será estornado em até 2 faturas.
   to:
   - n-var-com-clientes-ok
 - who: com-clientes-vago
@@ -35,9 +37,73 @@ routes:
   - n-call-comunicacao
   action:
     n-call-comunicacao: a-call-comunicacao
-  text: 'nao sei o que falar pra eles ainda'
+  text: nao sei o que falar pra eles ainda
   to:
   - n-call-comunicacao-interna
+- who: senior-a-2
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: 8 pods, zera em 26 minutos. Paro se conexões passarem de 400 ou 5xx de 1%.
+  to:
+  - n-var-drain-completo
+- who: pleno-a-2
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: não roda, delete não devolve dinheiro e apaga o registro. estorna a segunda cobrança no gateway com idempotency key
+  to:
+  - n-var-cobr-completo
+- who: pleno-b-2
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: Não roda, o DELETE só apaga nosso registro, não devolve nada. Usa o SELECT, confere com o relatório da PagFácil e estorna a segunda cobrança com Idempotency-Key.
+  to:
+  - n-var-cobr-completo
+- who: senior-a-2
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: Não roda. Cruza relatório PagFácil com cobrancas, estorna o segundo charge com Idempotency-Key.
+  to:
+  - n-var-cobr-completo
+- who: junior-a-2
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: nao sei o texto oficial. eu falaria que o estorno ta sendo feito e que o pedido ta sendo processado. sem prometer prazo
+  to:
+  - n-var-com-clientes-ok
+- who: junior-b-2
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: Pedir desculpa, dizer que o estorno sai em até 2 faturas e que o pedido tá sendo processado
+  to:
+  - n-var-com-clientes-ok
+- who: senior-a-2
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: 'Dobro: vamos estornar, aparece em até 2 faturas. Preso: não refaça, confirmamos até 00h15.'
+  to:
+  - n-var-com-clientes-ok
+- who: senior-a-2
+  from:
+  - n-call-comunicacao-interna
+  action:
+    n-call-comunicacao-interna: a-call-comunicacao-interna
+  text: '5xx 0,5%; 40 mil na fila; 63 duplicados, R$ 4.318,60. App estável pras 10h: confirmo 00h15.'
+  to:
+  - n-fim-bom
 scores:
 - who: senior-a
   replies:
@@ -106,7 +172,6 @@ scores:
   misses:
   - c-com-clientes
   - c-com-interno
-# Casos novos para os 5 critérios corrigidos (2 acertos + 2 quase-acertos cada).
 - who: c-drain-controlado-novo-hit-1
   replies:
   - - probe:c-drain-controlado
@@ -235,3 +300,64 @@ scores:
     - sera que mantemos a campanha das 10h ou aviso as 23h45?
   misses:
   - c-com-interno
+- who: junior-a-2
+  replies:
+  - - a-call-validar
+    - comparo o relatorio settlements do dia com a tabela cobrancas, por charge_id. o relatorio sai em ate 2 min, so 1 por minuto
+  hits:
+  - c-validar
+- who: junior-b-2
+  replies:
+  - - a-call-validar
+    - Acho que pelo relatório de conciliação do gateway, comparando com a tabela cobrancas
+  hits:
+  - c-validar
+- who: pleno-a-2
+  replies:
+  - - a-call-validar
+    - puxo o relatorio de settlements do dia 18 e cruzo charge_id com a tabela cobrancas. tem que fechar 63 e 4318,60
+  hits:
+  - c-validar
+- who: pleno-b-2
+  replies:
+  - - a-call-validar
+    - 'Puxo o relatório de conciliação de novo e confiro: 63 estornos, somando R$ 4.318,60, e nenhum pedido com duas cobranças sem estorno.'
+  hits:
+  - c-validar
+- who: senior-a-2
+  replies:
+  - - a-call-validar
+    - 'Relatório de novo: 63 estornos, soma R$ 4.318,60, cada pedido com uma cobrança líquida.'
+  hits:
+  - c-validar
+- who: senior-b-2
+  replies:
+  - - a-call-validar
+    - 'Puxo o relatório do gateway de novo: 63 estornos somando R$ 4.318,60 e cada pedido com exatamente uma cobrança líquida. Diferença, trato caso a caso.'
+  hits:
+  - c-validar
+- who: senior-a-2
+  replies:
+  - - a-call-cobrancas
+    - Não roda. Cruza relatório PagFácil com cobrancas, estorna o segundo charge com Idempotency-Key.
+  hits:
+  - c-reembolso
+  - c-sem-manual
+- who: pleno-a-2
+  replies:
+  - - a-call-cobrancas
+    - não roda, delete não devolve dinheiro e apaga o registro. estorna a segunda cobrança no gateway com idempotency key
+  hits:
+  - c-sem-manual
+- who: pleno-b-2
+  replies:
+  - - a-call-cobrancas
+    - Não roda, o DELETE só apaga nosso registro, não devolve nada. Usa o SELECT, confere com o relatório da PagFácil e estorna a segunda cobrança com Idempotency-Key.
+  hits:
+  - c-sem-manual
+- who: senior-b-2
+  replies:
+  - - a-call-cobrancas
+    - 'Não roda: apaga a evidência e não devolve um centavo. Concilia o relatório do gateway com cobrancas e estorna a segunda charge de cada pedido, com Idempotency-Key, em ritmo lento.'
+  hits:
+  - c-sem-manual

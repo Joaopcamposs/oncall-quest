@@ -3,7 +3,7 @@ routes:
 - who: junior-a
   from:
   - n-call-hpa
-  action: &id001
+  action:
     n-call-hpa: a-call-hpa
   text: nao sei o pool. acho que mais pod piora o banco. trava o hpa em 6?
   to:
@@ -11,49 +11,56 @@ routes:
 - who: junior-b
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: não sei o pool. trava o HPA em 19 pra não subir mais?
   to:
   - n-var-hpa-completo
 - who: pleno-a
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: trava hpa min=max=19. não mexe no pool nem max_connections agora, max_connections reinicia banco e pool exige deploy
   to:
   - n-var-hpa-completo
 - who: pleno-b
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: 'Trava o HPA em 19, min igual a max, pra não nascer pod novo. No pool não mexe agora: mudar exige deploy de 10 min.'
   to:
   - n-var-hpa-completo
 - who: senior-a
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: 'Congela HPA com min=max 6: 480 conexões no máximo. Pool não mexe agora.'
   to:
   - n-var-hpa-completo
 - who: senior-b
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: Congela o HPA com patch, min e max em 19, sem derrubar pod agora. Pool não mexo, exige deploy.
   to:
   - n-var-hpa-completo
 - who: sinonimo
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: segura o autoscaler onde ta
   to:
   - n-var-hpa-completo
 - who: sem-acao
   from:
   - n-call-hpa
-  action: *id001
+  action:
+    n-call-hpa: a-call-hpa
   text: deixa subir mais pods
   not_to:
   - n-var-hpa-completo
@@ -73,6 +80,14 @@ routes:
   text: 5xx caindo, conexões do Cloud SQL abaixo de 496, backlog do Pub/Sub descendo
   not_to:
   - n-fim-vago
+- who: senior-b-2
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: 'A flag, como falei: flagctl set home_pra_voce off. Pega em 30 s, sem reiniciar nada. Rollback leva 8 a 12 minutos e ainda sobe pod extra num banco já lotado.'
+  to:
+  - n-status-ok
 scores:
 - who: junior-a
   replies:
@@ -236,3 +251,35 @@ scores:
     - quais metricas como 5xx e p99 eu olho?
   misses:
   - c-metrics
+- who: pleno-a-2
+  replies:
+  - - probe
+    - baixa pool_size e max_overflow pra 3 cada. 19 pods x 4 workers x 6 = 456. precisa de deploy
+  - - probe
+    - pgbouncer em modo transaction. runbook diz uns 2 dias
+  hits:
+  - c-pool
+- who: senior-a-2
+  replies:
+  - - probe
+    - 'Depois, com deploy: 4 workers, pool 4 mais 2; 19 pods dão 456.'
+  - - probe
+    - Um PgBouncer em modo transaction. Uns 2 dias pra instalar e testar.
+  hits:
+  - c-pool
+- who: junior-a-2
+  replies:
+  - - probe
+    - pool_size e max_overflow no app/db.py, hoje 10 e 10. mas mudar precisa deploy, uns 10 min. nao sei o numero certo
+  - - probe
+    - tipo um PgBouncer, que o runbook diz que nao existe e leva uns 2 dias pra instalar. nao sei explicar direito
+  hits:
+  - c-pool
+- who: junior-b-2
+  replies:
+  - - probe
+    - Acho que pool_size e max_overflow do app, mas precisa deploy. Não sei mais.
+  - - probe
+    - Acho que o PgBouncer, que o runbook cita, mas não sei direito o que faz
+  hits:
+  - c-pool

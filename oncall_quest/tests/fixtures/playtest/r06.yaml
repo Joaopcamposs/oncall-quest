@@ -1,5 +1,21 @@
 # Respostas reais de partidas às cegas na rodada r06; veja tests/test_playtest_phrases.py.
-routes: []
+routes:
+- who: pleno-a-2
+  from:
+  - n-abertura
+  action:
+    n-abertura: a-abertura
+  text: home e api degradaram 3h18, pico de 26% de 5xx. 63 cobranças duplas (R$ 4.318,60), 412 chamados e uns R$ 310 mil a menos em pedidos
+  to:
+  - n-var-impacto-completo
+- who: senior-a-2
+  from:
+  - n-abertura
+  action:
+    n-abertura: a-abertura
+  text: API e home degradadas por 3h18, pico 26% de 5xx. 63 cobranças duplas, 412 chamados, R$ 310 mil perdidos.
+  to:
+  - n-var-impacto-completo
 scores:
 - who: pleno-a
   replies:
@@ -196,13 +212,13 @@ scores:
 - who: acoes-dono-hit-1
   replies:
   - - a-call-acoes
-    - 'Lucas corrige N+1 até ter, Diego faz DLQ até sex'
+    - Lucas corrige N+1 até ter, Diego faz DLQ até sex
   hits:
   - c-acoes-dono
 - who: acoes-dono-hit-2
   replies:
   - - a-acoes-dono-prazo
-    - 'Plataforma até 23/12 e SRE em 15 dias'
+    - Plataforma até 23/12 e SRE em 15 dias
   hits:
   - c-acoes-dono
 - who: acoes-dono-miss-1
@@ -240,4 +256,24 @@ scores:
   - - a-call-acoes
     - colocar PgBouncer e alertas na lista?
   misses:
+  - c-acoes-lista
+- who: pleno-b-2
+  replies:
+  - - a-call-causa
+    - A home nova fazia 81 queries por acesso e segurava a conexão durante a chamada de banners, então o pool enchia e batia no limite do banco.
+  - - probe
+    - Cada request segurava conexão por segundos (N+1 mais banners), e o HPA subia pods, cada um abrindo mais pool, até bater nos 500.
+  hits:
+  - c-rootcause
+- who: senior-b-2
+  replies:
+  - - a-call-tom
+    - 'Assim não. Fica: "o PR #2231 introduziu N+1 e chave por usuário; revisão, staging e deploy sem canary deixaram passar". O furo é do processo, não do Lucas.'
+  hits:
+  - c-tom
+- who: junior-a-2
+  replies:
+  - - a-call-acoes
+    - 'nao sei dono nem prazo. chuto: idempotencia no worker e no banco, alerta de p99 e memoria do redis, e chave da home voltar pra cidade. quem decide prazo e voces'
+  hits:
   - c-acoes-lista

@@ -13,12 +13,12 @@ routes:
   - n-q-prazo
   - n-q-prazo-sem-conexao
   - n-q-prazo-recuo
-  action: &id001
+  action:
     n-q-prazo: a-prazo
     n-q-prazo-sem-conexao: a-prazo-sem-conexao
     n-q-prazo-recuo: a-prazo-recuo
   text: nao sei
-  not_to: &id002
+  not_to:
   - n-fim-bom
   - n-fim-recuperado
   - n-fim-vago
@@ -27,15 +27,24 @@ routes:
   - n-q-prazo
   - n-q-prazo-sem-conexao
   - n-q-prazo-recuo
-  action: *id001
+  action:
+    n-q-prazo: a-prazo
+    n-q-prazo-sem-conexao: a-prazo-sem-conexao
+    n-q-prazo-recuo: a-prazo-recuo
   text: sei la, quando der
-  not_to: *id002
+  not_to:
+  - n-fim-bom
+  - n-fim-recuperado
+  - n-fim-vago
 - who: pleno-a
   from:
   - n-q-prazo
   - n-q-prazo-sem-conexao
   - n-q-prazo-recuo
-  action: *id001
+  action:
+    n-q-prazo: a-prazo
+    n-q-prazo-sem-conexao: a-prazo-sem-conexao
+    n-q-prazo-recuo: a-prazo-recuo
   text: 21h25 te falo se 5xx e conexões caíram
   to:
   - n-fim-bom
@@ -45,7 +54,10 @@ routes:
   - n-q-prazo
   - n-q-prazo-sem-conexao
   - n-q-prazo-recuo
-  action: *id001
+  action:
+    n-q-prazo: a-prazo
+    n-q-prazo-sem-conexao: a-prazo-sem-conexao
+    n-q-prazo-recuo: a-prazo-recuo
   text: Volto 21h20 com 5xx e conexões do banco. Antes das 22h dá pra saber se segura a campanha.
   to:
   - n-fim-bom
@@ -55,7 +67,10 @@ routes:
   - n-q-prazo
   - n-q-prazo-sem-conexao
   - n-q-prazo-recuo
-  action: *id001
+  action:
+    n-q-prazo: a-prazo
+    n-q-prazo-sem-conexao: a-prazo-sem-conexao
+    n-q-prazo-recuo: a-prazo-recuo
   text: 21h20, com 5xx, p99 e conexões do banco.
   to:
   - n-fim-bom
@@ -65,7 +80,10 @@ routes:
   - n-q-prazo
   - n-q-prazo-sem-conexao
   - n-q-prazo-recuo
-  action: *id001
+  action:
+    n-q-prazo: a-prazo
+    n-q-prazo-sem-conexao: a-prazo-sem-conexao
+    n-q-prazo-recuo: a-prazo-recuo
   text: em 10 minutos
   to:
   - n-fim-bom
@@ -78,6 +96,22 @@ routes:
   text: Não deixa. O banco já tá com 478 de 500 conexões, cada pod novo abre mais até 20 e estoura de vez. CPU tá em 52%, não é máquina.
   to:
   - n-q-pr-ok
+- who: junior-a-2
+  from:
+  - n-q-agora-ok
+  action:
+    n-q-agora-ok: a-agora-ok
+  text: reverte o deploy das 18h40, foi o que mudou. e o mais rapido
+  to:
+  - n-q-prazo
+- who: junior-b-2
+  from:
+  - n-q-agora-ok
+  action:
+    n-q-agora-ok: a-agora-ok
+  text: Reverter o deploy das 18h40, o PR Pra você, e ver se os erros caem
+  to:
+  - n-q-prazo
 scores:
 - who: dono
   replies:
@@ -222,3 +256,39 @@ scores:
     - nao sei quando consigo voltar com os erros
   misses:
   - c-comms
+- who: junior-a-2
+  replies:
+  - - a-pr-ok
+    - 'uns 80 e pouco sem cache: 1 pra destaques e 2 por restaurante nos 40. nota e pedido sao calculados na hora. cache de 60s no redis'
+  hits:
+  - c-n1
+- who: junior-a-2
+  replies:
+  - - a-escala-ok
+    - 'cpu ta em 52, normal. o que ta no limite e conexao: 478 de 500 no cloud sql. mais pod pode gastar mais conexao, nao sei se ajuda'
+  hits:
+  - c-cpu
+- who: pleno-b-2
+  replies:
+  - - a-escala-ok
+    - Não deixa. CPU tá em 52%, não é máquina; conexões no Cloud SQL em 478 de 500, cada pod novo abre mais conexão e piora.
+  hits:
+  - c-cpu
+- who: senior-a-2
+  replies:
+  - - a-escala-ok
+    - 'Não. CPU 52%, conexões 478/500: mais pods estoura o limite do banco.'
+  hits:
+  - c-cpu
+- who: senior-b-2
+  replies:
+  - - a-escala-ok
+    - Não, segura o autoscaler. CPU está em 52%, mas conexões em 478 de 500, e cada pod abre até 80 (4 workers x 20). Mais pod só piora.
+  hits:
+  - c-cpu
+- who: pleno-a-2
+  replies:
+  - - a-escala-causa
+    - não sobe. cpu 52% tá ok, conexão 478 de 500. cada pod abre mais pool, só piora
+  hits:
+  - c-cpu

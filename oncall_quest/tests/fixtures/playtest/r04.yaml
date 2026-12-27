@@ -3,7 +3,7 @@ routes:
 - who: senior-a
   from:
   - n-call-relacao
-  action: &id001
+  action:
     n-call-relacao: a-call-relacao
   text: 'Sim: cache falhando joga tráfego no banco. Flag não muda a chave.'
   not_to:
@@ -12,7 +12,8 @@ routes:
 - who: junior-a
   from:
   - n-call-relacao
-  action: *id001
+  action:
+    n-call-relacao: a-call-relacao
   text: cache nao acha, home vai no banco toda vez. flag nao mexe na chave nova
   not_to:
   - n-var-relacao-raso
@@ -20,11 +21,52 @@ routes:
 - who: junior-b
   from:
   - n-call-relacao
-  action: *id001
+  action:
+    n-call-relacao: a-call-relacao
   text: acho que chave por usuário não depende da flag, então o cache continua cheio
   not_to:
   - n-var-relacao-raso
   - n-alt-redis-causa-raiz
+- who: junior-b-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: Antes era por cidade, agora por usuário. Quando enche, acho que apaga as antigas.
+  to:
+  - n-var-queda-completo
+- who: junior-a-2
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: a flag so tira o pra voce e os banners, a chave continua home:id e continua gravando. cardapio sem cache vai direto no banco, mais consulta
+  to:
+  - n-var-relacao-completo
+- who: pleno-b-2
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: 'A flag não muda a chave: continua home:{usuario.id}. Cardápio fora do cache vira consulta direto no banco, que volta a puxar conexão.'
+  to:
+  - n-var-relacao-completo
+- who: senior-b-2
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: 'A flag só tira recomendações e banners; a chave por usuário não depende dela. Sem cardápio no cache, cada leitura cai no Postgres: mais latência e mais conexão presa.'
+  to:
+  - n-var-relacao-completo
+- who: pleno-b-2
+  from:
+  - n-call-correcao
+  action:
+    n-call-correcao: a-call-correcao
+  text: Volta a chave pra home:{usuario.cidade}, fazendo rollback do PR. Com a flag desligada não tem recomendação pra personalizar mesmo.
+  to:
+  - n-call-alerta
 scores:
 - who: senior-a
   replies:
@@ -76,3 +118,51 @@ scores:
     - acho que desligar a flag ja resolve tudo no redis
   misses:
   - c-relation
+- who: junior-a-2
+  replies:
+  - - a-call-relacao
+    - a flag so tira o pra voce e os banners, a chave continua home:id e continua gravando. cardapio sem cache vai direto no banco, mais consulta
+  hits:
+  - c-relation
+- who: pleno-b-2
+  replies:
+  - - a-call-relacao
+    - 'A flag não muda a chave: continua home:{usuario.id}. Cardápio fora do cache vira consulta direto no banco, que volta a puxar conexão.'
+  hits:
+  - c-relation
+- who: senior-b-2
+  replies:
+  - - a-call-relacao
+    - 'A flag só tira recomendações e banners; a chave por usuário não depende dela. Sem cardápio no cache, cada leitura cai no Postgres: mais latência e mais conexão presa.'
+  hits:
+  - c-relation
+- who: junior-b-2
+  replies:
+  - - a-call-alerta
+    - Nenhum. Só tinha alerta de indisponível e CPU, faltou de memória e evictions.
+  hits:
+  - c-alertas
+- who: pleno-a-2
+  replies:
+  - - a-call-alerta
+    - memória acima de 80% e evictions maior que zero. hit rate caindo tb
+  hits:
+  - c-alertas
+- who: senior-a-2
+  replies:
+  - - a-call-alerta
+    - Memória acima de 80% e evicted_keys maior que zero; hit rate caindo.
+  hits:
+  - c-alertas
+- who: senior-b-2
+  replies:
+  - - a-call-alerta
+    - Memória usada acima de 80% e evicted_keys acima de zero por 5 minutos; hit rate abaixo de 85% como terceiro.
+  hits:
+  - c-alertas
+- who: pleno-b-2
+  replies:
+  - - a-call-alerta-vago
+    - Alerta de memória acima de 80% e de evicted_keys maior que zero. Hit rate caindo de 93% também.
+  hits:
+  - c-alertas
