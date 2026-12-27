@@ -104,6 +104,54 @@ routes:
   text: volta pra versao de antes das 18h40
   to:
   - n-status-ok
+- who: junior-b-3
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: acho que trava em 19, pra parar de subir. não sei se é o número certo, mas 24 não dá
+  to:
+  - n-var-hpa-completo
+- who: senior-b-3
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: Trava em 6, min igual max. 6 pods x 80 = 480, cabe nos 500; 19 já pede 1.520. Faz depois da flag confirmar, e eu fico de olho na CPU.
+  to:
+  - n-var-hpa-completo
+- who: senior-a-3
+  from:
+  - n-call-campanha
+  action:
+    n-call-campanha: a-call-campanha
+  text: 'Ainda não sei. Decido 21h40: dispara se 5xx < 1% e conexões folgadas.'
+  to:
+  - n-var-campanha-completo
+- who: junior-a-3
+  from:
+  - n-var-campanha-parcial
+  action:
+    n-var-campanha-parcial: a-var3-parc-reply
+  text: abaixo de 1%, que e o limite do alerta. mas so confirmo quando o painel mostrar
+  to:
+  - n-var-campanha-completo
+- who: junior-b-3
+  from:
+  - n-var-campanha-parcial
+  action:
+    n-var-campanha-parcial: a-var3-parc-reply
+  text: não sei o número certo. o alerta dispara acima de 1%, então eu diria que tem que ficar abaixo de 1%
+  to:
+  - n-var-campanha-completo
+- who: pleno-a-3
+  from:
+  - n-var-campanha-parcial
+  action:
+    n-var-campanha-parcial: a-var3-parc-reply
+  text: abaixo de 1% estável por 10 min
+  to:
+  - n-var-campanha-completo
 scores:
 - who: junior-a
   replies:
@@ -395,3 +443,9 @@ scores:
     - um pooler
   hits:
   - c-pgbouncer
+- who: senior-a-3
+  replies:
+  - - a-call-campanha
+    - 'Ainda não sei. Decido 21h40: dispara se 5xx < 1% e conexões folgadas.'
+  hits:
+  - c-campanha

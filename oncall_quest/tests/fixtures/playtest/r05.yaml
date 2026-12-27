@@ -528,7 +528,7 @@ scores:
 - who: curta
   replies:
   - - a-call-reembolso
-    - '87,90'
+    - 87,90
   hits:
   - c-reembolso
 - who: curta
@@ -569,3 +569,9 @@ scores:
     - 63 cobrancas, 40 mil na fila, app de pe amanha 10h
   hits:
   - c-com-interno
+- who: junior-a-3
+  replies:
+  - - a-call-validar
+    - nao sei direito. acho que comparando os charge_id com o que o gateway tem, mas nao sei como
+  hits:
+  - c-validar

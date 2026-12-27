@@ -88,6 +88,14 @@ routes:
   text: tira ele
   to:
   - n-call-acoes
+- who: junior-b-3
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: o get_db abria a sessão e ela ficava aberta até o fim da resposta. dentro tinha as queries de recomendados (uns 40 restaurantes, 2 queries cada) e a chamada HTTP pro servico_banners
+  to:
+  - n-var-causa-completo
 scores:
 - who: pleno-a
   replies:
@@ -413,3 +421,23 @@ scores:
     - cada pod abre mais conexão e soma passa de 500
   hits:
   - c-rootcause
+- who: pleno-a-3
+  replies:
+  - - a-call-causa
+    - 81 queries do n+1 e ainda chamava o servico_banners por http sem soltar a conexão
+  - - probe
+    - cada pod = 4 processos com pool de 20, até 80 conexões a mais num banco que aceita 500
+  hits:
+  - c-rootcause
+- who: senior-b-3
+  replies:
+  - - a-call-tom
+    - 'Não deixa. Entra o processo: PR com N+1 passou por revisão, staging pequeno, sem teste de carga, sem canary, flag ligada por padrão. Qualquer um de nós teria passado.'
+  hits:
+  - c-tom
+- who: junior-a-3
+  replies:
+  - - a-call-acoes
+    - '1) worker idempotente: checar antes de cobrar e UNIQUE em pedido_id. 2) tirar a personalizacao do caminho critico da home. 3) alerta de memoria do redis e de p99'
+  hits:
+  - c-acoes-lista

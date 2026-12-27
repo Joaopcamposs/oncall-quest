@@ -350,3 +350,15 @@ scores:
     - timeout
   misses:
   - c-pool
+- who: senior-a-3
+  replies:
+  - - a-escala-ok
+    - Não. CPU em 52%, conexões 478 de 500. Mais pod piora; trava o HPA.
+  hits:
+  - c-math
+- who: junior-b-3
+  replies:
+  - - a-prende
+    - acho que a chamada do servico_banners, que é HTTP, no fim. não tenho certeza se ela segura a conexão
+  hits:
+  - c-hold
