@@ -302,8 +302,8 @@ nodes:
   - id: n-var-drain-completo
     clock: "23h13"
     messages:
-      - { from: diego, text: "Bate com a tabela da Plataforma: em 12 pods a gente fica em 424 conexões e ~98 req/s no gateway, com margem abaixo dos 500 e dos 200." }
-      - { from: rafael, text: "Então manda subir em degraus e segura a mão se passar de 85%. Vamos monitorando até zerar." }
+      - { from: diego, text: "Bate com a tabela da Plataforma: com esse número a gente fica com margem no banco e no gateway." }
+      - { from: rafael, text: "Então manda subir em degraus, e a gente segura se algum dos dois apertar." }
     revisit_messages:
       - { from: rafael, text: "A drenagem em degraus já tá encaminhada." }
     actions:
@@ -385,7 +385,7 @@ nodes:
       - id: a-var2-ok-next
         kind: choice
         label: "Seguir na call"
-        say: "Combinado. Só mais uma checagem sobre os estornos."
+        say: "Combinado, vamos seguir."
         goto: n-call-validar
 
   - id: n-var-cobr-parcial
@@ -412,7 +412,7 @@ nodes:
       - id: a-var2-raso-next
         kind: choice
         label: "Seguir na call"
-        say: "Certo, vamos fechar a checagem dos estornos."
+        say: "Certo, vamos seguir."
         goto: n-call-validar
 
   - id: n-call-validar
