@@ -37,6 +37,7 @@ from oncall_quest.backend.settings import Settings
 
 DEFAULT_EXPORT_DIR = Path("oncall_quest/playtest/recordings")
 MAX_SAMPLE_DEFAULTS = 5
+VAGUE_NODE_NAMES = frozenset({"n-rafael-confuso"})
 
 
 @dataclass
@@ -74,8 +75,8 @@ class PlaytestExplorer:
             if not sessions:
                 return "# Relatório de playtest\n\nNenhuma partida encontrada.\n"
 
-            question_stats: dict[tuple[str, str, str], list[tuple[int, str, str]]] = defaultdict(
-                list
+            question_stats: dict[tuple[str, str, str], list[tuple[int, str, str, str]]] = (
+                defaultdict(list)
             )
             criterion_hits: dict[tuple[str, str], set[str]] = defaultdict(set)
             criterion_totals: dict[tuple[str, str], int] = defaultdict(int)
@@ -92,9 +93,10 @@ class PlaytestExplorer:
                     debug_steps = debug_by_round.get(r_view.round_id, [])
                     for step, dbg in zip(r_view.steps, debug_steps, strict=True):
                         node_from = dbg.get("node_from") or "?"
+                        node_to = dbg.get("node_to") or "?"
                         decided_by = dbg.get("decided_by") or "?"
                         key = (r_view.round_id, node_from, step.prompt or "(sem prompt)")
-                        question_stats[key].append((step.seconds, decided_by, step.answer))
+                        question_stats[key].append((step.seconds, decided_by, node_to, step.answer))
                     if r_view.result is not None:
                         scores_by_round[r_view.round_id].append(r_view.result.score)
                         for crit in r_view.result.criteria:
@@ -129,8 +131,8 @@ class PlaytestExplorer:
                     "",
                     "### Perguntas",
                     "",
-                    "| Nó | Prompt | Vezes | % default | Mediana (s) |",
-                    "|---|---|---:|---:|---:|",
+                    "| Nó | Prompt | Vezes | % default | % não reconhecida ou vaga | Mediana (s) |",
+                    "|---|---|---:|---:|---:|---:|",
                 ]
             )
             default_samples: list[tuple[str, str, list[str]]] = []
@@ -138,18 +140,23 @@ class PlaytestExplorer:
                 if rid != round_id:
                     continue
                 total = len(entries)
-                defaults = [ans for _, dec, ans in entries if dec == DecidedBy.DEFAULT]
-                pct = (len(defaults) / total) * 100 if total else 0.0
-                median_s = statistics.median(sec for sec, _, _ in entries)
+                defaults = [ans for _, dec, _, ans in entries if dec == DecidedBy.DEFAULT]
+                vagues = [
+                    ans for _, dec, nto, ans in entries if self._is_vague_or_default(dec, nto)
+                ]
+                pct_default = (len(defaults) / total) * 100 if total else 0.0
+                pct_vague = (len(vagues) / total) * 100 if total else 0.0
+                median_s = statistics.median(sec for sec, _, _, _ in entries)
                 safe_prompt = prompt.replace("|", "\\|").replace("\n", " ")
                 lines.append(
-                    f"| `{node_from}` | {safe_prompt} | {total} | {pct:.0f}% | {median_s:.0f} |"
+                    f"| `{node_from}` | {safe_prompt} | {total} | {pct_default:.0f}% | "
+                    f"{pct_vague:.0f}% | {median_s:.0f} |"
                 )
-                if defaults:
-                    default_samples.append((node_from, safe_prompt, defaults[:MAX_SAMPLE_DEFAULTS]))
+                if vagues:
+                    default_samples.append((node_from, safe_prompt, vagues[:MAX_SAMPLE_DEFAULTS]))
 
             if default_samples:
-                lines.extend(["", "### Amostras que caíram na rota padrão", ""])
+                lines.extend(["", "### Amostras que caíram na rota padrão ou vaga", ""])
                 for node_from, safe_prompt, samples in default_samples:
                     lines.append(f"- `{node_from}` — {safe_prompt}")
                     for sample in samples:
@@ -195,8 +202,45 @@ class PlaytestExplorer:
                 count += 1
         return count
 
+    def replay_all(self) -> str:
+        """Reaplica todas as partidas do banco e resume em tabela no final."""
+        with self._database.session() as db:
+            session_ids = [
+                gs.id
+                for gs in db.exec(select(GameSession).order_by(col(GameSession.created_at))).all()
+            ]
+        if not session_ids:
+            return "# Replay geral\n\nNenhuma partida encontrada.\n"
+
+        sections: list[str] = []
+        summary_rows: list[str] = [
+            "## Resumo geral",
+            "",
+            "| Partida | Rodada | Nota antes | Nota depois |",
+            "|---|---|---:|---:|",
+        ]
+        for session_id in session_ids:
+            try:
+                section, outcomes = self._replay_session_outcomes(session_id)
+            except ScenarioNotFoundError, SessionNotFoundError:
+                continue
+            sections.append(section)
+            for out in outcomes:
+                before = f"{out.score_before:.1f}" if out.score_before is not None else "n/d"
+                if out.score_after is not None and out.max_after is not None:
+                    after = f"{out.score_after:.1f}/{out.max_after:.1f}"
+                else:
+                    after = "incompleta"
+                summary_rows.append(f"| `{session_id}` | `{out.round_id}` | {before} | {after} |")
+        return "\n".join([*sections, *summary_rows, ""])
+
     def replay_session(self, session_id: str) -> str:
         """Reaplica uma partida do banco no roteiro atual em SQLite em memória."""
+        text, _ = self._replay_session_outcomes(session_id)
+        return text
+
+    def _replay_session_outcomes(self, session_id: str) -> tuple[str, list[ReplayRoundOutcome]]:
+        """Executa o replay de uma partida do banco e devolve texto e resultados."""
         with self._database.session() as db:
             payload = self._recorder.export_session(db, session_id)
             logs = list(
@@ -216,7 +260,7 @@ class PlaytestExplorer:
         for log in logs:
             action_ids_by_round[log.round_id].append(log.action_id)
         outcomes = self._run_replay(payload, action_ids_by_round, results)
-        return self._format_replay(payload["session_id"], outcomes)
+        return self._format_replay(payload["session_id"], outcomes), outcomes
 
     def replay_json(self, json_path: Path) -> str:
         """Reaplica um JSON exportado pelo comando `export` no roteiro atual."""
@@ -288,8 +332,10 @@ class PlaytestExplorer:
                 if first_divergence is None and "debug" in step:
                     expected_node_to = step["debug"].get("node_to")
                     if expected_node_to and after.node_id != expected_node_to:
+                        clean_answer = str(answer_text or "").replace("\n", " ")
                         first_divergence = (
-                            f"passo {idx}: antes `{expected_node_to}`, agora `{after.node_id}`"
+                            f'passo {idx} ("{clean_answer}"): '
+                            f"antes `{expected_node_to}`, agora `{after.node_id}`"
                         )
                 if after.result is not None:
                     new_result = after.result
@@ -362,6 +408,16 @@ class PlaytestExplorer:
         return changed
 
     @staticmethod
+    def _is_vague_or_default(decided_by: str, node_to: str) -> bool:
+        """Indica se o turno caiu na rota padrão ou num nó de resposta rasa/vaga/confusa."""
+        return (
+            decided_by == DecidedBy.DEFAULT
+            or node_to.endswith("-raso")
+            or node_to.endswith("-vago")
+            or node_to in VAGUE_NODE_NAMES
+        )
+
+    @staticmethod
     def _format_replay(label: str, outcomes: list[ReplayRoundOutcome]) -> str:
         """Formata o resultado do replay em Markdown."""
         lines = [f"# Replay `{label}`", ""]
@@ -412,9 +468,9 @@ class ExploreCli:
             help="pasta de saída dos JSONs.",
         )
         replay_cmd = commands.add_parser(
-            "replay", help="reaplica uma partida no roteiro atual em memória"
+            "replay", help="reaplica uma ou todas as partidas no roteiro atual em memória"
         )
-        replay_target = replay_cmd.add_mutually_exclusive_group(required=True)
+        replay_target = replay_cmd.add_mutually_exclusive_group(required=False)
         replay_target.add_argument("--session", help="id da partida no banco")
         replay_target.add_argument("--json", type=Path, help="arquivo JSON exportado")
 
@@ -433,7 +489,9 @@ class ExploreCli:
             case "replay":
                 if args.session:
                     return explorer.replay_session(args.session)
-                return explorer.replay_json(args.json)
+                if args.json:
+                    return explorer.replay_json(args.json)
+                return explorer.replay_all()
             case _:
                 return ""
 

@@ -80,6 +80,7 @@ class RecordedStep(SQLModel, table=True):
     seq: int = Field(primary_key=True)
     shown_json: str
     prompt: str
+    answer: str = Field(default="")
     closing_json: str | None = None
     content_version: str
     created_at: datetime = Field(default_factory=utc_now)

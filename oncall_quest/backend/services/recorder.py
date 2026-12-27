@@ -1,11 +1,10 @@
-"""Gravação e reconstrução pública das partidas, além de exportação para o playtest."""
+"""Leitura e exportação pública das gravações de partidas."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import TypeAdapter
 from sqlmodel import Session, col, select
 
 from oncall_quest.backend.db.database import Database
@@ -17,7 +16,7 @@ from oncall_quest.backend.db.tables import (
     StoredRoundResult,
     TurnLog,
 )
-from oncall_quest.backend.domain.scenario import Action, ActionKind, Round, RoundMode, Scenario
+from oncall_quest.backend.domain.scenario import Round, RoundMode, Scenario
 from oncall_quest.backend.schemas import (
     OpenedRef,
     RecordedRoundView,
@@ -32,12 +31,11 @@ from oncall_quest.backend.services.game import (
     ScenarioNotFoundError,
     SessionNotFoundError,
 )
-
-_TRANSCRIPT_LIST = TypeAdapter(list[TranscriptEntry])
+from oncall_quest.backend.services.recording_snapshot import StepSnapshotBuilder
 
 
 class SessionRecorder:
-    """Monta snapshots de turno na gravação e devolve a visão pública da partida."""
+    """Lê snapshots de turno gravados, remonta passos antigos e exporta para o playtest."""
 
     def __init__(self, scenarios: dict[str, dict[str, Scenario]], database: Database) -> None:
         """Recebe os cenários carregados e o banco; nada é criado aqui."""
@@ -53,89 +51,6 @@ class SessionRecorder:
     def _iso_utc(value: datetime) -> str:
         """Formata um instante em UTC como ISO-8601 terminado em `Z`."""
         return SessionRecorder._as_utc(value).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    @staticmethod
-    def _shown_since_last_answer(before: list[TranscriptEntry]) -> list[TranscriptEntry]:
-        """Devolve as falas exibidas entre a resposta anterior e o turno atual."""
-        last_player_idx = -1
-        for idx, entry in enumerate(before):
-            if entry.kind in ("player", "action"):
-                last_player_idx = idx
-        return list(before[last_player_idx + 1 :])
-
-    @staticmethod
-    def _closing_entries(
-        before: list[TranscriptEntry], after: list[TranscriptEntry], finished: bool
-    ) -> list[TranscriptEntry]:
-        """Devolve as falas de desfecho adicionadas após a última resposta da rodada."""
-        if not finished:
-            return []
-        return list(after[len(before) + 1 :])
-
-    @staticmethod
-    def _answer_text(log: TurnLog, action: Action | None) -> str:
-        """Texto da resposta exibido na gravação: fala digitada, fala da escolha ou rótulo."""
-        if log.action_id.startswith(PROBE_PREFIX):
-            return log.text or ""
-        if action is None:
-            return log.text or ""
-        if action.kind == ActionKind.REPLY:
-            return log.text or ""
-        if action.kind == ActionKind.CHOICE:
-            return action.say if action.say is not None else action.label
-        return action.label
-
-    @staticmethod
-    def _prompt_text(round: Round, action: Action | None, probe_criterion_id: str | None) -> str:
-        """Pergunta ou rótulo da ação respondida; no probe, usa o texto da pergunta extra."""
-        if probe_criterion_id is not None:
-            criterion = next((c for c in round.rubric if c.id == probe_criterion_id), None)
-            if criterion is not None and criterion.probe is not None:
-                return criterion.probe
-            return ""
-        if action is None:
-            return ""
-        return action.prompt if action.prompt else action.label
-
-    @staticmethod
-    def _dump_entries(entries: list[TranscriptEntry]) -> str:
-        """Serializa entradas da transcrição usando o alias público `from`."""
-        return _TRANSCRIPT_LIST.dump_json(entries, by_alias=True).decode("utf-8")
-
-    @staticmethod
-    def _load_entries(raw: str | None) -> list[TranscriptEntry]:
-        """Lê entradas JSON salvas em `RecordedStep`, devolvendo lista vazia se nulo."""
-        if not raw:
-            return []
-        return _TRANSCRIPT_LIST.validate_json(raw)
-
-    @staticmethod
-    def build_recorded_step(
-        session_id: str,
-        round: Round,
-        seq: int,
-        before_transcript: list[TranscriptEntry],
-        after_transcript: list[TranscriptEntry],
-        action: Action | None,
-        probe_criterion_id: str | None,
-        content_version: str,
-        finished: bool,
-        created_at: datetime,
-    ) -> RecordedStep:
-        """Monta o `RecordedStep` a partir da transcrição antes e depois do turno."""
-        shown = SessionRecorder._shown_since_last_answer(before_transcript)
-        closing = SessionRecorder._closing_entries(before_transcript, after_transcript, finished)
-        prompt = SessionRecorder._prompt_text(round, action, probe_criterion_id)
-        return RecordedStep(
-            session_id=session_id,
-            round_id=round.id,
-            seq=seq,
-            shown_json=SessionRecorder._dump_entries(shown),
-            prompt=prompt,
-            closing_json=SessionRecorder._dump_entries(closing) if finished else None,
-            content_version=content_version,
-            created_at=created_at,
-        )
 
     def get_recording(self, session_id: str) -> SessionRecording:
         """Devolve a gravação pública da partida, sem ids de nó, rotas ou `decided_by`."""
@@ -227,20 +142,20 @@ class SessionRecorder:
         rounds_view: list[RecordedRoundView] = []
         debug_by_round: dict[str, list[dict[str, str | None]]] = {}
 
-        for round in scenario.rounds:
-            logs = logs_by_round.get(round.id)
+        for current_round in scenario.rounds:
+            logs = logs_by_round.get(current_round.id)
             if not logs:
                 continue
-            stored_result = result_rows.get(round.id)
+            stored_result = result_rows.get(current_round.id)
             round_result = (
                 RoundResult.model_validate_json(stored_result.result_json)
                 if stored_result is not None
                 else None
             )
             round_view, prev_time, debug_steps = self._build_round_view(
-                current_round=round,
+                current_round=current_round,
                 logs=logs,
-                recorded=recorded_by_round.get(round.id, {}),
+                recorded=recorded_by_round.get(current_round.id, {}),
                 opened_rows=opened_rows,
                 round_result=round_result,
                 prev_time=prev_time,
@@ -252,7 +167,7 @@ class SessionRecorder:
                     prev_time = submitted_at
             rounds_view.append(round_view)
             if include_debug:
-                debug_by_round[round.id] = debug_steps
+                debug_by_round[current_round.id] = debug_steps
 
         recording = SessionRecording(
             session_id=game_session.id,
@@ -274,9 +189,8 @@ class SessionRecorder:
         prev_time: datetime,
         include_debug: bool,
     ) -> tuple[RecordedRoundView, datetime, list[dict[str, str | None]]]:
-        """Monta uma rodada gravada, caindo em remontagem quando falta `RecordedStep`."""
+        """Monta uma rodada gravada; usa cada `RecordedStep` disponível e remonta só os demais."""
         exact = all(log.seq in recorded for log in logs)
-        action_map = {a.id: a for node in current_round.nodes for a in node.actions}
         artifact_titles = {a.id: a.title for a in current_round.artifacts}
         seen_opened: set[str] = set()
 
@@ -294,18 +208,16 @@ class SessionRecorder:
             seconds = max(0, round((step_time - prev_time).total_seconds()))
             prev_time = step_time
 
-            action = (
-                None if log.action_id.startswith(PROBE_PREFIX) else action_map.get(log.action_id)
-            )
-            if exact and rec is not None:
-                shown = self._load_entries(rec.shown_json)
+            is_last = idx == len(logs) - 1
+            if rec is not None:
+                shown = StepSnapshotBuilder.load_entries(rec.shown_json)
                 prompt = rec.prompt
-                answer = self._answer_text(log, action)
-                if idx == len(logs) - 1 and round_result is not None and rec.closing_json:
-                    closing = self._load_entries(rec.closing_json)
+                answer = rec.answer
+                if is_last and round_result is not None and rec.closing_json is not None:
+                    closing = StepSnapshotBuilder.load_entries(rec.closing_json)
             else:
                 shown, prompt, answer, step_closing = rebuilt_steps[idx]
-                if idx == len(logs) - 1 and round_result is not None:
+                if is_last and round_result is not None:
                     closing = step_closing
 
             opened_now: list[OpenedRef] = []
@@ -362,9 +274,9 @@ class SessionRecorder:
             for idx, log in enumerate(logs):
                 before = GameService._reconstruct_graph(round, logs[:idx])
                 after = GameService._reconstruct_graph(round, logs[: idx + 1])
-                shown = SessionRecorder._shown_since_last_answer(before.transcript)
+                shown = StepSnapshotBuilder.shown_since_last_answer(before.transcript)
                 is_last = idx == len(logs) - 1
-                closing = SessionRecorder._closing_entries(
+                closing = StepSnapshotBuilder.closing_entries(
                     before.transcript, after.transcript, finished and is_last
                 )
                 probe_cid = (
@@ -373,8 +285,8 @@ class SessionRecorder:
                     else None
                 )
                 action = None if probe_cid is not None else action_map.get(log.action_id)
-                prompt = SessionRecorder._prompt_text(round, action, probe_cid)
-                answer = SessionRecorder._answer_text(log, action)
+                prompt = StepSnapshotBuilder.prompt_text(round, action, probe_cid)
+                answer = StepSnapshotBuilder.answer_text(log.text, action, probe_cid is not None)
                 items.append((shown, prompt, answer, closing))
             return items
         except SessionNotFoundError:

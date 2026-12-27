@@ -161,11 +161,13 @@ def test_recording_preserves_original_text_after_script_change(
         sid = c1.post("/api/sessions", json={"scenario_id": "graph"}).json()["session_id"]
         c1.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-wait"})
 
-    # Altera a mensagem inicial e o rótulo no YAML.
+    # Altera a mensagem inicial e a fala da escolha no YAML.
     r01_path = scenarios_copy / "graph" / "rounds" / "r01.yaml"
     original_yaml = r01_path.read_text(encoding="utf-8")
     r01_path.write_text(
-        original_yaml.replace("O que está acontecendo?", "PERGUNTA ALTERADA"),
+        original_yaml.replace("O que está acontecendo?", "PERGUNTA ALTERADA").replace(
+            'say: "Me dá 2 minutos."', 'say: "FALA ALTERADA."'
+        ),
         encoding="utf-8",
     )
 
@@ -178,7 +180,9 @@ def test_recording_preserves_original_text_after_script_change(
         r01 = rec.json()["rounds"][0]
         assert r01["exact"] is True
         assert any(m["text"] == "O que está acontecendo?" for m in r01["steps"][0]["shown"])
+        assert r01["steps"][0]["answer"] == "Me dá 2 minutos."
         assert "PERGUNTA ALTERADA" not in rec.text
+        assert "FALA ALTERADA." not in rec.text
 
 
 def test_legacy_session_without_recorded_step_and_broken_script(
@@ -363,6 +367,7 @@ def test_explore_report_export_and_replay_divergence(tmp_path: Path, frontend_di
     explorer = PlaytestExplorer(database, scenarios)
     report_md = explorer.build_report()
     assert "## Rodada `r01`" in report_md
+    assert "% não reconhecida ou vaga" in report_md
     assert "nao sei ainda" in report_md
 
     exported_count = explorer.export_all(export_dir)
@@ -385,5 +390,59 @@ def test_explore_report_export_and_replay_divergence(tmp_path: Path, frontend_di
     replay_explorer = PlaytestExplorer(database, changed_scenarios)
     replay_md = replay_explorer.replay_json(exported_file)
     assert "Primeira divergência" in replay_md
+    assert '"nao sei ainda"' in replay_md
     assert "n-cobra" in replay_md
     assert "n-wait" in replay_md
+
+    replay_all_md = replay_explorer.replay_all()
+    assert "| Partida | Rodada | Nota antes | Nota depois |" in replay_all_md
+    assert f"| `{sid}` | `r01` |" in replay_all_md
+
+
+def test_partial_recorded_steps_mixes_snapshot_and_rebuild(
+    tmp_path: Path, frontend_dir: Path
+) -> None:
+    """Rodada com só parte dos passos gravados usa snapshot onde existe e remonta os demais."""
+    scenarios_copy = tmp_path / "scenarios"
+    shutil.copytree(FIXTURES / "graph", scenarios_copy / "graph")
+    db_path = tmp_path / "partial.db"
+    db_url = f"sqlite:///{db_path}"
+
+    settings_v1 = Settings(
+        database_url=db_url, scenarios_dir=scenarios_copy, frontend_dir=frontend_dir
+    )
+    with TestClient(create_app(settings_v1)) as c1:
+        sid = c1.post("/api/sessions", json={"scenario_id": "graph"}).json()["session_id"]
+        c1.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-wait"})
+        c1.post(f"/api/sessions/{sid}/rounds/r01/turns", json={"action_id": "a-back-wait"})
+
+    # Apaga só o RecordedStep do passo 0; o passo 1 mantém o snapshot gravado.
+    db = Database(db_url)
+    with db.session() as session:
+        first_step = session.get(RecordedStep, (sid, "r01", 0))
+        assert first_step is not None
+        session.delete(first_step)
+        session.commit()
+
+    # Altera as falas dos dois nós no roteiro atual.
+    r01_path = scenarios_copy / "graph" / "rounds" / "r01.yaml"
+    original_yaml = r01_path.read_text(encoding="utf-8")
+    r01_path.write_text(
+        original_yaml.replace("O que está acontecendo?", "INICIO ALTERADO").replace(
+            "Ok, estou aguardando.", "WAIT ALTERADO"
+        ),
+        encoding="utf-8",
+    )
+
+    settings_v2 = Settings(
+        database_url=db_url, scenarios_dir=scenarios_copy, frontend_dir=frontend_dir
+    )
+    with TestClient(create_app(settings_v2)) as c2:
+        rec = c2.get(f"/api/sessions/{sid}/recording")
+        assert rec.status_code == 200
+        r01 = rec.json()["rounds"][0]
+        assert r01["exact"] is False
+        # Passo 0 foi remontado do roteiro atual; passo 1 manteve o snapshot original.
+        assert any(m["text"] == "INICIO ALTERADO" for m in r01["steps"][0]["shown"])
+        assert any(m["text"] == "Ok, estou aguardando." for m in r01["steps"][1]["shown"])
+        assert "WAIT ALTERADO" not in json.dumps(r01["steps"][1]["shown"])

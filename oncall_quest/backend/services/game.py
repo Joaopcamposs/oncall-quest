@@ -53,6 +53,7 @@ from oncall_quest.backend.schemas import (
 )
 from oncall_quest.backend.services.graph import DurationParser, GraphNavigator
 from oncall_quest.backend.services.llm import LlmKeyInvalidError, LlmUnavailableError
+from oncall_quest.backend.services.recording_snapshot import StepSnapshotBuilder
 from oncall_quest.backend.services.report import ReportRules, ReportWriter
 from oncall_quest.backend.services.scorer import RubricScorer
 
@@ -462,15 +463,14 @@ class GameService:
                 if is_practice:
                     result.next_narrative = None
 
-            from oncall_quest.backend.services.recorder import SessionRecorder
-
-            recorded_step = SessionRecorder.build_recorded_step(
+            recorded_step = StepSnapshotBuilder.build(
                 session_id=session_id,
                 round=round,
                 seq=log.seq,
                 before_transcript=progress.transcript,
                 after_transcript=updated_progress.transcript,
                 action=action,
+                raw_text=log.text,
                 probe_criterion_id=probe_criterion_id,
                 content_version=scenario.round_versions.get(round.id, ""),
                 finished=result is not None,
