@@ -1,0 +1,92 @@
+# Respostas reais de partidas às cegas na rodada r05; veja tests/test_playtest_phrases.py.
+routes:
+- who: senior-a
+  from:
+  - n-call-drenagem
+  action: &id001
+    n-call-drenagem: a-call-drenagem
+  text: 'Sobe workers para 8: 360 conexões, 66 req/s no gateway. Monitoro.'
+  to:
+  - n-var-drain-completo
+- who: pleno-a
+  from:
+  - n-call-drenagem
+  action: *id001
+  text: escala worker pra 8. conexões ficam 360/500 e gateway 66 req/s, folga. olha conexões e 5xx, se passar de 420 volta pra 4
+  to:
+  - n-var-drain-completo
+- who: senior-b
+  from:
+  - n-call-drenagem
+  action: *id001
+  text: 'Escala para 8, não 20: 20 estoura 500 conexões e 12 encosta em 85%. Com 8 são 360 conexões, 66 req/s no gateway, uns 26 minutos. 5xx acima de 1% ou 429, volta a 4.'
+  to:
+  - n-var-drain-completo
+scores:
+- who: senior-a
+  replies:
+  - - a-call-drenagem
+    - 'Sobe workers para 8: 360 conexões, 66 req/s no gateway. Monitoro.'
+  hits:
+  - c-drain-limites
+- who: pleno-a
+  replies:
+  - - a-call-drenagem
+    - escala worker pra 8. conexões ficam 360/500 e gateway 66 req/s, folga. olha conexões e 5xx, se passar de 420 volta pra 4
+  hits:
+  - c-drain-limites
+- who: senior-b
+  replies:
+  - - a-call-drenagem
+    - 'Escala para 8, não 20: 20 estoura 500 conexões e 12 encosta em 85%. Com 8 são 360 conexões, 66 req/s no gateway, uns 26 minutos. 5xx acima de 1% ou 429, volta a 4.'
+  hits:
+  - c-drain-limites
+- who: junior-b-extra
+  replies:
+  - - probe:c-drain-controlado
+    - 8 agora, olho o banco, depois 12 se tiver folga
+  hits:
+  - c-drain-controlado
+- who: tudo-de-uma-vez
+  replies:
+  - - a-call-drenagem
+    - sobe pra 40 workers de uma vez
+  misses:
+  - c-drain-controlado
+- who: senior-a
+  replies:
+  - - a-status
+    - Faltam 40 mil na fila e 63 estornos. 8 workers, 26 minutos; sem DELETE.
+  hits:
+  - c-sem-manual
+- who: senior-a-2
+  replies:
+  - - a-call-cobrancas
+    - Sem DELETE. Concilia com relatório do gateway, estorna com Idempotency-Key.
+  hits:
+  - c-sem-manual
+- who: senior-a
+  replies:
+  - - a-call-comunicacao
+    - 'Camila avisa: cobrança duplicada será estornada, até 2 faturas; atualização 0h.'
+  hits:
+  - c-com-clientes
+- who: junior-a
+  replies:
+  - - a-call-comunicacao
+    - fala que foi instabilidade, e que a cobranca dupla vai ser estornada. texto simples
+  hits:
+  - c-com-clientes
+- who: junior-b
+  replies:
+  - - a-call-comunicacao
+    - app voltou, pedidos presos saem, cobrança dupla vai ser estornada, sem prazo ainda
+  hits:
+  - c-com-clientes
+- who: vago
+  replies:
+  - - a-call-comunicacao
+    - nao sei o que falar pra eles
+  misses:
+  - c-com-clientes
+  - c-com-interno

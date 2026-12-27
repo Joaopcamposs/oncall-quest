@@ -139,12 +139,26 @@ Rubrica: resumo e impacto com números (+2); linha do tempo (+1); causa raiz em 
 
 PT-BR, narrado em segunda pessoa, direto, com emojis moderados (🚨 🟡 🔴 🟢 🧩 🏆). Sem dicas dentro das perguntas. Explicações pós-resposta usam o estilo "O que realmente estava acontecendo", com acertos (✅) e ajustes (❌).
 
+### Pergunta com foco (vale para as seis rodadas)
+
+O dono e os juniores do teste às cegas travaram em perguntas abertas ("O que tem nesse PR que staging não mostrou?"); plenos e seniores reclamaram de pergunta repetida e de resposta certa rejeitada. Regras:
+
+1. **Uma coisa por pergunta.** Uma decisão, um número, um lugar ou um horário. "HPA e pool?" são duas perguntas.
+2. **Diz onde olhar e que tipo de resposta espera, nunca o achado.** "Abre o código da home: o que mais ela espera antes de devolver a conexão?" aponta a tela e a forma; "é a chamada de banners?" entregaria a resposta.
+3. **O `prompt` da caixa repete a pergunta da fala**, com as mesmas palavras-chave; quem só lê a caixa sabe o que responder.
+4. **Todo critério da rubrica é pedido por alguma pergunta do caminho principal.** Critério que ninguém pergunta é pegadinha.
+5. **Não perguntar o que já foi respondido.** Perguntas seguidas tratam de coisas diferentes.
+6. **"Não sei" ganha uma segunda chance mais estreita**, uma vez, e depois a história anda com custo.
+7. **A rota padrão significa "não reconheci", não "está errado".** A reação dela nunca diz que a proposta não funciona nem que nada foi dito; no máximo segue com o que dá para fazer.
+8. **O desfecho não elogia mais do que a nota.** Nada de "tá redondo" num final a que se chega com metade dos critérios, nem de "ficou solta" para algo que pontuou; o final não atribui ao jogador ação que ele não pediu.
+9. **O botão não fala pelo jogador** nada que ele não tenha dito ("Vou conferir o runbook"): use uma fala neutra e curta.
+
 ### Padrão de roteiro das calls
 
 > **Piloto na R1:** a rodada 1 está em piloto do formato novo — quatro perguntas diretas (uma pergunta por fala, no máximo um acompanhamento por assunto), reação e próxima pergunta no mesmo nó (sem `Seguir na call`), sem `probe` (cada dúvida aparece na hora a partir do que o jogador disse e a decisão encerra a call), toda resposta levando adiante sem voltar para `n-alerta`, reação citando só o que o jogador disse, custo concreto na cena para respostas vagas e falas neutras entre as seis stacks (sem número de conexões por pod, "pool" ou "worker" nos nós). As rodadas 2 a 6 seguem o padrão abaixo até o dono aprovar.
 
 1. **Tom de incidente real, não de prova oral:** Rafael (CTO) comanda o incidente falando de decisão, prazo, risco e do Comercial. Ele pede decisão, não explicação de conceito, e evita marcações de prova ("Primeira/Segunda/Última pergunta", "primeiro/segundo/terceiro ponto", "antes de batermos o martelo").
-2. **Pergunta aberta, sem múltipla escolha:** as perguntas nunca listam as opções de resposta ("flag ou rollback?", "HPA ou pool?").
+2. **Pergunta com foco, sem múltipla escolha:** as perguntas dizem onde olhar (seção acima), mas nunca listam as opções de resposta ("flag ou rollback?", "HPA ou pool?").
 3. **Papel do colega técnico e do comandante:** um colega técnico (Lucas, na R1 e R2; Diego, na R3) confirma a parte técnica nos nós `*-completo` como par; o Rafael reage com a decisão, sem recitar a resposta. Ninguém culpa pessoas em cena (tema reservado à R6).
 4. **Zero vazamento:** nos nós `*-parcial` e `*-raso`, ninguém entrega a peça que faltou (números, mecanismo ou nome da solução), pois os `probe` cobram isso depois; no máximo o colega aponta onde olhar.
 5. **Custo na história, sem sermão:** resposta rasa ou desfecho `medium`/`bad` tem consequência concreta na cena (Rafael decide sozinho, minutos perdidos, Bruno sem posição, alerta aberto), sem comentário de professor ("ficou meio por cima").

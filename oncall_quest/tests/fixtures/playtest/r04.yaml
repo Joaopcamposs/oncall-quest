@@ -1,0 +1,54 @@
+# Respostas reais de partidas às cegas na rodada r04; veja tests/test_playtest_phrases.py.
+routes:
+- who: senior-a
+  from:
+  - n-call-relacao
+  action: &id001
+    n-call-relacao: a-call-relacao
+  text: 'Sim: cache falhando joga tráfego no banco. Flag não muda a chave.'
+  not_to:
+  - n-var-relacao-raso
+  - n-alt-redis-causa-raiz
+- who: junior-a
+  from:
+  - n-call-relacao
+  action: *id001
+  text: cache nao acha, home vai no banco toda vez. flag nao mexe na chave nova
+  not_to:
+  - n-var-relacao-raso
+  - n-alt-redis-causa-raiz
+- who: junior-b
+  from:
+  - n-call-relacao
+  action: *id001
+  text: acho que chave por usuário não depende da flag, então o cache continua cheio
+  not_to:
+  - n-var-relacao-raso
+  - n-alt-redis-causa-raiz
+scores:
+- who: senior-a
+  replies:
+  - - a-call-relacao
+    - 'Sim: cache falhando joga tráfego no banco. Flag não muda a chave.'
+  hits:
+  - c-relation
+- who: junior-a
+  replies:
+  - - a-call-relacao
+    - cache nao acha, home vai no banco toda vez. flag nao mexe na chave nova
+  hits:
+  - c-relation
+- who: junior-b
+  replies:
+  - - a-call-relacao
+    - acho que chave por usuário não depende da flag, então o cache continua cheio
+  - - probe:c-relation
+    - não sei direito. sem cache, o cardápio vai pro banco, mais consulta, mais conexão presa
+  hits:
+  - c-relation
+- who: vago
+  replies:
+  - - a-call-relacao
+    - nao sei se tem relacao
+  misses:
+  - c-relation

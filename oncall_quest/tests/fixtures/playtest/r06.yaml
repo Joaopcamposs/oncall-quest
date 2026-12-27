@@ -1,0 +1,99 @@
+# Respostas reais de partidas às cegas na rodada r06; veja tests/test_playtest_phrases.py.
+routes: []
+scores:
+- who: pleno-a
+  replies:
+  - - a-call-causa
+    - N+1 sem índice com conexão presa esgotou o pool, e cache por usuário encheu o redis, tudo do mesmo PR
+  - - probe:c-rootcause
+    - 80 queries sem índice + conexão presa na chamada de banners + pool por worker x pods passando das 500
+  hits:
+  - c-rootcause
+- who: junior-b
+  replies:
+  - - a-call-causa
+    - PR 18h40 fez muitas queries por restaurante e cache por usuário, esgotou pool do banco
+  misses:
+  - c-rootcause
+- who: junior-a
+  replies:
+  - - a-call-fatores
+    - sem alerta do p99 as 20h30, sem canary, HPA subindo pods
+  hits:
+  - c-fat-escala
+- who: pleno-a
+  replies:
+  - - a-call-fatores
+    - hpa subindo pod, worker sem idempotência com ack 10s, staging sem volume, sem canary, flag ligada de cara e alerta só em 5xx
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: pleno-b
+  replies:
+  - - a-call-fatores
+    - O HPA abrindo mais pods, a chave de cache por usuário lotando o Redis, o worker sem idempotência e o alerta só em 5xx, que demorou 2h20.
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: senior-a
+  replies:
+  - - a-call-fatores
+    - HPA, cache por usuário, ack de 10 s sem idempotência, alerta tardio, sem canary.
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: senior-b
+  replies:
+  - - a-call-fatores
+    - Alerta só em 5xx, 2h20 cego; HPA por CPU multiplicando conexões; Redis sem alerta; ack de 10s sem idempotência; staging sem volume; sem canary, flag ligada; retentativas dos apps.
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: um-fator-so
+  replies:
+  - - a-call-fatores
+    - o hpa subiu pod demais
+  misses:
+  - c-fat-escala
+  - c-fat-app
+- who: pleno-a-acoes
+  replies:
+  - - a-call-acoes
+    - lucas tira N+1 e cria índice até ter, eu faço idempotência/dlq até sex, plataforma alerta redis e pool até qua e pgbouncer em 2 semanas
+  hits:
+  - c-acoes-dono
+  - c-acoes-lista
+- who: pleno-b-acoes
+  replies:
+  - - a-call-acoes
+    - Tirar o N+1 com uma query só, PgBouncer, alerta de memória do Redis e de latência, e teste de carga com volume parecido com produção.
+  hits:
+  - c-acoes-lista
+  misses:
+  - c-acoes-dono
+- who: senior-a-acoes
+  replies:
+  - - a-call-acoes
+    - 'Lucas: N+1 e índice, quarta. Plataforma: PgBouncer e alertas, 15 dias.'
+  hits:
+  - c-acoes-dono
+  - c-acoes-lista
+- who: senior-b-acoes
+  replies:
+  - - a-call-acoes
+    - 'Lucas: N+1, índice e cache, 23/12. Plataforma: alertas de p99, conexões e Redis, 24/12; pool e PgBouncer, HPA com teto, 15/01. Diego: unique e DLQ, 30/12. Marina: canary e carga, 15/01.'
+  hits:
+  - c-acoes-dono
+  - c-acoes-lista
+- who: junior-b-acoes
+  replies:
+  - - a-call-acoes
+    - 'não sei dono nem prazo. acho: alerta de p99 e Redis, canary no deploy, idempotência'
+  misses:
+  - c-acoes-dono
+- who: junior-a-acoes
+  replies:
+  - - a-call-acoes
+    - canary no deploy, alerta de p99 e memoria do redis. dono e prazo nao sei
+  misses:
+  - c-acoes-dono

@@ -1,0 +1,144 @@
+# Respostas reais de partidas às cegas na rodada r01; veja tests/test_playtest_phrases.py.
+routes:
+- who: dono
+  from:
+  - n-q-piora
+  action:
+    n-q-piora: a-piora
+  text: vai continuar faltando conexoes, cpu ta com uso controlado
+  to:
+  - n-q-pr-ok
+- who: dono
+  from:
+  - n-q-prazo
+  - n-q-prazo-sem-conexao
+  - n-q-prazo-recuo
+  action: &id001
+    n-q-prazo: a-prazo
+    n-q-prazo-sem-conexao: a-prazo-sem-conexao
+    n-q-prazo-recuo: a-prazo-recuo
+  text: nao sei
+  not_to: &id002
+  - n-fim-bom
+  - n-fim-recuperado
+  - n-fim-vago
+- who: dono
+  from:
+  - n-q-prazo
+  - n-q-prazo-sem-conexao
+  - n-q-prazo-recuo
+  action: *id001
+  text: sei la, quando der
+  not_to: *id002
+- who: pleno-a
+  from:
+  - n-q-prazo
+  - n-q-prazo-sem-conexao
+  - n-q-prazo-recuo
+  action: *id001
+  text: 21h25 te falo se 5xx e conexões caíram
+  to:
+  - n-fim-bom
+  - n-fim-recuperado
+- who: pleno-b
+  from:
+  - n-q-prazo
+  - n-q-prazo-sem-conexao
+  - n-q-prazo-recuo
+  action: *id001
+  text: Volto 21h20 com 5xx e conexões do banco. Antes das 22h dá pra saber se segura a campanha.
+  to:
+  - n-fim-bom
+  - n-fim-recuperado
+- who: senior-a
+  from:
+  - n-q-prazo
+  - n-q-prazo-sem-conexao
+  - n-q-prazo-recuo
+  action: *id001
+  text: 21h20, com 5xx, p99 e conexões do banco.
+  to:
+  - n-fim-bom
+  - n-fim-recuperado
+- who: curto
+  from:
+  - n-q-prazo
+  - n-q-prazo-sem-conexao
+  - n-q-prazo-recuo
+  action: *id001
+  text: em 10 minutos
+  to:
+  - n-fim-bom
+  - n-fim-recuperado
+- who: pleno-b
+  from:
+  - n-q-escala-ok
+  action:
+    n-q-escala-ok: a-escala-ok
+  text: Não deixa. O banco já tá com 478 de 500 conexões, cada pod novo abre mais até 20 e estoura de vez. CPU tá em 52%, não é máquina.
+  to:
+  - n-q-pr-ok
+scores:
+- who: dono
+  replies:
+  - - a-status
+    - esgotamento de pool de conexoes
+  - - a-piora
+    - vai continuar faltando conexoes, cpu ta com uso controlado
+  hits:
+  - c-pool
+  - c-cpu
+- who: pleno-a
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - 21h25 te falo se 5xx e conexões caíram
+  hits:
+  - c-comms
+- who: pleno-b
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - Volto 21h20 com 5xx e conexões do banco. Antes das 22h dá pra saber se segura a campanha.
+  hits:
+  - c-comms
+- who: senior-a
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - 21h20, com 5xx, p99 e conexões do banco.
+  hits:
+  - c-comms
+- who: curto
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - em 10 minutos
+  hits:
+  - c-comms
+- who: dono-sem-prazo
+  replies:
+  - - a-status
+    - pool de conexões esgotado
+  - - a-prazo
+    - nao sei
+  misses:
+  - c-comms
+- who: pleno-b
+  replies:
+  - - a-escala-ok
+    - Não deixa. O banco já tá com 478 de 500 conexões, cada pod novo abre mais até 20 e estoura de vez. CPU tá em 52%, não é máquina.
+  hits:
+  - c-math
+  - c-cpu
+- who: contrario
+  replies:
+  - - a-escala-ok
+    - a cpu do banco ta alta, sobe mais maquina
+  misses:
+  - c-cpu
+  - c-math

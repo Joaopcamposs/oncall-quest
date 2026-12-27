@@ -1,0 +1,145 @@
+# Respostas reais de partidas às cegas na rodada r03; veja tests/test_playtest_phrases.py.
+routes:
+- who: pleno-a
+  from:
+  - n-call-agora
+  action: &id001
+    n-call-agora: a-call-agora
+  text: sobe ackDeadline pra 120s via gcloud, sem deploy. e hotfix no worker mandando idempotency key = pedido_id
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: pleno-b
+  from:
+  - n-call-agora
+  action: *id001
+  text: Sobe o ackDeadline da subscription pra 60s agora, é só config. Processar leva 25s, então para de reentregar antes de terminar.
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: senior-a
+  from:
+  - n-call-agora
+  action: *id001
+  text: 'ackDeadline 60 s agora e hotfix: Idempotency-Key com pedido_id no gateway.'
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: senior-b
+  from:
+  - n-call-agora
+  action: *id001
+  text: 'Agora: ackDeadline de 10 para 60 segundos na subscription. Em seguida, deploy no worker: Idempotency-Key com o pedido_id e, se já há cobrança, só dá ack. Nada de migration agora. Retorno 21h35.'
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: junior-b
+  from:
+  - n-call-agora
+  action: *id001
+  text: para os workers agora pra não cobrar mais, depois vemos. não sei se pode
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: junior-a
+  from:
+  - n-call-agora
+  action: *id001
+  text: pausa o consumo da fila agora. os pedidos ficam esperando na fila
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: vago
+  from:
+  - n-call-agora
+  action: *id001
+  text: nao sei, vou olhar o codigo
+  to:
+  - n-var-agora-raso
+- who: junior-a
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: nosso. msg reprocessada e o codigo nao manda Idempotency-Key pro gateway
+  not_to:
+  - n-var-causa-raso
+scores:
+- who: pleno-a
+  replies:
+  - - a-call-agora
+    - sobe ackDeadline pra 120s via gcloud, sem deploy. e hotfix no worker mandando idempotency key = pedido_id
+  hits:
+  - c-imediato
+- who: pleno-b
+  replies:
+  - - a-call-agora
+    - Sobe o ackDeadline da subscription pra 60s agora, é só config. Processar leva 25s, então para de reentregar antes de terminar.
+  hits:
+  - c-imediato
+- who: senior-a
+  replies:
+  - - a-call-agora
+    - 'ackDeadline 60 s agora e hotfix: Idempotency-Key com pedido_id no gateway.'
+  hits:
+  - c-imediato
+- who: senior-b
+  replies:
+  - - a-call-agora
+    - 'Agora: ackDeadline de 10 para 60 segundos na subscription. Em seguida, deploy no worker: Idempotency-Key com o pedido_id e, se já há cobrança, só dá ack. Nada de migration agora. Retorno 21h35.'
+  hits:
+  - c-imediato
+- who: junior-b
+  replies:
+  - - a-call-agora
+    - para os workers agora pra não cobrar mais, depois vemos. não sei se pode
+  hits:
+  - c-imediato
+- who: junior-a
+  replies:
+  - - a-call-agora
+    - pausa o consumo da fila agora. os pedidos ficam esperando na fila
+  hits:
+  - c-imediato
+- who: pleno-b-extra
+  replies:
+  - - probe:c-imediato
+    - Para os workers, escala pra zero. A mensagem fica guardada no Pub/Sub por 7 dias, ninguém perde pedido e para de cobrar.
+  hits:
+  - c-imediato
+- who: senior-a-extra
+  replies:
+  - - probe:c-imediato
+    - Escalar para zero. Mensagens ficam retidas 7 dias, nada se perde.
+  hits:
+  - c-imediato
+- who: senior-b-extra
+  replies:
+  - - probe:c-imediato
+    - 'Pausa: workers para zero réplicas.'
+  hits:
+  - c-imediato
+- who: vago
+  replies:
+  - - a-call-agora
+    - nao sei, vou olhar o codigo
+  misses:
+  - c-imediato
+- who: junior-a
+  replies:
+  - - a-call-causa
+    - nosso. msg reprocessada e o codigo nao manda Idempotency-Key pro gateway
+  hits:
+  - c-naoidemp
+- who: junior-b
+  replies:
+  - - a-call-codigo
+    - não sei direito. acho que checar se já cobrou antes e aumentar o prazo de ack?
+  hits:
+  - c-deadline-dlq

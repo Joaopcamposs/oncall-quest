@@ -1,0 +1,160 @@
+# Respostas reais de partidas às cegas na rodada r02; veja tests/test_playtest_phrases.py.
+routes:
+- who: junior-a
+  from:
+  - n-call-hpa
+  action: &id001
+    n-call-hpa: a-call-hpa
+  text: nao sei o pool. acho que mais pod piora o banco. trava o hpa em 6?
+  to:
+  - n-var-hpa-completo
+- who: junior-b
+  from:
+  - n-call-hpa
+  action: *id001
+  text: não sei o pool. trava o HPA em 19 pra não subir mais?
+  to:
+  - n-var-hpa-completo
+- who: pleno-a
+  from:
+  - n-call-hpa
+  action: *id001
+  text: trava hpa min=max=19. não mexe no pool nem max_connections agora, max_connections reinicia banco e pool exige deploy
+  to:
+  - n-var-hpa-completo
+- who: pleno-b
+  from:
+  - n-call-hpa
+  action: *id001
+  text: 'Trava o HPA em 19, min igual a max, pra não nascer pod novo. No pool não mexe agora: mudar exige deploy de 10 min.'
+  to:
+  - n-var-hpa-completo
+- who: senior-a
+  from:
+  - n-call-hpa
+  action: *id001
+  text: 'Congela HPA com min=max 6: 480 conexões no máximo. Pool não mexe agora.'
+  to:
+  - n-var-hpa-completo
+- who: senior-b
+  from:
+  - n-call-hpa
+  action: *id001
+  text: Congela o HPA com patch, min e max em 19, sem derrubar pod agora. Pool não mexo, exige deploy.
+  to:
+  - n-var-hpa-completo
+- who: sinonimo
+  from:
+  - n-call-hpa
+  action: *id001
+  text: segura o autoscaler onde ta
+  to:
+  - n-var-hpa-completo
+- who: sem-acao
+  from:
+  - n-call-hpa
+  action: *id001
+  text: deixa subir mais pods
+  not_to:
+  - n-var-hpa-completo
+- who: junior-a
+  from:
+  - n-call-metricas
+  action:
+    n-call-metricas: a-call-metricas
+  text: o 5xx, as conexoes do banco e os pods. 5xx caindo = ok
+  not_to:
+  - n-fim-vago
+- who: junior-b
+  from:
+  - n-call-metricas
+  action:
+    n-call-metricas: a-call-metricas
+  text: 5xx caindo, conexões do Cloud SQL abaixo de 496, backlog do Pub/Sub descendo
+  not_to:
+  - n-fim-vago
+scores:
+- who: junior-a
+  replies:
+  - - a-call-hpa
+    - nao sei o pool. acho que mais pod piora o banco. trava o hpa em 6?
+  hits:
+  - c-hpa
+- who: junior-b
+  replies:
+  - - a-call-hpa
+    - não sei o pool. trava o HPA em 19 pra não subir mais?
+  hits:
+  - c-hpa
+- who: pleno-a
+  replies:
+  - - a-call-hpa
+    - trava hpa min=max=19. não mexe no pool nem max_connections agora, max_connections reinicia banco e pool exige deploy
+  hits:
+  - c-hpa
+- who: pleno-b
+  replies:
+  - - a-call-hpa
+    - 'Trava o HPA em 19, min igual a max, pra não nascer pod novo. No pool não mexe agora: mudar exige deploy de 10 min.'
+  hits:
+  - c-hpa
+- who: senior-a
+  replies:
+  - - a-call-hpa
+    - 'Congela HPA com min=max 6: 480 conexões no máximo. Pool não mexe agora.'
+  hits:
+  - c-hpa
+- who: senior-b
+  replies:
+  - - a-call-hpa
+    - Congela o HPA com patch, min e max em 19, sem derrubar pod agora. Pool não mexo, exige deploy.
+  hits:
+  - c-hpa
+- who: sinonimo
+  replies:
+  - - a-call-hpa
+    - segura o autoscaler onde ta
+  hits:
+  - c-hpa
+- who: junior-b-extra
+  replies:
+  - - probe:c-hpa
+    - trava min e max iguais no runbook; não sei se 19 ou 24
+  hits:
+  - c-hpa
+- who: junior-a-extra
+  replies:
+  - - probe:c-hpa
+    - nao sei bem. acho que trava ele, volta pra uns 6 pods como era
+  hits:
+  - c-hpa
+- who: sem-acao
+  replies:
+  - - a-call-hpa
+    - nao sei o que fazer com o hpa
+  misses:
+  - c-hpa
+- who: junior-a
+  replies:
+  - - a-call-metricas
+    - o 5xx, as conexoes do banco e os pods. 5xx caindo = ok
+  hits:
+  - c-metrics
+- who: junior-b
+  replies:
+  - - a-call-metricas
+    - 5xx caindo, conexões do Cloud SQL abaixo de 496, backlog do Pub/Sub descendo
+  hits:
+  - c-metrics
+- who: vago
+  replies:
+  - - a-call-metricas
+    - vou olhar os graficos
+  misses:
+  - c-metrics
+- who: pleno-b
+  replies:
+  - - a-call-campanha
+    - Adia a campanha, avisa a agência antes das 21h45.
+  misses:
+  - c-campanha
