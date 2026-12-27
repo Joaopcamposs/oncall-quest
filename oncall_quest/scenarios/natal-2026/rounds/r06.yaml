@@ -466,7 +466,7 @@ nodes:
       - { from: diego, text: "Eu colocaria no documento: foi o PR do Lucas que derrubou tudo." }
       - { from: rafael, text: "Deixo o nome aí? Se não, o que entra no lugar?" }
     revisit_messages:
-      - { from: rafael, text: "Sem apontar pessoas. Deixo o nome aí? Se não, o que entra no lugar?" }
+      - { from: rafael, text: "Sem apontar pessoas. O que entra no lugar do nome?" }
     actions:
       - id: a-call-tom
         kind: reply
