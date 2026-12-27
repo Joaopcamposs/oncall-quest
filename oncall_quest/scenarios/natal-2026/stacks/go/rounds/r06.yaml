@@ -166,8 +166,8 @@ rubric:
         - ['/\b14 ?[x*×] ?40\b/', '/\b560\b/', '/\b40 conexoes\b/', 'multiplic', 'por pod', 'por processo']
         - ['/\b500\b/', 'max_connections', 'max connections', 'limite do banco']
   c-acoes-lista:
-    feedback_hit: "Plano de ação completo: `SetMaxOpenConns` calculado a partir do `max_connections` + pooler, idempotência, alertas, e prevenção (teste de carga/canary/flag/DLQ/índice)."
-    feedback_miss: "O plano de ação precisa cobrir, no mínimo: `SetMaxOpenConns` calculado a partir do `max_connections` (e PgBouncer), idempotency key, alertas (latência, conexões, evictions) e prevenção (teste de carga em staging, canary/feature flag, DLQ, índice/eliminar N+1)."
+    feedback_hit: "Bom plano: cobriu ao menos três frentes concretas. Também caberiam `SetMaxOpenConns` calculado a partir do `max_connections` (e pooler), idempotência/DLQ, alertas (latência, conexões, Redis) e prevenção (índice/N+1, teste de carga, canary, cache por cidade)."
+    feedback_miss: "O plano de ação precisa cobrir ao menos três frentes concretas entre: `SetMaxOpenConns`/pooler, idempotência, alertas e prevenção (índice/N+1, DLQ, teste de carga, canary/flag, cache por cidade ou tirar recomendações do caminho crítico)."
 
 golden_paths:
   - label: good
