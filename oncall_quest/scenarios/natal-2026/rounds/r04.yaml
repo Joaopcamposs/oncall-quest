@@ -182,6 +182,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['redis', 'memorystore', 'cache', 'memoria', 'hit rate', 'hit ratio', '61%', 'cardapio', 'chave', 'chaves', 'key', 'keys', 'evict', 'despej', 'expuls', 'allkeys', 'lru', 'banco', 'postgres', 'pool', '90%', '212/236', 'lento', 'latencia', 'deploy', 'pr', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'alerta']
             goto: n-cobra-evidencia
@@ -228,6 +232,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/\b\d+ ?(?:s|seg|segundos?|min|minutos?|h|horas?)\b/', '/\b(?:um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) (?:segundos?|seg|minutos?|min|horas?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['redis', 'memorystore', 'cache', 'memoria', 'hit rate', 'hit ratio', '61%', 'cardapio', 'chave', 'chaves', 'key', 'keys', 'evict', 'despej', 'expuls', 'allkeys', 'lru', 'banco', 'postgres', 'pool', '90%', '212/236', 'lento', 'latencia', 'deploy', 'pr', 'investigando', 'olhando', 'analisando', 'suspeit', 'hipotese', 'parece', 'acho', 'nao sei', 'problema', 'alerta']
             goto: n-cobra-evidencia
@@ -424,10 +432,10 @@ nodes:
       - id: a-call-queda
         kind: reply
         to: rafael
-        label: "Explicar a mudança da chave e o despejo"
-        prompt: "O que mudou na chave da home no diff, e o que o Redis faz quando enche?"
+        label: &label-call-queda "Explicar a mudança da chave e o despejo"
+        prompt: &prompt-call-queda "O que mudou na chave da home no diff, e o que o Redis faz quando enche?"
         max_chars: 800
-        routes:
+        routes: &routes-call-queda
           - match:
               - ['/^(?!.*(?:\bcidade\b|\bsegmento\b|\bcardinal\w*|\blote\w*|\bbatch\b|\bcaminho critico\b|\bpre ?-?comput\w*|\bpre ?-?calcul\w*|\bregiao\b|\bhome:\{?(?:cidade|usuario|user|id)|\bpor usuario\b|\bcada usuario\b|\bttl\b)).*?(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*|improvavel|pior\w*)\b)[^.;!?:,]){0,180}?(?:\b(?:aument\w*|sub[iaer]\w*|sobe|elev\w*|dobr\w*|ampli\w*|escal\w*|upgrade|resize|coloc\w* mais|bot\w* mais|dar mais)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:redis|memorystore|memoria|ram|instancia|maxmemory|cache|10 ?gb|20 ?gb)\b)(?![^.;!?]{0,60}\b(?:nao (?:resolve|adianta|basta|vale|funciona|serve|ajuda|muda|e a solucao)|so adia|adia|vai encher)\b)/']
             goto: n-alt-aumentar-redis
@@ -472,6 +480,23 @@ nodes:
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bmemoria\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,20}?(?:chei[ao]|lotad\w*|encheu|enchendo|100 ?%|98 ?%|5 ?gb|estourou|no teto|acabou)|\bmaxmemory\b|\b78 ?%\b|\b40 ?kb\b)(?![^.!;]{0,40}\?)/'
             goto: n-var-queda-parcial
           - goto: n-var-queda-raso
+
+  - id: n-abertura-raso
+    clock: "21h52"
+    messages:
+      - { from: rafael, text: "Perdemos alguns minutos aqui e o pico das 22h tá em cima — vou puxar o Lucas pra abrir o diff com a gente." }
+      - { from: lucas, text: "Entrei. Tô com o diff do cache da home aberto aqui." }
+      - { from: rafael, text: "Agora olha o diff do cache da home: o que mudou na chave pra isso crescer tanto, e o que o Redis faz quando enche?" }
+    revisit_messages:
+      - { from: rafael, text: "Agora olha o diff do cache da home: o que mudou na chave pra isso crescer tanto, e o que o Redis faz quando enche?" }
+    actions:
+      - id: a-abertura-raso
+        kind: reply
+        to: rafael
+        label: *label-call-queda
+        prompt: *prompt-call-queda
+        max_chars: 800
+        routes: *routes-call-queda
 
   - id: n-var-queda-completo
     clock: "21h52"
