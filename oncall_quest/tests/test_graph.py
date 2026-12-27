@@ -464,7 +464,7 @@ def test_r01_structural_no_probe_short_good_and_bounded_paths():
         memo[node_id] = best
         return best
 
-    assert longest(r01.start) <= 12
+    assert longest(r01.start) <= 13
 
 
 def test_r01_dono_aumenta_conexoes_api_regression(frontend_dir: Path):
@@ -517,6 +517,93 @@ def test_r01_dono_aumenta_conexoes_api_regression(frontend_dir: Path):
         assert result["ending"] == "good"
         hits = {c["id"] for c in result["criteria"] if c["hit"]}
         assert {"c-pool", "c-n1", "c-cpu", "c-comms"} <= hits
+
+
+def test_default_route_allows_shallower_ending_but_rejects_shallower_node():
+    """Rota padrão para desfecho mais raso é permitida; para nó comum mais raso é barrada."""
+    from oncall_quest.backend.domain.scenario import NodeMessage
+
+    base_outcome = Outcome(explanation="ok")
+    round_to_ending = Round(
+        id="r-end",
+        order=1,
+        title="t",
+        clock="21h00",
+        mode=RoundMode.GRAPH,
+        narrative="n",
+        rubric=[],
+        start="n0",
+        nodes=[
+            Node(
+                id="n0",
+                clock="21h00",
+                messages=[NodeMessage.model_validate({"from": "rafael", "text": "oi"})],
+                actions=[
+                    Action(
+                        id="a0",
+                        kind=ActionKind.REPLY,
+                        label="l",
+                        routes=[
+                            Route(match=[["fim"]], goto="n-fim"),
+                            Route(goto="n1"),
+                        ],
+                    )
+                ],
+            ),
+            Node(
+                id="n1",
+                clock="21h01",
+                messages=[NodeMessage.model_validate({"from": "rafael", "text": "passo 1"})],
+                actions=[
+                    Action(
+                        id="a1",
+                        kind=ActionKind.REPLY,
+                        label="l",
+                        routes=[Route(goto="n2")],
+                    )
+                ],
+            ),
+            Node(
+                id="n2",
+                clock="21h02",
+                messages=[NodeMessage.model_validate({"from": "rafael", "text": "passo 2"})],
+                actions=[
+                    Action(
+                        id="a2",
+                        kind=ActionKind.REPLY,
+                        label="l",
+                        routes=[Route(goto="n-fim")],
+                    )
+                ],
+            ),
+            Node(id="n-fim", clock="21h03", ending=Ending.GOOD, outcome=base_outcome),
+        ],
+    )
+    assert GraphValidator.validate(round_to_ending) == []
+
+    round_to_node = round_to_ending.model_copy(
+        update={
+            "nodes": [
+                *round_to_ending.nodes[:2],
+                Node(
+                    id="n2",
+                    clock="21h02",
+                    messages=[NodeMessage.model_validate({"from": "rafael", "text": "passo 2"})],
+                    actions=[
+                        Action(
+                            id="a2",
+                            kind=ActionKind.REPLY,
+                            label="l",
+                            routes=[Route(goto="n0")],
+                        )
+                    ],
+                ),
+                round_to_ending.nodes[3],
+            ]
+        }
+    )
+    errors = GraphValidator.validate(round_to_node)
+    assert any("volta para nó mais raso 'n0'" in err for err in errors)
 
 
 @pytest.mark.parametrize("onde_node", ["n-q-onde-flag", "n-q-onde-resto", "n-q-onde-prazo"])

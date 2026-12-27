@@ -279,7 +279,7 @@ class GraphValidator:
 
     @staticmethod
     def _validate_reachability(round: Round, node_map: dict[str, Node]) -> list[str]:
-        """Confere alcance a partir de `start` e existência de caminho até um `ending`."""
+        """Confere alcance de `start`, progresso (exceto fins) e caminho até um `ending`."""
         errors: list[str] = []
         forward: dict[str, set[str]] = {nid: set() for nid in node_map}
         reverse: dict[str, set[str]] = {nid: set() for nid in node_map}
@@ -304,6 +304,7 @@ class GraphValidator:
                             and not route.opened
                             and not route.visited
                             and route.goto in depths
+                            and node_map[route.goto].ending is None
                             and depths[route.goto] < depths[node.id]
                         ):
                             errors.append(
