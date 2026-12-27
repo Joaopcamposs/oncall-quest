@@ -921,7 +921,7 @@ nodes:
                 - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|evit\w*|descart\w*)\b)[^.;!?:,]){0,200}?(?:\b(?:deslig|desativ|desabilit|tir|remov|corrig|arrum|fech|solt|liber|cri)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,35}?\b(?:pra voce|recomendac\w*|banners|n ?\+ ?1|indice|sessao|conexao|conexoes|chamada http)\b)/'
               - &group-prazo
                 - '/\b\d+ ?(?:min|minutos?|h|horas?)\b/'
-                - '/\b(?:as\s+)?\d{1,2}\s*(?:h|:)\s*\d{2}\b/'
+                - '/(?<!\bdas )(?<!\bde )(?<!\bdesde )(?<!\bdesde as )\b(?:as\s+)?\d{1,2}\s*(?:h|:)\s*\d{2}\b/'
                 - 'proxima atualizacao'
                 - 'te atualizo'
                 - 'atualizo em'
@@ -1705,6 +1705,7 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bn mais 1\b(?!\w*(?: \w+){0,2} (?:nao|nunca|jamais)\b))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:8[01]|oitenta) (?:queries|consultas|selects|idas|chamadas)|db_queries ?= ?81)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects|ida|idas|chamada|chamadas|acesso|acessos)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,45}?(?:por restaurante|por cada restaurante|(?:pra|para|em|a|de) cada (?:um dos |um |os )?(?:\d+ )?(?:restaurante|item|linha|registro|resultado|elemento)))(?![^.!;]{0,40}\?)/'
+        - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:[1-9]|uma|duas|tres)\s+por\s+(?:cada\s+)?restaurante\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\b(?:[2-9]\d|\d{3,}|dezenas de|centenas de) (?:queries|consultas|selects)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcada (?:um dos |um |os )?(?:\d+ )?(?:restaurante|item|linha|registro|resultado|elemento)s?\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,25}?\b(?:faz|dispara|gera|executa|roda|chama|tem|tras|traz|busca)\w*\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,15}?\b(?:\d+|uma|duas|tres|outra|mais uma)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,10}?\b(?:queries|consultas|selects|query|consulta|select|chamadas?)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:(?:query|queries|consulta|consultas|select|selects)\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,30}\bpor (?:item|linha|registro|resultado|elemento)\b)(?![^.!;]{0,40}\?)/'
@@ -1764,12 +1765,12 @@ rubric:
     feedback_miss: "Faltou o tempo de retenção: a sessão (e a conexão) fica emprestada durante toda a requisição, até durante a chamada HTTP a `servico_banners`."
   - id: c-cpu
     action_id: "*"
-    label: "Notou que a CPU do banco está baixa: falta conexão, não processamento"
+    label: "Notou que a CPU está baixa/normal: falta conexão, não processamento"
     kind: concept
-    description: "Observou que a CPU do banco está baixa ou normal (ex.: 38%), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento. Dizer que a CPU não está sobrecarregada ou que não falta máquina já vale como acerto completo (hit), mesmo sem número e sem citar o banco; um 'não sei' posterior sobre outro assunto não anula."
+    description: "Observou que a CPU está baixa ou normal (ex.: 38% no banco ou 52% na API), indicando que o gargalo é falta de conexões disponíveis e não capacidade de processamento. Dizer que a CPU está ok/normal/52% ou que não falta máquina já vale como acerto completo (hit), mesmo sem citar o banco; um 'não sei' posterior sobre outro assunto não anula."
     points: 1
     match:
-      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcpu\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:baix|folg|ocios|tranquil|normal|controlad|sob controle|dentro do normal|\b38\b|sem pressao|longe do limite|saudavel|estavel|de boa))(?![^.!;]{0,40}\?)/'
+      - - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bcpu\b(?:(?!\b(?:nao|nem|sem|nunca|jamais)\b)[^.;!?:,]){0,40}?(?:baix|folg|ocios|tranquil|normal|ok\b|controlad|sob controle|dentro do normal|\b38\b|\b52\b|sem pressao|longe do limite|abaixo de 60|saudavel|estavel|de boa))(?![^.!;]{0,40}\?)/'
         - '/\bcpu\b[^.;!?:,]{0,25}\bnao\s+(?:esta|ta|e|eh|ficou)\s+(?:sobrecarregad\w*|alt\w*|saturad\w*|no limite|sufocad\w*|gargalo|o problema|problema)\b(?![^.!;]{0,40}\?)/'
         - '/\bnao\s+(?:e\s+|eh\s+)?falta\s+de\s+(?:maquina|cpu|processamento|servidor|infra|recurso)\b(?![^.!;]{0,40}\?)/'
         - '/\bnao\s+falta\w*\s+(?:maquina|cpu|processamento|servidor|infra|recurso)\b(?![^.!;]{0,40}\?)/'
@@ -1779,8 +1780,8 @@ rubric:
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao e (?:falta de |problema de )?(?:cpu|processamento|capacidade|poder de processamento|compute|carga|maquina|servidor|infra|recurso)\b)(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:\bnao falta\w* (?:cpu|processamento))(?![^.!;]{0,40}\?)/'
         - '/(?:^|[.;!?:,]|\bmas\b|\bporem\b)(?:(?!\b(?:nao|nem|sem|nunca|jamais|nada|nenhum\w*|ninguem|mas|porem|descart\w*|improvavel)\b)[^.;!?:,]){0,250}?(?:falta (?:de )?(?:conexao|conexoes|lugar|vaga)s?,? (?:e )?nao (?:de )?(?:cpu|processamento|capacidade))(?![^.!;]{0,40}\?)/'
-    feedback_hit: "Isso mesmo: CPU do Cloud SQL em 38% mostra que o banco não está trabalhando demais; falta 'lugar para atender' (conexões)."
-    feedback_miss: "Faltou olhar a CPU do Cloud SQL (38%, normal): o banco não está sobrecarregado de trabalho, o gargalo é o número de conexões."
+    feedback_hit: "Isso mesmo: CPU normal (52% nos pods, 38% no Cloud SQL) mostra que não falta máquina nem processamento; o gargalo é falta de conexão."
+    feedback_miss: "Faltou notar que a CPU está dentro do normal (52% nos pods e 38% no Cloud SQL): o gargalo é o número de conexões, não processamento."
   - id: e-opened
     label: "Abriu o stacktrace e o código de /home antes de concluir"
     kind: evidence
