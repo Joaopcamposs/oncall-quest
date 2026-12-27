@@ -153,6 +153,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de (?:um|uma|\d|alguns|poucos|mais)\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/(?:^|[.!?,]\s*)(?:so\s+)?(?:\d+|um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) ?(?:s|seg|segundos?|min|minutos?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['/\b(?:26|18|14) ?%/', '/\b63\b/', '4.318', '40 mil', '40.212', '11.300', '412', '310 mil', '3h18', '5xx', 'backlog', 'estorn', 'duplicad', 'cobranca', 'gmv', 'latencia', 'p99', 'impacto', 'resumo', 'linha do tempo', 'timeline', '18h40', '18h47', '21h07', '21h11', '21h13', '23h40', '00h20', 'deploy', 'mitigacao', 'deteccao', 'incidente', 'ontem', 'sexta', 'home', 'erro', 'lento', 'lentidao', 'banco', 'pool', 'redis', 'pubsub', 'investigando', 'olhando', 'analisando', 'nao sei']
             goto: n-cobra-evidencia
@@ -214,6 +218,10 @@ nodes:
           - match:
               - ['/\bme d(?:a|e)\b/', '/\bpreciso de (?:um|uma|\d|alguns|poucos|mais)\b/', '/\bsegur[ae]\b/', '/(?<!\bnao )\baguent[ae]\b/', '/(?<!\bnao )\besper[ae]\b/', 'um instante', 'um momento', 'minutinho', '/(?:^|[.!?,]\s*)(?:so\s+)?(?:\d+|um|uma|dois|duas|tres|quatro|cinco|dez|quinze|vinte|trinta|meio|meia) ?(?:s|seg|segundos?|min|minutos?)\b/']
             goto: n-investigando
+          - visited: [n-cobra-evidencia]
+            goto: n-abertura-raso
+          - visited: [n-rafael-confuso]
+            goto: n-abertura-raso
           - match:
               - ['/\b(?:26|18|14) ?%/', '/\b63\b/', '4.318', '40 mil', '40.212', '11.300', '412', '310 mil', '3h18', '5xx', 'backlog', 'estorn', 'duplicad', 'cobranca', 'gmv', 'latencia', 'p99', 'impacto', 'resumo', 'linha do tempo', 'timeline', '18h40', '18h47', '21h07', '21h11', '21h13', '23h40', '00h20', 'deploy', 'mitigacao', 'deteccao', 'incidente', 'ontem', 'sexta', 'home', 'erro', 'lento', 'lentidao', 'banco', 'pool', 'redis', 'pubsub', 'investigando', 'olhando', 'analisando', 'nao sei']
             goto: n-cobra-evidencia
@@ -267,6 +275,17 @@ nodes:
         kind: choice
         label: "Seguir na call"
         say: "Certo, vou ajustar essa parte depois."
+        goto: n-call-causa
+
+  - id: n-abertura-raso
+    clock: "Sábado, 9h04"
+    messages:
+      - { from: rafael, text: "Perdemos uns minutos aqui e ainda precisamos fechar até as 11h. Vou puxar o resumo depois com o Lucas e seguir pro próximo ponto." }
+    actions:
+      - id: a-abertura-raso-next
+        kind: choice
+        label: "Seguir na call"
+        say: "Certo, seguimos."
         goto: n-call-causa
 
   - id: n-call-causa
