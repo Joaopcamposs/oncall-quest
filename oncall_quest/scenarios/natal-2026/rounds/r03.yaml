@@ -282,7 +282,7 @@ nodes:
         kind: reply
         to: rafael
         label: "Responder ao Rafael"
-        prompt: "O que você levantou?"
+        prompt: "Abre o log dos workers e segue um pedido da lista, o da `msg-8841`: o que aconteceu com ele?"
         max_chars: 800
         routes:
           - match:
@@ -335,7 +335,7 @@ nodes:
         kind: reply
         to: rafael
         label: "Responder ao Rafael"
-        prompt: "O que os dados mostram?"
+        prompt: "Abre o log dos workers e segue um pedido da lista, o da `msg-8841`: o que aconteceu com ele?"
         max_chars: 800
         routes:
           - match:
@@ -388,7 +388,7 @@ nodes:
         kind: reply
         to: rafael
         label: "Responder ao Rafael"
-        prompt: "O que você encontrou nos dados?"
+        prompt: "Abre o log dos workers e segue um pedido da lista, o da `msg-8841`: o que aconteceu com ele?"
         max_chars: 800
         routes:
           - match:
@@ -645,9 +645,9 @@ nodes:
   - id: n-var-causa-raso
     clock: "21h27"
     messages:
-      - { from: rafael, text: "Sem fechar o motivo real, eu fico sem base pra mexer nos workers agora e a fila segue rodando do mesmo jeito. Perdemos mais um minuto aqui." }
+      - { from: rafael, text: "Só com isso eu ainda não fecho o motivo. Diego, vai olhando o código enquanto a gente segura a fila." }
     revisit_messages:
-      - { from: rafael, text: "Seguimos sem fechar a causa da cobrança dupla, e os pedidos continuam passando." }
+      - { from: rafael, text: "Seguimos fechando o motivo da cobrança dupla com o Diego." }
     actions:
       - id: a-var1-raso-next
         kind: choice

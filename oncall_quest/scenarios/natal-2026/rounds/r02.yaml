@@ -195,7 +195,7 @@ nodes:
         kind: reply
         to: rafael
         label: "Passar encaminhamento ao Rafael"
-        prompt: "O que você já conseguiu levantar?"
+        prompt: "O runbook tem as opções pra tirar do ar a mudança das 18h40. Qual delas a gente usa agora?"
         max_chars: 800
         routes:
           - match:
@@ -360,15 +360,15 @@ nodes:
     clock: "21h12"
     messages:
       - { from: lucas, text: "Entrei na call também. Subi o PR #2231 hoje — tô com o código e a configuração da flag abertos se precisar confirmar algo." }
-      - { from: rafael, text: "Boa, Lucas na linha. Por que essa e não a outra? Quanto tempo leva cada uma, e alguma quebra o banco?" }
+      - { from: rafael, text: "Boa, Lucas na linha. Quanto tempo leva cada opção do runbook, e alguma delas quebra o banco?" }
     revisit_messages:
-      - { from: rafael, text: "Por que essa e não a outra? Quanto tempo leva cada uma, e alguma quebra o banco?" }
+      - { from: rafael, text: "Quanto tempo leva cada opção do runbook, e alguma delas quebra o banco?" }
     actions:
       - id: a-call-estancar
         kind: reply
         to: rafael
         label: "Comparar as opções para o Rafael"
-        prompt: "Por que essa e não a outra? Quanto tempo leva cada uma, e alguma quebra o banco?"
+        prompt: "Quanto tempo leva cada opção do runbook, e alguma delas quebra o banco?"
         max_chars: 800
         routes:
           - match:
@@ -489,10 +489,10 @@ nodes:
   - id: n-var-hpa-completo
     clock: "21h14"
     messages:
-      - { from: lucas, text: "Bate certinho: cada pod novo abre mais conexões contra os mesmos 500 do banco. Travar o autoscaler em 19 segura a amplificação agora." }
-      - { from: rafael, text: "Vou mandar congelar o autoscaler em 19 agora." }
+      - { from: lucas, text: "Bate certinho: cada pod novo abre mais conexões contra os mesmos 500 do banco. Travar o autoscaler segura a amplificação." }
+      - { from: rafael, text: "Vou mandar travar agora." }
     revisit_messages:
-      - { from: rafael, text: "Autoscaler travado em 19; os pods pararam de subir." }
+      - { from: rafael, text: "Autoscaler travado; os pods pararam de subir." }
     actions:
       - id: a-var2-ok-next
         kind: choice
@@ -670,7 +670,7 @@ nodes:
         ✅ Quem desligou a flag, congelou o HPA e deu critério ao Comercial fez o trio certo.
         ❌ Quem só subiu `max_connections` ou escalou o banco trocou o problema por outro.
       next_narrative: |
-        Você desliga a flag `home_pra_voce`, congela o HPA em 19 pods e alinha o critério da campanha com o Bruno antes das 21h45. Em dois minutos os pods começam a respirar: o **5xx cai de 26% para ~4%**. 🟡
+        Você desliga a flag `home_pra_voce`, congela o HPA e alinha o critério da campanha com o Bruno antes das 21h45. Em dois minutos os pods começam a respirar: o **5xx cai de 26% para ~4%**. 🟡
 
         Mas **não zera**. O backlog do Pub/Sub segue crescendo e o Suporte avisa às **21h25**: **já são 7 clientes** reclamando de cobrança em dobro.
 
@@ -696,7 +696,7 @@ nodes:
         ✅ Desligar a flag, congelar o HPA e dar critério ao Comercial estanca o sangramento principal.
         ❌ O desvio inicial custou tempo crítico: subir `max_connections`/escalar o banco reinicia o Cloud SQL (3 a 5 min fora do ar) sem resolver o N+1, e decidir a campanha no escuro arrisca o tráfego ou queima R$ 380 mil de mídia.
       next_narrative: |
-        Apesar do tropeço no caminho, você recuou a tempo, desligou a flag `home_pra_voce`, congelou o HPA em 19 pods e alinhou o critério da campanha com o Bruno antes das 21h45. Em dois minutos os pods começaram a respirar: o **5xx caiu de 26% para ~4%**. 🟡
+        Apesar do tropeço no caminho, você recuou a tempo, desligou a flag `home_pra_voce`, congelou o HPA e alinhou o critério da campanha com o Bruno antes das 21h45. Em dois minutos os pods começaram a respirar: o **5xx caiu de 26% para ~4%**. 🟡
 
         Mas **não zera**. O backlog do Pub/Sub segue crescendo e o Suporte avisa às **21h25**: **já são 7 clientes** reclamando de cobrança em dobro.
 
@@ -722,7 +722,7 @@ nodes:
         ✅ Tirar a feature de cena e conter o HPA reduz rapidamente a pressão no banco.
         ❌ Sair da call sem critério de campanha ou sem métricas claras atrasa a recuperação.
       next_narrative: |
-        Apesar da hesitação na call, a flag `home_pra_voce` foi desligada e o HPA congelado em 19 pods. O **5xx caiu de 26% para ~4%**. 🟡
+        Apesar da hesitação na call, a flag `home_pra_voce` foi desligada e o HPA congelado. O **5xx caiu de 26% para ~4%**. 🟡
 
         Mas **não zera**. Às **21h25**, o backlog do Pub/Sub segue crescendo e o Suporte confirma: **já são 7 clientes** reclamando de cobrança em dobro.
 
@@ -745,7 +745,7 @@ nodes:
         ✅ Conter a API (flag + HPA) derruba o 5xx de 26% para ~4%.
         ❌ Liberar campanha de alto volume no escuro arrisca derrubar o sistema recuperado.
       next_narrative: |
-        Com a flag desligada e o HPA congelado em 19 pods, o **5xx caiu para ~4%** — mas o Comercial ainda mantém o disparo das 22h por falta de critério claro. 🟡
+        Com a flag desligada e o HPA congelado, o **5xx caiu para ~4%** — mas o Comercial ainda mantém o disparo das 22h por falta de critério claro. 🟡
 
         Às **21h25**, o erro **não zera**, o backlog do Pub/Sub continua crescendo e o Suporte avisa: **já são 7 clientes** reclamando de cobrança em dobro.
 
@@ -768,7 +768,7 @@ nodes:
         ✅ Conter a API (flag + HPA) derruba o 5xx de 26% para ~4%.
         ❌ Cancelar tudo sem critério ignora que é possível adiar ou reduzir lotes com segurança.
       next_narrative: |
-        A flag `home_pra_voce` foi desligada e o HPA congelado em 19 pods, fazendo o **5xx cair para ~4%**, embora o Comercial tenha ficado no prejuízo pelo cancelamento sem critério. 🟡
+        A flag `home_pra_voce` foi desligada e o HPA congelado, fazendo o **5xx cair para ~4%**, embora o Comercial tenha ficado no prejuízo pelo cancelamento sem critério. 🟡
 
         Às **21h25**, o erro **não zera**, o backlog do Pub/Sub continua crescendo e o Suporte confirma: **já são 7 clientes** reclamando de cobrança em dobro.
 
