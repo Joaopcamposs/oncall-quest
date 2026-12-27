@@ -6,10 +6,12 @@ import { api } from "../api/client";
 import {
   clearSession,
   loadHistory,
+  loadPlayerName,
   loadSession,
   loadStack,
   migrateSessionToHistory,
   recordHistory,
+  savePlayerName,
   saveSession,
   saveStack,
   updateHistoryStartedAt,
@@ -34,6 +36,7 @@ export function HomePage() {
   });
   const [history, setHistory] = useState<HistoryEntry[]>(migration.entries);
   const [savedStack, setSavedStack] = useState<string | null>(loadStack);
+  const [playerName, setPlayerName] = useState<string>(loadPlayerName);
   const [selectedByScenario, setSelectedByScenario] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -52,8 +55,14 @@ export function HomePage() {
   }, [migration.migratedSessionId]);
 
   const start = useMutation({
-    mutationFn: (vars: { scenarioId: string; stack?: string }) => api.createSession(vars.scenarioId, vars.stack),
+    mutationFn: (vars: { scenarioId: string; stack?: string; playerName: string }) =>
+      api.createSession({
+        scenario_id: vars.scenarioId,
+        stack: vars.stack,
+        player_name: vars.playerName.trim() || undefined,
+      }),
     onSuccess: (data, vars) => {
+      savePlayerName(vars.playerName);
       const startedAt = new Date().toISOString();
       const stack = vars.stack ?? null;
       saveSession({ sessionId: data.session_id, scenarioId: vars.scenarioId, stack, startedAt, practiceRoundId: null });
@@ -118,6 +127,29 @@ export function HomePage() {
         </div>
       )}
 
+      <div className="mt-8 rounded-token border border-line bg-surface p-4">
+        <label htmlFor="player-name" className="block text-sm font-semibold">
+          Seu nome no plantão
+        </label>
+        <input
+          id="player-name"
+          type="text"
+          value={playerName}
+          maxLength={40}
+          autoComplete="nickname"
+          aria-describedby="player-name-help"
+          placeholder="Ex.: Ana, Alex, dev-de-plantao"
+          onChange={(e) => setPlayerName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
+          className="tap mt-1.5 w-full max-w-md rounded-token border border-line bg-surface-2 px-3 py-2 text-base placeholder:text-muted"
+        />
+        <p id="player-name-help" className="mt-1.5 text-xs text-muted">
+          Aparece nas suas falas e fica gravado com a partida. Pode ser um apelido.
+        </p>
+      </div>
+
       <h2 className="mt-8 mb-3 text-xl font-bold">Cenários</h2>
       {scenarios.isPending && <Loading label="Carregando cenários…" />}
       {scenarios.isError && <ErrorBox error={scenarios.error} onRetry={() => scenarios.refetch()} />}
@@ -170,7 +202,7 @@ export function HomePage() {
               <Button
                 className="mt-4"
                 disabled={start.isPending}
-                onClick={() => start.mutate({ scenarioId: s.id, stack: activeStack })}
+                onClick={() => start.mutate({ scenarioId: s.id, stack: activeStack, playerName })}
               >
                 {start.isPending && start.variables?.scenarioId === s.id ? "Iniciando…" : "Iniciar plantão"}
               </Button>

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isSessionGone } from "../api/client";
-import { clearSession, loadSession, markHistoryFinished, recordHistory, saveSession } from "../lib/storage";
+import { clearSession, loadPlayerName, loadSession, markHistoryFinished, recordHistory, saveSession } from "../lib/storage";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 import { InlineMarkdown } from "../components/Markdown";
 import { GradeBadge } from "../components/ResultView";
@@ -31,8 +31,13 @@ export function SummaryPage() {
     enabled: !!stored && (session.isSuccess || session.isError),
   });
   const practiceAgain = useMutation({
-    mutationFn: (vars: { scenarioId: string; stack?: string; roundId: string }) =>
-      api.createSession(vars.scenarioId, vars.stack, vars.roundId),
+    mutationFn: (vars: { scenarioId: string; stack?: string; roundId: string; playerName?: string | null }) =>
+      api.createSession({
+        scenario_id: vars.scenarioId,
+        stack: vars.stack,
+        round_id: vars.roundId,
+        player_name: vars.playerName ?? (loadPlayerName() || undefined),
+      }),
     onSuccess: (data, vars) => {
       const startedAt = new Date().toISOString();
       const stack = vars.stack ?? null;
@@ -155,7 +160,14 @@ export function SummaryPage() {
         {practiceRoundId && (
           <Button
             disabled={practiceAgain.isPending}
-            onClick={() => practiceAgain.mutate({ scenarioId: stored.scenarioId, stack: stackId, roundId: practiceRoundId })}
+            onClick={() =>
+              practiceAgain.mutate({
+                scenarioId: stored.scenarioId,
+                stack: stackId,
+                roundId: practiceRoundId,
+                playerName: session.data?.player_name,
+              })
+            }
           >
             {practiceAgain.isPending ? "Iniciando…" : "Treinar de novo"}
           </Button>

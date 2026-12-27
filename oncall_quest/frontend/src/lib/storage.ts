@@ -206,3 +206,21 @@ export function loadStack(): string | null {
 export function saveStack(id: string): void {
   localStorage.setItem(STACK_KEY, id);
 }
+
+const PLAYER_NAME_KEY = "oncall-quest:player-name";
+
+/** Lê o último nome usado pelo jogador no localStorage; vazio se não houver. */
+export function loadPlayerName(): string {
+  try {
+    return localStorage.getItem(PLAYER_NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** Salva o último nome do jogador no localStorage; remove a chave se vazio. */
+export function savePlayerName(name: string): void {
+  const trimmed = name.trim();
+  if (trimmed) localStorage.setItem(PLAYER_NAME_KEY, trimmed);
+  else localStorage.removeItem(PLAYER_NAME_KEY);
+}

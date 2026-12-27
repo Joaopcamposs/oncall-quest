@@ -45,6 +45,13 @@ export interface ScenarioDetail extends Omit<ScenarioListItem, "rounds_count"> {
   rounds: { id: string; order: number; title: string }[];
 }
 
+export interface CreateSessionRequest {
+  scenario_id: string;
+  stack?: string;
+  round_id?: string | null;
+  player_name?: string | null;
+}
+
 export interface SessionCreated { session_id: string; current_round_id: string }
 
 export interface SessionState {
@@ -55,6 +62,7 @@ export interface SessionState {
   total_score: number;
   total_max: number;
   practice_round_id: string | null;
+  player_name?: string | null;
 }
 
 export interface Artifact {
@@ -202,5 +210,6 @@ export interface SessionRecording {
   stack: string;
   created_at: string;
   practice_round_id: string | null;
+  player_name?: string | null;
   rounds: RecordingRound[];
 }

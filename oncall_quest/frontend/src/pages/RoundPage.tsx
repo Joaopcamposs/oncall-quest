@@ -59,6 +59,7 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
 
   const stackLabel = scenario.data?.stacks.find((st) => st.id === stackId)?.label ?? stackId;
   const isPractice = session.data.practice_round_id !== null;
+  const playerName = session.data.player_name ?? null;
 
   return (
     <RoundScreen
@@ -67,6 +68,7 @@ function RoundLoader({ sessionId, scenarioId }: { sessionId: string; scenarioId:
       roundId={roundId}
       stackLabel={stackLabel}
       isPractice={isPractice}
+      playerName={playerName}
       glossary={scenario.data?.glossary ?? []}
       characters={scenario.data?.characters}
       notice={notice}
@@ -87,6 +89,7 @@ interface ScreenProps {
   roundId: string;
   stackLabel?: string;
   isPractice?: boolean;
+  playerName?: string | null;
   glossary: GlossaryEntry[];
   characters?: Character[];
   notice: string | null;
@@ -96,7 +99,7 @@ interface ScreenProps {
 }
 
 /** Decide entre rodada em turnos (grafo) e rodada linear clássica. */
-function RoundScreen({ sessionId, roundId, stackLabel, isPractice = false, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
+function RoundScreen({ sessionId, roundId, stackLabel, isPractice = false, playerName = null, glossary, characters, notice, onResult, onFinished, onAlreadyAnswered }: ScreenProps) {
   const round = useQuery({ queryKey: ["round", sessionId, roundId], queryFn: () => api.getRound(sessionId, roundId) });
 
   if (isSessionGone(round.error)) return <SessionLost />;
@@ -110,6 +113,7 @@ function RoundScreen({ sessionId, roundId, stackLabel, isPractice = false, gloss
         round={round.data}
         stackLabel={stackLabel}
         isPractice={isPractice}
+        playerName={playerName}
         glossary={glossary}
         characters={characters}
         notice={notice}

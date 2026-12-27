@@ -4,7 +4,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, isSessionGone } from "../api/client";
 import { formatDateTime, formatDuration, formatFileDate } from "../lib/format";
-import { clearSession, loadSession, markHistoryFinished, recordHistory, removeHistory, saveSession } from "../lib/storage";
+import {
+  clearSession,
+  loadPlayerName,
+  loadSession,
+  markHistoryFinished,
+  recordHistory,
+  removeHistory,
+  saveSession,
+} from "../lib/storage";
 import type { Character, RecordingRound, SessionRecording } from "../types";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 import { InlineMarkdown } from "../components/Markdown";
@@ -33,6 +41,7 @@ interface RoundSectionProps {
   expanded: boolean;
   onToggle: () => void;
   characters?: Character[];
+  playerName?: string | null;
   training: boolean;
   onPractice: () => void;
 }
@@ -44,10 +53,12 @@ function ReplayRoundSection({
   expanded,
   onToggle,
   characters,
+  playerName,
   training,
   onPractice,
 }: RoundSectionProps) {
   const panelId = `replay-round-${round.round_id}`;
+  const playerLabel = playerName?.trim() || "Você";
 
   return (
     <section aria-label={`${orderLabel}: ${round.title}`} className="rounded-token border border-line bg-surface">
@@ -88,12 +99,12 @@ function ReplayRoundSection({
             {round.steps.map((step) => (
               <li key={step.seq} className="space-y-3">
                 {step.shown.length > 0 && (
-                  <Transcript entries={step.shown} characters={characters} autoScroll={false} />
+                  <Transcript entries={step.shown} characters={characters} playerName={playerName} autoScroll={false} />
                 )}
 
                 <div className="ml-2 space-y-2 rounded-token border border-accent bg-accent-soft p-3 sm:ml-6 sm:p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                    <span className="font-code font-semibold text-fg">Sua resposta</span>
+                    <span className="min-w-0 break-words font-code font-semibold text-fg">{playerLabel}</span>
                     <span className="rounded-full border border-line bg-surface px-2 py-0.5 font-code">
                       {formatDuration(step.seconds)}
                     </span>
@@ -125,7 +136,7 @@ function ReplayRoundSection({
           {round.closing.length > 0 && (
             <div className="space-y-2">
               <h3 className="font-code text-xs font-bold uppercase tracking-wider text-muted">Desfecho</h3>
-              <Transcript entries={round.closing} characters={characters} autoScroll={false} />
+              <Transcript entries={round.closing} characters={characters} playerName={playerName} autoScroll={false} />
             </div>
           )}
 
@@ -181,8 +192,13 @@ export function ReplayPage() {
   }, [session.data, sessionId]);
 
   const startNew = useMutation({
-    mutationFn: (vars: { scenarioId: string; stack: string; roundId?: string | null }) =>
-      api.createSession(vars.scenarioId, vars.stack, vars.roundId),
+    mutationFn: (vars: { scenarioId: string; stack: string; roundId?: string | null; playerName?: string | null }) =>
+      api.createSession({
+        scenario_id: vars.scenarioId,
+        stack: vars.stack,
+        round_id: vars.roundId,
+        player_name: vars.playerName ?? (loadPlayerName() || undefined),
+      }),
     onSuccess: (data, vars) => {
       const startedAt = new Date().toISOString();
       const practiceRoundId = vars.roundId ?? null;
@@ -258,7 +274,7 @@ export function ReplayPage() {
           <Button
             variant={canContinue ? "ghost" : "primary"}
             disabled={startNew.isPending}
-            onClick={() => startNew.mutate({ scenarioId: rec.scenario_id, stack: rec.stack })}
+            onClick={() => startNew.mutate({ scenarioId: rec.scenario_id, stack: rec.stack, playerName: rec.player_name })}
           >
             {startNew.isPending && !startNew.variables?.roundId ? "Iniciando…" : "Jogar tudo de novo"}
           </Button>
@@ -285,9 +301,15 @@ export function ReplayPage() {
                 expanded={isOpen}
                 onToggle={() => setExpanded((prev) => ({ ...prev, [round.round_id]: !isOpen }))}
                 characters={scenario.data?.characters}
+                playerName={rec.player_name}
                 training={startNew.isPending && startNew.variables?.roundId === round.round_id}
                 onPractice={() =>
-                  startNew.mutate({ scenarioId: rec.scenario_id, stack: rec.stack, roundId: round.round_id })
+                  startNew.mutate({
+                    scenarioId: rec.scenario_id,
+                    stack: rec.stack,
+                    roundId: round.round_id,
+                    playerName: rec.player_name,
+                  })
                 }
               />
             );

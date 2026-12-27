@@ -1,6 +1,7 @@
 // Cliente tipado da API (prefixo /api). Erros viram ApiError com a mensagem do campo `error`.
 import type {
   AppConfig,
+  CreateSessionRequest,
   LlmKeyStatus,
   Round,
   RoundResult,
@@ -58,10 +59,14 @@ export const api = {
   listScenarios: () => request<ScenarioListItem[]>("/scenarios"),
   getScenario: (id: string, stack?: string) =>
     request<ScenarioDetail>(stack ? `/scenarios/${id}?stack=${encodeURIComponent(stack)}` : `/scenarios/${id}`),
-  createSession: (scenario_id: string, stack?: string, round_id?: string | null) => {
-    const body: { scenario_id: string; stack?: string; round_id?: string } = { scenario_id };
-    if (stack) body.stack = stack;
-    if (round_id) body.round_id = round_id;
+  createSession: (payload: CreateSessionRequest) => {
+    const body: { scenario_id: string; stack?: string; round_id?: string; player_name?: string } = {
+      scenario_id: payload.scenario_id,
+    };
+    if (payload.stack) body.stack = payload.stack;
+    if (payload.round_id) body.round_id = payload.round_id;
+    const trimmedName = payload.player_name?.trim();
+    if (trimmedName) body.player_name = trimmedName;
     return request<SessionCreated>("/sessions", {
       method: "POST",
       body: JSON.stringify(body),

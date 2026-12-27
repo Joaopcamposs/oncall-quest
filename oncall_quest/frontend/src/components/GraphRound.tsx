@@ -20,6 +20,7 @@ interface Props {
   round: Round;
   stackLabel?: string;
   isPractice?: boolean;
+  playerName?: string | null;
   glossary: GlossaryEntry[];
   characters?: Character[];
   notice: string | null;
@@ -86,7 +87,7 @@ function ProbeForm({ disabled, onSubmit }: ProbeFormProps) {
 }
 
 /** Sala de guerra em turnos: transcrição + ações à esquerda e artefatos revelados à direita. */
-export function GraphRound({ sessionId, round, stackLabel, isPractice = false, glossary, characters, notice, onFinished, onAlreadyAnswered }: Props) {
+export function GraphRound({ sessionId, round, stackLabel, isPractice = false, playerName = null, glossary, characters, notice, onFinished, onAlreadyAnswered }: Props) {
   const qc = useQueryClient();
   const { opened, open, flush } = useArtifactOpens(sessionId);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -251,7 +252,7 @@ export function GraphRound({ sessionId, round, stackLabel, isPractice = false, g
                 <Markdown>{round.narrative}</Markdown>
               </section>
             )}
-            <Transcript entries={entries} characters={characters} />
+            <Transcript entries={entries} characters={characters} playerName={playerName} />
           </div>
 
           {turn.result ? (

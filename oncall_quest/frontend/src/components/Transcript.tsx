@@ -11,11 +11,12 @@ export interface DisplayTranscriptEntry extends TranscriptEntry {
 interface Props {
   entries: DisplayTranscriptEntry[];
   characters?: Character[];
+  playerName?: string | null;
   autoScroll?: boolean;
 }
 
-function formatSender(from: string, characters?: Character[]): string {
-  if (from === "player") return "Você";
+function formatSender(from: string, characters?: Character[], playerName?: string | null): string {
+  if (from === "player") return playerName?.trim() || "Você";
   if (from === "pagerduty") return "PagerDuty";
   const match = characters?.find((c) => c.id === from);
   if (match) return match.name;
@@ -23,13 +24,15 @@ function formatSender(from: string, characters?: Character[]): string {
 }
 
 /** Transcrição em ordem cronológica; mantém o fim visível quando chegam novas entradas. */
-export function Transcript({ entries, characters, autoScroll = true }: Props) {
+export function Transcript({ entries, characters, playerName, autoScroll = true }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!autoScroll) return;
     bottomRef.current?.scrollIntoView?.({ block: "end" });
   }, [entries.length, autoScroll]);
+
+  const playerLabel = playerName?.trim() || "Você";
 
   return (
     <section aria-label="Conversa do plantão" className="space-y-2.5">
@@ -46,7 +49,7 @@ export function Transcript({ entries, characters, autoScroll = true }: Props) {
           if (entry.kind === "player") {
             return (
               <li key={key} className="ml-4 rounded-token border border-line bg-surface-2 px-3.5 py-2.5 sm:ml-8">
-                <p className="mb-1 font-code text-xs font-bold text-fg">Você</p>
+                <p className="mb-1 break-words font-code text-xs font-bold text-fg">{playerLabel}</p>
                 <div className="text-sm">
                   <Markdown>{entry.text}</Markdown>
                 </div>
@@ -54,7 +57,7 @@ export function Transcript({ entries, characters, autoScroll = true }: Props) {
             );
           }
           const isAlert = entry.from === "pagerduty";
-          const sender = formatSender(entry.from, characters);
+          const sender = formatSender(entry.from, characters, playerName);
           return (
             <li
               key={key}

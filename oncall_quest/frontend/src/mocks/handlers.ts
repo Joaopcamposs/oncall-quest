@@ -33,6 +33,7 @@ interface MockSession {
   stack: string;
   created_at: string;
   practice_round_id: string | null;
+  player_name: string | null;
   current_round_id: string | null;
   completed: RoundResult[];
   opened: Set<string>;
@@ -186,6 +187,19 @@ function buildResult(round_id: string, answers: Record<string, string>, opened: 
   };
 }
 
+function normalizePlayerName(raw: unknown): { ok: true; value: string | null } | { ok: false } {
+  if (raw === undefined || raw === null) return { ok: true, value: null };
+  if (typeof raw !== "string") return { ok: false };
+  const hasControl = [...raw].some((ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+  if (hasControl) return { ok: false };
+  const collapsed = raw.trim().replace(/\s+/g, " ");
+  if (collapsed.length > 40) return { ok: false };
+  return { ok: true, value: collapsed || null };
+}
+
 /** Rotas simuladas da API sob /api. */
 export const handlers = [
   http.get("/api/config", () => HttpResponse.json({ llm_available: true, default_judge: false })),
@@ -212,10 +226,11 @@ export const handlers = [
     return HttpResponse.json(scenario);
   }),
   http.post("/api/sessions", async ({ request }) => {
-    const { scenario_id, stack, round_id } = (await request.json()) as {
+    const { scenario_id, stack, round_id, player_name } = (await request.json()) as {
       scenario_id: string;
       stack?: string;
       round_id?: string | null;
+      player_name?: string | null;
     };
     const scenario = mockScenarios[scenario_id];
     if (!scenario) return HttpResponse.json({ error: "Cenário não encontrado" }, { status: 404 });
@@ -233,6 +248,13 @@ export const handlers = [
         { status: 422 },
       );
     }
+    const parsedName = normalizePlayerName(player_name);
+    if (!parsedName.ok) {
+      return HttpResponse.json(
+        { error: "Nome do jogador inválido.", details: [{ field: "body.player_name", message: "nome inválido" }] },
+        { status: 422 },
+      );
+    }
     const session_id = `mock-${++counter}`;
     const firstRoundId = practiceRoundId ?? scenario.rounds[0]!.id;
     const isGraph = mockRounds[firstRoundId]?.mode === "graph";
@@ -242,6 +264,7 @@ export const handlers = [
       stack: resolvedStack,
       created_at: new Date().toISOString(),
       practice_round_id: practiceRoundId,
+      player_name: parsedName.value,
       current_round_id: firstRoundId,
       completed: [],
       opened: new Set(),
@@ -263,6 +286,7 @@ export const handlers = [
       total_score: s.completed.reduce((a, r) => a + r.score, 0),
       total_max: s.completed.reduce((a, r) => a + r.max, 0),
       practice_round_id: s.practice_round_id,
+      player_name: s.player_name,
     });
   }),
   http.get("/api/sessions/:sid/recording", ({ params }) => {
@@ -279,6 +303,7 @@ export const handlers = [
       stack: s.stack,
       created_at: s.created_at,
       practice_round_id: s.practice_round_id,
+      player_name: s.player_name,
       rounds,
     };
     return HttpResponse.json(payload);
