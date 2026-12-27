@@ -133,4 +133,18 @@ describe("ResultView", () => {
     render(<ResultView result={{ ...result, judge: "failed" }} onNext={() => {}} />);
     expect(screen.getByText(/nota sem interpretação do LLM/i)).toBeInTheDocument();
   });
+
+  it("mostra mensagem padrão quando critério de evidência perdido vem sem feedback e omite parágrafo vazio", () => {
+    const emptyFeedbackResult: RoundResult = {
+      ...result,
+      criteria: [
+        { id: "e1", label: "Abriu o Sentry", kind: "evidence", points: 1, earned: 0, hit: false, partial: false, feedback: "" },
+        { id: "c1", label: "Explicou a causa", kind: "concept", points: 2, earned: 0, hit: false, partial: false, feedback: "   " },
+      ],
+    };
+    const { container } = render(<ResultView result={emptyFeedbackResult} onNext={() => {}} />);
+    expect(screen.getByText("Você não abriu as telas que sustentam essa conclusão.")).toBeInTheDocument();
+    const items = container.querySelectorAll("section[aria-label='Critérios'] li");
+    expect(items[1]!.querySelectorAll("p")).toHaveLength(1);
+  });
 });

@@ -1,16 +1,18 @@
 // Tela inicial: lista de cenários, histórico local, início de partida e retomada da sessão salva.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import {
   clearSession,
+  loadHistory,
   loadSession,
   loadStack,
   migrateSessionToHistory,
   recordHistory,
   saveSession,
   saveStack,
+  updateHistoryStartedAt,
   type HistoryEntry,
 } from "../lib/storage";
 import { DIFFICULTY_LABEL, formatDateTime } from "../lib/format";
@@ -23,9 +25,31 @@ export function HomePage() {
   const routeNotice = (location.state as { notice?: string } | null)?.notice ?? null;
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: api.listScenarios });
   const [stored, setStored] = useState(loadSession);
-  const [history, setHistory] = useState<HistoryEntry[]>(migrateSessionToHistory);
+  const [migration] = useState<{ entries: HistoryEntry[]; migratedSessionId: string | null }>(() => {
+    const before = loadHistory();
+    const s = loadSession();
+    const needsMigration = !!s && !before.some((item) => item.sessionId === s.sessionId);
+    const entries = migrateSessionToHistory();
+    return { entries, migratedSessionId: needsMigration ? s.sessionId : null };
+  });
+  const [history, setHistory] = useState<HistoryEntry[]>(migration.entries);
   const [savedStack, setSavedStack] = useState<string | null>(loadStack);
   const [selectedByScenario, setSelectedByScenario] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const sid = migration.migratedSessionId;
+    if (!sid) return;
+    let active = true;
+    api.getRecording(sid)
+      .then((rec) => {
+        if (!active || !rec.created_at) return;
+        setHistory(updateHistoryStartedAt(sid, rec.created_at));
+      })
+      .catch(() => {
+        /* se a gravação falhar, mantém a hora atual da migração */
+      });
+    return () => { active = false; };
+  }, [migration.migratedSessionId]);
 
   const start = useMutation({
     mutationFn: (vars: { scenarioId: string; stack?: string }) => api.createSession(vars.scenarioId, vars.stack),
@@ -168,7 +192,7 @@ export function HomePage() {
               return (
                 <li
                   key={entry.sessionId}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-token border border-line bg-surface p-4"
+                  className="flex flex-col gap-3 rounded-token border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="font-semibold break-words">{title}</p>
@@ -186,7 +210,7 @@ export function HomePage() {
                       )}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     {!entry.finished && (
                       <Button variant="ghost" onClick={() => handleContinueHistory(entry)}>
                         Continuar

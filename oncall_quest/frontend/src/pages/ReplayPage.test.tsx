@@ -99,15 +99,38 @@ describe("Home e histórico de partidas", () => {
 
   it("migra sessão antiga ao abrir a home e mantém o histórico ao descartar", async () => {
     localStorage.setItem("oncall-quest:session", JSON.stringify({ sessionId: "legada-home", scenarioId: "natal-2026" }));
+    server.use(
+      http.get("/api/sessions/legada-home/recording", () =>
+        HttpResponse.json({ ...sampleRecording, session_id: "legada-home", created_at: "2026-12-20T09:30:00Z" }),
+      ),
+    );
     renderApp("/");
 
     const section = await screen.findByRole("region", { name: "Minhas partidas" });
     expect(await within(section).findByText("A Noite em que o Natal Quase Não Chegou")).toBeInTheDocument();
     expect(within(section).getByRole("button", { name: "Rever" })).toBeInTheDocument();
+    await waitFor(() => expect(loadHistory()[0]?.startedAt).toBe("2026-12-20T09:30:00Z"));
 
     await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
     expect(loadSession()).toBeNull();
     expect(within(screen.getByRole("region", { name: "Minhas partidas" })).getByRole("button", { name: "Rever" })).toBeInTheDocument();
+  });
+
+  it("mantém a hora atual da migração quando buscar a gravação falha", async () => {
+    localStorage.setItem("oncall-quest:session", JSON.stringify({ sessionId: "legada-sem-rec", scenarioId: "natal-2026" }));
+    server.use(
+      http.get("/api/sessions/legada-sem-rec/recording", () =>
+        HttpResponse.json({ error: "Indisponível" }, { status: 500 }),
+      ),
+    );
+    const before = Date.now();
+    renderApp("/");
+
+    await screen.findByRole("region", { name: "Minhas partidas" });
+    const saved = loadHistory().find((e) => e.sessionId === "legada-sem-rec");
+    expect(saved).toBeDefined();
+    expect(new Date(saved!.startedAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("exibe treino da rodada e troca a partida em andamento sem apagar o histórico", async () => {

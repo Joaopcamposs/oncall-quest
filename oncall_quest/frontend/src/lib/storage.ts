@@ -86,6 +86,19 @@ export function removeHistory(sessionId: string): HistoryEntry[] {
   return next;
 }
 
+/** Atualiza `startedAt` de uma partida no histórico (ex.: após buscar `created_at` da gravação). */
+export function updateHistoryStartedAt(sessionId: string, startedAt: string): HistoryEntry[] {
+  const current = loadHistory();
+  let changed = false;
+  const next = current.map((item) => {
+    if (item.sessionId !== sessionId || item.startedAt === startedAt) return item;
+    changed = true;
+    return { ...item, startedAt };
+  });
+  if (changed) writeHistory(next);
+  return next;
+}
+
 /** Migra a partida salva antes da versão de histórico para a lista local, sem apagá-la. */
 export function migrateSessionToHistory(): HistoryEntry[] {
   const current = loadHistory();

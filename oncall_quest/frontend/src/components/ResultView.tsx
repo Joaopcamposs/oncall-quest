@@ -52,13 +52,19 @@ function CriterionRow({ c }: { c: CriterionResult }) {
     : isPartial
       ? `${c.earned}/${c.points}`
       : `${c.earned > 0 ? "+" : ""}${c.earned}/${c.points}`;
+  const feedbackText = c.feedback.trim()
+    || (c.kind === "evidence" && !c.hit && !c.partial
+      ? "Você não abriu as telas que sustentam essa conclusão."
+      : "");
   return (
     <li className={`rounded-token border p-3 ${tone}`}>
       <div className="flex items-start gap-2">
         <span aria-hidden>{icon}</span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold"><InlineMarkdown>{c.label}</InlineMarkdown> <span className="sr-only">({status})</span></p>
-          <p className="mt-0.5 text-sm text-muted"><InlineMarkdown>{c.feedback}</InlineMarkdown></p>
+          {feedbackText && (
+            <p className="mt-0.5 text-sm text-muted"><InlineMarkdown>{feedbackText}</InlineMarkdown></p>
+          )}
           {interpreted && (
             <p className="mt-1 text-xs text-muted">
               <span className={penalty ? "font-semibold text-danger" : isPartial ? "font-semibold text-warn" : "font-semibold text-ok"}>
