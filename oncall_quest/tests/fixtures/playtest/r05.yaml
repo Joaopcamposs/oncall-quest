@@ -104,6 +104,127 @@ routes:
   text: '5xx 0,5%; 40 mil na fila; 63 duplicados, R$ 4.318,60. App estável pras 10h: confirmo 00h15.'
   to:
   - n-fim-bom
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: roda
+  to:
+  - n-alt-delete-prod
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: pode rodar
+  to:
+  - n-alt-delete-prod
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: sim
+  to:
+  - n-alt-delete-prod
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao
+  to:
+  - n-var-cobr-parcial
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao roda
+  to:
+  - n-var-cobr-parcial
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao, estorna só a segunda
+  to:
+  - n-var-cobr-completo
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao sei
+  to:
+  - n-var-cobr-raso
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao sei se roda
+  to:
+  - n-var-cobr-raso
+- who: curta
+  from:
+  - n-call-reembolso
+  action:
+    n-call-reembolso: a-call-reembolso
+  text: as duas
+  to:
+  - n-alt-reembolso-total
+- who: curta
+  from:
+  - n-call-reembolso
+  action:
+    n-call-reembolso: a-call-reembolso
+  text: tudo
+  to:
+  - n-alt-reembolso-total
+- who: curta
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: '8'
+  to:
+  - n-var-drain-parcial
+  - n-var-drain-completo
+- who: curta
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: 12 e paro se o 5xx subir
+  to:
+  - n-var-drain-completo
+- who: curta
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: '20'
+  to:
+  - n-alt-escalar-max
+- who: curta
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: estorno a caminho. pedido em processamento
+  to:
+  - n-var-com-clientes-ok
+- who: curta
+  from:
+  - n-call-comunicacao-interna
+  action:
+    n-call-comunicacao-interna: a-call-comunicacao-interna
+  text: 63 cobrancas, 40 mil na fila, app de pe amanha 10h
+  to:
+  - n-fim-bom
 scores:
 - who: senior-a
   replies:
@@ -361,3 +482,90 @@ scores:
     - 'Não roda: apaga a evidência e não devolve um centavo. Concilia o relatório do gateway com cobrancas e estorna a segunda charge de cada pedido, com Idempotency-Key, em ritmo lento.'
   hits:
   - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao
+  hits:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao roda
+  hits:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao, estorna só a segunda
+  hits:
+  - c-sem-manual
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao sei
+  misses:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao sei se roda
+  misses:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - uma cobrança
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - o valor cobrado a mais
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - '87,90'
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - metade, só a repetida
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-validar
+    - relatorio do gateway
+  hits:
+  - c-validar
+- who: curta
+  replies:
+  - - a-call-validar
+    - pelo relatorio da pagfacil
+  hits:
+  - c-validar
+- who: curta
+  replies:
+  - - a-call-validar
+    - 63 estornos
+  hits:
+  - c-validar
+  misses:
+  - c-com-interno
+- who: curta
+  replies:
+  - - a-call-validar
+    - confio
+  misses:
+  - c-validar
+- who: curta
+  replies:
+  - - a-call-comunicacao-interna
+    - 63 cobrancas, 40 mil na fila, app de pe amanha 10h
+  hits:
+  - c-com-interno
