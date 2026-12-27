@@ -116,6 +116,7 @@ def test_player_name_invalid_returns_422_without_echo(client: TestClient, bad_na
     )
     assert resp.status_code == 422
     assert resp.json()["details"][0]["field"] == "body.player_name"
+    assert resp.json()["details"][0]["message"].startswith("Nome ")
     assert bad_name not in resp.text
 
 

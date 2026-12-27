@@ -146,7 +146,7 @@ export function HomePage() {
           className="tap mt-1.5 w-full max-w-md rounded-token border border-line bg-surface-2 px-3 py-2 text-base placeholder:text-muted"
         />
         <p id="player-name-help" className="mt-1.5 text-xs text-muted">
-          Aparece nas suas falas e fica gravado com a partida. Pode ser um apelido.
+          Opcional. Aparece nas suas falas e fica gravado com a partida. Pode ser um apelido.
         </p>
       </div>
 

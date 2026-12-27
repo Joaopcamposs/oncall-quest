@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from oncall_quest.backend.domain.scenario import (
     ActionKind,
@@ -341,12 +342,12 @@ class CreateSession(BaseModel):
         if value is None:
             return None
         if any(unicodedata.category(ch) == "Cc" for ch in value):
-            raise ValueError("Nome contém caractere inválido.")
+            raise PydanticCustomError("player_name", "Nome contém caractere inválido.")
         normalized = " ".join(value.split())
         if not normalized:
             return None
         if len(normalized) > 40:
-            raise ValueError("Nome deve ter no máximo 40 caracteres.")
+            raise PydanticCustomError("player_name", "Nome deve ter no máximo 40 caracteres.")
         return normalized
 
 

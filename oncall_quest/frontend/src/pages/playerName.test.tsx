@@ -51,7 +51,7 @@ describe("nome do jogador", () => {
     const input = await screen.findByLabelText("Seu nome no plantão");
     expect(input).toHaveAttribute("maxlength", "40");
     expect(input).toHaveAttribute("autocomplete", "nickname");
-    expect(screen.getByText(/Aparece nas suas falas e fica gravado com a partida/)).toBeInTheDocument();
+    expect(screen.getByText(/Opcional. Aparece nas suas falas e fica gravado com a partida/)).toBeInTheDocument();
 
     await userEvent.type(input, "  Maria   Clara  ");
     await userEvent.keyboard("{Enter}");
