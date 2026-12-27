@@ -293,8 +293,8 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `GET /config` | | `{"llm_available": bool, "default_judge": bool}` (se aceita chave do jogador e se há chave padrão no servidor) |
 | `GET /scenarios` | | `[{id,title,summary,difficulty,estimated_minutes,tags,rounds_count,stacks:[{id,label}]}]` (`stacks` na ordem de `order`) |
 | `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
-| `POST /sessions` | `{scenario_id, stack?, round_id?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). `round_id` opcional: cria uma partida de **treino** restrita àquela rodada (sem rodada seguinte e sem `next_narrative`). Stack ou `round_id` inválidos respondem 422 em `body.stack` / `body.round_id` sem ecoar o valor |
-| `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max, practice_round_id}` |
+| `POST /sessions` | `{scenario_id, stack?, round_id?, player_name?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). `round_id` opcional: cria uma partida de **treino** restrita àquela rodada (sem rodada seguinte e sem `next_narrative`). Stack ou `round_id` inválidos respondem 422 em `body.stack` / `body.round_id` sem ecoar o valor |
+| `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max, practice_round_id, player_name}` |
 | `GET /sessions/{sid}/recording` | | `SessionRecording` (abaixo): gravação pública da partida, sem ids de nó, rotas tomadas, `decided_by` nem rubrica de rodada aberta. 404 se a sessão não existir |
 | `POST /sessions/{sid}/llm-key` | `{api_key}` | `200` `LlmKeyStatus` (abaixo). Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. `422` em `body.api_key` se inválida; `502` se o Gemini falhar/expirar; `503` se LLM indisponível no servidor |
 | `GET /sessions/{sid}/llm-key` | | `LlmKeyStatus` da sessão (nunca devolve a chave) |
@@ -353,6 +353,7 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
   "stack": "python",
   "created_at": "2026-12-27T13:57:56Z",
   "practice_round_id": null,
+  "player_name": "Ana",
   "rounds": [{
     "round_id": "r01",
     "title": "Triagem",
@@ -381,6 +382,13 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - `result`: o mesmo `RoundResult` já existente, ou `null`.
 - `exact`: `true` quando há snapshot gravado em `RecordedStep` na hora da resposta; `false` quando a partida é anterior à gravação e foi remontada com o roteiro atual (se o roteiro mudou a ponto de impedir a remontagem, as falas são omitidas com `shown: []`).
 - Nunca expõe id de nó, rota tomada, `decided_by`, rubrica de rodada aberta nem conteúdo ainda não visto.
+
+### Identificador e nome do jogador
+
+- O id de cada partida nova é um **UUIDv7** em hexadecimal, sem hifens (32 caracteres): ordena por data de criação. Partidas antigas mantêm o UUIDv4 e continuam válidas.
+- `player_name` é opcional e vale para uma partida. O servidor tira espaços das pontas e junta espaços repetidos; vazio vira `null`. Mais de 40 caracteres ou caractere de controle responde 422 em `body.player_name`.
+- Fica na tabela própria `SessionPlayer` (`session_id`, `name`), porque o banco não tem migração; partida sem nome não tem linha.
+- O front mostra o nome no lugar de "Você" como autor das falas do jogador. `transcript[].from` continua `"player"`, e o nome nunca vai para o Gemini nem para o log.
 
 ### Relatório final (`PlayerReport` e `ReportSource`)
 
