@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.exc import SQLAlchemyError
-from sqlmodel import col, select
+from sqlmodel import Session, col, select
 
 from oncall_quest.backend.db.database import Database
 from oncall_quest.backend.db.tables import GameSession, metadata, utc_now
@@ -66,7 +66,7 @@ class SessionRetention:
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
     @staticmethod
-    def _delete_dependents(db, session_ids: list[str]) -> None:
+    def _delete_dependents(db: Session, session_ids: list[str]) -> None:
         """Remove linhas de todas as tabelas do metadata que tenham a coluna `session_id`."""
         for table in reversed(metadata.sorted_tables):
             if "session_id" in table.c:
