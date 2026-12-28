@@ -68,6 +68,17 @@ Dentro de um módulo montado, `scope["path"]` traz o caminho completo e `root_pa
 - Pooler do Supabase em modo transaction: `prepare_threshold=None`, `schema_translate_map`, sem `search_path`, trava `pg_advisory_xact_lock` com número próprio na criação das tabelas.
 - Conexões por processo: 5 no `oncall_quest` e no máximo 3 em cada módulo novo com banco, ou 11 no total (33 com 3 réplicas).
 
+### Partidas gravadas
+
+Vale para todo módulo que grava partida (`oncall_quest`, `oncall_review`, `oncall_arch`), cada um com o próprio código:
+
+- **Aviso:** a tela inicial diz, antes de começar, que as respostas ficam gravadas, para quê e por quanto tempo.
+- **Apagar:** `DELETE /api/sessions/{sid}` responde `204` e apaga a partida e todas as linhas ligadas a ela; `404` se não existir. O front pede confirmação na própria página (nunca `window.confirm`), limpa o que o navegador guarda daquela partida e trata `404` como já apagada. Em outra falha, não limpa nada e mostra o erro.
+- **Quem pode apagar:** não há login; quem tem o id da partida pode ler, continuar e apagar. Por isso o id não vai para log.
+- **Prazo:** partida criada há mais de 90 dias (`RETENTION_DAYS`, constante do módulo) é apagada, terminada ou não. A limpeza roda na subida da aplicação e antes de criar cada partida; não há agendador, então num site parado ela acontece no próximo desses momentos.
+- **Falha na limpeza** vai para o log e não impede a subida nem a partida nova.
+- **Concorrência:** no Postgres, trava a linha da partida (`FOR UPDATE`) antes de apagar as dependentes. Requisição em andamento numa partida apagada termina em 404 e não deixa linha órfã.
+
 ## Front
 
 - `base: "/<slug>/"` no Vite e `basename` igual no router. Nada de caminho absoluto fora do prefixo, exceto o link para a home (`/`).

@@ -295,6 +295,7 @@ Notas: máximo por rodada = soma dos `points` positivos. Nota: S >= 90%, A >= 75
 | `GET /scenarios/{id}` | | query opcional `?stack=<id>` (padrão: primeira stack). Devolve meta (`summary`, `tags`, `characters` com `player_role` em `voce`), `glossary` (com `glossary_override` e `glossary_extra`), `stacks` e lista de rodadas `{id,order,title}` mesclados para a stack. Stack inválida responde 422 |
 | `POST /sessions` | `{scenario_id, stack?, round_id?, player_name?}` | `201` `{session_id, current_round_id}`. `stack` opcional (padrão: primeira stack do cenário). `round_id` opcional: cria uma partida de **treino** restrita àquela rodada (sem rodada seguinte e sem `next_narrative`). Stack ou `round_id` inválidos respondem 422 em `body.stack` / `body.round_id` sem ecoar o valor |
 | `GET /sessions/{sid}` | | `{scenario_id, stack, current_round_id, completed_round_ids, total_score, total_max, practice_round_id, player_name}` |
+| `DELETE /sessions/{sid}` | | `204`. Apaga a partida e tudo o que depende dela (abaixo, "Privacidade e prazo"). 404 se não existir (inclusive na segunda vez) |
 | `GET /sessions/{sid}/recording` | | `SessionRecording` (abaixo): gravação pública da partida, sem ids de nó, rotas tomadas, `decided_by` nem rubrica de rodada aberta. 404 se a sessão não existir |
 | `POST /sessions/{sid}/llm-key` | `{api_key}` | `200` `LlmKeyStatus` (abaixo). Valida a chave no Gemini e a guarda cifrada por 2 horas ou até o fim da partida. `422` em `body.api_key` se inválida; `502` se o Gemini falhar/expirar; `503` se LLM indisponível no servidor |
 | `GET /sessions/{sid}/llm-key` | | `LlmKeyStatus` da sessão (nunca devolve a chave) |
@@ -389,6 +390,14 @@ Fora do prefixo: `GET /health` responde `{"status": "ok"}`.
 - `player_name` é opcional e vale para uma partida. O servidor tira espaços das pontas e junta espaços repetidos; vazio vira `null`. Mais de 40 caracteres ou caractere de controle responde 422 em `body.player_name`.
 - Fica na tabela própria `SessionPlayer` (`session_id`, `name`), porque o banco não tem migração; partida sem nome não tem linha.
 - O front mostra o nome no lugar de "Você" como autor das falas do jogador. `transcript[].from` continua `"player"`, e o nome nunca vai para o Gemini nem para o log.
+
+### Privacidade e prazo
+
+As regras comuns a todos os módulos que gravam partida estão em `docs/MODULES.md` ("Partidas gravadas"). No `oncall_quest`:
+
+- `DELETE /sessions/{sid}` apaga a linha de `GameSession` e as de todas as tabelas com `session_id` (respostas, turnos, gravação, nome, relatório, artefatos abertos, treino e chave Gemini). Um treino é outra partida: apagar a original não o apaga, e vice-versa.
+- Resposta que estava em correção quando a partida foi apagada termina em 404 e não grava nada.
+- O front oferece "Apagar" em "Minhas partidas", na gravação e no resumo, e limpa também o que o navegador guarda daquela partida.
 
 ### Relatório final (`PlayerReport` e `ReportSource`)
 
