@@ -1,10 +1,11 @@
 // Mesa de controle da partida: diagrama, requisitos, comparação de opções, orçamento e resultados.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { fetchQuote, fetchSession, rehearseRound, submitRound } from "../api/client";
 import { AppHeader } from "../components/AppHeader";
 import { ArchitectureDiagram } from "../components/ArchitectureDiagram";
 import { DecisionPanel } from "../components/DecisionPanel";
+import { DeleteSessionControl } from "../components/DeleteSessionControl";
 import { FinalSummaryPanel } from "../components/FinalSummaryPanel";
 import { GlossaryDrawer } from "../components/GlossaryDrawer";
 import { QuoteBar } from "../components/QuoteBar";
@@ -17,6 +18,7 @@ import {
   formatMs,
   formatPercent,
   formatRps,
+  LAST_SESSION_KEY,
 } from "../lib/format";
 import { strings } from "../strings";
 import type {
@@ -30,6 +32,8 @@ import type {
 /** Rota `/play/:sessionId`. */
 export function PlayPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const navigate = useNavigate();
+  const deletedRef = useRef(false);
   const [session, setSession] = useState<SessionState | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
@@ -91,13 +95,14 @@ export function PlayPage() {
 
   // Atualiza custo e esforço em tempo real via POST /quote (sem devolver tempo/disponibilidade).
   useEffect(() => {
-    if (!sessionId || !session || session.finished || pendingResult) return;
+    if (!sessionId || !session || session.finished || pendingResult || deletedRef.current) return;
     if (Object.keys(draft).length !== session.decisions.length) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
+      if (deletedRef.current) return;
       void fetchQuote(sessionId, draft)
         .then((q) => {
-          if (!cancelled) setQuote(q);
+          if (!cancelled && !deletedRef.current) setQuote(q);
         })
         .catch(() => {
           // Mantém última cotação visível em erro momentâneo de rede.
@@ -163,6 +168,18 @@ export function PlayPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handleSessionDeleted() {
+    deletedRef.current = true;
+    try {
+      if (sessionId && localStorage.getItem(LAST_SESSION_KEY) === sessionId) {
+        localStorage.removeItem(LAST_SESSION_KEY);
+      }
+    } catch {
+      // Ignora se localStorage estiver bloqueado.
+    }
+    navigate("/", { replace: true, state: { sessionDeleted: true } });
   }
 
   function handleContinueAfterResult() {
@@ -646,6 +663,13 @@ export function PlayPage() {
             )}
           </div>
         ) : null}
+
+        {sessionId && (
+          <DeleteSessionControl
+            sessionId={sessionId}
+            onDeleted={handleSessionDeleted}
+          />
+        )}
       </main>
 
       <GlossaryDrawer

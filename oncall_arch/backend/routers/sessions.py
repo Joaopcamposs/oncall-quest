@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, status
 
-from oncall_arch.backend.deps import GameServiceDep
+from oncall_arch.backend.deps import GameServiceDep, RetentionServiceDep
 from oncall_arch.backend.schemas import (
     ChoicesRequest,
     CreateSessionRequest,
@@ -29,10 +29,30 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
         422: {"model": ErrorResponse, "description": "Corpo inválido."},
     },
 )
-def create_session(payload: CreateSessionRequest, game: GameServiceDep) -> CreateSessionResponse:
-    """Inicia uma sessão nova no banco."""
+def create_session(
+    payload: CreateSessionRequest,
+    game: GameServiceDep,
+    retention: RetentionServiceDep,
+) -> CreateSessionResponse:
+    """Limpa partidas expiradas e inicia uma sessão nova no banco."""
+    retention.purge_expired()
     session_id = game.create_session(payload.scenario_id)
     return CreateSessionResponse(session_id=session_id)
+
+
+@router.delete(
+    "/{session_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Apagar partida",
+    description="Apaga a partida e todas as linhas dependentes. Retorna 404 se não existir.",
+    responses={404: {"model": ErrorResponse, "description": "Partida não encontrada."}},
+)
+def delete_session(
+    session_id: Annotated[str, Path(min_length=1, max_length=64)],
+    retention: RetentionServiceDep,
+) -> None:
+    """Remove a partida e todas as linhas ligadas a ela."""
+    retention.delete(session_id)
 
 
 @router.get(

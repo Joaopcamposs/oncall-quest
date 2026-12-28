@@ -78,6 +78,7 @@ oncall_arch/
 | `POST /sessions/{sid}/quote` | Custo (calculado, piso ativo/proposto, base com desconto), saldo aplicado (±20%), esforço, violações e carga/uso (`u`) por etapa |
 | `POST /sessions/{sid}/rounds/{n}/rehearsal` | Único ensaio da rodada: tempo por fluxo/região, disponibilidade e falhas (sem nota nem veredito; `409` repetida, `422` inválida sem gastar) |
 | `POST /sessions/{sid}/rounds/{n}` | Aplica escolhas da rodada atual, avalia requisitos e devolve trade-off (`409` se repetida ou fora de ordem) |
+| `DELETE /sessions/{sid}` | Apaga a partida e todas as linhas dependentes (`204`); `404` se não existir |
 
 ## Criar cenários
 

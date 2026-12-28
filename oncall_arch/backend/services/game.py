@@ -836,6 +836,11 @@ class GameService:
             rehearsal_json=payload.model_dump_json(),
         )
         with self.database.session() as db:
+            stmt = select(ArchSessionRow).where(ArchSessionRow.id == session_id)
+            if self.database.schema is not None:
+                stmt = stmt.with_for_update()
+            if db.scalars(stmt).first() is None:
+                raise NotFoundError("Partida não encontrada.")
             db.add(row)
             try:
                 db.commit()
@@ -921,6 +926,11 @@ class GameService:
             expired_notices_json=json.dumps(expired_notices),
         )
         with self.database.session() as db:
+            stmt = select(ArchSessionRow).where(ArchSessionRow.id == session_id)
+            if self.database.schema is not None:
+                stmt = stmt.with_for_update()
+            if db.scalars(stmt).first() is None:
+                raise NotFoundError("Partida não encontrada.")
             db.add(new_row)
             try:
                 db.commit()

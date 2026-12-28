@@ -37,6 +37,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, message);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -82,6 +85,13 @@ export function rehearseRound(
       body: JSON.stringify({ choices }),
     },
   );
+}
+
+/** Apaga a partida e todas as linhas dependentes. */
+export function deleteSession(sessionId: string): Promise<void> {
+  return request<void>(`/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+  });
 }
 
 /** Submete as escolhas da rodada atual e devolve resultado + trade-off. */

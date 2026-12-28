@@ -72,6 +72,12 @@ Busca automática validada em `oncall_arch/tests/test_balance.py` (semente fixa 
 4. **Erro 422 sem ecoar ids:** `_validate_choices` informa apenas quantidades de decisões faltantes/desconhecidas sem repetir chaves recebidas.
 5. **Remoção de `min_rtt_ms`:** campo não usado removido de `StageSpec` e `OptionDef`.
 
+## Retenção de 90 dias e remoção de partidas
+
+- Adicionado `RetentionService` (`backend/services/retention.py`) com `RETENTION_DAYS = 90`, `delete(session_id)` e `purge_expired(now)`. A limpeza roda na subida (`create_app`, depois de `create_tables`) e antes de cada `POST /api/sessions`, em transação própria; erros `SQLAlchemyError` são registrados sem `session_id` nem conteúdo e não impedem a subida nem a criação de partida.
+- A remoção e a limpeza apagam `arch_round_results`, `arch_round_rehearsals` e `arch_sessions`. No Postgres, a linha da partida é travada com `FOR UPDATE` (e `FOR UPDATE SKIP LOCKED` na limpeza). Em `rehearse_round` e `submit_round`, a existência da partida é revalidada na mesma transação da escrita (`FOR UPDATE` no Postgres), devolvendo `404` sem criar linha órfã caso a partida tenha sido apagada em paralelo.
+- No front: aviso de gravação e prazo na tela inicial (sem caixa de aceite) e botão `Apagar esta partida` na `PlayPage` (durante o jogo e no fechamento final) com confirmação inline, foco acessível em `Cancelar`, cancelamento via `Esc`, estado `Apagando…` desabilitado, limpeza de `oncall-arch:last-session` em `204`/`404` e retorno à home com `role="status"` (`Partida apagada.`).
+
 ## Limitações conhecidas
 
 - A busca por feixe é heurística (limite inferior do ótimo global).

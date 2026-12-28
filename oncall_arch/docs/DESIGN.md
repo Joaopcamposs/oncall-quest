@@ -53,3 +53,4 @@ A busca automática (`BalanceSolver` — heurística por feixe que entrega um li
 | `POST /sessions/{sid}/quote` `{choices}` | custo (calculado, piso ativo/proposto, teto da base descontável), saldo aplicado, esforço, violações e carga/uso por etapa |
 | `POST /sessions/{sid}/rounds/{n}/rehearsal` `{choices}` | único ensaio da rodada: tempo por fluxo/região, disponibilidade e falhas (sem nota nem veredito); `409` se repetido, `422` se inválido (não gasta o ensaio) |
 | `POST /sessions/{sid}/rounds/{n}` `{choices}` | aplica, calcula e devolve o resultado e comparação neutra; `409` se repetida ou fora de ordem |
+| `DELETE /sessions/{sid}` | apaga a partida e todas as linhas dependentes (`204`); `404` se não existir |

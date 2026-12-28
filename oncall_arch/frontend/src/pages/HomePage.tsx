@@ -1,6 +1,6 @@
 // Tela inicial do módulo: apresenta o jogo e lista os cenários disponíveis.
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { createSession, fetchScenarios } from "../api/client";
 import { AppHeader } from "../components/AppHeader";
 import { LAST_SESSION_KEY } from "../lib/format";
@@ -16,6 +16,9 @@ function difficultyClass(difficulty: Difficulty): string {
 /** Rota `/`: seleção de cenário. */
 export function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const deletedNotice =
+    Boolean((location.state as { sessionDeleted?: boolean } | null)?.sessionDeleted);
   const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +102,19 @@ export function HomePage() {
             )}
           </div>
         </div>
+
+        {deletedNotice && (
+          <div
+            role="status"
+            className="mt-6 rounded-token border border-ok bg-ok-soft p-3 font-code text-xs text-fg"
+          >
+            {strings.deleteSessionSuccess}
+          </div>
+        )}
+
+        <p className="mt-6 max-w-2xl rounded-token border border-line bg-surface p-3 text-xs leading-relaxed text-muted sm:text-sm">
+          {strings.retentionNotice}
+        </p>
 
         {error && (
           <div className="mt-6 rounded-token border border-danger bg-danger-soft p-4 text-sm text-fg">

@@ -137,4 +137,13 @@ export const strings = {
   glossarySearchPlaceholder: "Filtrar termo...",
   saveNoteQuote: "Custo, esforço e uso atualizam na hora. Tempo, disponibilidade e nota só ao colocar no ar.",
   contractFreeAfter: "Livre a partir da rodada",
+  retentionNotice:
+    "Suas escolhas ficam gravadas para melhorar o jogo. Elas são apagadas 90 dias depois do início, ou antes, se você apagar.",
+  deleteSessionButton: "Apagar esta partida",
+  deleteSessionConfirmPrompt: "Apagar esta partida? Não dá para desfazer.",
+  deleteSessionConfirmAction: "Apagar de vez",
+  deleteSessionCancel: "Cancelar",
+  deleteSessionDeleting: "Apagando…",
+  deleteSessionSuccess: "Partida apagada.",
+  deleteSessionError: "Não foi possível apagar a partida. Tente de novo.",
 } as const;

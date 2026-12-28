@@ -38,3 +38,29 @@ test("mostra o título, link para a home, link do guia e cenários carregados", 
   expect(screen.getByText("Médio")).toBeVisible();
   expect(screen.getByRole("button", { name: strings.startScenario })).toBeEnabled();
 });
+
+test("mostra aviso de retenção antes da lista e sem caixa de aceite", async () => {
+  render(
+    <MemoryRouter>
+      <HomePage />
+    </MemoryRouter>,
+  );
+  const notice = screen.getByText(
+    "Suas escolhas ficam gravadas para melhorar o jogo. Elas são apagadas 90 dias depois do início, ou antes, se você apagar.",
+  );
+  expect(notice).toBeVisible();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+
+  const scenarioHeading = await screen.findByRole("heading", { name: "Entregaí" });
+  expect(notice.compareDocumentPosition(scenarioHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("mostra status de partida apagada quando vem de remoção", async () => {
+  render(
+    <MemoryRouter initialEntries={[{ pathname: "/", state: { sessionDeleted: true } }]}>
+      <HomePage />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(strings.deleteSessionSuccess);
+  expect(await screen.findByRole("heading", { name: "Entregaí" })).toBeVisible();
+});
