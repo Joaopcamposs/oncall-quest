@@ -11,6 +11,7 @@ from oncall_review.backend.domain.scenario import Verdict
 from oncall_review.backend.errors import SessionAlreadySubmittedError
 from oncall_review.backend.schemas import SubmitReviewRequest
 from oncall_review.backend.services.game import ReviewGameService
+from oncall_review.backend.services.retention import RetentionService
 from oncall_review.backend.services.scenario_loader import ScenarioLoader
 from oncall_review.backend.services.scorer import ReviewScorer
 
@@ -27,7 +28,7 @@ def test_concurrent_review_submission_allows_only_one(tmp_path: Path):
     database = Database(f"sqlite:///{db_file}")
     database.create_tables()
     scenarios = ScenarioLoader(Path("oncall_review/scenarios")).load_all()
-    service = ReviewGameService(scenarios, database, ReviewScorer())
+    service = ReviewGameService(scenarios, database, ReviewScorer(), RetentionService(database))
     sid = service.create_session("customer-order-history")
 
     def attempt(_: int) -> str:

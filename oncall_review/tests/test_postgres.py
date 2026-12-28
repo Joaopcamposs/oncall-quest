@@ -83,7 +83,7 @@ def test_module_full_flow_isolated_schema_postgres():
             assert inspector.get_table_names(schema=schema) == ["review_sessions"]
 
             scenarios = ScenarioLoader(SCENARIOS_ROOT).load_all()
-            service = ReviewGameService(scenarios, db, ReviewScorer())
+            service = ReviewGameService(scenarios, db, ReviewScorer(), RetentionService(db))
             sid = service.create_session("customer-order-history")
 
             opened = service.get_session(sid)

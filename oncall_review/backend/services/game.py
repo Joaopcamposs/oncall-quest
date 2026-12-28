@@ -42,14 +42,14 @@ class ReviewGameService:
         scenarios: list[Scenario],
         database: Database,
         scorer: ReviewScorer,
-        retention: RetentionService | None = None,
+        retention: RetentionService,
     ) -> None:
         """Recebe cenários carregados, banco de dados, corretor e retenção."""
         self.scenarios = scenarios
         self.scenarios_by_id: dict[str, Scenario] = {item.id: item for item in scenarios}
         self.database = database
         self.scorer = scorer
-        self.retention = retention or RetentionService(database)
+        self.retention = retention
 
     def list_scenarios(self) -> list[ScenarioSummaryResponse]:
         """Lista pública de PRs para a tela inicial, sem informação sobre problemas."""

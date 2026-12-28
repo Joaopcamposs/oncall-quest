@@ -20,7 +20,6 @@ from oncall_review.backend.settings import Settings
 def create_app(
     settings: Settings | None = None,
     scorer: ReviewScorer | None = None,
-    retention: RetentionService | None = None,
 ) -> FastAPI:
     """Monta a aplicação do módulo; cenário inválido impede a subida."""
     settings = settings or Settings.from_env()
@@ -35,12 +34,12 @@ def create_app(
     scenarios = ScenarioLoader(settings.scenarios_dir, active_scorer).load_all()
     database = Database(settings.database_url, settings.db_schema)
     database.create_tables()
-    active_retention = retention or RetentionService(database)
-    active_retention.purge_expired()
+    retention = RetentionService(database)
+    retention.purge_expired()
 
     app = FastAPI(title="OnCall Review API", version=__version__)
-    app.state.retention = active_retention
-    app.state.game = ReviewGameService(scenarios, database, active_scorer, active_retention)
+    app.state.retention = retention
+    app.state.game = ReviewGameService(scenarios, database, active_scorer, retention)
     register_error_handlers(app)
     app.add_middleware(FrontendCacheMiddleware)
     if settings.cors_origins:
