@@ -116,3 +116,43 @@ test("exibe a nota da primeira revisão gravada por PR e separa arquivos de refe
   expect(await screen.findByText("Primeira revisão: 62, B")).toBeVisible();
   expect(screen.getByText(/4 alterados · 2 ref\./i)).toBeVisible();
 });
+
+test("mostra aviso de gravação antes da lista e sem caixa de aceite", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(
+      JSON.stringify([
+        {
+          id: "customer-order-history",
+          title: "feat: histórico de pedidos",
+          summary: "Listagem paginada.",
+          difficulty: "easy",
+          estimated_minutes: 10,
+          additions: 120,
+          deletions: 10,
+          changed_files: 4,
+          total_files: 5,
+          pr_number: 418,
+          author: "camila.santos",
+        },
+      ]),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    ),
+  );
+
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  const notice = screen.getByText(
+    "Sua revisão fica gravada para melhorar o jogo. Ela é apagada 90 dias depois do início, ou antes, se você apagar. Não escreva dados da sua empresa nem de outras pessoas.",
+  );
+  const prTitle = await screen.findByText("feat: histórico de pedidos");
+  expect(notice).toBeVisible();
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(notice.compareDocumentPosition(prTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

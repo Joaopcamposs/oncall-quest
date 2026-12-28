@@ -1,5 +1,5 @@
 // Tela de resultado pós-envio: nota, conceito, contas, problemas, extras e diff anotado.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { CategoryDefinition, LineRef, ReviewResult, ScenarioFile } from "../types";
 import { lineKey } from "../lib/diff";
@@ -12,6 +12,7 @@ interface Props {
   categories: CategoryDefinition[];
   startingRetry: boolean;
   onRetry: () => void;
+  deleteControl?: ReactNode;
 }
 
 function gradeTone(grade: ReviewResult["grade"]): { text: string; tone: string } {
@@ -28,7 +29,14 @@ function gradeTone(grade: ReviewResult["grade"]): { text: string; tone: string }
 }
 
 /** Exibe o balanço completo da revisão após o envio único. */
-export function ResultView({ result, files, categories, startingRetry, onRetry }: Props) {
+export function ResultView({
+  result,
+  files,
+  categories,
+  startingRetry,
+  onRetry,
+  deleteControl,
+}: Props) {
   const [selectedFile, setSelectedFile] = useState(files[0]?.path ?? "");
   const [focusLineKey, setFocusLineKey] = useState<string | null>(null);
 
@@ -90,6 +98,7 @@ export function ResultView({ result, files, categories, startingRetry, onRetry }
           >
             {strings.result.reviewAnother}
           </Link>
+          {deleteControl}
         </div>
       </section>
 

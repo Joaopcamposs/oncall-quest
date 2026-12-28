@@ -1,8 +1,8 @@
 """Rotas HTTP da API do OnCall Review (só tradução HTTP; regras ficam nos serviços)."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from oncall_review.backend.deps import GameDep
+from oncall_review.backend.deps import GameDep, RetentionDep
 from oncall_review.backend.schemas import (
     CategoriesResponse,
     CreateSessionRequest,
@@ -86,3 +86,18 @@ def submit_review(
 ) -> ReviewResultResponse:
     """Envia veredito e marcações e devolve o resultado detalhado."""
     return game.submit_review(session_id, payload)
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    status_code=204,
+    summary="Apagar uma partida",
+    description="Remove a partida e os dados ligados a ela; devolve 404 se não existir.",
+    responses={
+        404: {"model": ErrorResponse, "description": "Partida não encontrada."},
+    },
+)
+def delete_session(session_id: str, retention: RetentionDep) -> Response:
+    """Exclui a partida indicada e devolve 204 sem corpo."""
+    retention.delete(session_id)
+    return Response(status_code=204)

@@ -59,7 +59,8 @@ Validação na subida: texto apontado existe e está visível no diff, pesos som
 | `GET /categories` | categorias com rótulo e explicação, e as regras da nota |
 | `POST /sessions` `{scenario_id}` | `201 {session_id}` |
 | `GET /sessions/{sid}` | cenário, contexto, arquivos com linhas do diff, e o resultado se já enviada |
-| `POST /sessions/{sid}/review` `{verdict, comments: [{file, side, line, category, note?}]}` | resultado; `409` na segunda vez |
+| `POST /sessions/{sid}/review` `{verdict, comments: [{file, side, line, category, note?}]}` | resultado; `409` na segunda vez; `404` se a partida não existir ou tiver sido apagada |
+| `DELETE /sessions/{sid}` | `204` sem corpo; `404` se não existir |
 
 O gabarito, a quantidade de problemas e a palavra "gabarito" não aparecem em resposta alguma antes do envio. Sem vazamento também nos erros: linha fora do diff é 422 sem dica.
 

@@ -62,3 +62,9 @@ Decisões tomadas durante a implementação da primeira versão completa do mód
 
 - **Vinculação em três passagens no corretor:** acertos exatos (linha e categoria) têm prioridade, seguidos por tolerância de ±3 linhas (inclusive sobre linha de outro problema cuja categoria não case, e sobre observações menores, mantendo linhas corretas suspeitas imunes) com desempate determinístico independente da ordem das marcações; metade do peso só ocorre se nenhum vizinho aceitar a categoria.
 - **Guias, observações menores e categorias:** detalhada a conferência de restaurante no gateway em `guides/paybr.md`, igualado o tratamento de `before_id` ao de `order_id` como observação menor em `customer-order-history` e trocados exemplos de categorias que lembravam cenários existentes.
+
+## Retenção, exclusão e aviso de gravação
+
+- **Serviço de retenção (`services/retention.py`):** `RetentionService` centraliza `delete(session_id)` (com `FOR UPDATE` antes de remover no Postgres) e `purge_expired(now)` com `RETENTION_DAYS = 90` (mantém partidas com exatamente 90 dias e apaga apenas acima disso). A limpeza normaliza o instante em UTC sem fuso para SQLite e com fuso para Postgres, captura somente `SQLAlchemyError` sem registrar ids nem conteúdo e roda na subida e antes de criar cada partida.
+- **Corrida entre enviar e apagar:** `submit_review` trava a linha da partida com `FOR UPDATE` e, se o `UPDATE` atômico não retornar linha, reconsulta a existência na mesma transação para devolver `404` (partida apagada) em vez de `409`.
+- **Front-end:** aviso de gravação visível antes da lista na home (sem caixa de aceite), botão `Apagar esta partida` na revisão e no resultado com confirmação inline, foco acessível em `Cancelar` / `Esc`, preservação de `oncall-review:first-results`, limpeza de rascunho e partida ativa em `204` ou `404` com retorno à home exibindo `role="status"` `Partida apagada.`.

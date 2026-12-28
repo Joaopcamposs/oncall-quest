@@ -10,6 +10,7 @@ import {
 } from "../api/client";
 import { CommentSheet } from "../components/CommentSheet";
 import { CommentsPanel } from "../components/CommentsPanel";
+import { DeleteSessionButton } from "../components/DeleteSessionButton";
 import { DiffViewer } from "../components/DiffViewer";
 import { FileList } from "../components/FileList";
 import { Markdown } from "../components/Markdown";
@@ -60,11 +61,12 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
   const [focusLineKey, setFocusLineKey] = useState<string | null>(null);
   const [startingRetry, setStartingRetry] = useState(false);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const deletedRef = useRef(false);
 
   const session = sessionQuery.data;
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || deletedRef.current) return;
     if (session.result) {
       clearActiveSession(session.session_id);
       clearDraft(session.session_id);
@@ -75,14 +77,25 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
 
   const updateDraft = useCallback(
     (updater: (prev: DraftState) => DraftState) => {
+      if (deletedRef.current) return;
       setDraft((prev) => {
         const next = updater(prev);
-        saveDraft(sessionId, next);
+        if (!deletedRef.current) {
+          saveDraft(sessionId, next);
+        }
         return next;
       });
     },
     [sessionId],
   );
+
+  const handleSessionDeleted = useCallback(() => {
+    deletedRef.current = true;
+    clearDraft(sessionId);
+    clearActiveSession(sessionId);
+    queryClient.removeQueries({ queryKey: ["session", sessionId] });
+    navigate("/", { replace: true, state: { sessionDeleted: true } });
+  }, [navigate, queryClient, sessionId]);
 
   const submitMutation = useMutation({
     mutationFn: (payload: DraftState) => submitReview(sessionId, payload),
@@ -192,6 +205,9 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
         categories={categories}
         startingRetry={startingRetry}
         onRetry={handleRetryScenario}
+        deleteControl={
+          <DeleteSessionButton sessionId={sessionId} onDeleted={handleSessionDeleted} />
+        }
       />
     );
   }
@@ -219,21 +235,24 @@ function ReviewSessionView({ sessionId }: { sessionId: string }) {
             </div>
             <h1 className="mt-1 truncate text-base font-bold text-fg sm:text-lg">{session.title}</h1>
           </div>
-          <div className="hidden items-center gap-2 lg:flex">
-            <button
-              type="button"
-              onClick={() => setContextOpenDesktop((prev) => !prev)}
-              className="rounded-token border border-line bg-surface-2 px-3 py-1.5 font-code text-xs hover:border-accent"
-            >
-              {contextOpenDesktop ? "Ocultar contexto" : "Mostrar contexto"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setRulesOpen(true)}
-              className="rounded-token border border-line bg-surface-2 px-3 py-1.5 font-code text-xs hover:border-accent"
-            >
-              {strings.rulesToggle}
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden items-center gap-2 lg:flex">
+              <button
+                type="button"
+                onClick={() => setContextOpenDesktop((prev) => !prev)}
+                className="rounded-token border border-line bg-surface-2 px-3 py-1.5 font-code text-xs hover:border-accent"
+              >
+                {contextOpenDesktop ? "Ocultar contexto" : "Mostrar contexto"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRulesOpen(true)}
+                className="rounded-token border border-line bg-surface-2 px-3 py-1.5 font-code text-xs hover:border-accent"
+              >
+                {strings.rulesToggle}
+              </button>
+            </div>
+            <DeleteSessionButton sessionId={sessionId} onDeleted={handleSessionDeleted} />
           </div>
         </div>
       </div>

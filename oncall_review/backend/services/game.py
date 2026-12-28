@@ -4,7 +4,7 @@ import json
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from oncall_review.backend.db.database import Database
 from oncall_review.backend.db.tables import ReviewSessionRow
@@ -30,18 +30,26 @@ from oncall_review.backend.schemas import (
     SessionDetailResponse,
     SubmitReviewRequest,
 )
+from oncall_review.backend.services.retention import RetentionService
 from oncall_review.backend.services.scorer import ReviewScorer
 
 
 class ReviewGameService:
     """Serviço principal do OnCall Review; não mantém estado mutável em módulo."""
 
-    def __init__(self, scenarios: list[Scenario], database: Database, scorer: ReviewScorer) -> None:
-        """Recebe cenários carregados, banco de dados e corretor determinístico."""
+    def __init__(
+        self,
+        scenarios: list[Scenario],
+        database: Database,
+        scorer: ReviewScorer,
+        retention: RetentionService | None = None,
+    ) -> None:
+        """Recebe cenários carregados, banco de dados, corretor e retenção."""
         self.scenarios = scenarios
         self.scenarios_by_id: dict[str, Scenario] = {item.id: item for item in scenarios}
         self.database = database
         self.scorer = scorer
+        self.retention = retention or RetentionService(database)
 
     def list_scenarios(self) -> list[ScenarioSummaryResponse]:
         """Lista pública de PRs para a tela inicial, sem informação sobre problemas."""
@@ -89,10 +97,11 @@ class ReviewGameService:
         )
 
     def create_session(self, scenario_id: str) -> str:
-        """Abre uma nova partida para o PR escolhido e devolve o identificador."""
+        """Limpa partidas vencidas e abre uma nova partida para o PR escolhido."""
         if scenario_id not in self.scenarios_by_id:
             raise ScenarioNotFoundError("Pull request não encontrado.")
 
+        self.retention.purge_expired()
         session_id = uuid.uuid7().hex
         now = datetime.now(UTC)
         with self.database.session() as db:
@@ -178,7 +187,9 @@ class ReviewGameService:
             raise InvalidReviewError(f"A revisão aceita no máximo {rules.max_comments} marcações.")
 
         with self.database.session() as db:
-            row = db.get(ReviewSessionRow, session_id)
+            row = db.execute(
+                select(ReviewSessionRow).where(ReviewSessionRow.id == session_id).with_for_update()
+            ).scalar_one_or_none()
             if row is None:
                 raise SessionNotFoundError("Partida não encontrada.")
             if row.submitted_at is not None:
@@ -212,7 +223,12 @@ class ReviewGameService:
                 .returning(ReviewSessionRow.id)
             )
             if db.execute(stmt).scalar_one_or_none() is None:
+                still_exists = db.execute(
+                    select(ReviewSessionRow.id).where(ReviewSessionRow.id == session_id)
+                ).scalar_one_or_none()
                 db.rollback()
+                if still_exists is None:
+                    raise SessionNotFoundError("Partida não encontrada.")
                 raise SessionAlreadySubmittedError("Esta partida já teve a revisão enviada.")
             db.commit()
             return result

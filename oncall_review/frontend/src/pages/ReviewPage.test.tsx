@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { vi } from "vitest";
+import { HomePage } from "./HomePage";
 import { ReviewPage } from "./ReviewPage";
 import { strings } from "../strings";
 import type { CategoriesPayload, ReviewResult, SessionDetail } from "../types";
@@ -133,16 +134,25 @@ const MOCK_RESULT: ReviewResult = {
   ],
 };
 
-function renderPage() {
+function renderPage(initialSession: SessionDetail = MOCK_SESSION) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: "/sessions/:sessionId", element: <ReviewPage /> }], {
-    initialEntries: ["/sessions/sid-1"],
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <HomePage /> },
+      { path: "/sessions/:sessionId", element: <ReviewPage /> },
+    ],
+    {
+      initialEntries: [`/sessions/${initialSession.session_id}`],
+    },
   );
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+  };
 }
 
 beforeEach(() => {
@@ -277,4 +287,177 @@ test("não sobrescreve a primeira revisão e exibe Markdown de referência sem m
   const firstResults = JSON.parse(localStorage.getItem("oncall-review:first-results") ?? "{}");
   expect(firstResults["customer-order-history"].score).toBe(62);
   expect(firstResults["customer-order-history"].grade).toBe("B");
+});
+
+test("cancelar exclusão não chama API e gerencia foco e Esc", async () => {
+  const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes("/categories")) {
+      return new Response(JSON.stringify(MOCK_CATEGORIES), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify(MOCK_SESSION), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  const user = userEvent.setup();
+  renderPage();
+
+  const deleteTrigger = await screen.findByRole("button", { name: "Apagar esta partida" });
+  await user.click(deleteTrigger);
+
+  expect(screen.getByText("Apagar esta partida? Não dá para desfazer.")).toBeVisible();
+  const cancelBtn = screen.getByRole("button", { name: "Cancelar" });
+  expect(cancelBtn).toHaveFocus();
+
+  await user.click(cancelBtn);
+  expect(screen.getByRole("button", { name: "Apagar esta partida" })).toHaveFocus();
+
+  // Esc também cancela e devolve o foco ao gatilho.
+  await user.click(screen.getByRole("button", { name: "Apagar esta partida" }));
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("button", { name: "Apagar esta partida" })).toHaveFocus();
+
+  const deleteCalls = fetchSpy.mock.calls.filter(([, init]) => init?.method === "DELETE");
+  expect(deleteCalls).toHaveLength(0);
+});
+
+test.each([204, 404])(
+  "exclusão com status %i limpa rascunho/partida ativa, preserva primeira revisão e volta à home",
+  async (status) => {
+    localStorage.setItem(
+      "oncall-review:active-session",
+      JSON.stringify({ sessionId: "sid-1", scenarioTitle: MOCK_SESSION.title }),
+    );
+    localStorage.setItem(
+      "oncall-review:draft:sid-1",
+      JSON.stringify({ verdict: "request_changes", comments: [] }),
+    );
+    localStorage.setItem(
+      "oncall-review:first-results",
+      JSON.stringify({
+        "customer-order-history": {
+          score: 80,
+          grade: "A",
+          submittedAt: "2026-12-25T10:00:00Z",
+        },
+      }),
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (init?.method === "DELETE") {
+        return status === 204
+          ? new Response(null, { status: 204 })
+          : new Response(JSON.stringify({ error: "Partida não encontrada." }), {
+              status: 404,
+              headers: { "Content-Type": "application/json" },
+            });
+      }
+      if (url.includes("/categories")) {
+        return new Response(JSON.stringify(MOCK_CATEGORIES), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/scenarios")) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify(MOCK_SESSION), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const user = userEvent.setup();
+    const { client } = renderPage();
+
+    const deleteTrigger = await screen.findByRole("button", { name: "Apagar esta partida" });
+    await user.click(deleteTrigger);
+    await user.click(screen.getByRole("button", { name: "Apagar de vez" }));
+
+    const statusBanner = await screen.findByRole("status");
+    expect(statusBanner).toHaveTextContent("Partida apagada.");
+    expect(localStorage.getItem("oncall-review:draft:sid-1")).toBeNull();
+    expect(localStorage.getItem("oncall-review:active-session")).toBeNull();
+    expect(client.getQueryData(["session", "sid-1"])).toBeUndefined();
+    const firstResults = JSON.parse(localStorage.getItem("oncall-review:first-results") ?? "{}");
+    expect(firstResults["customer-order-history"].score).toBe(80);
+  },
+);
+
+test("exclusão com erro 500 mantém tudo e exibe erro junto do botão", async () => {
+  localStorage.setItem(
+    "oncall-review:active-session",
+    JSON.stringify({ sessionId: "sid-1", scenarioTitle: MOCK_SESSION.title }),
+  );
+  localStorage.setItem(
+    "oncall-review:draft:sid-1",
+    JSON.stringify({ verdict: "request_changes", comments: [] }),
+  );
+
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (init?.method === "DELETE") {
+      return new Response(JSON.stringify({ error: "Erro interno. Tente de novo." }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.includes("/categories")) {
+      return new Response(JSON.stringify(MOCK_CATEGORIES), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify(MOCK_SESSION), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  const user = userEvent.setup();
+  renderPage();
+
+  const deleteTrigger = await screen.findByRole("button", { name: "Apagar esta partida" });
+  await user.click(deleteTrigger);
+  await user.click(screen.getByRole("button", { name: "Apagar de vez" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Erro interno. Tente de novo.");
+  expect(localStorage.getItem("oncall-review:draft:sid-1")).not.toBeNull();
+  expect(localStorage.getItem("oncall-review:active-session")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Apagar de vez" })).toBeVisible();
+});
+
+test("botão de apagar também aparece na tela de resultado", async () => {
+  const submittedSession: SessionDetail = {
+    ...MOCK_SESSION,
+    submitted_at: "2026-12-25T01:00:00Z",
+    result: MOCK_RESULT,
+  };
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes("/categories")) {
+      return new Response(JSON.stringify(MOCK_CATEGORIES), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify(submittedSession), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+
+  renderPage(submittedSession);
+  expect(await screen.findByText("Consulta N+1")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Apagar esta partida" })).toBeVisible();
 });

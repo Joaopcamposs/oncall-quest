@@ -38,6 +38,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(response.status, message);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -69,5 +72,12 @@ export function submitReview(sessionId: string, draft: DraftState): Promise<Revi
   return request<ReviewResult>(`/sessions/${encodeURIComponent(sessionId)}/review`, {
     method: "POST",
     body: JSON.stringify(draft),
+  });
+}
+
+/** Apaga a partida no servidor (responde 204 ou 404). */
+export function deleteSession(sessionId: string): Promise<void> {
+  return request<void>(`/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
   });
 }

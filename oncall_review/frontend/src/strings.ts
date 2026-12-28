@@ -171,4 +171,14 @@ export const strings = {
     step2: "Toque nas linhas do diff (ou consulte os arquivos inteiros) e classifique o problema.",
     step3: "Escolha entre pedir mudanças ou aprovar. Uma revisão por partida.",
   },
+  privacyNotice:
+    "Sua revisão fica gravada para melhorar o jogo. Ela é apagada 90 dias depois do início, ou antes, se você apagar. Não escreva dados da sua empresa nem de outras pessoas.",
+  deleteSession: {
+    trigger: "Apagar esta partida",
+    confirmText: "Apagar esta partida? Não dá para desfazer.",
+    confirmAction: "Apagar de vez",
+    cancel: "Cancelar",
+    deleting: "Apagando…",
+    deletedStatus: "Partida apagada.",
+  },
 } as const;

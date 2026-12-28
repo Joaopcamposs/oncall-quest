@@ -1,7 +1,7 @@
 // Tela inicial: lista os pull requests disponíveis sem revelar quantidade ou tipo de problema.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createSession, fetchScenarios } from "../api/client";
 import {
   clearActiveSession,
@@ -26,10 +26,14 @@ function difficultyClass(difficulty: Difficulty): string {
 /** Rota `/`: escolha do PR e retomada de revisão em andamento. */
 export function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [startingId, setStartingId] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [active, setActive] = useState(() => loadActiveSession());
   const [firstResults] = useState(() => loadFirstResults());
+  const sessionDeleted = Boolean(
+    (location.state as { sessionDeleted?: boolean } | null)?.sessionDeleted,
+  );
 
   const query = useQuery({
     queryKey: ["scenarios"],
@@ -58,6 +62,19 @@ export function HomePage() {
         <h1 className="text-2xl font-bold text-fg sm:text-3xl">{strings.title}</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted sm:text-base">{strings.intro}</p>
       </div>
+
+      {sessionDeleted && (
+        <p
+          role="status"
+          className="rounded-token border border-ok bg-ok-soft p-3 text-sm font-medium text-ok"
+        >
+          {strings.deleteSession.deletedStatus}
+        </p>
+      )}
+
+      <p className="rounded-token border border-line bg-surface px-4 py-3 text-xs leading-relaxed text-muted sm:text-sm">
+        {strings.privacyNotice}
+      </p>
 
       {active && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-token border border-accent bg-accent-soft p-4">

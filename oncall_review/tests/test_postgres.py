@@ -12,14 +12,16 @@ from types import ModuleType
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import create_engine, inspect, text, update
+from sqlalchemy import create_engine, delete, inspect, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from oncall_review.backend.db.database import Database
+from oncall_review.backend.db.tables import ReviewSessionRow
 from oncall_review.backend.domain.scenario import Verdict
-from oncall_review.backend.errors import SessionAlreadySubmittedError
+from oncall_review.backend.errors import SessionAlreadySubmittedError, SessionNotFoundError
 from oncall_review.backend.schemas import SubmitReviewRequest
 from oncall_review.backend.services.game import ReviewGameService
+from oncall_review.backend.services.retention import RETENTION_DAYS, RetentionService
 from oncall_review.backend.services.scenario_loader import ScenarioLoader
 from oncall_review.backend.services.scorer import ReviewScorer
 
@@ -261,3 +263,108 @@ def test_s3_payment_read_before_lock_race_postgres():
                 assert bal is not None and bal.available_cents == 1000
         finally:
             engine.dispose()
+
+
+@pytest.mark.integration
+def test_delete_and_purge_expired_postgres():
+    url = _pg_url()
+    with _temp_schema(url) as schema:
+        db = Database(url, schema=schema)
+        try:
+            db.create_tables()
+            scenarios = ScenarioLoader(SCENARIOS_ROOT).load_all()
+            retention = RetentionService(db)
+            service = ReviewGameService(scenarios, db, ReviewScorer(), retention)
+
+            sid_a = service.create_session("customer-order-history")
+            sid_b = service.create_session("customer-order-history")
+            retention.delete(sid_a)
+            with pytest.raises(SessionNotFoundError):
+                service.get_session(sid_a)
+            with pytest.raises(SessionNotFoundError):
+                retention.delete(sid_a)
+            assert service.get_session(sid_b).session_id == sid_b
+
+            now = datetime(2026, 12, 28, 12, 0, tzinfo=UTC)
+            with db.session() as session:
+                session.add(
+                    ReviewSessionRow(
+                        id="pg-exact-90",
+                        scenario_id="customer-order-history",
+                        created_at=now - timedelta(days=RETENTION_DAYS),
+                    )
+                )
+                session.add(
+                    ReviewSessionRow(
+                        id="pg-expired-90",
+                        scenario_id="customer-order-history",
+                        created_at=now - timedelta(days=RETENTION_DAYS, seconds=1),
+                    )
+                )
+                session.commit()
+
+            assert retention.purge_expired(now) == 1
+            with db.session() as session:
+                assert session.get(ReviewSessionRow, "pg-exact-90") is not None
+                assert session.get(ReviewSessionRow, "pg-expired-90") is None
+        finally:
+            db.engine.dispose()
+
+
+@pytest.mark.integration
+def test_concurrent_delete_and_submit_postgres():
+    url = _pg_url()
+    with _temp_schema(url) as schema:
+        db = Database(url, schema=schema)
+        try:
+            db.create_tables()
+            scenarios = ScenarioLoader(SCENARIOS_ROOT).load_all()
+            retention = RetentionService(db)
+            service = ReviewGameService(scenarios, db, ReviewScorer(), retention)
+            sid = service.create_session("customer-order-history")
+
+            started_delete = threading.Event()
+            release_delete = threading.Event()
+
+            def locked_delete() -> None:
+                with db.session() as session:
+                    session.execute(
+                        select(ReviewSessionRow.id)
+                        .where(ReviewSessionRow.id == sid)
+                        .with_for_update()
+                    ).scalar_one_or_none()
+                    started_delete.set()
+                    release_delete.wait(timeout=10)
+                    session.execute(delete(ReviewSessionRow).where(ReviewSessionRow.id == sid))
+                    session.commit()
+
+            submit_outcome: list[str] = []
+
+            def run_submit() -> None:
+                try:
+                    service.submit_review(
+                        sid, SubmitReviewRequest(verdict=Verdict.APPROVE, comments=[])
+                    )
+                    submit_outcome.append("ok")
+                except SessionNotFoundError:
+                    submit_outcome.append("not_found")
+
+            t_del = threading.Thread(target=locked_delete)
+            t_del.start()
+            assert started_delete.wait(timeout=10)
+
+            t_sub = threading.Thread(target=run_submit)
+            t_sub.start()
+            # Dá tempo para submit_review ficar bloqueado no FOR UPDATE do Postgres.
+            t_sub.join(timeout=0.3)
+            assert t_sub.is_alive()
+
+            release_delete.set()
+            t_del.join(timeout=10)
+            t_sub.join(timeout=10)
+
+            assert submit_outcome == ["not_found"]
+            with db.session() as session:
+                assert session.get(ReviewSessionRow, sid) is None
+        finally:
+            db.engine.dispose()

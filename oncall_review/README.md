@@ -45,7 +45,8 @@ make test T=app/tests
 | `GET /categories` | As 13 categorias fixas com explicações e regras da nota |
 | `POST /sessions` | Abre uma partida (`201 {session_id}`) |
 | `GET /sessions/{session_id}` | Contexto, arquivos, diff e resultado (após envio) |
-| `POST /sessions/{session_id}/review` | Envio único da revisão (`409` na segunda tentativa) |
+| `POST /sessions/{session_id}/review` | Envio único da revisão (`409` na segunda tentativa; `404` se apagada) |
+| `DELETE /sessions/{session_id}` | Apaga a partida (`204` sem corpo; `404` se não existir) |
 
 Swagger do módulo: `/review/docs`.
 
