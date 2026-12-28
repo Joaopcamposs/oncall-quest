@@ -5,7 +5,6 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlmodel import col, select
 
 from oncall_quest.backend.db.database import Database
 from oncall_quest.backend.db.tables import GameSession, SessionLlmKey, utc_now
@@ -43,10 +42,7 @@ class LlmKeyStore:
         expires_at = utc_now() + timedelta(seconds=self._ttl_seconds)
 
         with self._database.session() as db:
-            stmt = select(GameSession).where(col(GameSession.id) == session_id)
-            if db.get_bind().dialect.name == "postgresql":
-                stmt = stmt.with_for_update()
-            if db.exec(stmt).first() is None:
+            if db.get(GameSession, session_id, with_for_update=True) is None:
                 raise SessionNotFoundError(session_id)
             existing = db.get(SessionLlmKey, session_id)
             if existing is None:

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete as sa_delete
 from sqlalchemy.exc import SQLAlchemyError
-from sqlmodel import Session, col, select
+from sqlmodel import col, select
 
 from oncall_quest.backend.db.database import Database
 from oncall_quest.backend.db.tables import GameSession, metadata, utc_now
@@ -26,7 +26,7 @@ class SessionRetention:
     def delete(self, session_id: str) -> None:
         """Apaga a partida e todas as linhas com `session_id`; 404 se não existir."""
         with self._database.session() as db:
-            game_session = self.lock_session(db, session_id)
+            game_session = db.get(GameSession, session_id, with_for_update=True)
             if game_session is None:
                 raise SessionNotFoundError(session_id)
             self._delete_dependents(db, [session_id])
@@ -44,35 +44,21 @@ class SessionRetention:
         )
         try:
             with self._database.session() as db:
-                rows = db.exec(select(col(GameSession.id), col(GameSession.created_at))).all()
-                expired_ids = [
-                    session_id
-                    for session_id, created_at in rows
-                    if self.as_utc(created_at) < cutoff
-                ]
+                stmt = (
+                    select(col(GameSession.id))
+                    .where(col(GameSession.created_at) < cutoff)
+                    .with_for_update(skip_locked=True)
+                )
+                expired_ids = list(db.exec(stmt).all())
                 if not expired_ids:
                     return 0
-                stmt = select(col(GameSession.id)).where(col(GameSession.id).in_(expired_ids))
-                if db.get_bind().dialect.name == "postgresql":
-                    stmt = stmt.with_for_update(skip_locked=True)
-                locked_ids = list(db.exec(stmt).all())
-                if not locked_ids:
-                    return 0
-                self._delete_dependents(db, locked_ids)
-                db.exec(sa_delete(GameSession).where(col(GameSession.id).in_(locked_ids)))
+                self._delete_dependents(db, expired_ids)
+                db.exec(sa_delete(GameSession).where(col(GameSession.id).in_(expired_ids)))
                 db.commit()
-                return len(locked_ids)
+                return len(expired_ids)
         except SQLAlchemyError as exc:
             logger.warning("Falha ao limpar partidas expiradas (%s).", type(exc).__name__)
             return 0
-
-    @staticmethod
-    def lock_session(db: Session, session_id: str) -> GameSession | None:
-        """Busca a partida travando a linha no Postgres (`FOR UPDATE`) antes de alterar."""
-        stmt = select(GameSession).where(col(GameSession.id) == session_id)
-        if db.get_bind().dialect.name == "postgresql":
-            stmt = stmt.with_for_update()
-        return db.exec(stmt).first()
 
     @staticmethod
     def as_utc(value: datetime) -> datetime:
@@ -80,7 +66,7 @@ class SessionRetention:
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
     @staticmethod
-    def _delete_dependents(db: Session, session_ids: list[str]) -> None:
+    def _delete_dependents(db, session_ids: list[str]) -> None:
         """Remove linhas de todas as tabelas do metadata que tenham a coluna `session_id`."""
         for table in reversed(metadata.sorted_tables):
             if "session_id" in table.c:

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, text
+from sqlalchemy import event, func, text
 from sqlalchemy.exc import OperationalError
 from sqlmodel import col, select
 
@@ -173,6 +173,30 @@ def test_purge_expired_respects_90_day_boundary(tmp_path):
     assert all(count == 0 for count in _count_for_session(database, "sid-expired").values())
     assert all(count == 0 for count in _count_for_session(database, "sid-naive-expired").values())
     assert _count_for_session(database, "sid-exact")["gamesession"] == 1
+
+
+def test_purge_expired_filters_by_created_at_in_sql(tmp_path):
+    database = Database(f"sqlite:///{tmp_path / 'oncall.db'}")
+    database.create_tables()
+    retention = SessionRetention(database)
+    now = datetime(2026, 12, 28, 12, 0, 0, tzinfo=UTC)
+    _populate_all_tables(database, "sid-recent", now - timedelta(days=1))
+
+    statements: list[str] = []
+
+    def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+        statements.append(statement)
+
+    event.listen(database.engine, "before_cursor_execute", capture)
+    try:
+        assert retention.purge_expired(now=now) == 0
+    finally:
+        event.remove(database.engine, "before_cursor_execute", capture)
+
+    selects = [sql for sql in statements if sql.lstrip().upper().startswith("SELECT")]
+    assert len(selects) == 1
+    assert "created_at <" in selects[0]
+    assert _count_for_session(database, "sid-recent")["gamesession"] == 1
 
 
 def test_purge_runs_on_startup_and_before_creating_session(tmp_path, frontend_dir):

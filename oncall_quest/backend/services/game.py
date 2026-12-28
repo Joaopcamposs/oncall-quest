@@ -284,7 +284,15 @@ class GameService:
                 if artifact_id not in progress.revealed:
                     raise ArtifactNotFoundError(artifact_id)
             if db.get(OpenedArtifact, (session_id, artifact_id)) is None:
-                if self._lock_session(db, session_id) is None:
+                if (
+                    db.get(
+                        GameSession,
+                        session_id,
+                        with_for_update=True,
+                        populate_existing=True,
+                    )
+                    is None
+                ):
                     raise SessionNotFoundError(session_id)
                 db.add(OpenedArtifact(session_id=session_id, artifact_id=artifact_id))
                 try:
@@ -335,7 +343,7 @@ class GameService:
             )
 
         with self._database.session() as db:
-            if self._lock_session(db, session_id) is None:
+            if db.get(GameSession, session_id, with_for_update=True) is None:
                 raise SessionNotFoundError(session_id)
             db.add(
                 StoredRoundResult(
@@ -515,7 +523,7 @@ class GameService:
                 )
 
         with self._database.session() as db:
-            if self._lock_session(db, session_id) is None:
+            if db.get(GameSession, session_id, with_for_update=True) is None:
                 raise SessionNotFoundError(session_id)
             db.add(log)
             db.add(recorded_step)
@@ -780,14 +788,6 @@ class GameService:
             grade=RubricScorer.grade_for(total, total_max),
             report=report,
         )
-
-    @staticmethod
-    def _lock_session(db: Session, session_id: str) -> GameSession | None:
-        """Busca a partida travando a linha no Postgres (`FOR UPDATE`) durante a escrita."""
-        stmt = select(GameSession).where(col(GameSession.id) == session_id)
-        if db.get_bind().dialect.name == "postgresql":
-            stmt = stmt.with_for_update()
-        return db.exec(stmt).first()
 
     def _scenario_of(self, db: Session, session_id: str) -> Scenario:
         """Cenário e stack da partida (ou só a rodada de treino); 404 de partida vem antes."""
