@@ -249,7 +249,7 @@ export function HomePage() {
                       )}
                     </p>
                   </div>
-                  <div className="flex min-w-0 shrink-0 flex-wrap gap-2">
+                  <div className="flex min-w-0 shrink-0 flex-wrap items-start gap-2">
                     {!entry.finished && (
                       <Button variant="ghost" onClick={() => handleContinueHistory(entry)}>
                         Continuar

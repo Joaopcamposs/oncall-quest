@@ -94,7 +94,7 @@ export function DeleteSessionControl({ sessionId, onDeleted }: DeleteSessionCont
               type="button"
               disabled={deleting}
               onClick={() => void handleConfirm()}
-              className="tap cursor-pointer rounded-token border border-danger bg-danger px-3 py-1.5 font-code text-xs font-bold text-on-accent disabled:cursor-not-allowed disabled:opacity-60"
+              className="tap cursor-pointer rounded-token border border-danger bg-surface px-3 py-1.5 font-code text-xs font-bold text-danger disabled:cursor-not-allowed disabled:opacity-60"
             >
               {deleting ? strings.deleteSessionDeleting : strings.deleteSessionConfirmAction}
             </button>
