@@ -144,6 +144,15 @@ export function clearSession() {
   localStorage.removeItem(KEY);
 }
 
+/** Apaga tudo o que o navegador guarda de uma partida (histórico, rascunhos, abertos e sessão salva se for a atual). */
+export function forgetSession(sessionId: string): HistoryEntry[] {
+  localStorage.removeItem(openedKey(sessionId));
+  const prefix = draftPrefix(sessionId);
+  for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
+  if (loadSession()?.sessionId === sessionId) localStorage.removeItem(KEY);
+  return removeHistory(sessionId);
+}
+
 /** Artefatos já enviados ao backend (uma vez por artefato por sessão); também marcam "aberto" na UI. */
 const openedKey = (sid: string) => `oncall-quest:opened:${sid}`;
 /** Ids dos artefatos já abertos nesta sessão. */

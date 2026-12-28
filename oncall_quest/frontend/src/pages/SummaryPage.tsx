@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, isSessionGone } from "../api/client";
 import { clearSession, loadPlayerName, loadSession, markHistoryFinished, recordHistory, saveSession } from "../lib/storage";
+import { DELETED_NOTICE, DeleteSessionButton } from "../components/DeleteSessionButton";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 import { InlineMarkdown } from "../components/Markdown";
 import { GradeBadge } from "../components/ResultView";
@@ -12,23 +13,24 @@ import { SessionLost } from "../components/SessionLost";
 /** Resumo da partida; sessão perdida (404) mostra a tela de recomeço. */
 export function SummaryPage() {
   const [stored] = useState(loadSession);
+  const [isDeleted, setIsDeleted] = useState(false);
   const navigate = useNavigate();
   const summary = useQuery({
     queryKey: ["summary", stored?.sessionId],
     queryFn: () => api.getSummary(stored!.sessionId),
-    enabled: !!stored,
+    enabled: !!stored && !isDeleted,
   });
   const session = useQuery({
     queryKey: ["session", stored?.sessionId],
     queryFn: () => api.getSession(stored!.sessionId),
-    enabled: !!stored,
+    enabled: !!stored && !isDeleted,
     retry: false,
   });
   const stackId = session.data?.stack;
   const scenario = useQuery({
     queryKey: ["scenario", stored?.scenarioId, stackId],
     queryFn: () => api.getScenario(stored!.scenarioId, stackId),
-    enabled: !!stored && (session.isSuccess || session.isError),
+    enabled: !!stored && !isDeleted && (session.isSuccess || session.isError),
   });
   const practiceAgain = useMutation({
     mutationFn: (vars: { scenarioId: string; stack?: string; roundId: string; playerName?: string | null }) =>
@@ -68,7 +70,7 @@ export function SummaryPage() {
 
   if (!stored) return <Navigate to="/" replace />;
   if (summary.isPending || session.isPending || scenario.isPending) return <Loading label="Calculando resultado final…" />;
-  if (isSessionGone(summary.error) || isSessionGone(session.error)) return <SessionLost />;
+  if (!isDeleted && (isSessionGone(summary.error) || isSessionGone(session.error))) return <SessionLost />;
   if (summary.isError) return <ErrorBox error={summary.error} onRetry={() => summary.refetch()} />;
   const s = summary.data;
   const roundTitle = (id: string) => scenario.data?.rounds.find((r) => r.id === id);
@@ -175,6 +177,13 @@ export function SummaryPage() {
         <Button variant={practiceRoundId ? "ghost" : "primary"} onClick={() => { clearSession(); navigate("/"); }}>
           Jogar de novo
         </Button>
+        <DeleteSessionButton
+          sessionId={stored.sessionId}
+          onDeleted={() => {
+            setIsDeleted(true);
+            navigate("/", { replace: true, state: { notice: DELETED_NOTICE } });
+          }}
+        />
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import {
   type HistoryEntry,
 } from "../lib/storage";
 import { DIFFICULTY_LABEL, formatDateTime } from "../lib/format";
+import { DELETED_NOTICE, DeleteSessionButton } from "../components/DeleteSessionButton";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 
 /** Rota `/`. */
@@ -27,6 +28,8 @@ export function HomePage() {
   const routeNotice = (location.state as { notice?: string } | null)?.notice ?? null;
   const scenarios = useQuery({ queryKey: ["scenarios"], queryFn: api.listScenarios });
   const [stored, setStored] = useState(loadSession);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const statusNotice = localNotice ?? routeNotice;
   const [migration] = useState<{ entries: HistoryEntry[]; migratedSessionId: string | null }>(() => {
     const before = loadHistory();
     const s = loadSession();
@@ -111,9 +114,9 @@ export function HomePage() {
       <h1 className="text-3xl font-black">Plantão on-call</h1>
       <p className="mt-2 text-muted">Investigue incidentes reais de produção, responda como engenheiro de plantão e receba a avaliação por critério.</p>
 
-      {routeNotice && (
+      {statusNotice && (
         <p role="status" className="mt-4 rounded-token border border-warn bg-warn-soft p-3 text-sm text-warn">
-          {routeNotice}
+          {statusNotice}
         </p>
       )}
 
@@ -149,6 +152,10 @@ export function HomePage() {
           Opcional. Aparece nas suas falas e fica gravado com a partida. Pode ser um apelido.
         </p>
       </div>
+
+      <p className="mt-6 rounded-token border border-line bg-surface p-3 text-sm text-muted">
+        Suas respostas ficam gravadas para você rever a partida e para melhorar o jogo. Elas são apagadas 90 dias depois do início, ou antes, se você apagar. Não escreva dados da sua empresa nem de outras pessoas.
+      </p>
 
       <h2 className="mt-8 mb-3 text-xl font-bold">Cenários</h2>
       {scenarios.isPending && <Loading label="Carregando cenários…" />}
@@ -242,7 +249,7 @@ export function HomePage() {
                       )}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="flex min-w-0 shrink-0 flex-wrap gap-2">
                     {!entry.finished && (
                       <Button variant="ghost" onClick={() => handleContinueHistory(entry)}>
                         Continuar
@@ -251,6 +258,16 @@ export function HomePage() {
                     <Button onClick={() => navigate(`/replay/${entry.sessionId}`)}>
                       Rever
                     </Button>
+                    <DeleteSessionButton
+                      sessionId={entry.sessionId}
+                      label="Apagar"
+                      ariaLabel={`Apagar ${title} de ${formatDateTime(entry.startedAt)}`}
+                      onDeleted={() => {
+                        setHistory(loadHistory());
+                        if (stored?.sessionId === entry.sessionId) setStored(null);
+                        setLocalNotice(DELETED_NOTICE);
+                      }}
+                    />
                   </div>
                 </li>
               );

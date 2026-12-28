@@ -1,5 +1,5 @@
 // Rota /replay/:sessionId: exibe a gravação passo a passo da partida, treino por rodada e download em JSON.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, isSessionGone } from "../api/client";
@@ -14,6 +14,7 @@ import {
   saveSession,
 } from "../lib/storage";
 import type { Character, RecordingRound, SessionRecording } from "../types";
+import { DELETED_NOTICE, DeleteSessionButton } from "../components/DeleteSessionButton";
 import { Button, Empty, ErrorBox, Loading } from "../components/Feedback";
 import { InlineMarkdown } from "../components/Markdown";
 import { ResultDetails } from "../components/ResultView";
@@ -157,6 +158,7 @@ export function ReplayPage() {
   const { sessionId = "" } = useParams();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const deletedRef = useRef(false);
 
   const recording = useQuery({
     queryKey: ["recording", sessionId],
@@ -179,7 +181,7 @@ export function ReplayPage() {
   });
 
   useEffect(() => {
-    if (!sessionId || !isSessionGone(recording.error)) return;
+    if (deletedRef.current || !sessionId || !isSessionGone(recording.error)) return;
     removeHistory(sessionId);
     if (loadSession()?.sessionId === sessionId) clearSession();
     navigate("/", { replace: true, state: { notice: GONE_NOTICE } });
@@ -281,6 +283,13 @@ export function ReplayPage() {
           <Button variant="ghost" onClick={() => downloadRecording(rec)}>
             Baixar gravação
           </Button>
+          <DeleteSessionButton
+            sessionId={rec.session_id}
+            onDeleted={() => {
+              deletedRef.current = true;
+              navigate("/", { replace: true, state: { notice: DELETED_NOTICE } });
+            }}
+          />
         </div>
 
         {startNew.isError && <ErrorBox error={startNew.error} />}

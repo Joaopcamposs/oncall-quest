@@ -289,6 +289,13 @@ export const handlers = [
       player_name: s.player_name,
     });
   }),
+  http.delete("/api/sessions/:sid", ({ params }) => {
+    const sid = params.sid as string;
+    if (!sessions.delete(sid)) {
+      return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/sessions/:sid/recording", ({ params }) => {
     const s = sessions.get(params.sid as string);
     if (!s) return HttpResponse.json({ error: "Sessão não encontrada" }, { status: 404 });

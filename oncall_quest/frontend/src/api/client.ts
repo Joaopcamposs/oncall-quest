@@ -73,6 +73,7 @@ export const api = {
     });
   },
   getSession: (sid: string) => request<SessionState>(`/sessions/${sid}`),
+  deleteSession: (sid: string) => request<void>(`/sessions/${sid}`, { method: "DELETE" }),
   getRecording: (sid: string) => request<SessionRecording>(`/sessions/${sid}/recording`),
   getLlmKeyStatus: (sid: string) => request<LlmKeyStatus>(`/sessions/${sid}/llm-key`),
   setLlmKey: (sid: string, api_key: string) =>
