@@ -5,16 +5,11 @@ import { strings } from "../strings";
 
 interface DeleteSessionControlProps {
   sessionId: string;
-  onBeforeDelete?: () => void;
   onDeleted: () => void;
 }
 
 /** Botão discreto que troca no lugar por confirmação inline antes de apagar a partida. */
-export function DeleteSessionControl({
-  sessionId,
-  onBeforeDelete,
-  onDeleted,
-}: DeleteSessionControlProps) {
+export function DeleteSessionControl({ sessionId, onDeleted }: DeleteSessionControlProps) {
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +56,6 @@ export function DeleteSessionControl({
     if (deleting) return;
     setDeleting(true);
     setError(null);
-    onBeforeDelete?.();
     try {
       await deleteSession(sessionId);
       onDeleted();
