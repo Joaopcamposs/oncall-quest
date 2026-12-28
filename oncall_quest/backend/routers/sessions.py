@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Response
 
-from oncall_quest.backend.deps import GameDep, RecorderDep
+from oncall_quest.backend.deps import GameDep, RecorderDep, RetentionDep
 from oncall_quest.backend.schemas import (
     AnswersBody,
     ApiDocs,
@@ -44,6 +44,23 @@ def create_session(body: CreateSession, game: GameDep) -> SessionCreated:
 def get_session(session_id: str, game: GameDep) -> SessionState:
     """Estado da partida."""
     return game.get_state(session_id)
+
+
+@router.delete(
+    "/{session_id}",
+    status_code=204,
+    summary="Apagar uma partida",
+    description=(
+        "Apaga a partida e todos os dados ligados a ela (respostas, turnos, gravação, "
+        "nome, relatório, artefatos abertos, treino e chave Gemini). "
+        "404 se a partida não existir."
+    ),
+    responses=ApiDocs.error_responses([404]),
+)
+def delete_session(session_id: str, retention: RetentionDep) -> Response:
+    """Apaga a partida e tudo que depende dela; 404 se não existir."""
+    retention.delete(session_id)
+    return Response(status_code=204)
 
 
 @router.get(

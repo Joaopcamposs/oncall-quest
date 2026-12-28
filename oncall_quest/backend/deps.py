@@ -8,6 +8,7 @@ from oncall_quest.backend.services.game import GameService
 from oncall_quest.backend.services.llm import GeminiClient
 from oncall_quest.backend.services.llm_keys import LlmKeyStore
 from oncall_quest.backend.services.recorder import SessionRecorder
+from oncall_quest.backend.services.retention import SessionRetention
 
 
 def get_game(request: Request) -> GameService:
@@ -18,6 +19,11 @@ def get_game(request: Request) -> GameService:
 def get_recorder(request: Request) -> SessionRecorder:
     """Entrega o serviço de gravação de partidas guardado em `app.state`."""
     return request.app.state.recorder
+
+
+def get_retention(request: Request) -> SessionRetention:
+    """Entrega o serviço de retenção e exclusão de partidas guardado em `app.state`."""
+    return request.app.state.retention
 
 
 def get_llm_keys(request: Request) -> LlmKeyStore | None:
@@ -37,6 +43,7 @@ def get_default_judge(request: Request) -> bool:
 
 GameDep = Annotated[GameService, Depends(get_game)]
 RecorderDep = Annotated[SessionRecorder, Depends(get_recorder)]
+RetentionDep = Annotated[SessionRetention, Depends(get_retention)]
 LlmKeysDep = Annotated[LlmKeyStore | None, Depends(get_llm_keys)]
 GeminiDep = Annotated[GeminiClient | None, Depends(get_gemini)]
 DefaultJudgeDep = Annotated[bool, Depends(get_default_judge)]

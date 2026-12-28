@@ -16,6 +16,7 @@ from oncall_quest.backend.services.llm import GeminiClient
 from oncall_quest.backend.services.llm_keys import DEFAULT_LLM_KEY_TTL_SECONDS, LlmKeyStore
 from oncall_quest.backend.services.recorder import SessionRecorder
 from oncall_quest.backend.services.report import ReportWriter
+from oncall_quest.backend.services.retention import SessionRetention
 from oncall_quest.backend.services.scenario_loader import ScenarioLoader
 from oncall_quest.backend.services.scorer import RubricScorer
 from oncall_quest.backend.settings import Settings
@@ -42,6 +43,8 @@ def create_app(
     scenarios = ScenarioLoader(settings.scenarios_dir).load_all()
     database = Database(settings.database_url, settings.db_schema)
     database.create_tables()
+    retention = SessionRetention(database)
+    retention.purge_expired()
 
     app = FastAPI(title="OnCall Quest API", version=__version__)
     llm_keys: LlmKeyStore | None = (
@@ -67,6 +70,7 @@ def create_app(
     app.state.llm_keys = llm_keys
     app.state.gemini = gemini_client
     app.state.default_judge = bool(settings.llm_default_api_key)
+    app.state.retention = retention
     app.state.recorder = SessionRecorder(scenarios, database)
     app.state.game = GameService(
         scenarios,
@@ -76,6 +80,7 @@ def create_app(
         judge=judge,
         default_api_key=settings.llm_default_api_key,
         report_writer=report_writer,
+        retention=retention,
     )
 
     register_error_handlers(app)

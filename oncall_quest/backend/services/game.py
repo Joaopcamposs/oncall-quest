@@ -61,6 +61,7 @@ from oncall_quest.backend.services.scorer import RubricScorer
 if TYPE_CHECKING:
     from oncall_quest.backend.services.judge import RubricJudge
     from oncall_quest.backend.services.llm_keys import LlmKeyStore
+    from oncall_quest.backend.services.retention import SessionRetention
 
 MAX_TURNS_PER_ROUND = 200
 PROBE_MAX_CHARS = 800
@@ -170,6 +171,7 @@ class GameService:
         judge: RubricJudge | None = None,
         default_api_key: str | None = None,
         report_writer: ReportWriter | None = None,
+        retention: SessionRetention | None = None,
     ) -> None:
         """Recebe tudo pronto: nada é lido nem criado aqui."""
         self._scenarios = scenarios
@@ -179,6 +181,7 @@ class GameService:
         self._judge = judge
         self._default_api_key = default_api_key
         self._report_writer = report_writer
+        self._retention = retention
 
     def list_scenarios(self) -> list[Scenario]:
         """Cenários disponíveis (na stack padrão), na ordem em que foram carregados."""
@@ -202,6 +205,8 @@ class GameService:
             if not any(r.id == round_id for r in scenario.rounds):
                 raise InvalidRoundError("body.round_id", "Rodada desconhecida para este cenário.")
             current_round_id = round_id
+        if self._retention is not None:
+            self._retention.purge_expired()
         session_id = uuid.uuid7().hex
         with self._database.session() as db:
             db.add(GameSession(id=session_id, scenario_id=scenario.id, stack=scenario.stack.id))
@@ -279,6 +284,8 @@ class GameService:
                 if artifact_id not in progress.revealed:
                     raise ArtifactNotFoundError(artifact_id)
             if db.get(OpenedArtifact, (session_id, artifact_id)) is None:
+                if self._lock_session(db, session_id) is None:
+                    raise SessionNotFoundError(session_id)
                 db.add(OpenedArtifact(session_id=session_id, artifact_id=artifact_id))
                 try:
                     db.commit()
@@ -328,6 +335,8 @@ class GameService:
             )
 
         with self._database.session() as db:
+            if self._lock_session(db, session_id) is None:
+                raise SessionNotFoundError(session_id)
             db.add(
                 StoredRoundResult(
                     session_id=session_id,
@@ -350,7 +359,10 @@ class GameService:
                 db.rollback()
                 raise RoundAlreadyAnsweredError(round_id) from None
         if result.next_round_id is None and self._keys is not None:
-            self._keys.forget(session_id)
+            try:
+                self._keys.forget(session_id)
+            except SessionNotFoundError:
+                pass
         return result
 
     def get_turn(self, session_id: str, round_id: str) -> TurnState:
@@ -503,6 +515,8 @@ class GameService:
                 )
 
         with self._database.session() as db:
+            if self._lock_session(db, session_id) is None:
+                raise SessionNotFoundError(session_id)
             db.add(log)
             db.add(recorded_step)
             if result is not None:
@@ -528,7 +542,10 @@ class GameService:
                 raise TurnConflictError(round_id) from None
 
         if result is not None and is_last_round and self._keys is not None:
-            self._keys.forget(session_id)
+            try:
+                self._keys.forget(session_id)
+            except SessionNotFoundError:
+                pass
 
         timer: TurnTimer | None = None
         if action is not None and result is None and not updated_progress.pending_probes:
@@ -763,6 +780,14 @@ class GameService:
             grade=RubricScorer.grade_for(total, total_max),
             report=report,
         )
+
+    @staticmethod
+    def _lock_session(db: Session, session_id: str) -> GameSession | None:
+        """Busca a partida travando a linha no Postgres (`FOR UPDATE`) durante a escrita."""
+        stmt = select(GameSession).where(col(GameSession.id) == session_id)
+        if db.get_bind().dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        return db.exec(stmt).first()
 
     def _scenario_of(self, db: Session, session_id: str) -> Scenario:
         """Cenário e stack da partida (ou só a rodada de treino); 404 de partida vem antes."""

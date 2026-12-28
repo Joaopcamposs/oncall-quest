@@ -6,15 +6,24 @@ Use um banco descartável. Cada teste cria o próprio schema e o apaga no fim.
 import os
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import func, inspect
 from sqlalchemy.schema import DropSchema
+from sqlmodel import select
 
 from oncall_quest.backend.db.database import Database
+from oncall_quest.backend.db.tables import GameSession, metadata
 from oncall_quest.backend.main import create_app
+from oncall_quest.backend.schemas import PlayerReport, ReportSource
+from oncall_quest.backend.services.game import GameService, SessionNotFoundError
+from oncall_quest.backend.services.retention import RETENTION_DAYS, SessionRetention
+from oncall_quest.backend.services.scenario_loader import ScenarioLoader
+from oncall_quest.backend.services.scorer import RubricScorer
 from oncall_quest.backend.settings import Settings
 from oncall_quest.tests.conftest import FIXTURES
 
@@ -83,3 +92,85 @@ def test_full_flow_on_postgres(frontend_dir, schema):
         assert again.status_code == 409
         summary = client.get(f"/api/sessions/{sid}/summary").json()
         assert summary["total_score"] == 8 and summary["total_max"] == 8
+
+
+def test_delete_and_purge_on_postgres(frontend_dir, schema):
+    database = Database(POSTGRES_URL, schema)
+    database.create_tables()
+    settings = Settings(
+        database_url=POSTGRES_URL,
+        db_schema=schema,
+        scenarios_dir=FIXTURES,
+        frontend_dir=frontend_dir,
+    )
+    retention = SessionRetention(database)
+    with TestClient(create_app(settings)) as client:
+        sid = client.post("/api/sessions", json={"scenario_id": "mini"}).json()["session_id"]
+        keep = client.post("/api/sessions", json={"scenario_id": "mini"}).json()["session_id"]
+        assert client.post(f"/api/sessions/{sid}/artifacts/stack/open").status_code == 204
+        assert (
+            client.post(
+                f"/api/sessions/{sid}/rounds/r01/answers",
+                json={"answers": {"q1": "olho os logs", "q2": "QueuePool esgotado"}},
+            ).status_code
+            == 200
+        )
+
+        # Apagar limpa a partida e todas as tabelas dependentes; segunda vez responde 404.
+        assert client.delete(f"/api/sessions/{sid}").status_code == 204
+        assert client.get(f"/api/sessions/{sid}").status_code == 404
+        assert client.delete(f"/api/sessions/{sid}").status_code == 404
+        with database.session() as db:
+            for table in metadata.sorted_tables:
+                if "session_id" in table.c:
+                    count = db.exec(
+                        select(func.count()).select_from(table).where(table.c.session_id == sid)
+                    ).one()
+                    assert count == 0
+            assert db.get(GameSession, keep) is not None
+
+        # Limpeza por prazo respeita o limite de 90 dias no Postgres.
+        old = client.post("/api/sessions", json={"scenario_id": "mini"}).json()["session_id"]
+        exact = client.post("/api/sessions", json={"scenario_id": "mini"}).json()["session_id"]
+        now = datetime.now(UTC)
+        with database.session() as db:
+            row_old = db.get(GameSession, old)
+            row_exact = db.get(GameSession, exact)
+            assert row_old is not None and row_exact is not None
+            row_old.created_at = now - timedelta(days=RETENTION_DAYS, seconds=1)
+            row_exact.created_at = now - timedelta(days=RETENTION_DAYS)
+            db.commit()
+
+        assert retention.purge_expired(now=now) == 1
+        assert client.get(f"/api/sessions/{old}").status_code == 404
+        assert client.get(f"/api/sessions/{exact}").status_code == 200
+
+    # Escrita concorrente após apagar devolve SessionNotFoundError (404), não 409.
+    scenarios = ScenarioLoader(FIXTURES).load_all()
+    game = GameService(scenarios, database, RubricScorer(), retention=retention)
+    race_sid = game.create_session("mini").session_id
+    game.submit_answers(race_sid, "r01", {"q1": "olho os logs"})
+
+    def delete_during_report(*_args, **_kwargs) -> PlayerReport:
+        retention.delete(race_sid)
+        return PlayerReport(
+            source=ReportSource.RULES,
+            headline="ok",
+            strengths=[],
+            gaps=[],
+            conduct=[],
+            study=[],
+        )
+
+    with (
+        patch.object(game, "_build_final_report", side_effect=delete_during_report),
+        pytest.raises(SessionNotFoundError),
+    ):
+        game.submit_answers(race_sid, "r02", {"q1": "aumentar o pool"})
+    with database.session() as db:
+        for table in metadata.sorted_tables:
+            if "session_id" in table.c:
+                count = db.exec(
+                    select(func.count()).select_from(table).where(table.c.session_id == race_sid)
+                ).one()
+                assert count == 0

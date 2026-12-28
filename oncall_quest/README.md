@@ -25,6 +25,7 @@ Por padrão, o jogo e a correção rodam de forma 100% determinística, com rote
 
 - Cada turno em grafo grava um snapshot fiel do que foi exibido (`RecordedStep`), exposto em `GET /quest/api/sessions/{session_id}/recording` sem dados internos do grafo.
 - `POST /quest/api/sessions` aceita `round_id` opcional para jogar uma partida de treino restrita a uma única rodada.
+- `DELETE /quest/api/sessions/{session_id}` apaga a partida e todas as linhas dependentes (responde `204`, ou `404` se não existir). Partidas criadas há mais de 90 dias (`RETENTION_DAYS`) são apagadas na subida e antes de criar uma nova partida.
 - As ferramentas de playtest (`play.py` e `explore.py`) e os alvos `make playtest-report`, `playtest-export` e `make playtest-replay` estão descritos em [playtest/README.md](playtest/README.md).
 
 ## Como criar um cenário
