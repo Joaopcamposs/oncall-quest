@@ -155,3 +155,9 @@ O backend nasceu como `backend/app` com `Protocol`, `HTTPException` nos serviço
 - **Serviço dedicado (`services/retention.py`):** `SessionRetention` centraliza `delete(session_id)` e `purge_expired(now)` com `RETENTION_DAYS = 90`. Exclui dinamicamente todas as tabelas do `metadata` com coluna `session_id` em ordem reversa de FK, depois a linha de `GameSession`. Partidas com exatamente 90 dias permanecem.
 - **Execução e falhas:** `purge_expired` roda na subida (após `create_tables`) e antes de criar partida, em transação própria, filtrando `created_at < cutoff` direto no SQL (corte em UTC com fuso, compatível com `UTCDateTime`) e travando com `skip_locked=True`. Só captura `SQLAlchemyError`, registra aviso sem ids nem conteúdo e deixa a aplicação seguir.
 - **Concorrência com escrita:** `delete` e as escritas (`open_artifact`, `submit_answers`, `take_turn` e `LlmKeyStore.save`) usam `db.get(GameSession, session_id, with_for_update=True)` na mesma transação da escrita (`populate_existing=True` em `open_artifact`, onde a linha já está na sessão; no SQLite o SQLAlchemy ignora `FOR UPDATE`). Em `submit_answers` e `take_turn`, se a partida sumiu enquanto o LLM rodava fora da transação, a resposta é 404 sem deixar linha órfã. No pós-commit, `keys.forget` ignora `SessionNotFoundError`.
+
+## Partidas em andamento e roteiro novo (2026-12-30)
+
+- Antes de publicar, 210 partidas criadas pela versão no ar, paradas em pontos aleatórios, foram abertas na versão nova sobre o mesmo Postgres. Seis davam 404 e o front limpava o progresso: uma ação da rodada 2 e duas perguntas extras da rodada 5 tinham saído do roteiro. Agora a ação ausente usa o destino gravado e a pergunta ausente vira uma genérica.
+- **Ao mexer em roteiro publicado:** mantenha os ids dos nós; ação e `probe` podem sair.
+- Pendência que já existia: em `n-alt-culpa`, na rodada 6, quem insiste em responder fora do assunto repete a mesma pergunta até o limite de turnos.

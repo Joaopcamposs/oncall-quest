@@ -571,3 +571,53 @@ def test_probe_survives_reload(client: TestClient):
     }
     assert after_first.json()["transcript"][-2]["text"] == "Não sei"
     assert after_first.json()["transcript"][-1]["text"] == "Qual ação você propõe para resolver?"
+
+
+def _rewrite_log(client: TestClient, sid: str, seq: int, values: dict[str, str]) -> None:
+    """Deixa um turno gravado como o de uma partida jogada num roteiro mais antigo."""
+    with client.app.state.game._database.session() as db:  # ty: ignore[missing-attribute]
+        log = db.get(TurnLog, (sid, "r01", seq))
+        for field, value in values.items():
+            setattr(log, field, value)
+        db.add(log)
+        db.commit()
+
+
+def test_session_survives_action_removed_from_script(client: TestClient):
+    """Regressão: publicar um roteiro sem uma ação já usada dava 404 e o jogador perdia tudo."""
+    sid = start_graph(client)
+    url = f"/api/sessions/{sid}/rounds/r01"
+    client.post(f"{url}/turns", json={"action_id": "a-status", "text": "me dá 2 minutos"})
+    _rewrite_log(client, sid, 0, {"action_id": "a-antiga"})
+
+    state = client.get(f"{url}/turn")
+    assert state.status_code == 200
+    assert state.json()["node_id"] == "n-wait"
+    assert [e["text"] for e in state.json()["transcript"][-2:]] == [
+        "me dá 2 minutos",
+        "Ok, estou aguardando.",
+    ]
+    assert client.get(f"/api/sessions/{sid}/recording").status_code == 200
+    back = client.post(f"{url}/turns", json={"action_id": "a-back-wait"})
+    assert back.status_code == 200
+    assert back.json()["node_id"] == "n-start"
+
+
+def test_session_waiting_on_removed_probe_can_finish(client: TestClient):
+    """Regressão: a pergunta extra saiu do roteiro com a partida parada nela."""
+    sid = start_graph(client)
+    url = f"/api/sessions/{sid}/rounds/r01"
+    _reach_good_ending_without_probes_hit(client, sid)
+    _rewrite_log(client, sid, 1, {"probe_ids": '["e-open"]'})
+
+    pending = client.get(f"{url}/turn")
+    assert pending.status_code == 200
+    question = pending.json()["probe"]["question"]
+    assert question
+    assert pending.json()["transcript"][-1]["text"] == question
+
+    done = client.post(f"{url}/turns", json={"action_id": "probe", "text": "Não."})
+    assert done.status_code == 200
+    assert done.json()["result"]["ending"] == "good"
+    recorded = client.get(f"/api/sessions/{sid}/recording").json()["rounds"][0]["steps"][-1]
+    assert recorded["prompt"] == question

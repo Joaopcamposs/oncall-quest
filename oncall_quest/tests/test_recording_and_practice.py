@@ -218,11 +218,11 @@ def test_legacy_session_without_recorded_step_and_broken_script(
             "O que está acontecendo?",
         ]
 
-    # Muda o action_id no banco para simular roteiro incompatível.
+    # Troca o nó de origem no banco para simular roteiro incompatível.
     with db.session() as session:
         log = session.exec(select(TurnLog)).first()
         assert log is not None
-        log.action_id = "acao-removida"
+        log.node_from = "n-removido"
         session.add(log)
         session.commit()
 

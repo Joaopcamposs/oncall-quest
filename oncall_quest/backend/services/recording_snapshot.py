@@ -9,6 +9,8 @@ from oncall_quest.backend.domain.scenario import Action, ActionKind, Round
 from oncall_quest.backend.schemas import TranscriptEntry
 
 _TRANSCRIPT_LIST = TypeAdapter(list[TranscriptEntry])
+# Para partidas paradas numa pergunta extra que saiu do roteiro: sem ela a rodada não fecharia.
+RETIRED_PROBE_QUESTION = "Quer acrescentar alguma coisa antes de a gente fechar?"
 
 
 class StepSnapshotBuilder:
@@ -54,7 +56,7 @@ class StepSnapshotBuilder:
             criterion = next((c for c in round.rubric if c.id == probe_criterion_id), None)
             if criterion is not None and criterion.probe is not None:
                 return criterion.probe
-            return ""
+            return RETIRED_PROBE_QUESTION
         if action is None:
             return ""
         return action.prompt if action.prompt else action.label

@@ -54,7 +54,10 @@ from oncall_quest.backend.schemas import (
 )
 from oncall_quest.backend.services.graph import DurationParser, GraphNavigator
 from oncall_quest.backend.services.llm import LlmKeyInvalidError, LlmUnavailableError
-from oncall_quest.backend.services.recording_snapshot import StepSnapshotBuilder
+from oncall_quest.backend.services.recording_snapshot import (
+    RETIRED_PROBE_QUESTION,
+    StepSnapshotBuilder,
+)
 from oncall_quest.backend.services.report import ReportRules, ReportWriter
 from oncall_quest.backend.services.scorer import RubricScorer
 
@@ -922,7 +925,7 @@ class GameService:
                 replies.append((log.action_id, reply_text))
                 remaining = [p for p in triggered_probes if p not in answered_probes]
                 if remaining:
-                    question = GameService._probe_question(criterion_map, remaining[0], log)
+                    question = GameService._probe_question(criterion_map, remaining[0])
                     transcript.append(
                         TranscriptEntry(
                             seq=len(transcript),
@@ -954,18 +957,25 @@ class GameService:
                 )
                 raise SessionNotFoundError(log.session_id)
             action = next((a for a in node_from.actions if a.id == log.action_id), None)
-            if action is None:
-                logger.warning(
-                    "TurnLog obsoleto na sessão %s (rodada %s, seq %d): action_id %r ausente.",
-                    log.session_id,
-                    log.round_id,
-                    log.seq,
-                    log.action_id,
-                )
-                raise SessionNotFoundError(log.session_id)
-            revealed.update(action.reveal)
+            if action is not None:
+                revealed.update(action.reveal)
+                stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
+            else:
+                stayed_in_place = log.node_to == log.node_from
 
-            if action.kind == ActionKind.INVESTIGATE:
+            if action is None:
+                # O roteiro mudou e a ação saiu: o destino gravado basta para a partida seguir.
+                if log.text:
+                    transcript.append(
+                        TranscriptEntry(
+                            seq=len(transcript),
+                            kind="player",
+                            sender="player",
+                            text=log.text,
+                        )
+                    )
+                    replies.append((log.action_id, log.text))
+            elif action.kind == ActionKind.INVESTIGATE:
                 transcript.append(
                     TranscriptEntry(
                         seq=len(transcript),
@@ -997,7 +1007,6 @@ class GameService:
                 )
                 replies.append((action.id, reply_text))
 
-            stayed_in_place = action.kind == ActionKind.INVESTIGATE and action.goto is None
             target_node = node_map.get(log.node_to)
             if target_node is None:
                 logger.warning(
@@ -1018,9 +1027,7 @@ class GameService:
                 if log.probe_ids is not None:
                     triggered_probes = GameService._parse_probe_ids(log)
                     if triggered_probes:
-                        question = GameService._probe_question(
-                            criterion_map, triggered_probes[0], log
-                        )
+                        question = GameService._probe_question(criterion_map, triggered_probes[0])
                         transcript.append(
                             TranscriptEntry(
                                 seq=len(transcript),
@@ -1078,18 +1085,11 @@ class GameService:
         return data
 
     @staticmethod
-    def _probe_question(criterion_map: dict[str, Criterion], cid: str, log: TurnLog) -> str:
-        """Busca a pergunta extra de um critério, ou falha seguro se o cenário mudou."""
+    def _probe_question(criterion_map: dict[str, Criterion], cid: str) -> str:
+        """Busca a pergunta extra de um critério; se o roteiro a retirou, usa uma genérica."""
         criterion = criterion_map.get(cid)
         if criterion is None or criterion.probe is None:
-            logger.warning(
-                "TurnLog obsoleto na sessão %s (rodada %s, seq %d): probe %r ausente.",
-                log.session_id,
-                log.round_id,
-                log.seq,
-                cid,
-            )
-            raise SessionNotFoundError(log.session_id)
+            return RETIRED_PROBE_QUESTION
         return criterion.probe
 
     @staticmethod
@@ -1107,9 +1107,8 @@ class GameService:
         probe: PublicProbe | None = None
         if progress.pending_probes:
             cid = progress.pending_probes[0]
-            criterion = next(c for c in round.rubric if c.id == cid)
-            assert criterion.probe is not None
-            probe = PublicProbe(criterion_id=cid, question=criterion.probe)
+            question = GameService._probe_question({c.id: c for c in round.rubric}, cid)
+            probe = PublicProbe(criterion_id=cid, question=question)
             actions: list[PublicAction] = []
         elif result is not None or progress.current_node.ending is not None:
             actions = []
