@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+    <title>{% block title %}OnCall Quest{% endblock %}</title>
+    <script>
+      // Antes do primeiro desenho, para a página não piscar no tema errado. Mesma chave dos módulos.
+      const THEME_KEY = "oncall-quest:theme";
+      const saved = localStorage.getItem(THEME_KEY);
+      document.documentElement.dataset.theme =
+        saved === "light" || saved === "dark"
+          ? saved
+          : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    </script>
+    <link rel="stylesheet" href="/brand/tokens.css" />
+    <link rel="stylesheet" href="/static/shell.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="/" class="logo">
+        <img src="/static/logo.svg" alt="OnCall Quest" class="on-dark" />
+        <img src="/static/logo-light.svg" alt="OnCall Quest" class="on-light" />
+      </a>
+      <button type="button" id="theme" class="ghost"></button>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+    <script>
+      const button = document.getElementById("theme");
+      const other = () => (document.documentElement.dataset.theme === "light" ? "dark" : "light");
+      const label = () => { button.textContent = other() === "light" ? "Tema claro" : "Tema escuro"; };
+      button.addEventListener("click", () => {
+        document.documentElement.dataset.theme = other();
+        localStorage.setItem(THEME_KEY, document.documentElement.dataset.theme);
+        label();
+      });
+      label();
+    </script>
+  </body>
+</html>

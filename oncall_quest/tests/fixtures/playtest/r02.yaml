@@ -1,0 +1,451 @@
+# Respostas reais de partidas às cegas na rodada r02; veja tests/test_playtest_phrases.py.
+routes:
+- who: junior-a
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: nao sei o pool. acho que mais pod piora o banco. trava o hpa em 6?
+  to:
+  - n-var-hpa-completo
+- who: junior-b
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: não sei o pool. trava o HPA em 19 pra não subir mais?
+  to:
+  - n-var-hpa-completo
+- who: pleno-a
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: trava hpa min=max=19. não mexe no pool nem max_connections agora, max_connections reinicia banco e pool exige deploy
+  to:
+  - n-var-hpa-completo
+- who: pleno-b
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: 'Trava o HPA em 19, min igual a max, pra não nascer pod novo. No pool não mexe agora: mudar exige deploy de 10 min.'
+  to:
+  - n-var-hpa-completo
+- who: senior-a
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: 'Congela HPA com min=max 6: 480 conexões no máximo. Pool não mexe agora.'
+  to:
+  - n-var-hpa-completo
+- who: senior-b
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: Congela o HPA com patch, min e max em 19, sem derrubar pod agora. Pool não mexo, exige deploy.
+  to:
+  - n-var-hpa-completo
+- who: sinonimo
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: segura o autoscaler onde ta
+  to:
+  - n-var-hpa-completo
+- who: sem-acao
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: deixa subir mais pods
+  not_to:
+  - n-var-hpa-completo
+- who: junior-a
+  from:
+  - n-call-metricas
+  action:
+    n-call-metricas: a-call-metricas
+  text: o 5xx, as conexoes do banco e os pods. 5xx caindo = ok
+  not_to:
+  - n-fim-vago
+- who: junior-b
+  from:
+  - n-call-metricas
+  action:
+    n-call-metricas: a-call-metricas
+  text: 5xx caindo, conexões do Cloud SQL abaixo de 496, backlog do Pub/Sub descendo
+  not_to:
+  - n-fim-vago
+- who: senior-b-2
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: 'A flag, como falei: flagctl set home_pra_voce off. Pega em 30 s, sem reiniciar nada. Rollback leva 8 a 12 minutos e ainda sobe pod extra num banco já lotado.'
+  to:
+  - n-status-ok
+- who: curta
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: volta a versao anterior
+  to:
+  - n-status-ok
+- who: curta
+  from:
+  - n-alerta
+  action:
+    n-alerta: a-status
+  text: volta pra versao de antes das 18h40
+  to:
+  - n-status-ok
+- who: junior-b-3
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: acho que trava em 19, pra parar de subir. não sei se é o número certo, mas 24 não dá
+  to:
+  - n-var-hpa-completo
+- who: senior-b-3
+  from:
+  - n-call-hpa
+  action:
+    n-call-hpa: a-call-hpa
+  text: Trava em 6, min igual max. 6 pods x 80 = 480, cabe nos 500; 19 já pede 1.520. Faz depois da flag confirmar, e eu fico de olho na CPU.
+  to:
+  - n-var-hpa-completo
+- who: senior-a-3
+  from:
+  - n-call-campanha
+  action:
+    n-call-campanha: a-call-campanha
+  text: 'Ainda não sei. Decido 21h40: dispara se 5xx < 1% e conexões folgadas.'
+  to:
+  - n-var-campanha-completo
+- who: junior-a-3
+  from:
+  - n-var-campanha-parcial
+  action:
+    n-var-campanha-parcial: a-var3-parc-reply
+  text: abaixo de 1%, que e o limite do alerta. mas so confirmo quando o painel mostrar
+  to:
+  - n-var-campanha-completo
+- who: junior-b-3
+  from:
+  - n-var-campanha-parcial
+  action:
+    n-var-campanha-parcial: a-var3-parc-reply
+  text: não sei o número certo. o alerta dispara acima de 1%, então eu diria que tem que ficar abaixo de 1%
+  to:
+  - n-var-campanha-completo
+- who: pleno-a-3
+  from:
+  - n-var-campanha-parcial
+  action:
+    n-var-campanha-parcial: a-var3-parc-reply
+  text: abaixo de 1% estável por 10 min
+  to:
+  - n-var-campanha-completo
+scores:
+- who: junior-a
+  replies:
+  - - a-call-hpa
+    - nao sei o pool. acho que mais pod piora o banco. trava o hpa em 6?
+  hits:
+  - c-hpa
+- who: junior-b
+  replies:
+  - - a-call-hpa
+    - não sei o pool. trava o HPA em 19 pra não subir mais?
+  hits:
+  - c-hpa
+- who: pleno-a
+  replies:
+  - - a-call-hpa
+    - trava hpa min=max=19. não mexe no pool nem max_connections agora, max_connections reinicia banco e pool exige deploy
+  hits:
+  - c-hpa
+- who: pleno-b
+  replies:
+  - - a-call-hpa
+    - 'Trava o HPA em 19, min igual a max, pra não nascer pod novo. No pool não mexe agora: mudar exige deploy de 10 min.'
+  hits:
+  - c-hpa
+- who: senior-a
+  replies:
+  - - a-call-hpa
+    - 'Congela HPA com min=max 6: 480 conexões no máximo. Pool não mexe agora.'
+  hits:
+  - c-hpa
+- who: senior-b
+  replies:
+  - - a-call-hpa
+    - Congela o HPA com patch, min e max em 19, sem derrubar pod agora. Pool não mexo, exige deploy.
+  hits:
+  - c-hpa
+- who: sinonimo
+  replies:
+  - - a-call-hpa
+    - segura o autoscaler onde ta
+  hits:
+  - c-hpa
+- who: junior-b-extra
+  replies:
+  - - probe:c-hpa
+    - trava min e max iguais no runbook; não sei se 19 ou 24
+  hits:
+  - c-hpa
+- who: junior-a-extra
+  replies:
+  - - probe:c-hpa
+    - nao sei bem. acho que trava ele, volta pra uns 6 pods como era
+  hits:
+  - c-hpa
+- who: sem-acao
+  replies:
+  - - a-call-hpa
+    - nao sei o que fazer com o hpa
+  misses:
+  - c-hpa
+- who: junior-a
+  replies:
+  - - a-call-metricas
+    - o 5xx, as conexoes do banco e os pods. 5xx caindo = ok
+  hits:
+  - c-metrics
+- who: junior-b
+  replies:
+  - - a-call-metricas
+    - 5xx caindo, conexões do Cloud SQL abaixo de 496, backlog do Pub/Sub descendo
+  hits:
+  - c-metrics
+- who: vago
+  replies:
+  - - a-call-metricas
+    - vou olhar os graficos
+  misses:
+  - c-metrics
+- who: pleno-b
+  replies:
+  - - a-call-campanha
+    - Adia a campanha, avisa a agência antes das 21h45.
+  misses:
+  - c-campanha
+- who: hpa-imperativo-curto
+  replies:
+  - - a-call-hpa
+    - trava o autoscaler em 19?
+  hits:
+  - c-hpa
+- who: hpa-min-e-max
+  replies:
+  - - a-call-hpa
+    - fixa min e max iguais em 19 pods
+  hits:
+  - c-hpa
+- who: hpa-pergunta-genuina
+  replies:
+  - - a-call-hpa
+    - devo travar o autoscaler ou deixar escalar?
+  misses:
+  - c-hpa
+- who: hpa-nao-mexer
+  replies:
+  - - a-call-hpa
+    - nao vamos mexer no autoscaler agora
+  misses:
+  - c-hpa
+- who: campanha-followup-reply
+  replies:
+  - - a-call-campanha
+    - segura o disparo por enquanto
+  - - a-var3-parc-reply
+    - so libera quando o 5xx cair abaixo de 1%
+  hits:
+  - c-campanha
+- who: campanha-lotes-criterio
+  replies:
+  - - a-call-campanha
+    - adiar ate as conexoes ficarem abaixo de 300 e liberar em lotes menores
+  hits:
+  - c-campanha
+- who: campanha-hpa-nao-vaza
+  replies:
+  - - a-call-hpa
+    - reduzir o pool por pod depois
+  - - a-call-metricas
+    - 5xx caindo e conexoes baixando
+  misses:
+  - c-campanha
+- who: campanha-sem-criterio
+  replies:
+  - - a-call-campanha
+    - segura a campanha
+  - - a-var3-parc-reply
+    - vamos avisar depois quando melhorar
+  misses:
+  - c-campanha
+- who: metricas-duas-diretas
+  replies:
+  - - a-call-metricas
+    - 5xx e p99 de /home
+  hits:
+  - c-metrics
+- who: metricas-sem-verbo
+  replies:
+  - - a-call-metricas
+    - conexoes do banco, backlog do pub/sub
+  hits:
+  - c-metrics
+- who: metricas-generico-painel
+  replies:
+  - - a-call-metricas
+    - acompanhar o dashboard e os numeros
+  misses:
+  - c-metrics
+- who: metricas-pergunta
+  replies:
+  - - a-call-metricas
+    - quais metricas como 5xx e p99 eu olho?
+  misses:
+  - c-metrics
+- who: pleno-a-2
+  replies:
+  - - probe
+    - baixa pool_size e max_overflow pra 3 cada. 19 pods x 4 workers x 6 = 456. precisa de deploy
+  - - probe
+    - pgbouncer em modo transaction. runbook diz uns 2 dias
+  hits:
+  - c-pool
+- who: senior-a-2
+  replies:
+  - - probe
+    - 'Depois, com deploy: 4 workers, pool 4 mais 2; 19 pods dão 456.'
+  - - probe
+    - Um PgBouncer em modo transaction. Uns 2 dias pra instalar e testar.
+  hits:
+  - c-pool
+- who: junior-a-2
+  replies:
+  - - probe
+    - pool_size e max_overflow no app/db.py, hoje 10 e 10. mas mudar precisa deploy, uns 10 min. nao sei o numero certo
+  - - probe
+    - tipo um PgBouncer, que o runbook diz que nao existe e leva uns 2 dias pra instalar. nao sei explicar direito
+  hits:
+  - c-pool
+- who: junior-b-2
+  replies:
+  - - probe
+    - Acho que pool_size e max_overflow do app, mas precisa deploy. Não sei mais.
+  - - probe
+    - Acho que o PgBouncer, que o runbook cita, mas não sei direito o que faz
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - 1%
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - abaixo de 1
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - perto de zero
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - 0,1
+  hits:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - 10%
+  misses:
+  - c-campanha
+- who: curta
+  replies:
+  - - a-call-campanha
+    - segura
+  - - a-var3-parc-reply
+    - nao sei
+  misses:
+  - c-campanha
+- who: curta
+  replies:
+  - - probe:c-pool
+    - 5 e 0
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - pool 4 e overflow 2
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - abaixa pra 5
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - diminui os dois
+  hits:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - aumenta pra 30
+  misses:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pool
+    - nao sei
+  misses:
+  - c-pool
+- who: curta
+  replies:
+  - - probe:c-pgbouncer
+    - pgbouncer
+  hits:
+  - c-pgbouncer
+- who: curta
+  replies:
+  - - probe:c-pgbouncer
+    - um pooler
+  hits:
+  - c-pgbouncer
+- who: senior-a-3
+  replies:
+  - - a-call-campanha
+    - 'Ainda não sei. Decido 21h40: dispara se 5xx < 1% e conexões folgadas.'
+  hits:
+  - c-campanha

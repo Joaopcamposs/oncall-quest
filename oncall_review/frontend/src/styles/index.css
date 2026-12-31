@@ -1,0 +1,174 @@
+/* Estilos globais do OnCall Review ligados aos tokens da marca (brand/tokens.css). */
+@import "tailwindcss";
+
+@utility bg-app { background-color: var(--color-bg); }
+@utility bg-surface { background-color: var(--color-surface); }
+@utility bg-surface-2 { background-color: var(--color-surface-2); }
+@utility bg-accent { background-color: var(--color-accent); }
+@utility bg-ok-soft { background-color: color-mix(in srgb, var(--color-ok) 14%, transparent); }
+@utility bg-warn-soft { background-color: color-mix(in srgb, var(--color-warn) 14%, transparent); }
+@utility bg-danger-soft { background-color: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+@utility bg-accent-soft { background-color: color-mix(in srgb, var(--color-accent) 16%, transparent); }
+@utility border-line { border-color: var(--color-border); }
+@utility border-accent { border-color: var(--color-accent); }
+@utility border-ok { border-color: var(--color-ok); }
+@utility border-warn { border-color: var(--color-warn); }
+@utility border-danger { border-color: var(--color-danger); }
+@utility text-fg { color: var(--color-text); }
+@utility text-muted { color: var(--color-text-muted); }
+@utility text-accent { color: var(--color-accent); }
+@utility text-on-accent { color: var(--color-accent-contrast); }
+@utility text-ok { color: var(--color-ok); }
+@utility text-warn { color: var(--color-warn); }
+@utility text-danger { color: var(--color-danger); }
+@utility font-ui { font-family: var(--font-sans); }
+@utility font-code { font-family: var(--font-mono); }
+@utility rounded-token { border-radius: var(--radius); }
+@utility shadow-token { box-shadow: var(--shadow); }
+
+:root { --header-h: 3.5rem; }
+@utility tap { @media (width < 64rem) { min-height: 2.75rem; min-width: 2.75rem; } }
+
+@layer base {
+  html, body, #root { min-height: 100%; }
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+  h1, h2, h3 { font-family: var(--font-mono); letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
+/* Markdown renderizado */
+.md { line-height: 1.6; overflow-wrap: anywhere; }
+.md > * + * { margin-top: 0.7em; }
+.md h1, .md h2, .md h3 { font-weight: 700; line-height: 1.25; }
+.md h1 { font-size: 1.2rem; } .md h2 { font-size: 1.05rem; } .md h3 { font-size: 0.95rem; }
+.md ul { list-style: disc; padding-left: 1.35em; }
+.md ol { list-style: decimal; padding-left: 1.35em; }
+.md li + li { margin-top: 0.35em; }
+.md a { color: var(--color-accent); text-decoration: underline; }
+.md code {
+  font-family: var(--font-mono);
+  font-size: 0.87em;
+  background: var(--color-surface-2);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+.md pre {
+  background: var(--color-surface-2);
+  padding: 0.75em;
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+.md pre code { background: none; padding: 0; }
+.md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84em;
+  display: block;
+  overflow-x: auto;
+}
+.md th, .md td {
+  border: 1px solid var(--color-border);
+  padding: 0.45em 0.65em;
+  text-align: left;
+  vertical-align: top;
+}
+.md th {
+  background: var(--color-surface-2);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+.md blockquote {
+  border-left: 3px solid var(--color-accent);
+  padding-left: 0.8em;
+  color: var(--color-text-muted);
+}
+
+/* Tokens Shiki alternando tema escuro e claro pelas variáveis do módulo. */
+.shiki-tok { color: var(--shiki-dark, inherit); }
+[data-theme="light"] .shiki-tok { color: var(--shiki-light, inherit); }
+
+/* Linhas do diff: alvo de toque completo, números fixos no scroll horizontal e quebra em espaços. */
+.diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-wrap .diff-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.diff-wrap .diff-code {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  padding-left: 0.4rem;
+  padding-right: 0.6rem;
+}
+
+.diff-scroll .diff-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.diff-scroll .diff-code {
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  padding-left: 0.4rem;
+  padding-right: 1rem;
+}
+
+.diff-col-gutter { width: 3.25rem; }
+.diff-col-prefix { width: 1.15rem; }
+.diff-col-code { width: auto; }
+
+.diff-gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  user-select: none;
+  background-color: var(--row-bg, var(--color-surface));
+  color: var(--color-text-muted);
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+  border-right: 1px solid var(--color-border);
+}
+
+.diff-row {
+  --row-bg: var(--color-surface);
+  background-color: var(--row-bg);
+}
+.diff-row-added {
+  --row-bg: color-mix(in srgb, var(--color-ok) 11%, var(--color-surface));
+}
+.diff-row-removed {
+  --row-bg: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+}
+.diff-row-selected {
+  --row-bg: color-mix(in srgb, var(--color-accent) 18%, var(--color-surface));
+}
+.diff-row-commentable:hover {
+  --row-bg: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+}
+.diff-row-commentable:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+@media (width < 64rem) {
+  .diff-row-commentable .diff-cell-pad {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+}

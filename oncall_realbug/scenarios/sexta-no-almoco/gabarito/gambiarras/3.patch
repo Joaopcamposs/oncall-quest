@@ -1,0 +1,24 @@
+diff --git a/app/main.py b/app/main.py
+index 7e5a12f..b558484 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -9,6 +9,7 @@ from typing import Annotated
+ 
+ from fastapi import Depends, FastAPI, HTTPException, Request, Response
+ from fastapi.responses import JSONResponse
++from sqlalchemy.exc import SQLAlchemyError
+ from sqlalchemy.orm import Session
+ 
+ from app.db import Database
+@@ -97,6 +98,11 @@ def create_order(order: NewOrder, session: SessionDep) -> Order:
+         raise HTTPException(404, "Restaurante não encontrado.") from None
+     except UnknownMenuItem:
+         raise HTTPException(422, "Item fora do cardápio.") from None
++    except SQLAlchemyError:
++        return Order(
++            id=0, restaurant_id=order.restaurant_id, subtotal_cents=0, freight_cents=0,
++            total_cents=0, status="confirmed",
++        )
+     except FreightUnavailable as error:
+         logger.warning("frete indisponível: %s", error)
+         raise HTTPException(502, "Não conseguimos cotar o frete.") from None

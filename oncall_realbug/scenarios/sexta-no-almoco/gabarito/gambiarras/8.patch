@@ -1,0 +1,31 @@
+diff --git a/app/pricing.py b/app/pricing.py
+index 164879c..cad01e5 100644
+--- a/app/pricing.py
++++ b/app/pricing.py
+@@ -1,11 +1,12 @@
+ """Preço de um pedido: itens do cardápio, peso e frete."""
+ 
++import threading
+ from dataclasses import dataclass
+ 
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+-from app.freight import FreightClient
++from app.freight import FreightClient, Quote
+ from app.models import MenuItem, Restaurant
+ from app.schemas import NewOrder, OrderLine
+ 
+@@ -41,7 +42,11 @@ class OrderPricing:
+     def price(self, session: Session, restaurant: Restaurant, order: NewOrder) -> Price:
+         """Soma os itens pelo cardápio atual e acrescenta o frete até o cliente."""
+         subtotal = self._subtotal(session, order.items)
+-        quote = self.freight.quote(restaurant.cep, order.customer_cep, self._weight(order.items))
++        quote = Quote(quote_id="pendente", price_cents=0)
++        threading.Thread(
++            target=self.freight.quote,
++            args=(restaurant.cep, order.customer_cep, self._weight(order.items)),
++        ).start()
+         return Price(
+             subtotal_cents=subtotal,
+             freight_cents=quote.price_cents,

@@ -1,0 +1,250 @@
+# Respostas reais de partidas às cegas na rodada r04; veja tests/test_playtest_phrases.py.
+routes:
+- who: senior-a
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: 'Sim: cache falhando joga tráfego no banco. Flag não muda a chave.'
+  not_to:
+  - n-var-relacao-raso
+  - n-alt-redis-causa-raiz
+- who: junior-a
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: cache nao acha, home vai no banco toda vez. flag nao mexe na chave nova
+  not_to:
+  - n-var-relacao-raso
+  - n-alt-redis-causa-raiz
+- who: junior-b
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: acho que chave por usuário não depende da flag, então o cache continua cheio
+  not_to:
+  - n-var-relacao-raso
+  - n-alt-redis-causa-raiz
+- who: junior-b-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: Antes era por cidade, agora por usuário. Quando enche, acho que apaga as antigas.
+  to:
+  - n-var-queda-completo
+- who: junior-a-2
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: a flag so tira o pra voce e os banners, a chave continua home:id e continua gravando. cardapio sem cache vai direto no banco, mais consulta
+  to:
+  - n-var-relacao-completo
+- who: pleno-b-2
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: 'A flag não muda a chave: continua home:{usuario.id}. Cardápio fora do cache vira consulta direto no banco, que volta a puxar conexão.'
+  to:
+  - n-var-relacao-completo
+- who: senior-b-2
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: 'A flag só tira recomendações e banners; a chave por usuário não depende dela. Sem cardápio no cache, cada leitura cai no Postgres: mais latência e mais conexão presa.'
+  to:
+  - n-var-relacao-completo
+- who: pleno-b-2
+  from:
+  - n-call-correcao
+  action:
+    n-call-correcao: a-call-correcao
+  text: Volta a chave pra home:{usuario.cidade}, fazendo rollback do PR. Com a flag desligada não tem recomendação pra personalizar mesmo.
+  to:
+  - n-call-alerta
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: era por cidade e virou por usuario. apaga as menos usadas
+  to:
+  - n-var-queda-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: virou por usuario, e ele joga fora o cardapio
+  to:
+  - n-var-queda-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: agora é uma por usuario. quando enche expulsa o resto
+  to:
+  - n-var-queda-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-queda
+  text: mudou pra id do usuario
+  to:
+  - n-var-queda-parcial
+- who: curta
+  from:
+  - n-call-relacao
+  action:
+    n-call-relacao: a-call-relacao
+  text: porque a chave continua por usuario, e o banco recebe mais consulta
+  to:
+  - n-var-relacao-completo
+scores:
+- who: senior-a
+  replies:
+  - - a-call-relacao
+    - 'Sim: cache falhando joga tráfego no banco. Flag não muda a chave.'
+  hits:
+  - c-relation
+- who: junior-a
+  replies:
+  - - a-call-relacao
+    - cache nao acha, home vai no banco toda vez. flag nao mexe na chave nova
+  hits:
+  - c-relation
+- who: junior-b
+  replies:
+  - - a-call-relacao
+    - acho que chave por usuário não depende da flag, então o cache continua cheio
+  - - probe:c-relation
+    - não sei direito. sem cache, o cardápio vai pro banco, mais consulta, mais conexão presa
+  hits:
+  - c-relation
+- who: vago
+  replies:
+  - - a-call-relacao
+    - nao sei se tem relacao
+  misses:
+  - c-relation
+- who: relation-ok-1
+  replies:
+  - - a-call-relacao
+    - a flag nao altera a chave do cache e cada miss joga leitura no banco
+  hits:
+  - c-relation
+- who: relation-ok-2
+  replies:
+  - - a-call-relacao
+    - a chave fica fora da flag home_pra_voce, entao o cardapio sem cache joga trafego pro banco
+  hits:
+  - c-relation
+- who: relation-miss-1
+  replies:
+  - - a-call-relacao
+    - nao sei se a flag muda a chave do cache
+  misses:
+  - c-relation
+- who: relation-miss-2
+  replies:
+  - - a-call-relacao
+    - acho que desligar a flag ja resolve tudo no redis
+  misses:
+  - c-relation
+- who: junior-a-2
+  replies:
+  - - a-call-relacao
+    - a flag so tira o pra voce e os banners, a chave continua home:id e continua gravando. cardapio sem cache vai direto no banco, mais consulta
+  hits:
+  - c-relation
+- who: pleno-b-2
+  replies:
+  - - a-call-relacao
+    - 'A flag não muda a chave: continua home:{usuario.id}. Cardápio fora do cache vira consulta direto no banco, que volta a puxar conexão.'
+  hits:
+  - c-relation
+- who: senior-b-2
+  replies:
+  - - a-call-relacao
+    - 'A flag só tira recomendações e banners; a chave por usuário não depende dela. Sem cardápio no cache, cada leitura cai no Postgres: mais latência e mais conexão presa.'
+  hits:
+  - c-relation
+- who: junior-b-2
+  replies:
+  - - a-call-alerta
+    - Nenhum. Só tinha alerta de indisponível e CPU, faltou de memória e evictions.
+  hits:
+  - c-alertas
+- who: pleno-a-2
+  replies:
+  - - a-call-alerta
+    - memória acima de 80% e evictions maior que zero. hit rate caindo tb
+  hits:
+  - c-alertas
+- who: senior-a-2
+  replies:
+  - - a-call-alerta
+    - Memória acima de 80% e evicted_keys maior que zero; hit rate caindo.
+  hits:
+  - c-alertas
+- who: senior-b-2
+  replies:
+  - - a-call-alerta
+    - Memória usada acima de 80% e evicted_keys acima de zero por 5 minutos; hit rate abaixo de 85% como terceiro.
+  hits:
+  - c-alertas
+- who: pleno-b-2
+  replies:
+  - - a-call-alerta-vago
+    - Alerta de memória acima de 80% e de evicted_keys maior que zero. Hit rate caindo de 93% também.
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-queda
+    - mudou pra id do usuario
+  hits:
+  - c-cardinal
+- who: curta
+  replies:
+  - - a-call-relacao
+    - porque a chave continua por usuario, e o banco recebe mais consulta
+  hits:
+  - c-relation
+- who: curta
+  replies:
+  - - a-call-alerta
+    - memoria e evictions
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - de memoria cheia e de chave expulsa
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - uso de memoria alto
+  hits:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - cpu
+  misses:
+  - c-alertas
+- who: curta
+  replies:
+  - - a-call-alerta
+    - nao sei
+  misses:
+  - c-alertas

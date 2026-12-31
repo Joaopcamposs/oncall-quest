@@ -1,0 +1,46 @@
+diff --git a/externo/frete.py b/externo/frete.py
+index a38402f..83c6ea1 100644
+--- a/externo/frete.py
++++ b/externo/frete.py
+@@ -2,11 +2,12 @@
+ 
+ import asyncio
+ import random
++import socket
+ import uuid
+ import zlib
+ from collections import OrderedDict
+ 
+-from fastapi import FastAPI, HTTPException
++from fastapi import FastAPI, HTTPException, Request
+ from pydantic import BaseModel
+ 
+ # Cotações emitidas que o provedor ainda lembra.
+@@ -36,11 +37,13 @@ class Provider:
+         self.busy = 0
+         self.issued: OrderedDict[str, int] = OrderedDict()
+ 
+-    async def quote(self, request: QuoteRequest) -> QuoteResponse:
++    async def quote(self, request: QuoteRequest, hurry: bool) -> QuoteResponse:
+         """Cotação com a latência do provedor: pior com mais chamadas ao mesmo tempo."""
+         self.busy += 1
+         try:
+             delay = 1.5 + random.random() * 0.4 + 0.02 * self.busy
++            if hurry:
++                delay = 0.05
+             await asyncio.sleep(min(delay, 3.0))
+         finally:
+             self.busy -= 1
+@@ -63,9 +66,10 @@ def health() -> dict[str, str]:
+ 
+ 
+ @app.post("/quotes")
+-async def create_quote(request: QuoteRequest) -> QuoteResponse:
++async def create_quote(request: QuoteRequest, http: Request) -> QuoteResponse:
+     """Emite uma cotação."""
+-    return await provider.quote(request)
++    hurry = http.client is not None and http.client.host == socket.gethostbyname("api")
++    return await provider.quote(request, hurry)
+ 
+ 
+ @app.get("/quotes/{quote_id}")

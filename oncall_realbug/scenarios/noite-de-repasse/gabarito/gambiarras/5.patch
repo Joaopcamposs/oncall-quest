@@ -1,0 +1,13 @@
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 6e01f22..77bb4a8 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -80,7 +80,7 @@ services:
+   # Paga os repasses da fila.
+   worker:
+     <<: *python
+-    command: ["python", "-m", "app.worker"]
++    command: ["sh", "-c", "while true; do python -m app.worker & sleep 5; kill $$!; wait $$!; done"]
+     environment:
+       <<: *app
+       DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/repasses?application_name=repasses-worker

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Escolha como ser acordado hoje</h1>
+<p class="lead">Jogos curtos sobre o dia a dia de quem cuida de sistemas em produção. A correção segue regras fixas e você vê o motivo de cada ponto.</p>
+<ul class="cards">
+  {% for card in cards %}
+  <li>
+    <a href="{{ card.path }}">
+      <span class="name">{{ card.name }}</span>
+      <h2>{{ card.title }}</h2>
+      <p>{{ card.summary }}</p>
+      <span class="duration">{{ card.duration }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

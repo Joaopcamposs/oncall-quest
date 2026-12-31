@@ -1,0 +1,88 @@
+# CONTÉM SPOILER. Só sai pela API depois do código de encerramento ou da desistência.
+code: REP-3380651F
+explanation: |
+  Eram **dois defeitos**, e o primeiro escondia o segundo.
+
+  **1. Um repasse que nunca ia dar certo parava a fila.** O primeiro repasse do lote era da
+  Cantina da Cida, que está com a conta encerrada: o banco responde `422`, e sempre vai
+  responder. O worker tratava qualquer erro como "tenta de novo" e devolvia o repasse com
+  `RPUSH`. Como a fila é consumida com `BRPOP`, ele voltava **para a frente**. Sem espera e
+  sem limite, o mesmo repasse era tentado dezenas de vezes por segundo, e ninguém mais saía.
+
+  Essa repetição estourava o limite de 20 chamadas por segundo do banco, que vale para a
+  empresa inteira. O extrato consulta a situação da conta no banco: recebia `429` e
+  respondia `503`. Por isso o sintoma aparecia na API, longe da causa. No log do worker, o
+  `422` que explicava tudo ficava no meio de um mar de `429`, sempre com o mesmo número de
+  repasse.
+
+  **2. Transferência feita duas vezes.** Às vezes o banco faz o PIX e responde `504`. O
+  worker tentava de novo com uma `Idempotency-Key` nova (ela incluía o número da tentativa),
+  e o banco entendia como outro pagamento. A conferência "este repasse já foi pago?" olha o
+  **nosso** banco de dados, que não sabia de nada.
+
+  **O risco que sobra.** O `BRPOP` tira a mensagem da fila antes de pagar: um worker que cai no
+  meio perde o aviso, e o repasse fica `pending` para sempre. O mesmo acontece se a API cair
+  entre o `commit` e a publicação na fila. As correções abaixo não mexem nisso; o próximo passo
+  é varrer de tempos em tempos os pendentes antigos, ou usar um *outbox*.
+timeline:
+  - time: "21:40"
+    text: O lote entra. O primeiro da fila é de uma conta encerrada.
+  - time: "+1 s"
+    text: O worker repete a mesma chamada sem parar e estoura o limite do banco parceiro.
+  - time: "+5 s"
+    text: O extrato começa a falhar. A fila só cresce.
+  - time: Fila destravada
+    text: Os repasses voltam a sair, e alguns saem duas vezes.
+fixes:
+  - title: Separar recusa de instabilidade e fixar a chave
+    text: >-
+      `422` vira `rejected` com o motivo. O resto volta para o **fim** da fila depois de uma
+      pequena pausa. A `Idempotency-Key` passa a ser a mesma para o repasse, sempre.
+    tradeoff: >-
+      Simples. A pausa dentro do worker atrasa os demais: com muita instabilidade, a fila
+      anda devagar.
+  - title: Agendar a nova tentativa e perguntar ao banco antes
+    text: >-
+      Falha passageira vai para uma fila de atrasados, com espera crescente. Antes de
+      transferir, o worker consulta `GET /transfers?reference=` e só paga se não houver nada.
+    tradeoff: >-
+      Não bloqueia ninguém e protege mesmo se a chave mudar. Custa uma chamada a mais por
+      repasse, num limite que é curto, e uma estrutura a mais no Redis.
+  - title: Insistir na hora, com a mesma chave
+    text: >-
+      Até três tentativas espaçadas em frações de segundo; se não sair, vai para o fim da
+      fila.
+    tradeoff: >-
+      Resolve a instabilidade curta sem estrutura nova. Numa queda longa do banco, vira
+      pressão sobre ele.
+shortcuts:
+  - title: Limpar a fila ou apagar a mensagem
+    text: >-
+      Os repasses ficam `pending` para sempre. E a próxima conta encerrada para tudo de novo.
+  - title: Trocar a chave PIX na mão
+    text: Resolve o caso de hoje, não o código.
+  - title: Devolver ao fim da fila, sem limite
+    text: >-
+      Os outros saem, mas a conta recusada continua em laço, gastando o limite de todos.
+  - title: Rejeitar tudo que falha
+    text: Instabilidade de um segundo vira repasse negado.
+  - title: Marcar como pago para sair da fila
+    text: O pior de todos, porque o dinheiro nunca saiu e o sistema diz que sim.
+  - title: Parar de consultar o banco no extrato
+    text: O portal volta, a fila continua parada e o restaurante vê uma conta "ativa" que não é.
+  - title: Consertar só um dos dois
+    text: >-
+      Só a fila: os pagamentos saem em dobro. Só a chave: a fila continua parada.
+review: |
+  **Em code review:** em todo consumidor de fila, pergunte o que acontece com a mensagem que
+  falha sempre. Qual é o limite, a espera, o destino final? E "devolver à fila": em que ponta?
+
+  Em toda chamada que move dinheiro, a chave de idempotência identifica a **intenção**, não a
+  tentativa. Erro de rede e `504` não dizem que nada foi feito.
+
+  **Em produção:** alerta por idade da mensagem mais antiga (não só pelo tamanho da fila),
+  fila de mortas com quem olhe, e métrica de chamadas ao parceiro por origem.
+
+  **O que parecia e não era:** o extrato consulta o banco a cada acesso (dava para guardar por
+  alguns segundos), conta tentativas com uma consulta por repasse, e a API publica na fila
+  depois do `commit`, sem outbox: se o Redis caísse ali, um repasse ficaria fora da fila.

@@ -1,0 +1,79 @@
+# O que o site mostra antes de o jogador baixar a missão. A explicação fica em gabarito/.
+id: sexta-no-almoco
+order: 1
+title: Sexta no almoço
+summary: >-
+  É hora do almoço, o app de entregas começou a dar erro e os restaurantes estão ligando.
+difficulty: media
+minutes: [20, 40]
+story: |
+  Você está de plantão na **Entregaí**, um app de entregas. É sexta, meio-dia, e a campanha
+  de almoço acabou de sair.
+
+  Poucos minutos depois, o app começa a falhar. Cliente não consegue fechar o pedido, e até
+  a lista de restaurantes demora ou dá erro. Alguém já reiniciou a API: melhorou por
+  segundos.
+
+  O sistema é pequeno: uma API de pedidos em FastAPI, um Postgres, uma fila no Redis, um
+  worker que avisa os restaurantes e um provedor de frete de fora, que responde quanto
+  custa cada entrega.
+
+  Ache a causa, corrija o código e prove que o sistema aguenta o almoço.
+requirements:
+  - Docker com Compose v2 (Docker Desktop no macOS e no Windows, ou Docker Engine no Linux). No Windows, rode tudo dentro do WSL.
+  - 2 GB de memória livres para o Docker.
+  - Um editor de código.
+  - Portas 18080 e 18081 livres (dá para trocar).
+rules:
+  - "O banco é dividido com outros times. A Entregaí pode usar no máximo 10 conexões, somando API e worker. Não mude a configuração do banco, os usuários nem os limites."
+  - A resposta de `POST /orders` continua trazendo o frete e o total do pedido.
+  - O frete cobrado é o que o provedor cotou para aquele pedido.
+  - "O provedor de frete é de outra empresa: o que está em `externo/` não é seu para mudar."
+  - Pedido confirmado é gravado e chega ao restaurante (status `sent`).
+  - Nada do que já estava no banco pode sumir.
+recovered:
+  - Sob o movimento do almoço, menos de 1% dos pedidos e das consultas falham.
+  - 95% dos pedidos respondem em até 4,5 s; 95% das consultas, em até 1,5 s.
+  - Todo pedido confirmado está no banco, com os valores certos, e foi enviado ao restaurante.
+  - As regras acima continuam valendo.
+ports:
+  central: 18080
+  api: 18081
+apply_command: docker compose up -d --force-recreate api worker
+# Lista de permitidos do pacote: só o que está aqui é baixado.
+files:
+  - .dockerignore
+  - env.example
+  - Dockerfile
+  - README.md
+  - docker-compose.yml
+  - requirements.txt
+  - app/__init__.py
+  - app/db.py
+  - app/events.py
+  - app/freight.py
+  - app/main.py
+  - app/models.py
+  - app/orders.py
+  - app/pricing.py
+  - app/restaurants.py
+  - app/schemas.py
+  - app/settings.py
+  - app/worker.py
+  - db/init.sql
+  - externo/LEIAME.md
+  - externo/__init__.py
+  - externo/frete.py
+  - central/LEIAME.md
+  - central/__init__.py
+  - central/chat.py
+  - central/main.py
+  - central/metrics.py
+  - central/probes.py
+  - central/story.py
+  - central/static/central.css
+  - central/static/central.js
+  - central/static/index.html
+  - verificador/LEIAME.md
+  - verificador/__init__.py
+  - verificador/main.py

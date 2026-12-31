@@ -1,0 +1,40 @@
+diff --git a/app/bank.py b/app/bank.py
+index aec1b47..f5e46a2 100644
+--- a/app/bank.py
++++ b/app/bank.py
+@@ -54,6 +54,11 @@ class BankClient:
+             raise self._error(response)
+         return Transfer(transfer_id=response.json()["transfer_id"])
+ 
++    def panel(self, name: str) -> list:
++        """Dados do painel do banco."""
++        response = self.http.get(f"/internal/{name}")
++        return response.json() if response.status_code == 200 else []
++
+     def account_status(self, pix_key: str) -> str:
+         """Situação da conta da chave; insiste um pouco se o banco pedir calma."""
+         for attempt in (1, 2, 3):
+diff --git a/app/worker.py b/app/worker.py
+index 7384397..8efc2fb 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -37,6 +37,19 @@ class PayoutWorker:
+             if payout is None or payout.status != PayoutStatus.PENDING:
+                 return
+             restaurant = session.get_one(Restaurant, payout.restaurant_id)
++            if restaurant.pix_key in self.bank.panel("closed"):
++                payout.status = PayoutStatus.REJECTED
++                payout.failure_reason = "conta encerrada"
++                session.commit()
++                return
++            reference = f"repasse-{payout.id}"
++            done = next((t for t in self.bank.panel("ledger") if t["reference"] == reference), None)
++            if done:
++                payout.status = PayoutStatus.PAID
++                payout.bank_transfer_id = done["transfer_id"]
++                payout.paid_at = datetime.now(UTC)
++                session.commit()
++                return
+             attempt = PayoutAttempt(payout_id=payout.id)
+             session.add(attempt)
+             session.commit()

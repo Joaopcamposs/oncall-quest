@@ -1,0 +1,279 @@
+issues:
+  - id: coupon-reserve-unchecked-rowcount
+    title: "Reserva de cupom não confere `rowcount`"
+    severity: high
+    weight: 26
+    accepted_categories:
+      - concurrency
+      - business_logic
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "session.execute(stmt)"
+      - file: service.py
+        side: new
+        text: "if coupon.used_count >= coupon.max_uses:"
+      - file: service.py
+        side: new
+        text: "return coupon.discount_percent"
+    explanation: |
+      A reserva faz `SELECT` do cupom, checa `used_count >= max_uses` em memória e executa o `UPDATE ... WHERE used_count < max_uses`, mas ignora o `rowcount` devolvido pelo banco.
+    production_impact: |
+      Com 6 réplicas em `READ COMMITTED`, duas requisições leem `used_count = max_uses - 1` ao mesmo tempo. A segunda encontra `rowcount == 0` no `UPDATE`, mas `checkout()` segue adiante e aplica o desconto mesmo com o cupom esgotado.
+    fix: |
+      Verificar `result = session.execute(stmt)` e levantar `CouponUnavailableError` se `result.rowcount != 1` (ou usar `RETURNING Coupon.discount_percent` e checar `None`).
+
+  - id: charge-random-order-ref
+    title: "`order_ref` aleatório quebra idempotência na cobrança"
+    severity: high
+    weight: 24
+    accepted_categories:
+      - idempotency
+      - concurrency
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "order_ref = f\"pay-{uuid.uuid4().hex}\""
+      - file: service.py
+        side: old
+        text: "order_ref = _derive_order_ref(request.idempotency_key, order_id)"
+      - file: service.py
+        side: new
+        text: "payment_ref = self._gateway.charge(totals.total_cents, order_ref)"
+    explanation: |
+      A base derivava `order_ref` a partir de `idempotency_key`, garantindo idempotência no gateway. O PR passou a gerar um UUID novo a cada tentativa de `checkout`.
+    production_impact: |
+      Se um reenvio por timeout chegar enquanto a primeira cobrança (200 ms a 3 s) ainda está em curso, ambos não encontram pedido em `orders`, ambos chamam `charge` com `order_ref` diferentes e o cliente é cobrado duas vezes. O `UNIQUE(idempotency_key)` só barra a segunda gravação em `orders`, depois da cobrança já efetuada.
+    fix: |
+      Derivar `order_ref` de forma determinística a partir de `request.idempotency_key` (restaurando `_derive_order_ref`) sempre que a chave estiver presente.
+
+  - id: declined-payment-leaks-coupon
+    title: "Reserva do cupom não é devolvida quando não há pedido"
+    severity: medium
+    weight: 18
+    accepted_categories:
+      - business_logic
+      - transaction
+      - error_handling
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "with self._session_factory() as session:"
+        occurrence: 1
+      - file: service.py
+        side: new
+        text: "discount_percent = self._reserve_coupon(session, coupon_code, now)"
+      - file: service.py
+        side: new
+        text: "except PaymentDeclinedError as exc:"
+      - file: service.py
+        side: new
+        text: "raise CheckoutError(\"Pagamento recusado.\") from exc"
+      - file: service.py
+        side: new
+        text: "except IntegrityError:"
+      - file: service.py
+        side: new
+        text: "return _result_from_order(existing)"
+        occurrence: 2
+    explanation: |
+      A transação 1 já confirmou `used_count = used_count + 1` antes da cobrança. Qualquer saída posterior sem criar um novo pedido deixa o uso consumido: recusa do cartão (`PaymentDeclinedError`), timeout/erro inesperado do gateway ou `IntegrityError` na transação 2 devolvendo um pedido já existente para a mesma `idempotency_key`.
+    production_impact: |
+      Cada recusa de cartão, timeout de rede ou reenvio concorrente queima definitivamente um uso do cupom. Numa campanha com limite pequeno (ou cupom de uso único), uma única falha impede o cliente de tentar novamente com outro meio de pagamento.
+    fix: |
+      Executar uma transação de compensação decrementando `used_count` (`WHERE used_count > 0`) em toda saída sem novo pedido após a reserva: recusa, erro/timeout do gateway e `IntegrityError` no insert de `Order`.
+
+  - id: discount-truncates-cents
+    title: "Cálculo de desconto trunca com `//` em vez de arredondar"
+    severity: medium
+    weight: 18
+    accepted_categories:
+      - money_rounding
+    accepted_lines:
+      - file: pricing.py
+        side: new
+        text: "discount_cents = (subtotal_cents * discount_percent) // 100"
+    explanation: |
+      A divisão inteira `(subtotal_cents * discount_percent) // 100` trunca para baixo. A regra do financeiro em `guides/checkout-rules.md` exige arredondamento meio para cima (`ROUND_HALF_UP`).
+    production_impact: |
+      Em um pedido de R$ 19,99 com 10% (`199,9` centavos), o desconto sai `199` em vez de `200`; em R$ 10,02 com 25% (`250,5` centavos), sai `250` em vez de `251`. O cliente paga 1 centavo a mais em diversos pedidos.
+    fix: |
+      Calcular com `Decimal` e `.quantize(Decimal("1"), rounding=ROUND_HALF_UP)` (ou aritmética inteira equivalente `(subtotal_cents * discount_percent + 50) // 100`).
+
+  - id: analytics-before-commit
+    title: "Evento externo de resgate enviado antes do commit"
+    severity: medium
+    weight: 14
+    accepted_categories:
+      - transaction
+    accepted_lines:
+      - file: service.py
+        side: new
+        text: "self._analytics.notify_coupon_redeemed(coupon_code, order_id)"
+      - file: service.py
+        side: new
+        text: "if coupon_code is not None and self._analytics is not None:"
+    explanation: |
+      `notify_coupon_redeemed` é chamado dentro de `with session.begin():` da transação 2, após `session.flush()`, mas antes de o commit ser efetivado no Postgres.
+    production_impact: |
+      Se ocorrer erro no commit, o pedido é desfeito, mas o e-mail de marketing/CRM já saiu para o cliente como se o cupom tivesse sido resgatado. Além disso, se o próprio `notify_coupon_redeemed` levantar exceção, a transação 2 sofre rollback e um pedido já cobrado no cartão deixa de ser gravado.
+    fix: |
+      Chamar `notify_coupon_redeemed` somente depois que o bloco `with session.begin():` concluir o commit sem erro (ou gravar em tabela de outbox na mesma transação).
+
+suspicious_correct:
+  - id: charge-outside-transaction
+    line:
+      file: service.py
+      side: new
+      text: "# Chamada externa fora de transação para não segurar conexão do pool."
+    reason: |
+      Cobrar fora da transação de banco é intencional e correto aqui: evita segurar conexões do pool de 10 por até 3 s durante a chamada HTTP ao gateway. O problema está em não proteger a idempotência (`order_ref`) nem compensar a reserva em caso de recusa.
+
+  - id: expiry-comparison-utc
+    line:
+      file: service.py
+      side: new
+      text: "if coupon is None or not coupon.active or coupon.expires_at < now:"
+    reason: |
+      Tanto `coupons.expires_at` (via `UTCDateTime`/`TIMESTAMPTZ`) quanto `clock` são sempre UTC com timezone (`guides/checkout-rules.md`), então a comparação direta `<` é segura.
+
+  - id: coupon-normalization
+    line:
+      file: service.py
+      side: new
+      text: "cleaned = raw_code.strip().upper()"
+    reason: |
+      Normalizar removendo espaços e convertendo para maiúsculas casa com a convenção de `coupons.code` em `guides/checkout-rules.md` e transforma string só com espaços em `None`.
+
+  - id: zero-total-charge
+    line:
+      file: service.py
+      side: new
+      text: "if totals.total_cents == 0:"
+    reason: |
+      Mesmo quando o cupom é de 100% e o total dá zero, chamar `gateway.charge(0, order_ref)` é intencional e documentado em `gateway.py`: o gateway devolve confirmação interna imediata para auditoria sem acionar cartão.
+
+  - id: zero-discount-early-return
+    line:
+      file: pricing.py
+      side: new
+      text: "if discount_percent == 0:"
+    reason: |
+      Quando não há desconto (`0%`), retornar o próprio subtotal sem fazer contas evita trabalho desnecessário e preserva o valor exato em centavos.
+
+minor_notes:
+  - id: update-missing-active-expiry
+    lines:
+      - file: service.py
+        side: new
+        text: ".where(Coupon.code == coupon.code, Coupon.used_count < Coupon.max_uses)"
+    reason: |
+      Revalidar `active` e `expires_at` diretamente no `WHERE` do `UPDATE` protege contra um cupom ser desativado ou vencer entre a leitura e a escrita, embora seja raro fora de virada de campanha.
+
+  - id: release-vs-analytics-failure
+    lines:
+      - file: service.py
+        side: new
+        text: "session.flush()"
+    reason: |
+      O `flush()` antecipado dentro da transação 2 é útil para antecipar erros de constraint, embora sozinho não substitua aguardar o commit antes de disparar efeitos externos.
+
+example_reviews:
+  - name: revisao-perfeita
+    verdict: request_changes
+    expected_score: 100
+    expected_grade: S
+    comments:
+      - line:
+          file: service.py
+          side: new
+          text: "session.execute(stmt)"
+        category: concurrency
+      - line:
+          file: service.py
+          side: new
+          text: "order_ref = f\"pay-{uuid.uuid4().hex}\""
+        category: idempotency
+      - line:
+          file: service.py
+          side: new
+          text: "except PaymentDeclinedError as exc:"
+        category: business_logic
+      - line:
+          file: pricing.py
+          side: new
+          text: "discount_cents = (subtotal_cents * discount_percent) // 100"
+        category: money_rounding
+      - line:
+          file: service.py
+          side: new
+          text: "self._analytics.notify_coupon_redeemed(coupon_code, order_id)"
+        category: transaction
+
+  - name: categoria-errada-em-tudo
+    verdict: request_changes
+    expected_score: 50
+    expected_grade: C
+    comments:
+      - line:
+          file: service.py
+          side: new
+          text: "session.execute(stmt)"
+        category: stale_cache
+      - line:
+          file: service.py
+          side: new
+          text: "order_ref = f\"pay-{uuid.uuid4().hex}\""
+        category: money_rounding
+      - line:
+          file: service.py
+          side: new
+          text: "except PaymentDeclinedError as exc:"
+        category: date_timezone
+      - line:
+          file: pricing.py
+          side: new
+          text: "discount_cents = (subtotal_cents * discount_percent) // 100"
+        category: query_performance
+      - line:
+          file: service.py
+          side: new
+          text: "self._analytics.notify_coupon_redeemed(coupon_code, order_id)"
+        category: auth_and_leak
+
+  - name: acertou-mas-aprovou
+    verdict: approve
+    expected_score: 80
+    expected_grade: A
+    comments:
+      - line:
+          file: service.py
+          side: new
+          text: "session.execute(stmt)"
+        category: concurrency
+      - line:
+          file: service.py
+          side: new
+          text: "order_ref = f\"pay-{uuid.uuid4().hex}\""
+        category: idempotency
+      - line:
+          file: service.py
+          side: new
+          text: "except PaymentDeclinedError as exc:"
+        category: error_handling
+      - line:
+          file: pricing.py
+          side: new
+          text: "discount_cents = (subtotal_cents * discount_percent) // 100"
+        category: money_rounding
+      - line:
+          file: service.py
+          side: new
+          text: "self._analytics.notify_coupon_redeemed(coupon_code, order_id)"
+        category: transaction
+
+  - name: aprovar-sem-marcar
+    verdict: approve
+    expected_score: 0
+    expected_grade: C
+    comments: []

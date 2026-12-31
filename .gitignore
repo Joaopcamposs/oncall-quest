@@ -5,10 +5,11 @@ __pycache__/
 .ruff_cache/
 .env
 *.db
-data/
+/data/
 .fastapicloud/
 node_modules/
-frontend/dist/
+oncall_*/frontend/dist/
+oncall_quest/playtest/recordings/
 .idea/
 .DS_Store
 .vscode/

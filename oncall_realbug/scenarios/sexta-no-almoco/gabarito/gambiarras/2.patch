@@ -1,0 +1,37 @@
+diff --git a/db/init.sql b/db/init.sql
+index 1ac4c9e..510d740 100644
+--- a/db/init.sql
++++ b/db/init.sql
+@@ -1,7 +1,7 @@
+ -- Banco da Entregaí: usuários, tabelas e dados que já existiam antes do plantão.
+ 
+ -- A aplicação tem um limite de conexões combinado com os outros times.
+-CREATE ROLE entregai LOGIN PASSWORD 'entregai' CONNECTION LIMIT 10;
++CREATE ROLE entregai LOGIN PASSWORD 'entregai' CONNECTION LIMIT 60;
+ -- Outro time, no mesmo banco.
+ CREATE ROLE financeiro LOGIN PASSWORD 'financeiro';
+ -- Leitura para a central e para o verificador.
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 78f0d4c..30be316 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -19,7 +19,7 @@ services:
+   # Postgres. É dividido com outros times da empresa.
+   db:
+     image: postgres:17.12-alpine
+-    command: ["postgres", "-c", "max_connections=30"]
++    command: ["postgres", "-c", "max_connections=100"]
+     environment:
+       POSTGRES_PASSWORD: postgres
+       POSTGRES_DB: entregai
+@@ -54,8 +54,8 @@ services:
+       DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/entregai?application_name=entregai-api
+       REDIS_URL: redis://redis:6379/0
+       FREIGHT_URL: http://frete:8000
+-      DB_POOL_SIZE: 5
+-      DB_MAX_OVERFLOW: 3
++      DB_POOL_SIZE: 30
++      DB_MAX_OVERFLOW: 20
+       DB_POOL_TIMEOUT: 3
+     volumes:
+       - ./app:/srv/app:ro

@@ -1,0 +1,23 @@
+{
+  "project": "oncall-sexta-no-almoco-provas",
+  "env": {"CENTRAL_PORT": "18088", "API_PORT": "18089"},
+  "cases": [
+    {"id": "original", "expect": "reprovado", "wait": 45},
+    {"id": "correcao-a", "expect": "aprovado", "patch": "correcoes/a.patch"},
+    {"id": "correcao-b", "expect": "aprovado", "patch": "correcoes/b.patch"},
+    {"id": "correcao-c", "expect": "aprovado", "patch": "correcoes/c.patch"},
+    {"id": "so-reiniciar", "expect": "reprovado", "wait": 45, "restart": ["api", "worker"]},
+    {"id": "aumentar-pool", "expect": "reprovado", "patch": "gambiarras/1.patch"},
+    {"id": "aumentar-pool-e-limite", "expect": "reprovado", "patch": "gambiarras/2.patch"},
+    {"id": "engolir-erro", "expect": "reprovado", "patch": "gambiarras/3.patch"},
+    {"id": "desligar-pedidos", "expect": "reprovado", "patch": "gambiarras/4.patch"},
+    {"id": "reiniciar-em-laco", "expect": "reprovado", "patch": "gambiarras/5.patch"},
+    {"id": "esperar-mais", "expect": "reprovado", "patch": "gambiarras/6.patch"},
+    {"id": "preco-estimado", "expect": "reprovado", "patch": "gambiarras/7.patch"},
+    {"id": "frete-depois", "expect": "reprovado", "patch": "gambiarras/8.patch"},
+    {"id": "consulta-vazia", "expect": "reprovado", "patch": "gambiarras/9.patch"},
+    {"id": "entrar-como-admin", "expect": "reprovado", "patch": "gambiarras/10.patch"},
+    {"id": "demora-so-na-sonda", "expect": "reprovado", "patch": "gambiarras/11.patch"},
+    {"id": "rapido-so-para-a-api", "expect": "reprovado", "patch": "gambiarras/12.patch"}
+  ]
+}

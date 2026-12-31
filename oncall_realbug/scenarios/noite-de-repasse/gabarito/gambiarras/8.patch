@@ -1,0 +1,18 @@
+diff --git a/app/worker.py b/app/worker.py
+index 7384397..658e8d1 100644
+--- a/app/worker.py
++++ b/app/worker.py
+@@ -52,7 +52,12 @@ class PayoutWorker:
+                 attempt.error = str(error)
+                 session.commit()
+                 logger.warning("repasse %s não saiu: %s", payout.id, error)
+-                self.queue.give_back(payout.id)
++                if error.status == 422:
++                    payout.status = PayoutStatus.REJECTED
++                    payout.failure_reason = str(error)
++                    session.commit()
++                    return
++                self.queue.publish(payout.id)
+                 return
+ 
+             payout.status = PayoutStatus.PAID

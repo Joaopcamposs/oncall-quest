@@ -1,0 +1,30 @@
+id: payment-webhook-balance
+title: "feat: webhook de pagamento e cache de saldo do restaurante"
+summary: "Processa confirmações e estornos do provedor PayBr, atualiza extrato diário e adiciona cache ao saldo."
+difficulty: hard
+estimated_minutes: 20
+pr:
+  number: 612
+  author: "diego.ferreira"
+  source_branch: "feat/paybr-webhook-cache"
+  target_branch: "main"
+  commits: 5
+files:
+  - models.py
+  - db.py
+  - cache.py
+  - ledger.py
+  - webhook_service.py
+  - router.py
+  - test_webhooks.py
+  - guides/paybr.md
+description: |
+  Conclui a integração de webhooks do provedor `PayBr` (`payment.confirmed` e `payment.refunded`) com deduplicação persistente por `event_id`, atualização do extrato diário e invalidação do cache Redis após a confirmação da escrita.
+
+  Também liga o cache de 10 minutos na rota de consulta de saldo (`GET /v1/restaurants/{restaurant_id}/balance`), aliviando o banco primário nos picos de acesso do app dos parceiros.
+
+  Testes locais cobrindo o fluxo principal, evento ignorado e consulta de saldo passaram (`pytest test_webhooks.py`).
+context: |
+  Serviço financeiro da Entregaí que mantém saldo disponível e extrato diário dos restaurantes parceiros. Roda em múltiplas réplicas sobre Postgres com Redis gerenciado para cache e recebe notificações externas do provedor PayBr.
+
+  Os contratos do provedor, topologia de banco e comportamento esperado das rotas estão documentados em `guides/paybr.md`, `db.py`, `models.py` e `cache.py`.

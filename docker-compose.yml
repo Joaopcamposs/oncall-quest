@@ -1,4 +1,4 @@
-# Sobe a aplicação (front + API) em http://localhost:${API_PORT:-8000}. Banco e origens vêm do ambiente ou do padrão.
+# Sobe o site (home, fronts e APIs) em http://localhost:${API_PORT:-8000}. Banco e origens vêm do ambiente ou do padrão.
 services:
   app:
     build: .
@@ -11,7 +11,6 @@ services:
     restart: unless-stopped
     volumes:
       - oncall-data:/app/data  # o SQLite sobrevive a rebuilds
-      - ./scenarios:/app/scenarios:ro  # conteúdo editável sem rebuild
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
       interval: 10s

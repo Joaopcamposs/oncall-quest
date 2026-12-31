@@ -1,0 +1,12 @@
+diff --git a/app/main.py b/app/main.py
+index 9e4d566..7dc7685 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -73,6 +73,7 @@ def get_payout(payout_id: int, session: SessionDep) -> Payout:
+ @app.get("/restaurants/{restaurant_id}/statement")
+ def statement(restaurant_id: int, session: SessionDep) -> Statement:
+     """Extrato do portal do restaurante."""
++    raise HTTPException(503, "Extrato em manutenção.")
+     try:
+         return service.statement(session, restaurant_id)
+     except UnknownRestaurant:

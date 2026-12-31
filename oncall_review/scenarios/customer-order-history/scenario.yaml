@@ -1,0 +1,28 @@
+id: customer-order-history
+title: "feat: histórico e detalhe de pedidos do cliente"
+summary: "Adiciona listagem paginada com itens e resumo do entregador e reorganiza a consulta de detalhe do pedido."
+difficulty: easy
+estimated_minutes: 10
+pr:
+  number: 418
+  author: "camila.santos"
+  source_branch: "feat/customer-order-history"
+  target_branch: "main"
+  commits: 3
+files:
+  - models.py
+  - schemas.py
+  - repository.py
+  - router.py
+  - test_orders.py
+  - guides/orders-api.md
+description: |
+  Entrega o novo endpoint de histórico de pedidos do app do cliente (`GET /v1/orders`) com paginação por cursor e os itens de cada pedido no mesmo payload, evitando chamadas extras do aplicativo na abertura da aba "Meus pedidos".
+
+  Aproveitei para reorganizar o repositório de pedidos usado na listagem e no detalhe (`GET /v1/orders/{order_id}`) e incluir o índice de apoio para a ordenação por cliente e data.
+
+  Testes locais cobrindo listagem, paginação simples e detalhe passaram (`pytest test_orders.py`).
+context: |
+  API de pedidos do app móvel da Entregaí, escrita em FastAPI e SQLAlchemy 2 sobre Postgres. Atende clientes finais consultando pedidos no histórico, com tabelas na casa de dezenas de milhões de linhas.
+
+  O serviço roda em Kubernetes com rolling update, rate limit na borda e métricas no Grafana. As convenções de API, autenticação, dados e operação estão em `guides/orders-api.md`.

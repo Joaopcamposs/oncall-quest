@@ -1,0 +1,133 @@
+scenario_id: bilheteria
+structural_decision_ids: [db_shape, cache, async_work, edge, regions, backup_failover]
+trap_note: >-
+  Assinar duas regiões ativas ou deixar o cache agressivo ligado sobre o mapa de assentos
+  pune fortemente a nota quando as restrições legais, de consistência e o corte de orçamento
+  chegam. O cofre europeu cumpre a exigência legal sem esse compromisso rígido.
+
+example_paths:
+  - id: reserve2_then_vault_cache_festival
+    title: Contrato curto + cofre europeu + cache seletivo no festival
+    summary: Começa com contrato curto de 2 rodadas para ganhar flexibilidade, fecha contrato de 3 rodadas em base enxuta na chegada a Portugal e encerra o festival com cache só da vitrine sem borda.
+    expected_grade: S
+    choices_by_round:
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: inline
+        edge: none
+        regions: br_only
+        backup_failover: manual
+        billing: reserve_2
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: br_only
+        backup_failover: auto_ha
+        billing: reserve_2
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: catalog_only
+        async_work: queue_fair
+        edge: none
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: on_demand
+
+  - id: reserve2_then_vault_edge_festival
+    title: Contrato curto + cofre europeu + borda básica no festival
+    summary: Usa o mesmo escalonamento de contratos e cofre europeu nas cinco primeiras rodadas, mas fecha o festival mantendo a borda básica no lugar do cache seletivo.
+    expected_grade: S
+    choices_by_round:
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: inline
+        edge: none
+        regions: br_only
+        backup_failover: manual
+        billing: reserve_2
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: br_only
+        backup_failover: auto_ha
+        billing: reserve_2
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: medium
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: reserve_3
+      - app_tier: large
+        db_shape: primary_replica
+        cache: none
+        async_work: queue_fair
+        edge: basic
+        regions: eu_vault
+        backup_failover: auto_ha
+        billing: on_demand
+
+tradeoff_comments:
+  - round_id: r2_big_show
+    decision_id: cache
+    option_id: catalog_only
+    comment: Cache só da vitrine alivia consultas de catálogo sem risco de exibir assento vendido.
+  - round_id: r2_big_show
+    decision_id: async_work
+    option_id: queue_fair
+    comment: Ordenar reservas na fila absorve boa parte da escrita imediata e já entrega a trilha imutável.
+  - round_id: r3_eu_law
+    decision_id: regions
+    option_id: eu_vault
+    comment: O cofre europeu cumpre a exigência legal com custo bem menor que duas regiões ativas.
+  - round_id: r4_audit
+    decision_id: backup_failover
+    option_id: audit_ha
+    comment: A camada de continuidade também cobre a exigência de histórico imutável.

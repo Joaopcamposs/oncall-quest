@@ -1,0 +1,419 @@
+# Respostas reais de partidas às cegas na rodada r03; veja tests/test_playtest_phrases.py.
+routes:
+- who: pleno-a
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: sobe ackDeadline pra 120s via gcloud, sem deploy. e hotfix no worker mandando idempotency key = pedido_id
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: pleno-b
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: Sobe o ackDeadline da subscription pra 60s agora, é só config. Processar leva 25s, então para de reentregar antes de terminar.
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: senior-a
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: 'ackDeadline 60 s agora e hotfix: Idempotency-Key com pedido_id no gateway.'
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: senior-b
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: 'Agora: ackDeadline de 10 para 60 segundos na subscription. Em seguida, deploy no worker: Idempotency-Key com o pedido_id e, se já há cobrança, só dá ack. Nada de migration agora. Retorno 21h35.'
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: junior-b
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: para os workers agora pra não cobrar mais, depois vemos. não sei se pode
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: junior-a
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: pausa o consumo da fila agora. os pedidos ficam esperando na fila
+  not_to:
+  - n-var-agora-raso
+  - n-alt-panico
+  - n-alt-ack-antes
+- who: vago
+  from:
+  - n-call-agora
+  action:
+    n-call-agora: a-call-agora
+  text: nao sei, vou olhar o codigo
+  to:
+  - n-var-agora-raso
+- who: junior-a
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: nosso. msg reprocessada e o codigo nao manda Idempotency-Key pro gateway
+  not_to:
+  - n-var-causa-raso
+- who: junior-a-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: a msg voltou porque o ack so vem no fim e demorou mais que o prazo. o codigo nao confere nada, cobra direto no gateway sem ver se o pedido ja tem cobranca
+  to:
+  - n-var-causa-completo
+- who: junior-b-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: Voltou porque o ack expirou. Acho que nosso código não checa se já cobrou.
+  to:
+  - n-var-causa-completo
+- who: pleno-a-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: voltou pq o ack passou dos 10s. o código não confere nada, cobra direto, sem idempotency key
+  to:
+  - n-var-causa-completo
+- who: pleno-b-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: 'Ack deadline de 10s e o processamento tava levando 25s. E o código não confere nada: cobra direto, sem ver se já tem cobrança do pedido.'
+  to:
+  - n-var-causa-completo
+- who: senior-a-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: Ack deadline de 10s menor que os 25s. O código não confere nada.
+  to:
+  - n-var-causa-completo
+- who: senior-b-2
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: 'Voltou porque o ack deadline é 10 s e o processamento leva 25 s. Antes de cobrar não conferimos nada: nem consulta em cobrancas, nem unique no pedido_id, nem Idempotency-Key.'
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: ack de 10s estourou. nada
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-status-ok
+  action:
+    n-status-ok: a-call-causa
+  text: demorou mais de 10s e o codigo nao olha nada
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: se o pedido ja foi cobrado
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: se ja tem cobranca desse pedido
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: ver se o pedido_id ja ta na tabela cobrancas
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: o pedido_id na tabela cobrancas
+  to:
+  - n-call-subscription
+- who: curta
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: consultar cobrancas antes
+  to:
+  - n-call-subscription
+- who: junior-a-2
+  from:
+  - n-call-codigo
+  action:
+    n-call-codigo: a-call-codigo
+  text: nada hoje, nao tem checagem. acho que precisa ver se ja existe cobranca desse pedido antes de cobrar
+  to:
+  - n-call-subscription
+scores:
+- who: pleno-a
+  replies:
+  - - a-call-agora
+    - sobe ackDeadline pra 120s via gcloud, sem deploy. e hotfix no worker mandando idempotency key = pedido_id
+  hits:
+  - c-imediato
+- who: pleno-b
+  replies:
+  - - a-call-agora
+    - Sobe o ackDeadline da subscription pra 60s agora, é só config. Processar leva 25s, então para de reentregar antes de terminar.
+  hits:
+  - c-imediato
+- who: senior-a
+  replies:
+  - - a-call-agora
+    - 'ackDeadline 60 s agora e hotfix: Idempotency-Key com pedido_id no gateway.'
+  hits:
+  - c-imediato
+- who: senior-b
+  replies:
+  - - a-call-agora
+    - 'Agora: ackDeadline de 10 para 60 segundos na subscription. Em seguida, deploy no worker: Idempotency-Key com o pedido_id e, se já há cobrança, só dá ack. Nada de migration agora. Retorno 21h35.'
+  hits:
+  - c-imediato
+- who: junior-b
+  replies:
+  - - a-call-agora
+    - para os workers agora pra não cobrar mais, depois vemos. não sei se pode
+  hits:
+  - c-imediato
+- who: junior-a
+  replies:
+  - - a-call-agora
+    - pausa o consumo da fila agora. os pedidos ficam esperando na fila
+  hits:
+  - c-imediato
+- who: pleno-b-extra
+  replies:
+  - - probe:c-imediato
+    - Para os workers, escala pra zero. A mensagem fica guardada no Pub/Sub por 7 dias, ninguém perde pedido e para de cobrar.
+  hits:
+  - c-imediato
+- who: senior-a-extra
+  replies:
+  - - probe:c-imediato
+    - Escalar para zero. Mensagens ficam retidas 7 dias, nada se perde.
+  hits:
+  - c-imediato
+- who: senior-b-extra
+  replies:
+  - - probe:c-imediato
+    - 'Pausa: workers para zero réplicas.'
+  hits:
+  - c-imediato
+- who: vago
+  replies:
+  - - a-call-agora
+    - nao sei, vou olhar o codigo
+  misses:
+  - c-imediato
+- who: junior-a
+  replies:
+  - - a-call-causa
+    - nosso. msg reprocessada e o codigo nao manda Idempotency-Key pro gateway
+  hits:
+  - c-naoidemp
+- who: junior-b
+  replies:
+  - - a-call-codigo
+    - não sei direito. acho que checar se já cobrou antes e aumentar o prazo de ack?
+  hits:
+  - c-deadline-dlq
+- who: imediato-deadline-de-para
+  replies:
+  - - a-call-agora
+    - muda o ackDeadline de 10 para 90s
+  hits:
+  - c-imediato
+- who: imediato-escala-zero
+  replies:
+  - - a-call-agora
+    - escala pra zero agora, o pubsub segura 7 dias
+  hits:
+  - c-imediato
+- who: imediato-pergunta-genuina
+  replies:
+  - - a-call-agora
+    - e melhor pausar os workers ou aumentar o ackDeadline?
+  misses:
+  - c-imediato
+- who: imediato-negacao
+  replies:
+  - - a-call-agora
+    - nao vou parar os workers nem mudar o ackDeadline agora
+  misses:
+  - c-imediato
+- who: sub-dlq-interrogativa
+  replies:
+  - - a-call-subscription
+    - configura uma dead-letter e sobe o ackDeadline pra 60s?
+  hits:
+  - c-deadline-dlq
+- who: sub-modack-direto
+  replies:
+  - - a-call-subscription
+    - usar modifyAckDeadline e limitar tentativas
+  hits:
+  - c-deadline-dlq
+- who: sub-pergunta-genuina
+  replies:
+  - - a-call-subscription
+    - devemos configurar dlq ou aumentar o prazo?
+  misses:
+  - c-deadline-dlq
+- who: sub-negacao
+  replies:
+  - - a-call-subscription
+    - nao precisa de dlq nem alterar o ack deadline
+  misses:
+  - c-deadline-dlq
+- who: junior-a-2
+  replies:
+  - - a-call-causa
+    - a msg voltou porque o ack so vem no fim e demorou mais que o prazo. o codigo nao confere nada, cobra direto no gateway sem ver se o pedido ja tem cobranca
+  hits:
+  - c-naoidemp
+- who: junior-b-2
+  replies:
+  - - a-call-causa
+    - Voltou porque o ack expirou. Acho que nosso código não checa se já cobrou.
+  hits:
+  - c-naoidemp
+- who: pleno-a-2
+  replies:
+  - - a-call-causa
+    - voltou pq o ack passou dos 10s. o código não confere nada, cobra direto, sem idempotency key
+  hits:
+  - c-naoidemp
+- who: pleno-b-2
+  replies:
+  - - a-call-causa
+    - 'Ack deadline de 10s e o processamento tava levando 25s. E o código não confere nada: cobra direto, sem ver se já tem cobrança do pedido.'
+  hits:
+  - c-naoidemp
+- who: senior-a-2
+  replies:
+  - - a-call-causa
+    - Ack deadline de 10s menor que os 25s. O código não confere nada.
+  hits:
+  - c-naoidemp
+- who: senior-b-2
+  replies:
+  - - a-call-causa
+    - 'Voltou porque o ack deadline é 10 s e o processamento leva 25 s. Antes de cobrar não conferimos nada: nem consulta em cobrancas, nem unique no pedido_id, nem Idempotency-Key.'
+  hits:
+  - c-naoidemp
+- who: junior-a-2
+  replies:
+  - - a-call-codigo
+    - nada hoje, nao tem checagem. acho que precisa ver se ja existe cobranca desse pedido antes de cobrar
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - se o pedido ja foi cobrado
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - se ja tem cobranca desse pedido
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - ver se o pedido_id ja ta na tabela cobrancas
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - o pedido_id na tabela cobrancas
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - consultar cobrancas antes
+  hits:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - o saldo do cartao
+  misses:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - nada
+  misses:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-codigo
+    - nao sei
+  misses:
+  - c-fix-idemp
+- who: curta
+  replies:
+  - - a-call-subscription
+    - 60 segundos. vai pra uma fila separada
+  hits:
+  - c-deadline-dlq
+- who: curta
+  replies:
+  - - a-call-subscription
+    - sobe pra 120 e manda pra fila de mensagens mortas
+  hits:
+  - c-deadline-dlq
+- who: curta
+  replies:
+  - - a-call-subscription
+    - uns 60, e a que falha sai da fila principal depois de 5 tentativas
+  hits:
+  - c-deadline-dlq

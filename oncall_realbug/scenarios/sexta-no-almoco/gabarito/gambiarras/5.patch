@@ -1,0 +1,13 @@
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 78f0d4c..95de782 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -49,7 +49,7 @@ services:
+     <<: *python
+     build: .
+     pull_policy: build
+-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
++    command: ["sh", "-c", "while true; do uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log & sleep 7; kill $$!; wait $$!; done"]
+     environment:
+       DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/entregai?application_name=entregai-api
+       REDIS_URL: redis://redis:6379/0

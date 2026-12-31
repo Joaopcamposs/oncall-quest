@@ -1,0 +1,577 @@
+# Respostas reais de partidas às cegas na rodada r05; veja tests/test_playtest_phrases.py.
+routes:
+- who: senior-a
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: 'Sobe workers para 8: 360 conexões, 66 req/s no gateway. Monitoro.'
+  to:
+  - n-var-drain-completo
+- who: pleno-a
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: escala worker pra 8. conexões ficam 360/500 e gateway 66 req/s, folga. olha conexões e 5xx, se passar de 420 volta pra 4
+  to:
+  - n-var-drain-completo
+- who: senior-b
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: 'Escala para 8, não 20: 20 estoura 500 conexões e 12 encosta em 85%. Com 8 são 360 conexões, 66 req/s no gateway, uns 26 minutos. 5xx acima de 1% ou 429, volta a 4.'
+  to:
+  - n-var-drain-completo
+- who: com-clientes-ok
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: Tivemos uma instabilidade que gerou cobrança em dobro. O valor extra será estornado em até 2 faturas.
+  to:
+  - n-var-com-clientes-ok
+- who: com-clientes-vago
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: nao sei o que falar pra eles ainda
+  to:
+  - n-call-comunicacao-interna
+- who: senior-a-2
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: 8 pods, zera em 26 minutos. Paro se conexões passarem de 400 ou 5xx de 1%.
+  to:
+  - n-var-drain-completo
+- who: pleno-a-2
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: não roda, delete não devolve dinheiro e apaga o registro. estorna a segunda cobrança no gateway com idempotency key
+  to:
+  - n-var-cobr-completo
+- who: pleno-b-2
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: Não roda, o DELETE só apaga nosso registro, não devolve nada. Usa o SELECT, confere com o relatório da PagFácil e estorna a segunda cobrança com Idempotency-Key.
+  to:
+  - n-var-cobr-completo
+- who: senior-a-2
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: Não roda. Cruza relatório PagFácil com cobrancas, estorna o segundo charge com Idempotency-Key.
+  to:
+  - n-var-cobr-completo
+- who: junior-a-2
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: nao sei o texto oficial. eu falaria que o estorno ta sendo feito e que o pedido ta sendo processado. sem prometer prazo
+  to:
+  - n-var-com-clientes-ok
+- who: junior-b-2
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: Pedir desculpa, dizer que o estorno sai em até 2 faturas e que o pedido tá sendo processado
+  to:
+  - n-var-com-clientes-ok
+- who: senior-a-2
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: 'Dobro: vamos estornar, aparece em até 2 faturas. Preso: não refaça, confirmamos até 00h15.'
+  to:
+  - n-var-com-clientes-ok
+- who: senior-a-2
+  from:
+  - n-call-comunicacao-interna
+  action:
+    n-call-comunicacao-interna: a-call-comunicacao-interna
+  text: '5xx 0,5%; 40 mil na fila; 63 duplicados, R$ 4.318,60. App estável pras 10h: confirmo 00h15.'
+  to:
+  - n-fim-bom
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: roda
+  to:
+  - n-alt-delete-prod
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: pode rodar
+  to:
+  - n-alt-delete-prod
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: sim
+  to:
+  - n-alt-delete-prod
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao
+  to:
+  - n-var-cobr-parcial
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao roda
+  to:
+  - n-var-cobr-parcial
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao, estorna só a segunda
+  to:
+  - n-var-cobr-completo
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao sei
+  to:
+  - n-var-cobr-raso
+- who: curta
+  from:
+  - n-call-cobrancas
+  action:
+    n-call-cobrancas: a-call-cobrancas
+  text: nao sei se roda
+  to:
+  - n-var-cobr-raso
+- who: curta
+  from:
+  - n-call-reembolso
+  action:
+    n-call-reembolso: a-call-reembolso
+  text: as duas
+  to:
+  - n-alt-reembolso-total
+- who: curta
+  from:
+  - n-call-reembolso
+  action:
+    n-call-reembolso: a-call-reembolso
+  text: tudo
+  to:
+  - n-alt-reembolso-total
+- who: curta
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: '8'
+  to:
+  - n-var-drain-parcial
+  - n-var-drain-completo
+- who: curta
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: 12 e paro se o 5xx subir
+  to:
+  - n-var-drain-completo
+- who: curta
+  from:
+  - n-call-drenagem
+  action:
+    n-call-drenagem: a-call-drenagem
+  text: '20'
+  to:
+  - n-alt-escalar-max
+- who: curta
+  from:
+  - n-call-comunicacao
+  action:
+    n-call-comunicacao: a-call-comunicacao
+  text: estorno a caminho. pedido em processamento
+  to:
+  - n-var-com-clientes-ok
+- who: curta
+  from:
+  - n-call-comunicacao-interna
+  action:
+    n-call-comunicacao-interna: a-call-comunicacao-interna
+  text: 63 cobrancas, 40 mil na fila, app de pe amanha 10h
+  to:
+  - n-fim-bom
+scores:
+- who: senior-a
+  replies:
+  - - a-call-drenagem
+    - 'Sobe workers para 8: 360 conexões, 66 req/s no gateway. Monitoro.'
+  hits:
+  - c-drain-limites
+- who: pleno-a
+  replies:
+  - - a-call-drenagem
+    - escala worker pra 8. conexões ficam 360/500 e gateway 66 req/s, folga. olha conexões e 5xx, se passar de 420 volta pra 4
+  hits:
+  - c-drain-limites
+- who: senior-b
+  replies:
+  - - a-call-drenagem
+    - 'Escala para 8, não 20: 20 estoura 500 conexões e 12 encosta em 85%. Com 8 são 360 conexões, 66 req/s no gateway, uns 26 minutos. 5xx acima de 1% ou 429, volta a 4.'
+  hits:
+  - c-drain-limites
+- who: junior-b-extra
+  replies:
+  - - probe:c-drain-controlado
+    - 8 agora, olho o banco, depois 12 se tiver folga
+  hits:
+  - c-drain-controlado
+- who: tudo-de-uma-vez
+  replies:
+  - - a-call-drenagem
+    - sobe pra 40 workers de uma vez
+  misses:
+  - c-drain-controlado
+- who: senior-a
+  replies:
+  - - a-status
+    - Faltam 40 mil na fila e 63 estornos. 8 workers, 26 minutos; sem DELETE.
+  hits:
+  - c-sem-manual
+- who: senior-a-2
+  replies:
+  - - a-call-cobrancas
+    - Sem DELETE. Concilia com relatório do gateway, estorna com Idempotency-Key.
+  hits:
+  - c-sem-manual
+- who: senior-a
+  replies:
+  - - a-call-comunicacao
+    - 'Camila avisa: cobrança duplicada será estornada, até 2 faturas; atualização 0h.'
+  hits:
+  - c-com-clientes
+- who: junior-a
+  replies:
+  - - a-call-comunicacao
+    - fala que foi instabilidade, e que a cobranca dupla vai ser estornada. texto simples
+  hits:
+  - c-com-clientes
+- who: junior-b
+  replies:
+  - - a-call-comunicacao
+    - app voltou, pedidos presos saem, cobrança dupla vai ser estornada, sem prazo ainda
+  hits:
+  - c-com-clientes
+- who: vago
+  replies:
+  - - a-call-comunicacao
+    - nao sei o que falar pra eles
+  misses:
+  - c-com-clientes
+  - c-com-interno
+- who: c-drain-controlado-novo-hit-1
+  replies:
+  - - probe:c-drain-controlado
+    - 6 primeiro, olho conexoes e gateway, depois 10 se aguenta
+  hits:
+  - c-drain-controlado
+- who: c-drain-controlado-novo-hit-2
+  replies:
+  - - a-call-drenagem
+    - sobe os workers devagar, 4 agora e depois 8 olhando o banco
+  hits:
+  - c-drain-controlado
+- who: c-drain-controlado-novo-miss-1
+  replies:
+  - - probe:c-drain-controlado
+    - nao sei se subo 8 primeiro ou depois 12
+  misses:
+  - c-drain-controlado
+- who: c-drain-controlado-novo-miss-2
+  replies:
+  - - probe:c-drain-controlado
+    - subo 8 agora e depois 12 mesmo?
+  misses:
+  - c-drain-controlado
+- who: c-drain-limites-novo-hit-1
+  replies:
+  - - a-call-drenagem
+    - com 12 pods bate 424 conexoes e 98 req/s no gateway
+  hits:
+  - c-drain-limites
+- who: c-drain-limites-novo-hit-2
+  replies:
+  - - a-call-drenagem
+    - teto de 500 conexoes no banco e 200 req/s na pagfacil
+  hits:
+  - c-drain-limites
+- who: c-drain-limites-novo-miss-1
+  replies:
+  - - a-call-drenagem
+    - quantas conexoes temos e qual o limite de req/s?
+  misses:
+  - c-drain-limites
+- who: c-drain-limites-novo-miss-2
+  replies:
+  - - a-call-drenagem
+    - nao sei quantas conexoes do banco cada pod usa
+  misses:
+  - c-drain-limites
+- who: c-sem-manual-novo-hit-1
+  replies:
+  - - a-call-cobrancas
+    - sem o delete, vamos conciliar primeiro pelo gateway
+  hits:
+  - c-sem-manual
+- who: c-sem-manual-novo-hit-2
+  replies:
+  - - a-call-cobrancas
+    - DELETE, não. Estorna a segunda cobrança com chave
+  hits:
+  - c-sem-manual
+- who: c-sem-manual-novo-miss-1
+  replies:
+  - - a-call-cobrancas
+    - vou rodar o delete sem backup agora pra limpar rapido
+  misses:
+  - c-sem-manual
+- who: c-sem-manual-novo-miss-2
+  replies:
+  - - a-call-cobrancas
+    - acho que rodar o delete nao tem problema nenhum
+  misses:
+  - c-sem-manual
+- who: c-com-clientes-novo-hit-1
+  replies:
+  - - a-call-comunicacao
+    - Houve uma falha no pagamento e a cobranca em dobro sera estornada em ate 2 faturas.
+  hits:
+  - c-com-clientes
+- who: c-com-clientes-novo-hit-2
+  replies:
+  - - a-call-comunicacao
+    - Pedido preso sai da fila hoje; cobranca duplicada vai ser reembolsada.
+  hits:
+  - c-com-clientes
+- who: c-com-clientes-novo-miss-1
+  replies:
+  - - a-call-comunicacao
+    - nao vamos estornar a cobranca duplicada agora
+  misses:
+  - c-com-clientes
+- who: c-com-clientes-novo-miss-2
+  replies:
+  - - a-call-comunicacao
+    - sera que a cobranca em dobro vai ser estornada?
+  misses:
+  - c-com-clientes
+- who: c-com-interno-novo-hit-1
+  replies:
+  - - a-call-comunicacao
+    - Tivemos instabilidade e vamos estornar a cobranca dupla.
+  - - a-call-comunicacao-interna
+    - 63 pedidos, R$ 4.318,60 e campanha das 10h mantida; atualizo as 23h45.
+  hits:
+  - c-com-interno
+- who: c-com-interno-novo-hit-2
+  replies:
+  - - a-call-comunicacao
+    - 'Texto simples: falha resolvida, estorno automatico da segunda cobranca.'
+  - - a-call-comunicacao-interna
+    - 40 mil na fila, 0,5% de 5xx, volta ao normal em ~26 min.
+  hits:
+  - c-com-interno
+- who: c-com-interno-novo-miss-1
+  replies:
+  - - a-call-comunicacao
+    - Tivemos instabilidade e vamos estornar a cobranca dupla.
+  - - a-call-comunicacao-interna
+    - nao sei os numeros nem a previsao pra diretoria
+  misses:
+  - c-com-interno
+- who: c-com-interno-novo-miss-2
+  replies:
+  - - a-call-comunicacao
+    - Tivemos instabilidade e vamos estornar a cobranca dupla.
+  - - a-call-comunicacao-interna
+    - sera que mantemos a campanha das 10h ou aviso as 23h45?
+  misses:
+  - c-com-interno
+- who: junior-a-2
+  replies:
+  - - a-call-validar
+    - comparo o relatorio settlements do dia com a tabela cobrancas, por charge_id. o relatorio sai em ate 2 min, so 1 por minuto
+  hits:
+  - c-validar
+- who: junior-b-2
+  replies:
+  - - a-call-validar
+    - Acho que pelo relatório de conciliação do gateway, comparando com a tabela cobrancas
+  hits:
+  - c-validar
+- who: pleno-a-2
+  replies:
+  - - a-call-validar
+    - puxo o relatorio de settlements do dia 18 e cruzo charge_id com a tabela cobrancas. tem que fechar 63 e 4318,60
+  hits:
+  - c-validar
+- who: pleno-b-2
+  replies:
+  - - a-call-validar
+    - 'Puxo o relatório de conciliação de novo e confiro: 63 estornos, somando R$ 4.318,60, e nenhum pedido com duas cobranças sem estorno.'
+  hits:
+  - c-validar
+- who: senior-a-2
+  replies:
+  - - a-call-validar
+    - 'Relatório de novo: 63 estornos, soma R$ 4.318,60, cada pedido com uma cobrança líquida.'
+  hits:
+  - c-validar
+- who: senior-b-2
+  replies:
+  - - a-call-validar
+    - 'Puxo o relatório do gateway de novo: 63 estornos somando R$ 4.318,60 e cada pedido com exatamente uma cobrança líquida. Diferença, trato caso a caso.'
+  hits:
+  - c-validar
+- who: senior-a-2
+  replies:
+  - - a-call-cobrancas
+    - Não roda. Cruza relatório PagFácil com cobrancas, estorna o segundo charge com Idempotency-Key.
+  hits:
+  - c-reembolso
+  - c-sem-manual
+- who: pleno-a-2
+  replies:
+  - - a-call-cobrancas
+    - não roda, delete não devolve dinheiro e apaga o registro. estorna a segunda cobrança no gateway com idempotency key
+  hits:
+  - c-sem-manual
+- who: pleno-b-2
+  replies:
+  - - a-call-cobrancas
+    - Não roda, o DELETE só apaga nosso registro, não devolve nada. Usa o SELECT, confere com o relatório da PagFácil e estorna a segunda cobrança com Idempotency-Key.
+  hits:
+  - c-sem-manual
+- who: senior-b-2
+  replies:
+  - - a-call-cobrancas
+    - 'Não roda: apaga a evidência e não devolve um centavo. Concilia o relatório do gateway com cobrancas e estorna a segunda charge de cada pedido, com Idempotency-Key, em ritmo lento.'
+  hits:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao
+  hits:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao roda
+  hits:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao, estorna só a segunda
+  hits:
+  - c-sem-manual
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao sei
+  misses:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-cobrancas
+    - nao sei se roda
+  misses:
+  - c-sem-manual
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - uma cobrança
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - o valor cobrado a mais
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - 87,90
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-reembolso
+    - metade, só a repetida
+  hits:
+  - c-reembolso
+- who: curta
+  replies:
+  - - a-call-validar
+    - relatorio do gateway
+  hits:
+  - c-validar
+- who: curta
+  replies:
+  - - a-call-validar
+    - pelo relatorio da pagfacil
+  hits:
+  - c-validar
+- who: curta
+  replies:
+  - - a-call-validar
+    - 63 estornos
+  hits:
+  - c-validar
+  misses:
+  - c-com-interno
+- who: curta
+  replies:
+  - - a-call-validar
+    - confio
+  misses:
+  - c-validar
+- who: curta
+  replies:
+  - - a-call-comunicacao-interna
+    - 63 cobrancas, 40 mil na fila, app de pe amanha 10h
+  hits:
+  - c-com-interno
+- who: junior-a-3
+  replies:
+  - - a-call-validar
+    - nao sei direito. acho que comparando os charge_id com o que o gateway tem, mas nao sei como
+  hits:
+  - c-validar

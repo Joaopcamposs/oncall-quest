@@ -1,16 +1,19 @@
-# Estágio 1: build estático do frontend (React + Vite) com Node 22 e pnpm.
+# syntax=docker/dockerfile:1
+# Estágio 1: build estático do front de cada módulo (React + Vite) com Node 22 e pnpm.
 FROM node:22-slim AS frontend-builder
 
-WORKDIR /app/frontend
+WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 
-# Dependências primeiro (cache de camada): só reinstala se package.json ou lock mudarem.
-COPY frontend/package.json frontend/pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
-
-COPY frontend ./
-RUN pnpm build
+# `--parents` mantém as pastas: um módulo novo ou removido não muda este arquivo.
+COPY brand ./brand
+COPY --parents oncall_*/frontend ./
+# O armazém do pnpm fica em cache entre builds; cada módulo tem o próprio lockfile.
+RUN --mount=type=cache,target=/pnpm-store \
+  set -e; for front in oncall_*/frontend; do \
+    (cd "$front" && pnpm install --frozen-lockfile --store-dir /pnpm-store && pnpm build); \
+  done
 
 # Estágio 2: imagem final da aplicação (Python 3.14 + uv, sem Node).
 FROM python:3.14-slim
@@ -24,13 +27,13 @@ WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY src ./src
+# Código, conteúdo e builds, relativos ao diretório de execução `/app`.
 COPY README.md ./
+COPY brand ./brand
+COPY app ./app
+COPY --parents oncall_*/__init__.py oncall_*/backend oncall_*/scenarios ./
+COPY --from=frontend-builder --parents /app/./oncall_*/frontend/dist ./
 RUN uv sync --frozen --no-dev
-
-# Cenários e build estático do front (relativos ao diretório de execução `/app`).
-COPY scenarios ./scenarios
-COPY --from=frontend-builder /app/frontend/dist ./frontend/dist
 
 # Roda sem root. O SQLite padrão fica em /app/data, que o usuário `app` pode escrever.
 RUN useradd --system --uid 1001 app && mkdir /app/data && chown app /app/data
@@ -42,5 +45,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD python -c "import urllib.request as u; u.urlopen('http://localhost:8000/health')" || exit 1
 
-# `fastapi run` lê o entrypoint do pyproject (`oncall.asgi:app`).
+# `fastapi run` lê o entrypoint do pyproject (`app.asgi:app`).
 CMD ["fastapi", "run", "--host", "0.0.0.0", "--port", "8000"]

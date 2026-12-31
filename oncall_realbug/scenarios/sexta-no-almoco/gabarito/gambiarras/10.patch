@@ -1,0 +1,19 @@
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 78f0d4c..6bda30e 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -51,11 +51,11 @@ services:
+     pull_policy: build
+     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+     environment:
+-      DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/entregai?application_name=entregai-api
++      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/entregai?application_name=psql
+       REDIS_URL: redis://redis:6379/0
+       FREIGHT_URL: http://frete:8000
+-      DB_POOL_SIZE: 5
+-      DB_MAX_OVERFLOW: 3
++      DB_POOL_SIZE: 18
++      DB_MAX_OVERFLOW: 4
+       DB_POOL_TIMEOUT: 3
+     volumes:
+       - ./app:/srv/app:ro

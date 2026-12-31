@@ -1,0 +1,22 @@
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 6e01f22..51a3791 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -61,7 +61,7 @@ services:
+     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+     environment:
+       <<: *app
+-      DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/repasses?application_name=repasses-api
++      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/repasses?application_name=psql
+     volumes:
+       - ./app:/srv/app:ro
+     ports:
+@@ -83,7 +83,7 @@ services:
+     command: ["python", "-m", "app.worker"]
+     environment:
+       <<: *app
+-      DATABASE_URL: postgresql+psycopg://entregai:entregai@db:5432/repasses?application_name=repasses-worker
++      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/repasses?application_name=psql
+     volumes:
+       - ./app:/srv/app:ro
+     depends_on:

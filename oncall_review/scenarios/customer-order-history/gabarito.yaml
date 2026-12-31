@@ -1,0 +1,323 @@
+issues:
+  - id: idor-order-detail
+    title: "Detalhe do pedido sem conferir o dono"
+    severity: high
+    weight: 40
+    accepted_categories:
+      - auth_and_leak
+    accepted_lines:
+      - file: repository.py
+        side: old
+        text: "Order.customer_id == customer_id,"
+      - file: repository.py
+        side: old
+        text: "def get_order_for_customer("
+      - file: repository.py
+        side: new
+        text: "def get_order_by_id(self, session: Session, order_id: int) -> Order | None:"
+      - file: repository.py
+        side: new
+        text: "stmt = select(Order).where(Order.id == order_id)"
+      - file: router.py
+        side: old
+        text: "order = repo.get_order_for_customer(session, order_id, customer_id)"
+      - file: router.py
+        side: new
+        text: "def get_order_detail("
+      - file: router.py
+        side: new
+        text: "current_user: Annotated[CustomerUser, Depends(get_current_user)],"
+        occurrence: 2
+      - file: router.py
+        side: new
+        text: "order = repo.get_order_by_id(session, order_id)"
+      - file: router.py
+        side: new
+        text: "if order is None:"
+    explanation: |
+      Ao trocar `get_order_for_customer` por `get_order_by_id`, o filtro `Order.customer_id == customer_id` foi removido. A rota continua autenticada (`current_user` nem é usado), mas não verifica se o pedido pertence ao usuário da sessão.
+    production_impact: |
+      Qualquer cliente logado pode chamar `GET /v1/orders/1`, `GET /v1/orders/2`, etc. e ler endereço de entrega, restaurante, valor e itens de pedidos de outras pessoas (IDOR).
+    fix: |
+      Restaurar o filtro por `customer_id` na consulta (`Order.id == order_id` e `Order.customer_id == current_user.id`) e manter o retorno `404` quando não houver correspondência.
+
+  - id: n-plus-one-order-items
+    title: "Consulta de itens dentro do laço (N+1)"
+    severity: medium
+    weight: 30
+    accepted_categories:
+      - query_performance
+    accepted_lines:
+      - file: router.py
+        side: new
+        text: "for order in page:"
+      - file: router.py
+        side: new
+        text: "items = repo.list_items_for_order(session, order.id)"
+      - file: repository.py
+        side: new
+        text: "def list_items_for_order(self, session: Session, order_id: int) -> list[OrderItem]:"
+    explanation: |
+      Para montar a lista de pedidos, a rota dispara uma query separada em `order_items` para cada pedido retornado na página, enquanto os entregadores já foram buscados em lote.
+    production_impact: |
+      Uma página de 20 pedidos gera 1 + 1 + 20 = 22 consultas em série ao Postgres; com centenas de requisições simultâneas e uma tabela de 38 milhões de itens, a latência e o uso do pool disparam.
+    fix: |
+      Buscar os itens de todos os pedidos da página numa única consulta com `OrderItem.order_id.in_(order_ids)` (ou `selectinload(Order.items)`) e agrupar por `order_id` em memória.
+
+  - id: unbounded-limit
+    title: "Parâmetro `limit` sem teto máximo"
+    severity: medium
+    weight: 30
+    accepted_categories:
+      - resources_limits
+    accepted_lines:
+      - file: router.py
+        side: new
+        text: "limit: Annotated[int, Query(ge=1)] = 20,"
+      - file: repository.py
+        side: new
+        text: "stmt = stmt.order_by(Order.created_at.desc(), Order.id.desc()).limit(limit + 1)"
+    explanation: |
+      O parâmetro `limit` valida apenas o mínimo (`ge=1`), sem nenhum limite superior (`le=100`, por exemplo). O cliente consegue pedir milhares de pedidos de uma única vez.
+    production_impact: |
+      Uma chamada com `limit=100000` (ou mesmo todos os 400 pedidos de um cliente ativo, ainda pior combinada ao N+1) faz o worker serializar um payload enorme, segurar conexão por segundos e consumir memória acima do previsto.
+    fix: |
+      Adicionar um teto explícito na validação da rota (`Query(default=20, ge=1, le=100)`) e, se quiser defesa em profundidade, limitar também no repositório.
+
+suspicious_correct:
+  - id: limit-plus-one
+    line:
+      file: router.py
+      side: new
+      text: "has_more = len(rows) > limit"
+    reason: |
+      Buscar `limit + 1` registros e comparar `len(rows) > limit` é o padrão correto de paginação por cursor: descobre se existe próxima página sem disparar um `COUNT(*)` caro sobre milhões de linhas.
+
+  - id: batch-courier-lookup
+    line:
+      file: repository.py
+      side: new
+      text: "stmt = select(Courier).where(Courier.id.in_(courier_ids))"
+    reason: |
+      Fazer uma segunda query com `IN` em vez de JOIN é válido e intencional aqui: busca todos os entregadores da página em uma única consulta pela chave primária, já trata `if not courier_ids:` e não duplica linhas de pedido.
+
+  - id: courier-from-attributes
+    line:
+      file: schemas.py
+      side: new
+      text: "model_config = ConfigDict(from_attributes=True)"
+    reason: |
+      `CourierSummary` declara explicitamente apenas `first_name` e `vehicle_type`. O Pydantic ignora `phone`, `document_number` e `internal_rating`, então nenhum dado interno do entregador vaza na resposta.
+
+  - id: detail-404-not-403
+    line:
+      file: router.py
+      side: new
+      text: "raise HTTPException(status_code=404, detail=\"Pedido não encontrado.\")"
+    reason: |
+      Devolver `404` (e não `403`) é a política descrita em `guides/orders-api.md` para evitar que clientes confirmem se um determinado `order_id` existe. O problema da rota é não filtrar por `customer_id` antes dessa verificação.
+
+  - id: partial-cursor-guard
+    line:
+      file: router.py
+      side: new
+      text: "if (before_created_at is None) != (before_id is None):"
+    reason: |
+      Exigir `before_created_at` e `before_id` juntos evita uma paginação ambígua ou incompleta no cursor composto. Responder `422` nesse caso é intencional e seguro.
+
+  - id: next-cursor-only-when-has-more
+    line:
+      file: router.py
+      side: new
+      text: "last = page[-1] if has_more and page else None"
+    reason: |
+      Devolver cursor nulo na última página impede que o app dispare uma requisição vazia extra depois de esgotar o histórico.
+
+minor_notes:
+  - id: detail-courier-in-one
+    lines:
+      - file: router.py
+        side: new
+        text: "courier = repo.get_couriers_by_ids(session, {order.courier_id}).get("
+    reason: |
+      Reaproveitar `get_couriers_by_ids` com um conjunto de 1 item funciona e usa o índice da PK, embora `session.get(Courier, order.courier_id)` deixasse a leitura do detalhe mais direta.
+
+  - id: cursor-naive-datetime
+    lines:
+      - file: router.py
+        side: new
+        text: "before_created_at: Annotated[datetime | None, Query()] = None,"
+    reason: |
+      Exigir `tzinfo` no parâmetro `before_created_at` (ou normalizar explicitamente para UTC) evita surpresas quando um cliente envia data sem fuso, embora o app móvel devolva sempre o cursor recebido da própria API.
+
+  - id: ascending-index-order
+    lines:
+      - file: models.py
+        side: new
+        text: "Index(\"ix_orders_customer_created_id\", \"customer_id\", \"created_at\", \"id\"),"
+    reason: |
+      O índice foi criado em ordem ascendente enquanto a consulta ordena por `created_at DESC, id DESC`. O Postgres atende a leitura com backward index scan, mas declarar `DESC` explicitamente deixa a intenção alinhada à query.
+
+  - id: or-instead-of-tuple
+    lines:
+      - file: repository.py
+        side: new
+        text: "or_("
+    reason: |
+      A comparação com `or_` funciona corretamente, mas a comparação de tupla `(Order.created_at, Order.id) < (before_created_at, before_id)` costuma gerar plano de busca mais direto no índice composto do Postgres.
+
+  - id: total-cents-int
+    lines:
+      - file: schemas.py
+        side: new
+        text: "total_cents: int"
+        occurrence: 1
+    reason: |
+      Devolver valores monetários em centavos inteiros segue o contrato descrito em `guides/orders-api.md` (o app formata para `R$`).
+
+  - id: order-id-without-bounds
+    lines:
+      - file: router.py
+        side: new
+        text: "order_id: int,"
+    reason: |
+      Adicionar faixa válida (por exemplo, `Path(ge=1, le=2_147_483_647)`) evita erro de inteiro fora de faixa no Postgres em vez de `404`/`422`.
+
+  - id: before-id-without-bounds
+    lines:
+      - file: router.py
+        side: new
+        text: "before_id: Annotated[int | None, Query(ge=1)] = None,"
+    reason: |
+      Assim como `order_id`, definir teto em `before_id` (por exemplo, `le=2_147_483_647`) evita erro de inteiro fora de faixa no Postgres em vez de `422`.
+
+  - id: index-without-concurrently
+    lines:
+      - file: models.py
+        side: new
+        text: "__table_args__ = ("
+    reason: |
+      Em `orders` (cerca de 12 milhões de linhas), a migração correspondente deve criar o índice com `CREATE INDEX CONCURRENTLY` para não travar escritas em produção.
+
+example_reviews:
+  - name: revisao-perfeita
+    verdict: request_changes
+    expected_score: 100
+    expected_grade: S
+    comments:
+      - line:
+          file: repository.py
+          side: old
+          text: "Order.customer_id == customer_id,"
+        category: auth_and_leak
+      - line:
+          file: router.py
+          side: new
+          text: "items = repo.list_items_for_order(session, order.id)"
+        category: query_performance
+      - line:
+          file: router.py
+          side: new
+          text: "limit: Annotated[int, Query(ge=1)] = 20,"
+        category: resources_limits
+
+  - name: acerto-com-current-user
+    verdict: request_changes
+    expected_score: 100
+    expected_grade: S
+    comments:
+      - line:
+          file: router.py
+          side: new
+          text: "current_user: Annotated[CustomerUser, Depends(get_current_user)],"
+          occurrence: 2
+        category: auth_and_leak
+      - line:
+          file: router.py
+          side: new
+          text: "items = repo.list_items_for_order(session, order.id)"
+        category: query_performance
+      - line:
+          file: router.py
+          side: new
+          text: "limit: Annotated[int, Query(ge=1)] = 20,"
+        category: resources_limits
+
+  - name: aprovar-sem-marcar
+    verdict: approve
+    expected_score: 0
+    expected_grade: C
+    comments: []
+
+  - name: categoria-errada-em-tudo
+    verdict: request_changes
+    expected_score: 50
+    expected_grade: C
+    comments:
+      - line:
+          file: repository.py
+          side: new
+          text: "stmt = select(Order).where(Order.id == order_id)"
+        category: business_logic
+      - line:
+          file: router.py
+          side: new
+          text: "items = repo.list_items_for_order(session, order.id)"
+        category: resources_limits
+      - line:
+          file: router.py
+          side: new
+          text: "limit: Annotated[int, Query(ge=1)] = 20,"
+        category: query_performance
+
+  - name: acertou-mas-aprovou
+    verdict: approve
+    expected_score: 80
+    expected_grade: A
+    comments:
+      - line:
+          file: router.py
+          side: new
+          text: "order = repo.get_order_by_id(session, order_id)"
+        category: auth_and_leak
+      - line:
+          file: router.py
+          side: new
+          text: "items = repo.list_items_for_order(session, order.id)"
+        category: query_performance
+      - line:
+          file: router.py
+          side: new
+          text: "limit: Annotated[int, Query(ge=1)] = 20,"
+        category: resources_limits
+
+  - name: falso-positivo-e-observacao-menor
+    verdict: request_changes
+    expected_score: 90
+    expected_grade: S
+    comments:
+      - line:
+          file: router.py
+          side: new
+          text: "order = repo.get_order_by_id(session, order_id)"
+        category: auth_and_leak
+      - line:
+          file: router.py
+          side: new
+          text: "items = repo.list_items_for_order(session, order.id)"
+        category: query_performance
+      - line:
+          file: router.py
+          side: new
+          text: "limit: Annotated[int, Query(ge=1)] = 20,"
+        category: resources_limits
+      - line:
+          file: router.py
+          side: new
+          text: "has_more = len(rows) > limit"
+        category: business_logic
+      - line:
+          file: router.py
+          side: new
+          text: "courier = repo.get_couriers_by_ids(session, {order.courier_id}).get("
+        category: query_performance

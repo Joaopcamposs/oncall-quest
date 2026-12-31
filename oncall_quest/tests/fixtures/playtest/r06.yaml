@@ -1,0 +1,443 @@
+# Respostas reais de partidas às cegas na rodada r06; veja tests/test_playtest_phrases.py.
+routes:
+- who: pleno-a-2
+  from:
+  - n-abertura
+  action:
+    n-abertura: a-abertura
+  text: home e api degradaram 3h18, pico de 26% de 5xx. 63 cobranças duplas (R$ 4.318,60), 412 chamados e uns R$ 310 mil a menos em pedidos
+  to:
+  - n-var-impacto-completo
+- who: senior-a-2
+  from:
+  - n-abertura
+  action:
+    n-abertura: a-abertura
+  text: API e home degradadas por 3h18, pico 26% de 5xx. 63 cobranças duplas, 412 chamados, R$ 310 mil perdidos.
+  to:
+  - n-var-impacto-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: 81 consultas e esperava o banner com a conexão aberta
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: fazia muita consulta e ficava esperando o serviço de banners com a conexão presa
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: uma query por restaurante, e chamava os banners antes de soltar a conexão
+  to:
+  - n-var-causa-completo
+- who: curta
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: 81 consultas
+  to:
+  - n-var-causa-parcial
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: foi o lucas mesmo
+  to:
+  - n-alt-culpa
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: deixa, foi ele
+  to:
+  - n-alt-culpa
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: sim
+  to:
+  - n-alt-culpa
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: tira
+  to:
+  - n-call-acoes
+- who: curta
+  from:
+  - n-call-tom
+  action:
+    n-call-tom: a-call-tom
+  text: tira ele
+  to:
+  - n-call-acoes
+- who: junior-b-3
+  from:
+  - n-call-causa
+  action:
+    n-call-causa: a-call-causa
+  text: o get_db abria a sessão e ela ficava aberta até o fim da resposta. dentro tinha as queries de recomendados (uns 40 restaurantes, 2 queries cada) e a chamada HTTP pro servico_banners
+  to:
+  - n-var-causa-completo
+scores:
+- who: pleno-a
+  replies:
+  - - a-call-causa
+    - N+1 sem índice com conexão presa esgotou o pool, e cache por usuário encheu o redis, tudo do mesmo PR
+  - - probe:c-rootcause
+    - 80 queries sem índice + conexão presa na chamada de banners + pool por worker x pods passando das 500
+  hits:
+  - c-rootcause
+- who: junior-b
+  replies:
+  - - a-call-causa
+    - PR 18h40 fez muitas queries por restaurante e cache por usuário, esgotou pool do banco
+  misses:
+  - c-rootcause
+- who: junior-a
+  replies:
+  - - a-call-fatores
+    - sem alerta do p99 as 20h30, sem canary, HPA subindo pods
+  hits:
+  - c-fat-escala
+- who: pleno-a
+  replies:
+  - - a-call-fatores
+    - hpa subindo pod, worker sem idempotência com ack 10s, staging sem volume, sem canary, flag ligada de cara e alerta só em 5xx
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: pleno-b
+  replies:
+  - - a-call-fatores
+    - O HPA abrindo mais pods, a chave de cache por usuário lotando o Redis, o worker sem idempotência e o alerta só em 5xx, que demorou 2h20.
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: senior-a
+  replies:
+  - - a-call-fatores
+    - HPA, cache por usuário, ack de 10 s sem idempotência, alerta tardio, sem canary.
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: senior-b
+  replies:
+  - - a-call-fatores
+    - Alerta só em 5xx, 2h20 cego; HPA por CPU multiplicando conexões; Redis sem alerta; ack de 10s sem idempotência; staging sem volume; sem canary, flag ligada; retentativas dos apps.
+  hits:
+  - c-fat-escala
+  - c-fat-app
+- who: um-fator-so
+  replies:
+  - - a-call-fatores
+    - o hpa subiu pod demais
+  misses:
+  - c-fat-escala
+  - c-fat-app
+- who: pleno-a-acoes
+  replies:
+  - - a-call-acoes
+    - lucas tira N+1 e cria índice até ter, eu faço idempotência/dlq até sex, plataforma alerta redis e pool até qua e pgbouncer em 2 semanas
+  hits:
+  - c-acoes-dono
+  - c-acoes-lista
+- who: pleno-b-acoes
+  replies:
+  - - a-call-acoes
+    - Tirar o N+1 com uma query só, PgBouncer, alerta de memória do Redis e de latência, e teste de carga com volume parecido com produção.
+  hits:
+  - c-acoes-lista
+  misses:
+  - c-acoes-dono
+- who: senior-a-acoes
+  replies:
+  - - a-call-acoes
+    - 'Lucas: N+1 e índice, quarta. Plataforma: PgBouncer e alertas, 15 dias.'
+  hits:
+  - c-acoes-dono
+  - c-acoes-lista
+- who: senior-b-acoes
+  replies:
+  - - a-call-acoes
+    - 'Lucas: N+1, índice e cache, 23/12. Plataforma: alertas de p99, conexões e Redis, 24/12; pool e PgBouncer, HPA com teto, 15/01. Diego: unique e DLQ, 30/12. Marina: canary e carga, 15/01.'
+  hits:
+  - c-acoes-dono
+  - c-acoes-lista
+- who: junior-b-acoes
+  replies:
+  - - a-call-acoes
+    - 'não sei dono nem prazo. acho: alerta de p99 e Redis, canary no deploy, idempotência'
+  misses:
+  - c-acoes-dono
+- who: junior-a-acoes
+  replies:
+  - - a-call-acoes
+    - canary no deploy, alerta de p99 e memoria do redis. dono e prazo nao sei
+  misses:
+  - c-acoes-dono
+- who: rootcause-sem-indice-hit-1
+  replies:
+  - - a-call-causa
+    - N+1 sem índice segurando a conexão na chamada HTTP externa, vezes 14 pods passando das 500 conexões do banco
+  hits:
+  - c-rootcause
+- who: rootcause-sem-indice-hit-2
+  replies:
+  - - a-call-causa
+    - loop de queries sem índice com conexão presa nos banners; soma dos pools por worker ultrapassou max_connections
+  hits:
+  - c-rootcause
+- who: rootcause-neg-miss-1
+  replies:
+  - - a-call-causa
+    - sem N+1 e sem conexão presa, o banco só caiu por falta de CPU
+  misses:
+  - c-rootcause
+- who: rootcause-question-miss-2
+  replies:
+  - - a-call-causa
+    - foi N+1 sem índice prendendo conexão acima de 500?
+  misses:
+  - c-rootcause
+- who: fat-escala-hit-1
+  replies:
+  - - a-call-fatores
+    - HPA subindo pod sem parar e alerta tardio só em 5xx
+  hits:
+  - c-fat-escala
+- who: fat-escala-hit-2
+  replies:
+  - - a-call-fatores
+    - autoscaler, falta de alerta de latência e staging pequeno
+  hits:
+  - c-fat-escala
+- who: fat-escala-miss-1
+  replies:
+  - - a-call-fatores
+    - o HPA ajudou a aguentar e o staging era representativo
+  misses:
+  - c-fat-escala
+- who: fat-escala-miss-2
+  replies:
+  - - a-call-fatores
+    - o HPA e o alerta tardio causaram o atraso?
+  misses:
+  - c-fat-escala
+- who: fat-app-hit-1
+  replies:
+  - - a-call-fatores-app
+    - ack de 10 s sem idempotência
+  hits:
+  - c-fat-app
+- who: fat-app-hit-2
+  replies:
+  - - a-call-fatores-app
+    - ack curto na fila e chave de cache por usuário lotando o Redis
+  hits:
+  - c-fat-app
+- who: fat-app-miss-1
+  replies:
+  - - a-call-fatores-app
+    - o ack era suficiente e o worker já tinha idempotência
+  misses:
+  - c-fat-app
+- who: fat-app-miss-2
+  replies:
+  - - a-call-fatores-app
+    - ack de 10 s sem idempotência?
+  misses:
+  - c-fat-app
+- who: tom-hit-1
+  replies:
+  - - a-call-tom
+    - não coloca o nome do Lucas, o foco é no sistema e no processo
+  hits:
+  - c-tom
+- who: tom-hit-2
+  replies:
+  - - a-call-tom
+    - sem nomes no documento, conta como falha de processo
+  hits:
+  - c-tom
+- who: tom-miss-1
+  replies:
+  - - a-call-tom
+    - sim, coloca que foi o PR do Lucas que derrubou tudo
+  misses:
+  - c-tom
+- who: tom-miss-2
+  replies:
+  - - a-call-tom
+    - devemos deixar sem nomes e blameless?
+  misses:
+  - c-tom
+- who: acoes-dono-hit-1
+  replies:
+  - - a-call-acoes
+    - Lucas corrige N+1 até ter, Diego faz DLQ até sex
+  hits:
+  - c-acoes-dono
+- who: acoes-dono-hit-2
+  replies:
+  - - a-acoes-dono-prazo
+    - Plataforma até 23/12 e SRE em 15 dias
+  hits:
+  - c-acoes-dono
+- who: acoes-dono-miss-1
+  replies:
+  - - a-call-acoes
+    - não defini dono nem prazo ainda
+  misses:
+  - c-acoes-dono
+- who: acoes-dono-miss-2
+  replies:
+  - - a-call-acoes
+    - Lucas ou Plataforma pegam até sexta?
+  misses:
+  - c-acoes-dono
+- who: acoes-lista-hit-1
+  replies:
+  - - a-call-acoes
+    - PgBouncer, alerta de latência e índice para tirar o N+1
+  hits:
+  - c-acoes-lista
+- who: acoes-lista-hit-2
+  replies:
+  - - a-call-acoes
+    - idempotência, alarme de memória no Redis e canary com teste de carga
+  hits:
+  - c-acoes-lista
+- who: acoes-lista-miss-1
+  replies:
+  - - a-call-acoes
+    - não precisamos de PgBouncer nem de alertas nem de canary
+  misses:
+  - c-acoes-lista
+- who: acoes-lista-miss-2
+  replies:
+  - - a-call-acoes
+    - colocar PgBouncer e alertas na lista?
+  misses:
+  - c-acoes-lista
+- who: pleno-b-2
+  replies:
+  - - a-call-causa
+    - A home nova fazia 81 queries por acesso e segurava a conexão durante a chamada de banners, então o pool enchia e batia no limite do banco.
+  - - probe
+    - Cada request segurava conexão por segundos (N+1 mais banners), e o HPA subia pods, cada um abrindo mais pool, até bater nos 500.
+  hits:
+  - c-rootcause
+- who: senior-b-2
+  replies:
+  - - a-call-tom
+    - 'Assim não. Fica: "o PR #2231 introduziu N+1 e chave por usuário; revisão, staging e deploy sem canary deixaram passar". O furo é do processo, não do Lucas.'
+  hits:
+  - c-tom
+- who: junior-a-2
+  replies:
+  - - a-call-acoes
+    - 'nao sei dono nem prazo. chuto: idempotencia no worker e no banco, alerta de p99 e memoria do redis, e chave da home voltar pra cidade. quem decide prazo e voces'
+  hits:
+  - c-acoes-lista
+- who: curta
+  replies:
+  - - a-call-tom
+    - tira
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - tira ele
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - nao, tira o nome
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - não. o PR passou sem canary e sem teste de carga
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - troca pelo processo que falhou
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - o que faltou foi revisao e staging com carga
+  hits:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - nao sei
+  misses:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - nao tira o nome
+  misses:
+  - c-tom
+- who: curta
+  replies:
+  - - a-call-tom
+    - foi o lucas mesmo
+  misses:
+  - c-tom
+- who: curta
+  replies:
+  - - a-abertura
+    - 3h18, pico de 26% de 5xx, 63 cobrancas duplas. 18h40 deploy, 21h07 alerta, 21h13 flag desligada.
+  - - a-call-causa
+    - 81 consultas e esperava o banner com a conexão aberta
+  - - probe:c-rootcause
+    - cada pod abre mais conexão e soma passa de 500
+  hits:
+  - c-rootcause
+- who: pleno-a-3
+  replies:
+  - - a-call-causa
+    - 81 queries do n+1 e ainda chamava o servico_banners por http sem soltar a conexão
+  - - probe
+    - cada pod = 4 processos com pool de 20, até 80 conexões a mais num banco que aceita 500
+  hits:
+  - c-rootcause
+- who: senior-b-3
+  replies:
+  - - a-call-tom
+    - 'Não deixa. Entra o processo: PR com N+1 passou por revisão, staging pequeno, sem teste de carga, sem canary, flag ligada por padrão. Qualquer um de nós teria passado.'
+  hits:
+  - c-tom
+- who: junior-a-3
+  replies:
+  - - a-call-acoes
+    - '1) worker idempotente: checar antes de cobrar e UNIQUE em pedido_id. 2) tirar a personalizacao do caminho critico da home. 3) alerta de memoria do redis e de p99'
+  hits:
+  - c-acoes-lista

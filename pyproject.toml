@@ -1,7 +1,7 @@
 [project]
 name = "oncall-quest"
 version = "0.1.0"
-description = "OnCall Quest: jogo de plantão em que o jogador investiga incidentes de produção e é avaliado por rubrica"
+description = "OnCall Quest: jogos independentes sobre o trabalho de quem cuida de sistemas em produção"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
@@ -25,37 +25,44 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+# Os pacotes ficam na raiz e são achados por padrão: remover um módulo não mexe aqui.
+[tool.hatch.build]
+dev-mode-dirs = ["."]
+
 [tool.hatch.build.targets.wheel]
-packages = ["src/oncall"]
+include = ["/app/**", "/oncall_*/__init__.py", "/oncall_*/backend/**"]
 
 # Entrypoint da CLI do FastAPI (`fastapi dev` / `fastapi run`). Ela não aceita fábrica,
 # por isso o módulo `asgi` instancia a aplicação.
 [tool.fastapi]
-entrypoint = "oncall.asgi:app"
+entrypoint = "app.asgi:app"
 
 [tool.ruff]
 line-length = 100
 target-version = "py314"
-# Os docs são conteúdo (inclusive código de exemplo da história), não código do projeto.
-extend-exclude = ["docs"]
+# Docs e cenários são conteúdo (inclusive código de exemplo da história), não código do projeto.
+extend-exclude = ["docs", "scenarios"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "D1"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = ["D101", "D102", "D103"]
+"**/tests/*" = ["D101", "D102", "D103"]
 
 [tool.pyrefly]
 python-version = "3.14"
 python-interpreter-path = ".venv/bin/python"
-search-path = ["src"]
+search-path = ["."]
 
 [tool.ty.environment]
 python-version = "3.14"
 python = ".venv"
 
+[tool.ty.src]
+exclude = ["oncall_*/scenarios", "oncall_*/tests/fixtures"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["app/tests", "oncall_*/tests"]
 addopts = "-x --tb=short -q -m 'not integration'"
 markers = ["integration: usa um serviço externo (Postgres real); rode com `make test-int`"]
 pythonpath = ["."]

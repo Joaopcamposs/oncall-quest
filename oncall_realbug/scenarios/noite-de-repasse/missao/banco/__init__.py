@@ -1,0 +1,1 @@
+"""Banco parceiro simulado (terceiro)."""

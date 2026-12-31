@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Central de plantão</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230a0f1c'/%3E%3Cpath d='M4 4l4 4-4 4M9 12h4' stroke='%23ffb020' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/central.css">
+</head>
+<body>
+  <header>
+    <h1 id="title">Central de plantão</h1>
+    <span id="clock" class="clock">--:--</span>
+  </header>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <main>
+    <section class="panel chat" aria-labelledby="chat-title">
+      <h2 id="chat-title">Conversa do time</h2>
+      <ol id="messages" aria-live="polite"></ol>
+    </section>
+    <section class="panel board" aria-labelledby="board-title">
+      <h2 id="board-title">O que os clientes estão vendo</h2>
+      <div class="table">
+        <table>
+          <thead><tr><th scope="col">Ação</th><th scope="col">Por segundo</th><th scope="col">Erros</th><th scope="col">p95</th></tr></thead>
+          <tbody id="routes"></tbody>
+        </table>
+      </div>
+      <p class="hint">Últimos 15 segundos. p95: 95% das respostas chegam em até esse tempo.</p>
+      <div class="charts">
+        <figure><figcaption>Erros (%) <b id="now-errors"></b></figcaption><svg id="chart-errors" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Taxa de erros nos últimos minutos"></svg></figure>
+        <figure><figcaption>Tempo de resposta p95 (s) <b id="now-p95"></b></figcaption><svg id="chart-p95" viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Tempo de resposta nos últimos minutos"></svg></figure>
+      </div>
+      <dl id="cards"></dl>
+    </section>
+  </main>
+  <script src="/static/central.js"></script>
+</body>
+</html>

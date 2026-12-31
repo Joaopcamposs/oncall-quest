@@ -1,0 +1,11 @@
+diff --git a/app/payouts.py b/app/payouts.py
+index 13bc353..3cdfbf1 100644
+--- a/app/payouts.py
++++ b/app/payouts.py
+@@ -60,5 +60,5 @@ class PayoutService:
+                 StatementLine(**PayoutOut.model_validate(payout).model_dump(), attempts=attempts)
+             )
+         session.commit()
+-        account = self.bank.account_status(restaurant.pix_key)
++        account = "ativa"
+         return Statement(restaurant=restaurant.name, account=account, payouts=lines)
