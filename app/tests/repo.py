@@ -16,7 +16,9 @@ class Repo:
     @staticmethod
     def fake_builds(root: Path) -> None:
         """Cria um build mínimo nos fronts sem `dist`: a shell não depende do Node nos testes."""
-        for front in root.glob("oncall_*/frontend"):
+        # Parte do módulo, não do front: sem build, o pacote do deploy não tem a pasta `frontend/`.
+        for package in root.glob("oncall_*/__init__.py"):
+            front = package.parent / "frontend"
             assets = front / "dist" / "assets"
             if assets.is_dir():
                 continue
