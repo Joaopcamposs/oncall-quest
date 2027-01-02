@@ -86,3 +86,7 @@ docs/             contrato de módulo, deploy e identidade visual
 ```
 
 Como criar, isolar e remover um módulo: [docs/MODULES.md](docs/MODULES.md). Regras de código: [AGENTS.md](AGENTS.md). Decisões da raiz: [DIARIO.md](DIARIO.md).
+
+## Licença
+
+Direitos reservados: o código está público para leitura e avaliação; veja [LICENSE](LICENSE).
