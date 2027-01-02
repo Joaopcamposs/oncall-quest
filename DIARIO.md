@@ -13,3 +13,10 @@ Decisões que valem para o repositório inteiro. O histórico do jogo original e
 - **Sem volume de cenários no Compose:** montar a pasta de cada módulo criaria mais um lugar para editar ao remover um deles. Para editar conteúdo com reload, use `make run`.
 - **`test_golden` de 205 s para cerca de 20 s:** cada caso carregava todos os cenários de novo; agora divide a aplicação, com uma partida por caso.
 - **Pacote de deploy testado como a CLI o monta:** a revisão final achou que um `.env.example` exigido por um módulo na subida nunca chega ao FastAPI Cloud, e isso derrubaria todos os jogos. CI, testes e Docker não viam, porque leem o repo. O teste usa a função da própria CLI para escolher os arquivos.
+
+## Ícone na tela de início (2027-01-01)
+
+- **O iPhone mostrava só um "O":** o iOS ignora favicon em SVG e, sem `apple-touch-icon`, desenha a primeira letra do título. Agora há PNG gerado de `app/static/icon.svg` (o símbolo da marca, sangrado até a borda) e manifest na home.
+- **Ícone servido na raiz:** o iOS procura `/apple-touch-icon.png` por convenção quando a página não o declara. Assim os módulos ganham o ícone sem apontar para arquivo da shell; cada um declara só o próprio nome e a tela cheia.
+- **Barra de status `black`, não `black-translucent`:** a translúcida põe a página embaixo do relógio e exigiria `safe-area` em todo cabeçalho e barra fixa dos módulos.
+- **Ícone já instalado não se atualiza:** é preciso remover da tela de início e adicionar de novo.

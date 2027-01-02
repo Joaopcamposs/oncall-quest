@@ -1,0 +1,11 @@
+<!-- Fonte dos PNGs da tela de início. Sem cantos arredondados: o sistema recorta. Margem para o recorte circular do Android.
+     Para gerar de novo: rsvg-convert -w 180 icon.svg -o apple-touch-icon.png (192 e 512 em icon-192.png e icon-512.png). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" fill="#0A0F1C"/>
+  <g transform="translate(32 32) scale(.88) translate(-35 -28)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M16 23 30 33 16 43" stroke="#FFB020" stroke-width="6"/>
+    <path d="M35 45H49" stroke="#E8ECF4" stroke-width="6"/>
+    <circle cx="47" cy="19" r="5" fill="#FFB020"/>
+    <path d="M47 8.5A10.5 10.5 0 0 1 57.5 19" stroke="#FFB020" stroke-width="3" opacity=".6"/>
+  </g>
+</svg>

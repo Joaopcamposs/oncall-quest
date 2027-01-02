@@ -36,6 +36,16 @@ def test_home_links_to_every_module(client):
     assert client.get("/static/shell.css").status_code == 200
 
 
+def test_home_screen_icon_and_manifest(client):
+    """Sem ícone na raiz, o iPhone desenha só a primeira letra do título."""
+    icon = client.get("/apple-touch-icon.png")
+    assert icon.status_code == 200 and icon.headers["content-type"] == "image/png"
+    assert 'rel="manifest" href="/static/manifest.webmanifest"' in client.get("/").text
+    manifest = client.get("/static/manifest.webmanifest").json()
+    for declared in manifest["icons"]:
+        assert client.get(declared["src"]).headers["content-type"] == "image/png"
+
+
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
