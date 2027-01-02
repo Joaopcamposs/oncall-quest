@@ -77,6 +77,11 @@ class Shell:
         """Cores e fontes da marca, o único arquivo comum aos módulos."""
         return FileResponse(BRAND_TOKENS, media_type="text/css", headers=REVALIDATE)
 
+    @staticmethod
+    def touch_icon() -> FileResponse:
+        """Ícone da tela de início; o iOS o procura na raiz se a página não o declara."""
+        return FileResponse(SHELL_DIR / "static/apple-touch-icon.png", headers=REVALIDATE)
+
 
 def redirect_to_slash(request: Request) -> RedirectResponse:
     """Leva `/modulo` para `/modulo/` com endereço relativo, que funciona atrás de proxy HTTPS."""
@@ -97,6 +102,7 @@ def create_app(modules: list[str] = MODULES) -> FastAPI:
     app.add_api_route("/", shell.home, methods=["GET"], response_class=HTMLResponse)
     app.add_api_route("/health", shell.health, methods=["GET"], response_model=Health)
     app.add_api_route("/brand/tokens.css", shell.tokens, methods=["GET"])
+    app.add_api_route("/apple-touch-icon.png", shell.touch_icon, methods=["GET"])
     app.mount("/static", StaticFiles(directory=SHELL_DIR / "static"))
     app.add_exception_handler(StarletteHTTPException, shell.not_found)  # ty: ignore
     return app

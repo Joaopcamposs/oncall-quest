@@ -51,6 +51,7 @@ def register(app: FastAPI) -> ModuleCard: ...
 |---|---|
 | `/` | home da shell, com um cartão por módulo |
 | `/health` | shell |
+| `/apple-touch-icon.png` | shell: ícone da tela de início, que o iOS usa também nas páginas dos módulos |
 | `/<slug>/` | front do módulo (rotas do SPA incluídas) |
 | `/<slug>/assets/*` | arquivos com hash: cache longo; 404 com `no-store` |
 | `/<slug>/api/*` | API do módulo; rota inexistente é 404 em JSON |
